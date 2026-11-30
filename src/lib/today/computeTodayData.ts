@@ -128,8 +128,10 @@ export function computeTodayData(given: TodayDataInput): TodayData {
     eventNotesMap: input.eventNotesMap,
     eventContextOverrides: input.eventContextOverrides,
     getDomainForCalendar: input.getDomainForCalendar,
-    // No goalTitles: Today's rows say nothing about what they serve
-    // (paper-style horizons, 2026-11-04).
+    // Linked goals (Scott, 2026-11-29): a task linked to the line one level
+    // up says so in one quiet line. Titles come from the reader's own tasks
+    // (RLS-filtered), so a line they cannot see is never named.
+    goalTitles: new Map(input.tasks.map((t) => [t.id, t.title] as const)),
   })
   // Focus orders and highlights a row; it never decides whether the row is on
   // the page (Scott, 2026-09-21). Marked here, on the items themselves, so the

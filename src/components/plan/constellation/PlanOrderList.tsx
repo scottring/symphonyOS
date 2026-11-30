@@ -60,9 +60,12 @@ export interface PlanOrderListProps<T> {
   groupOf?: (t: T) => string
   /** The list's own classes in place of the period list's (the Week's rows). */
   className?: string
+  /** 'link': the groups are what the lines are for (linked goals), drawn
+   *  with a link mark rather than as an area's small capitals. */
+  headKind?: 'area' | 'link'
 }
 
-export function PlanOrderList<T>({ label, items, keyOf, titleOf, orderIdOf, renderRow, onReorder, tail, headingOf, groupOf, className = 'plan-items plan-goal-list' }: PlanOrderListProps<T>) {
+export function PlanOrderList<T>({ label, items, keyOf, titleOf, orderIdOf, renderRow, onReorder, tail, headingOf, groupOf, className = 'plan-items plan-goal-list', headKind = 'area' }: PlanOrderListProps<T>) {
   const coarse = useMediaQuery('(pointer: coarse)')
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: MOUSE_MOVE }),
@@ -186,7 +189,9 @@ export function PlanOrderList<T>({ label, items, keyOf, titleOf, orderIdOf, rend
         ? items.map((t, i) => {
           const h = headingOf(t)
           return <Fragment key={keyOf(t)}>
-            {h !== null && (i === 0 || groupOf(items[i - 1]) !== groupOf(t)) && <li className="plan-area-head" role="presentation">{h}</li>}
+            {h !== null && (i === 0 || groupOf(items[i - 1]) !== groupOf(t)) && (headKind === 'link'
+              ? <li className="plan-area-head is-link-head" role="presentation">{groupOf(t) !== '' && <LinkMark />}{h}</li>
+              : <li className="plan-area-head" role="presentation">{h}</li>)}
             {row(t)}
           </Fragment>
         })
@@ -199,3 +204,9 @@ export function PlanOrderList<T>({ label, items, keyOf, titleOf, orderIdOf, rend
     )}
   </DndContext>
 }
+
+const LinkMark = () => (
+  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9 17H7A5 5 0 0 1 7 7h2" /><path d="M15 7h2a5 5 0 1 1 0 10h-2" /><path d="M8 12h8" />
+  </svg>
+)

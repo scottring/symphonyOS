@@ -209,13 +209,20 @@ describe('where you are',()=>{
 })
 
 // Paper-style horizons (Scott, 2026-11-04): each list stands on its own,
-// written in its own words. The level above lies folded at the left edge, for
-// reading only. Nothing on these pages says what an item is for or what is
-// under it, and rows carry no verbs.
+// written in its own words. The level above lies folded at the left edge.
+// Linked goals (Scott, 2026-11-29): optionally, a line is for one item above —
+// select it on the sheet above and write, or use the row's link button — and
+// the list gathers under what its lines are for. Rows carry no other verbs.
 const NOV='/month?view=constellation&horizon=2&start=2026-11-09'
 /** The sheet above (folded, so out of the accessibility tree: read from the DOM). */
 const sheetAbove=()=>document.querySelector<HTMLElement>('.paper-fold-front')!
-const aboveTitles=()=>Array.from(sheetAbove().querySelectorAll('.above-sheet-list li')).map(li=>li.textContent)
+const aboveTitles=()=>Array.from(sheetAbove().querySelectorAll('.above-sheet-list li')).map(li=>li.querySelector('.above-sheet-row-title')?.textContent ?? li.textContent)
+/** Linked goals: tap a row on the sheet above (folded: from the DOM). */
+const pickAbove=(title:string)=>{
+ const b=Array.from(sheetAbove().querySelectorAll<HTMLButtonElement>('.above-sheet-select')).find(x=>x.querySelector('.above-sheet-row-title')?.textContent===title)!
+ fireEvent.click(b)
+}
+const linkHeads=()=>Array.from(document.querySelectorAll('.plan-area-head.is-link-head')).map(h=>h.textContent)
 /** The ruled line at the end of the list, and Return on it. */
 const writeOn=async(name:string,text:string)=>{
  const line=screen.getByRole('textbox',{name})
@@ -225,7 +232,7 @@ const writeOn=async(name:string,text:string)=>{
 }
 // A row's one verb is its bin (Scott, 2026-11-08); nothing else moves it.
 const ROW_VERB=/^(This week|Done|Later|Let go|Off |Back to|Someday|November|October|Fall|Next )/
-const verbsOf=(li:HTMLElement)=>within(li).getAllByRole('button').filter(b=>!b.classList.contains('row-delete')).map(b=>b.textContent)
+const verbsOf=(li:HTMLElement)=>within(li).getAllByRole('button').filter(b=>!b.classList.contains('row-delete')&&!b.classList.contains('link-menu-btn')).map(b=>b.textContent)
 
 // Task 5c (Scott, 2026-11-04: "yes, add the calendar fold on the right"):
 // this period's calendar lies folded at the sheet's right edge, for reading.
@@ -337,21 +344,25 @@ describe('this period’s calendar, folded on the right',()=>{
 })
 
 describe('a sheet: the period in its own words, the level above folded beside it',()=>{
- it('Month: Fall folded at the edge, the list on its own with no ties, no verbs, no pieces, and a line to write on',()=>{
+ it('Month: Fall folded at the edge, the list grouped under what it is for, no verbs, no pieces, and a line to write on',()=>{
   api.tasks=[{id:'s',title:'Plan winter vacation',bucket:'quarter'},{id:'m',title:'Pick dates',bucket:'month',sourceId:'s'}]
   open(NOV)
   expect(screen.getByRole('button',{name:'Fall 2026, 1 open. Unfold to read'})).toBeInTheDocument()
   expect(titles('November goals')).toEqual(['Pick dates'])
+  expect(linkHeads()).toEqual(['For Fall: Plan winter vacation'])
   expect(document.querySelector('.plan-item-parent')).toBeNull()
   expect(document.querySelector('.plan-tag-below')).toBeNull()
   expect(within(row('Pick dates')).queryAllByRole('button',{name:ROW_VERB})).toHaveLength(0)
   expect(verbsOf(row('Pick dates'))).toEqual(['Pick dates'])
   expect(screen.queryByText('+ Piece')).toBeNull()
   expect(screen.getByPlaceholderText('Write a November goal')).toBeInTheDocument()
-  // The sheet above: Fall's open lines, for reading.
+  // The sheet above: Fall's open lines, each one a choice to write for, with
+  // what November holds for it. Nothing on it drags.
   expect(aboveTitles()).toEqual(['Plan winter vacation'])
-  expect(sheetAbove()).toHaveTextContent('For reading. Write November in its own words.')
-  expect(sheetAbove().querySelectorAll('button,a,input,[draggable="true"]')).toHaveLength(0)
+  expect(sheetAbove()).toHaveTextContent('1 November goal')
+  expect(sheetAbove()).toHaveTextContent('Tap one to write November goals for it. Optional.')
+  expect(sheetAbove().querySelectorAll('.above-sheet-select')).toHaveLength(1)
+  expect(sheetAbove().querySelectorAll('a,input,[draggable="true"]')).toHaveLength(0)
  })
  it('Return on the line writes a plain November item: no parent, no sourceId, no goalTaskId',async()=>{
   api.tasks=[{id:'s',title:'Plan winter vacation',bucket:'quarter',goalId:'g'},{id:'m',title:'Pick dates',bucket:'month',sourceId:'s'}]
@@ -370,15 +381,65 @@ describe('a sheet: the period in its own words, the level above folded beside it
   await writeOn('Write a November goal','   ')
   expect(api.addTask).toHaveBeenCalledTimes(1)
  })
- it('Season: the year folded beside it; a line written there carries no year goal',async()=>{
+ it('Season: the year folded beside it; a line written with nothing selected carries no year goal',async()=>{
   api.tasks=[{id:'s',title:'Autumn outings',bucket:'quarter',goalId:'g'}]
   season()
   expect(screen.getByRole('button',{name:'2026, 2 open. Unfold to read'})).toBeInTheDocument()
   expect(aboveTitles()).toEqual(['Together','Health'])
-  expect(sheetAbove()).toHaveTextContent('For reading. Write Fall in its own words.')
+  expect(sheetAbove()).toHaveTextContent('Tap one to write Fall goals for it. Optional.')
   await writeOn('Write a Fall goal','Walk daily')
   expect(api.addTask).toHaveBeenCalledWith('Walk daily',undefined,undefined,undefined,expect.objectContaining({bucket:'quarter',context:'personal',seasonStart:new Date(2026,8,1)}))
   expect(api.addTask.mock.calls[0][4].goalId).toBeUndefined()
+ })
+ it('Season: a year goal selected above, the lines written are for it until it is let go',async()=>{
+  api.tasks=[]
+  season()
+  pickAbove('Health')
+  expect(screen.getByText('For 2026: Health')).toBeInTheDocument()
+  await writeOn('Write a Fall goal, For 2026: Health','Walk daily')
+  expect(api.addTask.mock.calls[0][4]).toMatchObject({bucket:'quarter',goalId:'other'})
+  expect(lastRun().label).toBe('Add “Walk daily” for “Health”')
+  // Tapped again, it stops: the next line is for nothing.
+  pickAbove('Health')
+  await writeOn('Write a Fall goal','Read more')
+  expect(api.addTask.mock.calls[1][4].goalId).toBeUndefined()
+ })
+ it('Month: a Fall goal selected, the November line names it (source_id) and its year goal; the × stops it',async()=>{
+  api.tasks=[{id:'s',title:'Scott identifies family activities for fall',bucket:'quarter',goalId:'g'}]
+  open(NOV)
+  pickAbove('Scott identifies family activities for fall')
+  await writeOn('Write a November goal, For Fall: Scott identifies family activities for fall','Plan music lessons for the kids')
+  expect(api.addTask.mock.calls[0][4]).toMatchObject({bucket:'month',sourceId:'s',goalId:'g'})
+  fireEvent.click(screen.getByRole('button',{name:'Stop writing for it'}))
+  await writeOn('Write a November goal','Make a budget')
+  expect(api.addTask.mock.calls[1][4].sourceId).toBeUndefined()
+ })
+ it('Month: a row links to a Fall goal, moves to another, and unlinks, each with Undo',async()=>{
+  api.tasks=[{id:'s1',title:'Family activities',bucket:'quarter'},{id:'s2',title:'Get more organized',bucket:'quarter'},
+   {id:'a',title:'Plan music lessons',bucket:'month',sourceId:'s1'},{id:'b',title:'Make a budget',bucket:'month'}]
+  open(NOV)
+  // Grouped: what is for something first, in the order above; the rest last.
+  expect(titles('November goals')).toEqual(['Plan music lessons','Make a budget'])
+  expect(linkHeads()).toEqual(['For Fall: Family activities','Not linked'])
+  fireEvent.click(within(row('Make a budget')).getByRole('button',{name:'Link Make a budget to a Fall goal'}))
+  await act(async()=>{fireEvent.click(screen.getByRole('menuitem',{name:'Get more organized'}))})
+  expect(api.updateTask).toHaveBeenLastCalledWith('b',{sourceId:'s2'})
+  expect(lastRun().label).toBe('“Make a budget” for “Get more organized”')
+  fireEvent.click(within(row('Plan music lessons')).getByRole('button',{name:'Change what Plan music lessons is for'}))
+  await act(async()=>{fireEvent.click(screen.getByRole('menuitem',{name:/^Unlink/}))})
+  expect(api.updateTask).toHaveBeenLastCalledWith('a',{sourceId:undefined})
+  expect(lastRun().label).toBe('Unlink “Plan music lessons”')
+ })
+ it('Month: nothing linked, nothing grouped — the list reads as it always did',()=>{
+  api.tasks=[{id:'s1',title:'Family activities',bucket:'quarter'},{id:'b',title:'Make a budget',bucket:'month'}]
+  open(NOV)
+  expect(linkHeads()).toEqual([])
+  expect(document.querySelector('.plan-area-head')).toBeNull()
+ })
+ it('Month: a line carried from Fall (the same record) sits under itself and has nothing to link',()=>{
+  api.tasks=[{id:'s',title:'Renovate Upstairs Bathroom',bucket:'month',seasonStart:new Date(2026,8,1),commitments:undefined}]
+  open(NOV)
+  expect(within(row('Renovate Upstairs Bathroom')).queryByRole('button',{name:/^(Link|Change what)/})).toBeNull()
  })
  it('Year: last year’s open goals folded beside it; with none open the sheet says so, with no list',()=>{
   open()
@@ -436,15 +497,17 @@ describe('a sheet: the period in its own words, the level above folded beside it
   await writeOn('Write an October goal','Quarterly numbers')
   expect(api.addTask).toHaveBeenCalledWith('Quarterly numbers',undefined,undefined,undefined,expect.objectContaining({bucket:'month',context:'work'}))
  })
- it('rows say nothing about what is above or below them, on Month, Season and Year',()=>{
+ it('rows carry no "For" line or tag for what is below, on Month, Season and Year (the list heading says it)',()=>{
   at(new Date(2026,9,20,9)); onTestFinished(()=>{vi.useRealTimers()})
   api.tasks=[{id:'s',title:'Autumn outings',bucket:'quarter',goalId:'g'},{id:'m',title:'Picnic',bucket:'month',sourceId:'s',
    subtasks:[{id:'st',title:'Inventory everything',parentTaskId:'m',bucket:'week'}]},{id:'w',title:'Book the shelter',bucket:'week',sourceId:'m'}]
   month()
   expect(row('Picnic')).not.toHaveTextContent(/For |This week|Week of/)
+  expect(linkHeads()).toEqual(['For Fall: Autumn outings'])
   expect(verbsOf(row('Picnic'))).toEqual(['Picnic'])
   cleanup();season()
   expect(row('Autumn outings')).not.toHaveTextContent(/For |October/)
+  expect(linkHeads()).toEqual(['For 2026: Together'])
   expect(verbsOf(row('Autumn outings'))).toEqual(['Autumn outings'])
   cleanup();open()
   // No "Fall" tag on a year goal with Fall goals under it, and no verbs.
@@ -562,7 +625,7 @@ describe('proposals',()=>{
   expect(titles('October goals')).toEqual(['Trim plants'])
   expect(screen.queryByText('Belongs here?')).toBeNull()
   expect(screen.queryByText('Trim the plants (model wording)')).toBeNull()
-  expect(screen.queryByRole('button',{name:/^Link /})).toBeNull()
+  expect(screen.queryByRole('button',{name:/^Link Trim the plants/})).toBeNull()
   expect(screen.queryByRole('button',{name:'Keep all'})).toBeNull()
   expect(api.updateTask).not.toHaveBeenCalled()
  })
@@ -1383,7 +1446,8 @@ describe('planning a month: the guided session (spec 2026-11-01)',()=>{
   expect(aboveOpen()).toBe(true)
   const fall=within(screen.getByRole('region',{name:'Fall 2026, for reading'}))
   expect(fall.getByText('Get outside')).toBeInTheDocument()
-  expect(fall.queryAllByRole('button')).toHaveLength(0)
+  // Its rows are only the optional choice of what to write for.
+  expect(fall.queryAllByRole('button').filter((b)=>!b.classList.contains('above-sheet-select'))).toHaveLength(0)
   expect(document.querySelector('.ribbon-card')).toBeNull()
  })
  // Fix round 1 (Task 7): by area means by area. The period's life areas are
@@ -1552,8 +1616,8 @@ describe('planning a season: the guided session (spec 2026-11-01)',()=>{
   expect(aboveOpen()).toBe(true)
   const sheet=within(screen.getByRole('region',{name:'2026, for reading'}))
   const year=within(sheet.getByRole('list',{name:'2026 goals'}))
-  expect(year.getAllByRole('listitem').map((li)=>li.textContent)).toEqual(['Together','Health'])
-  expect(year.queryAllByRole('button')).toHaveLength(0)
+  expect(year.getAllByRole('listitem').map((li)=>li.querySelector('.above-sheet-row-title')?.textContent)).toEqual(['Together','Health'])
+  expect(year.queryAllByRole('button').filter((b)=>!b.classList.contains('above-sheet-select'))).toHaveLength(0)
   const someday=within(sheet.getByRole('list',{name:'Someday'}))
   expect(someday.getAllByRole('listitem').map((li)=>li.querySelector('.above-sheet-row-title')?.textContent)).toEqual(['Learn to sail'])
   expect(sheet.queryByText('Buy a boat')).toBeNull()
@@ -2222,7 +2286,8 @@ describe('the list, ordered by drag',()=>{
   month()
   expect(aboveTitles()).toHaveLength(21)
   expect(sheetAbove()).not.toHaveTextContent(/on October/)
-  expect(sheetAbove().querySelectorAll('[draggable="true"],button')).toHaveLength(0)
+  expect(sheetAbove().querySelectorAll('[draggable="true"]')).toHaveLength(0)
+  expect(sheetAbove().querySelectorAll('button:not(.above-sheet-select)')).toHaveLength(0)
   cleanup();open()
   expect(row('Together')).not.toHaveTextContent(/Fall/)
  })

@@ -39,10 +39,16 @@ export function buildGroupedSections(input: GroupingInput): Record<DaySection, T
     eventNotesMap, eventContextOverrides, getDomainForCalendar, goalTitles, plannedTasks = [],
   } = input
 
-  const taskItems = timedTasks.map((t) =>
-    taskToTimelineItem(t, t.goalTaskId ? goalTitles?.get(t.goalTaskId) : undefined))
+  // The quiet line under a task: what it is for (linked goals, 2026-11-29) —
+  // the line one level up it names (source_id; older rows goal_task_id), when
+  // the reader can see it.
+  const forLabel = (t: (typeof timedTasks)[number]) => {
+    const id = t.sourceId ?? t.goalTaskId
+    return id && id !== t.id ? goalTitles?.get(id) : undefined
+  }
+  const taskItems = timedTasks.map((t) => taskToTimelineItem(t, forLabel(t)))
   for (const t of plannedTasks) {
-    const item = taskToTimelineItem(t, t.goalTaskId ? goalTitles?.get(t.goalTaskId) : undefined)
+    const item = taskToTimelineItem(t, forLabel(t))
     item.startTime = null
     item.endTime = null
     item.allDay = false

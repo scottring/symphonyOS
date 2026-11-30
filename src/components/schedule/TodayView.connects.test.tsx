@@ -81,17 +81,19 @@ beforeEach(() => {
 })
 afterEach(() => { vi.useRealTimers() })
 
-// Paper-style horizons (spec 2026-11-04): Today's rows are the work itself,
-// flat. A row no longer says what it serves ("Step toward …", "From …").
-describe('Today rows carry no serves line', () => {
-  it('a step of a goal and a copied-down line are plain rows', () => {
+// Paper-style horizons (spec 2026-11-04): Today's rows are the work itself.
+// Linked goals (Scott, 2026-11-29): a task linked to the line one level up
+// says so in one quiet line, its title alone — no "Step toward …" or "From …".
+describe('Today rows: one quiet line for what a task is for', () => {
+  it('a step of a goal and a linked line each name it, plainly', () => {
     renderView()
     const focus = screen.getByRole('region', { name: 'To do' })
     expect(within(focus).getByText('Buy running shoes')).toBeInTheDocument()
     expect(within(focus).getByText('Order seeds')).toBeInTheDocument()
+    expect(within(focus).getByTitle('Run a 10K')).toBeInTheDocument()
+    expect(within(focus).getByTitle('Plan the garden')).toBeInTheDocument()
     expect(screen.queryByText(/Step toward/)).toBeNull()
     expect(screen.queryByText(/From “Plan the garden”/)).toBeNull()
-    expect(within(focus).queryByText('Run a 10K')).toBeNull()
     expect(document.querySelector('.today-serves, .serves-line')).toBeNull()
   })
 })

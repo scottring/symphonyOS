@@ -1308,3 +1308,56 @@ describe('WeekCanvas — the list', () => {
     expect(within(listCol()).getByText('Clean the gutters')).toBeInTheDocument()
   })
 })
+
+// Linked goals (Scott, 2026-11-29): optionally, a week task is for a month
+// line. The list gathers under what its tasks are for; a row's link button
+// links, moves or unlinks; a month line selected beside the week puts its
+// chip on the write line.
+describe('WeekCanvas — linked to the month', () => {
+  beforeEach(() => { localStorage.removeItem('symphony-week-layout') })
+  const lineOf = (t: Task) => t.sourceId === 'm1' ? { id: 'm1', title: 'Plan winter vacation' } : null
+  const base = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ id: 'm1', title: 'Plan winter vacation', count: '2 tasks this week' }, { id: 'm2', title: 'Make a budget' }], doneCount: 0 }
+  const list = async (month: Parameters<typeof WeekCanvas>[0]['month']) => {
+    const { MemoryRouter } = await import('react-router-dom')
+    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]}
+      isCurrent writers={{ ...writers(), addTyped: vi.fn().mockResolvedValue(true) }} month={month} /></MemoryRouter>)
+  }
+  const heads = () => Array.from(document.querySelectorAll('.is-link-head')).map((h) => h.textContent)
+
+  it('gathers the list under the month lines its tasks are for, the rest last', async () => {
+    await list({ ...base, lineOf, linkTask: vi.fn() })
+    expect(heads()).toEqual(['For November: Plan winter vacation', 'Not linked'])
+    const titles = within(listCol()).getAllByRole('listitem').map((li) => li.querySelector('.cw-title')?.textContent)
+    expect(titles.slice(0, 2).sort()).toEqual(['Book the cabin', 'Service the car'])
+  })
+
+  it('nothing linked, nothing grouped', async () => {
+    await list({ ...base, lineOf: () => null, linkTask: vi.fn() })
+    expect(heads()).toEqual([])
+  })
+
+  it('a row links to a month line, or unlinks', async () => {
+    const linkTask = vi.fn()
+    await list({ ...base, lineOf, linkTask })
+    fireEvent.click(screen.getByRole('button', { name: 'Link Call the bank to a November goal' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Make a budget' }))
+    expect(linkTask).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }), 'm2')
+    fireEvent.click(screen.getByRole('button', { name: 'Change what Book the cabin is for' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Unlink/ }))
+    expect(linkTask).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'a' }), null)
+  })
+
+  it('a month line selected beside the week: its count, its tap, and the chip on the write line', async () => {
+    const onSelect = vi.fn(), onClearFor = vi.fn()
+    await list({ ...base, lineOf, linkTask: vi.fn(), onSelect, selectedId: 'm1', forLabel: 'For November: Plan winter vacation', onClearFor })
+    const front = document.querySelector<HTMLElement>('.paper-fold-front')!
+    expect(front).toHaveTextContent('2 tasks this week')
+    const pick = front.querySelector<HTMLButtonElement>('.above-sheet-select[aria-pressed="true"]')!
+    expect(pick).toHaveTextContent('Plan winter vacation')
+    fireEvent.click(pick)
+    expect(onSelect).toHaveBeenCalledWith('m1')
+    expect(screen.getByRole('textbox', { name: 'Write a task for this week, For November: Plan winter vacation' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop writing for it' }))
+    expect(onClearFor).toHaveBeenCalled()
+  })
+})
