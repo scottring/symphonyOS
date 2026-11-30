@@ -21,13 +21,13 @@ export const PAGE_GUIDES: Record<string, string> = {
     'The arrows beside the title step to the previous or next season. ' +
     'The level above is folded at the left edge. Open it to read while you write this one in its own words (tap the edge, drag it, or press F). ' +
     'Here the level above is this year\'s goals. The season\'s calendar is folded at the right edge, for reading (tap the edge, drag it, or press C). ' +
-    'The list holds every season goal, written on its own: nothing says what a goal is for or what is under it. Tap one to open it; drag it to order. ' +
+    'The list holds every season goal. Optionally, a goal can be for a year goal: tap one on the folded year to write for it, or use a row\'s link button; the list then gathers under what its goals are for. Tap one to open it; drag it to order. ' +
     'The last line on the list, "Write a Fall goal", writes a new one. Go to the month goes on to Month.',
   month:
     'Month answers one question: what do you want to accomplish this month? A month goal has no day; its days come in the week. ' +
     'The level above is folded at the left edge. Open it to read while you write this one in its own words (tap the edge, drag it, or press F). ' +
     'Here the level above is the season\'s goals. The month\'s calendar is folded at the right edge, for reading (tap the edge, drag it, or press C). ' +
-    'The list holds every goal for the month, written on its own: nothing says what a goal is for or what is under it. Tap one to open it; drag it to order. The monthly routines are on the month\'s calendar, under Routines this month, with their dates. ' +
+    'The list holds every goal for the month. Optionally, a goal can be for a season goal: tap one on the folded season to write for it, or use a row\'s link button; the list then gathers under what its goals are for. Tap one to open it; drag it to order. The monthly routines are on the month\'s calendar, under Routines this month, with their dates. ' +
     'The last line on the list, "Write a November goal", writes a new one. ' +
     'Go to this week opens Week. To turn a month goal into this week\'s tasks, tell Symphony what to do this week for a goal there.',
   week:

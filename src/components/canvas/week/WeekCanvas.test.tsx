@@ -1308,3 +1308,61 @@ describe('WeekCanvas — the list', () => {
     expect(within(listCol()).getByText('Clean the gutters')).toBeInTheDocument()
   })
 })
+
+// Linked goals (Scott, 2026-11-29): optionally, a week task is for a month
+// line — or several (2026-11-30). The list gathers under what its tasks are
+// for, a task for two under each; a row's link button ticks and unticks; the
+// month lines selected beside the week put their chip on the write line.
+describe('WeekCanvas — linked to the month', () => {
+  beforeEach(() => { localStorage.removeItem('symphony-week-layout') })
+  const M1 = { id: 'm1', title: 'Plan winter vacation' }, M2 = { id: 'm2', title: 'Make a budget' }
+  const linesOf = (t: Task) => t.id === 'a' ? [M1, M2] : t.sourceId === 'm1' ? [M1] : []
+  const base = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ ...M1, count: '2 tasks this week' }, M2], doneCount: 0 }
+  const list = async (month: Parameters<typeof WeekCanvas>[0]['month']) => {
+    const { MemoryRouter } = await import('react-router-dom')
+    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]}
+      isCurrent writers={{ ...writers(), addTyped: vi.fn().mockResolvedValue(true) }} month={month} /></MemoryRouter>)
+  }
+  const heads = () => Array.from(document.querySelectorAll('.is-link-head')).map((h) => h.textContent)
+  const titles = () => within(listCol()).getAllByRole('listitem').map((li) => li.querySelector('.cw-title')?.textContent)
+
+  it('gathers the list under the month lines its tasks are for — a task for two under each — the rest last', async () => {
+    await list({ ...base, linesOf, toggleLink: vi.fn() })
+    expect(heads()).toEqual(['For November: Plan winter vacation', 'For November: Make a budget', 'Not linked'])
+    const t = titles()
+    expect(t.slice(0, 2).sort()).toEqual(['Book the cabin', 'Service the car'])
+    expect(t[2]).toBe('Book the cabin')
+    expect(t.filter((x) => x === 'Book the cabin')).toHaveLength(2)
+  })
+
+  it('nothing linked, nothing grouped', async () => {
+    await list({ ...base, linesOf: () => [], toggleLink: vi.fn() })
+    expect(heads()).toEqual([])
+  })
+
+  it('a row’s link button is a checklist: tick to link, untick to unlink', async () => {
+    const toggleLink = vi.fn()
+    await list({ ...base, linesOf, toggleLink })
+    fireEvent.click(screen.getByRole('button', { name: 'Link Call the bank to a November goal' }))
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Make a budget' })).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Make a budget' }))
+    expect(toggleLink).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }), 'm2')
+    fireEvent.click(screen.getAllByRole('button', { name: 'Change what Book the cabin is for' })[0])
+    const ticked = screen.getAllByRole('menuitemcheckbox').filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent)
+    expect(ticked).toEqual(['Plan winter vacation', 'Make a budget'])
+  })
+
+  it('month lines selected beside the week: the count, the taps, and one chip on the write line', async () => {
+    const onSelect = vi.fn(), onClearFor = vi.fn()
+    await list({ ...base, linesOf, toggleLink: vi.fn(), onSelect, selectedIds: ['m1', 'm2'], forLabel: 'For November: Plan winter vacation + Make a budget', onClearFor })
+    const front = document.querySelector<HTMLElement>('.paper-fold-front')!
+    expect(front).toHaveTextContent('2 tasks this week')
+    const picked = Array.from(front.querySelectorAll<HTMLButtonElement>('.above-sheet-select[aria-pressed="true"]'))
+    expect(picked.map((b) => b.querySelector('.above-sheet-row-title')?.textContent)).toEqual(['Plan winter vacation', 'Make a budget'])
+    fireEvent.click(picked[0])
+    expect(onSelect).toHaveBeenCalledWith('m1')
+    expect(screen.getByRole('textbox', { name: 'Write a task for this week, For November: Plan winter vacation + Make a budget' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Stop writing for it' }))
+    expect(onClearFor).toHaveBeenCalled()
+  })
+})

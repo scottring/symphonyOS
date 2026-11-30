@@ -6,8 +6,9 @@
 // wording).
 //
 // Paper-style horizons (Scott, 2026-11-04): the row is the item, written in
-// this period's own words. No verbs on the row, no "For …" line, and no tag
-// for what stands under it one horizon down.
+// this period's own words. No verbs on the row, and no tag for what stands
+// under it one horizon down. Linked goals (2026-11-29): an open line may carry
+// a quiet link button (`link`, LinkMenu); the list groups by what it is for.
 //
 // A pending change card marks the row dashed (planPreview.ts): teal when it
 // would change here, grey when it would leave, struck when done or gone.
@@ -15,7 +16,7 @@
 // An open line orders by drag (calm pass, 2026-10-18): the desk drags it
 // natively; touch holds it, through `liProps` (PlanOrderList).
 
-import type { DragEvent, HTMLAttributes, Ref } from 'react'
+import type { DragEvent, HTMLAttributes, ReactNode, Ref } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useArrived } from '@/contexts/CanvasActivityContext'
 import type { PlanNode } from '@/components/plan/constellation/model'
@@ -62,6 +63,8 @@ export interface PlanItemRowProps {
   /** A delete button at the end of the row, shown on hover (Scott,
    *  2026-11-08: "a delete button please"). The page gives it Undo. */
   onDelete?: () => void
+  /** Linked goals: the row's link button (LinkMenu), before Delete. */
+  link?: ReactNode
 }
 
 export function PlanItemRow(p: PlanItemRowProps) {
@@ -86,6 +89,7 @@ export function PlanItemRow(p: PlanItemRowProps) {
       {p.saved && <span className="canvas-tag">Saved</span>}
       {p.done && !p.preview && <span className="canvas-tag plan-tag-done">{node.goal ? 'Met' : 'Done'}</span>}
       {p.movedTo && !p.done && !p.preview && <span className="canvas-tag plan-tag-moved">{p.movedTo}</span>}
+      {p.link && !p.editing && !p.preview && p.link}
       {p.onDelete && !p.editing && !p.preview && (
         <button type="button" className="row-delete" aria-label={`Delete ${node.title}`} title="Delete"
           disabled={p.disabled} onClick={p.onDelete}>

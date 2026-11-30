@@ -368,3 +368,96 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .plan-sheet-kicker { margin-bottom: 0; }
 .plan-sheet-title { margin-bottom: 12px; }
 .above-sheet-rows-h { margin-top: 14px; }
+
+/* ---- Linked goals (Scott, 2026-11-29): a row above to write for ---- */
+.above-sheet-list > li.is-selectable { padding: 0; }
+.above-sheet-select {
+  all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; width: 100%;
+  margin: 0 -8px; padding: 7px 8px 8px; width: calc(100% + 16px); border-radius: 6px; cursor: pointer;
+  font: 400 16px/1.35 var(--font-family-display); color: inherit;
+}
+.above-sheet-select:hover { background: color-mix(in srgb, var(--paper-fold-accent, var(--color-primary-500)) 7%, transparent); }
+.above-sheet-select:focus-visible { outline: 2px solid var(--paper-fold-accent, var(--color-primary-500)); outline-offset: 1px; }
+.above-sheet-select .above-sheet-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.is-selected > .above-sheet-select {
+  background: color-mix(in srgb, var(--paper-fold-accent, var(--color-primary-500)) 13%, transparent);
+  color: var(--paper-fold-ink, var(--color-neutral-900));
+}
+.above-sheet-select .above-sheet-tick { flex: none; width: 15px; height: 15px; margin-top: 3px; color: var(--paper-fold-accent, var(--color-primary-600)); }
+.above-sheet-row-count {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 2px;
+  font: 400 12px/1.3 var(--font-family-sans); color: var(--paper-fold-ink-soft, var(--color-neutral-600));
+}
+@media (max-width: 767px) { .above-sheet-select { min-height: 44px; } }
+
+/* The write line's "For Fall: …" chip, while a row above is selected. */
+.sheet-write-for {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; max-width: min(320px, 45%);
+  padding: 2px 2px 2px 9px; border-radius: 999px;
+  background: color-mix(in srgb, var(--paper-fold-accent, var(--color-primary-500)) 13%, transparent);
+  font: 500 12px/1.4 var(--font-family-sans); color: var(--paper-fold-ink, var(--color-neutral-800));
+}
+.sheet-write-for-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-write-for button {
+  all: unset; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; cursor: pointer;
+}
+.sheet-write-for button:hover { background: color-mix(in srgb, var(--paper-fold-accent, var(--color-primary-500)) 20%, transparent); }
+.sheet-write-for button:focus-visible { outline: 2px solid var(--paper-fold-accent, var(--color-primary-500)); }
+
+/* A row's link button and its menu (LinkMenu). Quiet until the row is
+   hovered or focused on a desk; always there on touch. A linked row's
+   button stays faintly visible. */
+.link-menu { position: relative; flex: 0 0 auto; align-self: flex-start; display: inline-flex; }
+.link-menu-btn {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; border-radius: 6px; cursor: pointer; color: var(--color-neutral-500);
+}
+.link-menu-btn:hover, .link-menu.is-open .link-menu-btn { background: var(--color-neutral-100); color: var(--color-neutral-800); }
+.link-menu-btn:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
+.link-menu-btn:disabled { opacity: .4; cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .plan-item > .canvas-item:not(:hover):not(:focus-within) .link-menu:not(.is-open) .link-menu-btn,
+  .cw-row:not(:hover):not(:focus-within) .link-menu:not(.is-open) .link-menu-btn { opacity: 0; }
+}
+@media (max-width: 767px) { .link-menu-btn { width: 40px; height: 40px; } }
+.link-menu-pop {
+  position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; width: min(340px, 80vw);
+  padding: 6px; border: 1px solid var(--color-neutral-200); border-radius: 10px;
+  background: var(--color-surface, #fff); box-shadow: 0 8px 24px rgba(20, 30, 40, .12);
+  font: 400 13px/1.35 var(--font-family-sans); color: var(--color-neutral-800);
+}
+.dark .link-menu-pop { background: var(--color-neutral-900); border-color: var(--color-neutral-700); color: var(--color-neutral-100); }
+.link-menu-head { margin: 6px 8px 4px; font-size: 12px; color: var(--color-neutral-600); }
+.dark .link-menu-head { color: var(--color-neutral-400); }
+.link-menu-list { max-height: 240px; overflow-y: auto; }
+.link-menu-item {
+  all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer;
+}
+.link-menu-box {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 1px;
+  border: 1.5px solid var(--color-neutral-400); border-radius: 4px; color: #fff;
+}
+.link-menu-item.is-on .link-menu-box { background: var(--color-primary-600); border-color: var(--color-primary-600); }
+.link-menu-item:hover, .link-menu-item:focus-visible { background: var(--color-neutral-100); }
+.dark .link-menu-item:hover, .dark .link-menu-item:focus-visible { background: var(--color-neutral-800); }
+
+/* A list grouped by what its lines are for: "For Fall: …" over each group. */
+.plan-goal-list > .plan-area-head.is-link-head,
+.wc-items > .plan-area-head.is-link-head {
+  display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0;
+  font: 500 12px/1.35 var(--font-family-sans); color: var(--color-neutral-600);
+}
+.plan-goal-list > .plan-area-head.is-link-head,
+.wc-items > .plan-area-head.is-link-head { list-style: none; margin: 16px 0 2px; padding: 0 0 4px; border-bottom: 1px solid var(--color-neutral-200); }
+.plan-goal-list > .plan-area-head.is-link-head:first-child,
+.wc-items > .plan-area-head.is-link-head:first-child { margin-top: 0; }
+.dark .plan-goal-list > .plan-area-head.is-link-head, .dark .wc-items > .plan-area-head.is-link-head { color: var(--color-neutral-400); border-color: var(--color-neutral-700); }
+.is-link-head > svg { flex: none; }
+
+/* A line's quiet "for …" (Week days, Today). */
+.link-for {
+  display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0;
+  font: 400 12px/1.3 var(--font-family-sans); color: var(--color-neutral-600);
+}
+.link-for > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dark .link-for { color: var(--color-neutral-400); }

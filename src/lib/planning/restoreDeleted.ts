@@ -23,7 +23,7 @@ export function restoreArgs(t: Task): Parameters<AddTask> {
     isAllDay: t.isAllDay,
     plannedOn: t.plannedOn,
     parentTaskId: t.parentTaskId,
-    sourceId: t.sourceId, goalId: t.goalId, goalTaskId: t.goalTaskId, supportsGoalTaskId: t.supportsGoalTaskId,
+    sourceId: t.sourceId, goalId: t.goalId, goalTaskId: t.goalTaskId, supportsGoalTaskId: t.supportsGoalTaskId, alsoFor: t.alsoFor,
     context: t.context ?? null,
     assignedTo: t.assignedTo ?? null, assignedToAll: t.assignedToAll,
     category: t.category,

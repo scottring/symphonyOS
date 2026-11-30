@@ -171,6 +171,9 @@ export interface DbTask {
   /** Optional until its migration is applied: `select('*')` against a
    *  database without the column simply returns rows that lack it. */
   supports_goal_task_id?: string | null
+  /** Linked goals: the further items one level up this one is also for.
+   *  Optional until its migration is applied (select('*') omits it). */
+  also_for?: string[] | null
   is_fun: boolean | null
   /** Let go ("not ever"), or a school paper marked "Not ours": kept, never shown. */
   dismissed_at?: string | null
@@ -265,6 +268,7 @@ export function dbTaskToTask(dbTask: DbTask): Task {
     goalTaskId: dbTask.goal_task_id ?? undefined,
     areaId: dbTask.area_id ?? undefined,
     supportsGoalTaskId: dbTask.supports_goal_task_id ?? undefined,
+    alsoFor: dbTask.also_for?.length ? dbTask.also_for : undefined,
     isFun: dbTask.is_fun ?? undefined,
     dismissedAt: dbTask.dismissed_at ? new Date(dbTask.dismissed_at) : undefined,
     sortOrder: dbTask.sort_order ?? null,
@@ -858,6 +862,8 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     goalId?: string
     goalTaskId?: string
     supportsGoalTaskId?: string
+    /** Linked goals: further items one level up it is also for. */
+    alsoFor?: string[]
     /** The life area (goal_areas row) the task is filed under. */
     areaId?: string
     /** Fun-audit mark. */
@@ -933,6 +939,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
       sourceId: options?.sourceId,
       goalId: options?.goalId,
       supportsGoalTaskId: options?.supportsGoalTaskId,
+      alsoFor: options?.alsoFor?.length ? options.alsoFor : undefined,
       areaId: options?.areaId,
       isFun: options?.isFun,
       pickedAt: options?.pickedAt,
@@ -997,6 +1004,9 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
         // just the one flow that uses it — the migration for this column is
         // deliberately unapplied while the branch is under review.
         ...(options?.supportsGoalTaskId ? { supports_goal_task_id: options.supportsGoalTaskId } : {}),
+        // Named only when set, for the same reason: tasks.also_for arrives
+        // with 20261130090000_task_also_for.sql.
+        ...(options?.alsoFor?.length ? { also_for: options.alsoFor } : {}),
         // Named only when set, for the same reason: tasks.area_id arrives
         // with the guided-planning migration.
         ...(options?.areaId ? { area_id: options.areaId } : {}),
@@ -2064,6 +2074,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     if ('goalTaskId' in updates) dbUpdates.goal_task_id = updates.goalTaskId ?? null
     if ('areaId' in updates) dbUpdates.area_id = updates.areaId ?? null
     if ('supportsGoalTaskId' in updates) dbUpdates.supports_goal_task_id = updates.supportsGoalTaskId ?? null
+    if ('alsoFor' in updates) dbUpdates.also_for = updates.alsoFor ?? []
     if ('isFun' in updates) dbUpdates.is_fun = updates.isFun ?? false
     // Let go (letGo.ts) sets it; its Undo clears it.
     if ('dismissedAt' in updates) dbUpdates.dismissed_at = updates.dismissedAt?.toISOString() ?? null
@@ -2366,6 +2377,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     if ('goalTaskId' in updates) dbUpdates.goal_task_id = updates.goalTaskId ?? null
     if ('areaId' in updates) dbUpdates.area_id = updates.areaId ?? null
     if ('supportsGoalTaskId' in updates) dbUpdates.supports_goal_task_id = updates.supportsGoalTaskId ?? null
+    if ('alsoFor' in updates) dbUpdates.also_for = updates.alsoFor ?? []
     if ('isFun' in updates) dbUpdates.is_fun = updates.isFun ?? false
     if ('weekDeferredAt' in updates) dbUpdates.week_deferred_at = updates.weekDeferredAt?.toISOString() ?? null
     // `week_start` is a DATE column — localYmd, not toISOString (which shifts the day west of Greenwich).

@@ -91,6 +91,7 @@ import { TypedAdd } from '@/components/canvas/strip/TypedAdd'
 import { WriteLine } from '@/components/plan/fold/WriteLine'
 import { PaperFold } from '@/components/plan/fold/PaperFold'
 import { AboveSheet, LookSheet } from '@/components/plan/fold/AboveSheet'
+import { LinkMenu, type LinkChoice } from '@/components/plan/fold/LinkMenu'
 import type { HorizonLanding, HorizonParse } from '@/lib/planning/horizonInput'
 
 export interface CanvasDayItem {
@@ -193,8 +194,20 @@ export interface WeekMonthSheet {
   word: string
   /** "Month · Nov 1 – 30". */
   kicker: string
-  rows: { id: string; title: string }[]
+  rows: { id: string; title: string; count?: string }[]
   doneCount: number
+  /** Linked goals (Scott, 2026-11-29): the month lines selected to write for
+   *  (one or several, 2026-11-30), a tap selecting (again, unselecting) one,
+   *  and the write line's chip. */
+  selectedIds?: string[]
+  onSelect?: (id: string) => void
+  forLabel?: string | null
+  onClearFor?: () => void
+  /** The month lines a week task is for, first link first (only those the
+   *  reader can see). A task carried from the month is its own line. */
+  linesOf?: (t: Task) => LinkChoice[]
+  /** Tick or untick one month line for a task, with Undo. */
+  toggleLink?: (t: Task, lineId: string) => void
 }
 
 export interface WeekCanvasProps {
@@ -329,6 +342,8 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
   // the list. The phone keeps its own day-by-day page.
   const [layout] = useWeekLayout()
   const listView = !phone && (layout === 'list' || !!session)
+  // Linked goals: the write line's "For November: …" while a month line is selected.
+  const forItem = month?.forLabel && month.onClearFor ? { label: month.forLabel, onClear: month.onClearFor } : null
   const [drag, setDrag] = useState<Drag | null>(null)
   const [overDay, setOverDay] = useState<string | null>(null)
   const [overShelf, setOverShelf] = useState(false)
@@ -829,7 +844,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
         {!phone && writers.addTyped && (
           <WriteLine placeholder="Add to this week" periodWord="this week"
             period={{ start: weekStart, end: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6) }}
-            onWrite={writers.addTyped} />
+            onWrite={writers.addTyped} forItem={forItem} />
         )}
         {draggingPlaced && <p className="wc-drop-hint" aria-live="polite">Drop here to take its day away</p>}
         {weekCount > 0
@@ -902,7 +917,8 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
       calendar={calendar} calendarLabel={calendar ? 'Week calendar' : undefined}
       above={look ? <LookSheet>{look}</LookSheet>
         : <AboveSheet kicker={month.kicker} title={`${month.word} goals`} rows={month.rows} doneCount={month.doneCount} className="vt-sheet-month"
-          foot="For reading. Write this week in its own words." empty={`No ${month.word} goals yet.`} />}>
+          onSelect={month.onSelect} selectedIds={month.selectedIds}
+          foot={month.onSelect ? 'Tap one to write this week’s tasks for it. Optional.' : 'For reading. Write this week in its own words.'} empty={`No ${month.word} goals yet.`} />}>
       {node}
     </PaperFold>
   ) : node
@@ -952,7 +968,9 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     // day's Today. The same task, not a copy: done on Today is done here.
     // No times: a day is a day. Routines are on Today, on their days.
     const listed = new Set<string>()
-    type ListRow = { task: Task; day: CanvasDay | null }
+    // `group`: the month line this appearance sits under, when the list is
+    // gathered by what its tasks are for (a task for two shows under each).
+    type ListRow = { task: Task; day: CanvasDay | null; group?: string }
     const rowsOf = (ts: Task[]): ListRow[] => ts.flatMap((t) => (listed.has(t.id) ? [] : (listed.add(t.id), [{ task: t, day: null }])))
     const ownList = rowsOf(ownRows)
     const olderList = rowsOf(older)
@@ -964,7 +982,19 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     // order is the order on every day. Never ordered: oldest written first.
     const byOrder = (a: ListRow, b: ListRow) => compareSortOrder(a.task.sortOrder, b.task.sortOrder)
       || (a.task.createdAt?.getTime?.() ?? 0) - (b.task.createdAt?.getTime?.() ?? 0)
-    const mainList = [...ownList, ...dayed].sort(byOrder)
+    const sorted = [...ownList, ...dayed].sort(byOrder)
+    // Linked goals (Scott, 2026-11-29): once any task here is for a month
+    // line, the list gathers under them in the month's order ("For November:
+    // …"), the rest last ("Not linked"). A task with a day keeps its day mark.
+    const monthRows = month?.rows ?? []
+    const shownLines = (t: Task) => (month?.linesOf?.(t) ?? []).filter((l) => monthRows.some((m) => m.id === l.id))
+    const linkGrouped = sorted.some((r) => shownLines(r.task).length > 0)
+    const mainList: ListRow[] = linkGrouped
+      ? [...monthRows.flatMap((m) => sorted.filter((r) => shownLines(r.task).some((l) => l.id === m.id)).map((r) => ({ ...r, group: m.id }))),
+        ...sorted.filter((r) => shownLines(r.task).length === 0)]
+      : sorted
+    const linkGroupOf = (r: ListRow) => r.group ?? ''
+    const linkHeadingOf = (r: ListRow) => { const m = r.group ? monthRows.find((x) => x.id === r.group) : undefined; return m ? `For ${month?.word}: ${m.title}` : 'Not linked' }
     olderList.sort(byOrder)
     const openMain = mainList.filter((r) => !r.task.completed).map((r) => r.task)
     // The same thing written twice reads as such (board W): the later row says so.
@@ -1017,6 +1047,12 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
             {triage && (
               <button type="button" className="wc-when" aria-expanded={whenOpen === key} aria-label={`When for ${t.title}`}
                 onClick={() => { setPicker(null); setWhenOpen(whenOpen === key ? null : key) }}>When ▾</button>
+            )}
+            {/* Linked goals: what this task is for, on the month above. */}
+            {!t.completed && month?.toggleLink && !(month.linesOf?.(t) ?? []).some((l) => l.id === t.id) && (
+              <LinkMenu title={t.title} aboveWord={month.word}
+                choices={[...month.rows, ...(month.linesOf?.(t) ?? []).filter((l) => !month.rows.some((m) => m.id === l.id))]}
+                linkedIds={(month.linesOf?.(t) ?? []).map((l) => l.id)} onToggle={(id) => month.toggleLink!(t, id)} />
             )}
             {/* Delete on the row, with Undo (Scott, 2026-11-08). */}
             {writers.deleteTask && (
@@ -1140,7 +1176,8 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
         <section className="wl-some" aria-label="The week’s list" data-testid="week-sometime" data-explain="still-to-place" data-explain-label="This week’s list">
           {mainList.length > 0 && (
             <PlanOrderList label={sheetTitle} className="cw-rows wc-items wl-items" items={mainList}
-              keyOf={(r) => `list:${r.task.id}`} titleOf={(r) => r.task.title}
+              {...(linkGrouped ? { headingOf: linkHeadingOf, groupOf: linkGroupOf, headKind: 'link' as const } : {})}
+              keyOf={(r) => r.group ? `list:${r.task.id}@${r.group}` : `list:${r.task.id}`} titleOf={(r) => r.task.title}
               // An open task orders; a done one keeps its place.
               orderIdOf={(r) => (writers.reorderTask && !r.task.completed ? r.task.id : null)}
               renderRow={(r, order) => listRow(r, order)}
@@ -1153,7 +1190,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
           {writers.addTyped && (
             <WriteLine placeholder="Write a task for this week" periodWord="this week"
               period={{ start: weekStart, end: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6) }}
-              onWrite={writers.addTyped} />
+              onWrite={writers.addTyped} forItem={forItem} />
           )}
           {older.length > 0 && (
             <button type="button" className="wl-fold-line" aria-expanded={olderOpen} onClick={() => setOlderOpen((o) => !o)}>
