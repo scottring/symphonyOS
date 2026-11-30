@@ -115,7 +115,7 @@ import { AboveSheet, LookSheet } from '@/components/plan/fold/AboveSheet'
 import { CalendarSheet, MonthGrid, CalendarRoutines, type CalendarRoutine } from '@/components/plan/fold/CalendarSheet'
 import { WriteLine } from '@/components/plan/fold/WriteLine'
 import { LinkMenu } from '@/components/plan/fold/LinkMenu'
-import { eligibleParents, moveUnderPatch } from './connections'
+import { eligibleParents, newLinkFields, parentsOf, toggleLinkPatch } from './connections'
 import type { HorizonLanding, HorizonParse } from '@/lib/planning/horizonInput'
 import { GuidedPeriod, type PeriodSessionTools, type SessionFold } from '@/components/plan/guided/GuidedPeriod'
 import { PlanChip, PlannedStamp, type CoachAsk } from '@/components/guide/GuideCoach'
@@ -256,10 +256,11 @@ function Inner() {
   const [freshOpen, setFreshOpen] = useState(false)
   // The life area a session's writing step writes in (by area, brain dump).
   const [writeAreaId, setWriteAreaId] = useState<string | null>(null)
-  // Linked goals (Scott, 2026-11-29): the item above selected on the folded
-  // sheet; every line written while it is selected is for it. Held with the
-  // period it was picked on, so it never carries to another period.
-  const [forPick, setForPick] = useState<{ period: string; id: string } | null>(null)
+  // Linked goals (Scott, 2026-11-29): the items above selected on the folded
+  // sheet — one, or several (2026-11-30); every line written while they are
+  // selected is for them. Held with the period they were picked on, so they
+  // never carry to another period. The first tapped is the line's first link.
+  const [forPick, setForPick] = useState<{ period: string; ids: string[] } | null>(null)
   // Marked planned in this sitting (the period's key): the way on is the next
   // horizon down.
   const [markedKey, setMarkedKey] = useState<string | null>(null)
@@ -353,30 +354,23 @@ function Inner() {
   // list already ordered by drag doesn't take it in second.
   const lastInYear = (y: number) => nextTaskSortOrder(goals.filter((g) => g.year === y))
 
-  /** Linked goals: the fields that say what a new line is for. A season line
-   *  names its year goal in goal_id; a month line its season line in
-   *  source_id, and that line's year goal follows (as moveUnderPatch does). */
-  const linkFields = (link?: PlanNode | null): { goalId?: string; sourceId?: string } => {
-    if (!link) return {}
-    if (link.goal) return { goalId: link.id }
-    return { sourceId: link.id, ...(link.task?.goalId ? { goalId: link.task.goalId } : {}) }
-  }
   /** The one create path: a plain item of the period (paper-style horizons,
    *  2026-11-04: in its own words, tied to nothing), in a life area when one
    *  is picked. */
-  const createItem = async (lvl: number, title: string, id: string, context: TaskContext | undefined, extra?: { isFun?: boolean; areaId?: string }, link?: PlanNode | null): Promise<boolean> => {
+  const createItem = async (lvl: number, title: string, id: string, context: TaskContext | undefined, extra?: { isFun?: boolean; areaId?: string }, links: PlanNode[] = []): Promise<boolean> => {
     if (lvl === 0) return !!await addGoal(extra?.areaId ?? null, title, context, { year, id, sortOrder: lastInYear(year) })
     return !!await addTask(title, undefined, undefined, undefined, {
-      id, ...extra, ...linkFields(link),
+      // Linked goals: what it is for (newLinkFields: the first as always, the rest in also_for).
+      id, ...extra, ...newLinkFields(links),
       bucket: lvl === 1 ? 'quarter' : lvl === 2 ? 'month' : 'week',
       ...(lvl === 1 ? { seasonStart: seasonB.start } : lvl === 2 ? { monthStart: monthB.start } : { weekStart: week }),
       context,
     })
   }
-  const runCreate = (lvl: number, title: string, label: string, id: string = crypto.randomUUID(), extra?: { isFun?: boolean; lifeArea?: WriteArea | null; link?: PlanNode | null }): Promise<boolean> => {
+  const runCreate = (lvl: number, title: string, label: string, id: string = crypto.randomUUID(), extra?: { isFun?: boolean; lifeArea?: WriteArea | null; links?: PlanNode[] }): Promise<boolean> => {
     const context = contextFor(extra?.lifeArea)
     const fields = { ...(extra?.isFun ? { isFun: true } : {}), ...(extra?.lifeArea ? { areaId: extra.lifeArea.id } : {}) }
-    const attempt = (): Promise<boolean> => act(label, () => createItem(lvl, title, id, context, fields, extra?.link), {
+    const attempt = (): Promise<boolean> => act(label, () => createItem(lvl, title, id, context, fields, extra?.links), {
       ids: [id],
       undo: async () => { if (lvl === 0) await deleteGoal(id); else await deleteTask(id) },
       retry: () => { void attempt() },
@@ -395,14 +389,16 @@ function Inner() {
     return act(`Rename “${before}” to “${title}”`, () => write(title), { ids: [node.id], undo: async () => (await write(before)) !== false })
   }
 
-  // Linked goals: a line put under an item above, moved to another, or
-  // unlinked, with Undo (connections.ts clears a legacy field that still
-  // names the old parent, so it cannot drift back).
-  const linkTo = (node: PlanNode, parentId: string | null) => {
-    const parent = parentId ? allNodes.find((n) => n.level === node.level - 1 && n.id === parentId) ?? null : null
-    const patch = moveUnderPatch(allNodes, node, parent)
+  // Linked goals: tick or untick one item above for a line, with Undo
+  // (connections.ts: the first link stays in source_id / goal_id, clearing a
+  // legacy field that still names an old parent; the rest go in also_for).
+  const toggleLink = (node: PlanNode, parentId: string) => {
+    const parent = allNodes.find((n) => n.level === node.level - 1 && n.id === parentId)
+    if (!parent) return
+    const was = parentsOf(allNodes, node).some((p) => p.id === parentId)
+    const patch = toggleLinkPatch(allNodes, node, parent)
     if (!patch) return
-    const label = parent ? `“${node.title}” for “${parent.title}”` : `Unlink “${node.title}”`
+    const label = was ? `“${node.title}” no longer for “${parent.title}”` : `“${node.title}” for “${parent.title}”`
     void act(label, () => updateTask(node.id, patch.after), { ids: [node.id], undo: async () => (await updateTask(node.id, patch.before)) !== false })
   }
 
@@ -494,9 +490,18 @@ function Inner() {
   const aboveAll = level > 0 ? inOrder(allNodes.filter((n) => n.level === level - 1)) : []
   const aboveWord = level === 2 ? seasonWord : String(year)
   const parentNodeOf = (n: PlanNode) => n.parent ? aboveAll.find((p) => p.key === n.parent) : undefined
+  /** Every item above a line is for, on this page: its first link and the rest. */
+  const linkedKeysOf = (n: PlanNode) => [n.parent, ...(n.also ?? [])].filter((k): k is string => !!k && aboveAll.some((p) => p.key === k))
   const linkPeriod = `${level}:${localYmd(bounds.start)}`
-  const forNode = forPick && forPick.period === linkPeriod ? above.find((n) => n.id === forPick.id) ?? null : null
-  const pickFor = (id: string) => setForPick((cur) => cur && cur.period === linkPeriod && cur.id === id ? null : { period: linkPeriod, id })
+  const forNodes = forPick && forPick.period === linkPeriod ? forPick.ids.flatMap((id) => above.filter((n) => n.id === id)) : []
+  const pickFor = (id: string) => setForPick((cur) => {
+    const ids = cur && cur.period === linkPeriod ? cur.ids : []
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+    return next.length ? { period: linkPeriod, ids: next } : null
+  })
+  // "For Fall: Chore chart", "For Fall: Chore chart + Chore system", "For 3 Fall goals".
+  const forLabel = forNodes.length === 0 ? null : forNodes.length === 1 ? `For ${aboveWord}: ${forNodes[0].title}`
+    : forNodes.length === 2 ? `For ${aboveWord}: ${forNodes[0].title} + ${forNodes[1].title}` : `For ${forNodes.length} ${aboveWord} goals`
 
   // ---- The period's goals: open first, done folded into one line -----------
   // With life areas, the lines gather under their area's name ("No area" last).
@@ -523,10 +528,15 @@ function Inner() {
     // above, the list gathers under them in the order above ("For Fall: …"),
     // with the lines for nothing last ("Not linked"). Area headings stay
     // only while nothing is linked.
-    if (linkable && listed.some((n) => parentNodeOf(n))) {
-      const linkedItems = [...aboveAll.flatMap((p) => listed.filter((n) => n.parent === p.key)), ...listed.filter((n) => !parentNodeOf(n))]
-      const linkGroupOf = (n: PlanNode) => parentNodeOf(n)?.key ?? ''
-      const linkHeadingOf = (n: PlanNode) => { const p = parentNodeOf(n); return p ? `For ${aboveWord}: ${p.title}` : 'Not linked' }
+    // A line for several shows under each (Scott, 2026-11-30): one appearance
+    // per group (`linkGroup`), the same item in each.
+    if (linkable && listed.some((n) => linkedKeysOf(n).length > 0)) {
+      const linkedItems = [
+        ...aboveAll.flatMap((p) => listed.filter((n) => linkedKeysOf(n).includes(p.key)).map((n) => ({ ...n, linkGroup: p.key }))),
+        ...listed.filter((n) => linkedKeysOf(n).length === 0),
+      ]
+      const linkGroupOf = (n: PlanNode) => n.linkGroup ?? ''
+      const linkHeadingOf = (n: PlanNode) => { const p = n.linkGroup ? aboveAll.find((x) => x.key === n.linkGroup) : undefined; return p ? `For ${aboveWord}: ${p.title}` : 'Not linked' }
       const folded = [...doneNodes, ...movedNodes, ...earlierNodes]
       const doneLine = `${[doneNodes.length ? `${doneNodes.length} done` : '', earlierNodes.length ? `${earlierNodes.length} done earlier` : '', movedNodes.length ? `${movedNodes.length} moved on` : ''].filter(Boolean).join(', ')} · ${folded.slice(0, 2).map((n) => n.title).join(', ')}${folded.length > 2 ? '…' : ''}`
       return { openNodes, doneNodes, movedNodes, earlierNodes, items: linkedItems, groupOf: linkGroupOf as ((n: PlanNode) => string) | undefined, headingOf: linkHeadingOf as ((n: PlanNode) => string) | undefined, folded, doneLine, headKind: 'link' as const }
@@ -642,11 +652,13 @@ function Inner() {
     // Linked goals: an open month or season line's link button. A line
     // carried from the level above (the same record there) is that item
     // itself, so it has nothing to link or unlink.
-    const parentId = node.parent ? parentNodeOf(node)?.id ?? null : null
-    const link = level > 0 && task && !moved && !isDone(node) && parentId !== node.id
-      ? <LinkMenu title={node.title} aboveWord={aboveWord} currentId={parentId}
-          choices={eligibleParents(allNodes, node).filter(isOpen).map((p) => ({ id: p.id, title: p.title }))}
-          onLink={(id) => linkTo(node, id)} />
+    const carried = !!node.parent && parentNodeOf(node)?.id === node.id
+    const linked = parentsOf(allNodes, node)
+    const choices = eligibleParents(allNodes, node).filter((p) => isOpen(p) || linked.some((l) => l.id === p.id))
+    const link = level > 0 && task && !moved && !isDone(node) && !carried
+      ? <LinkMenu title={node.title} aboveWord={aboveWord} linkedIds={linked.map((p) => p.id)}
+          choices={choices.map((p) => ({ id: p.id, title: p.title }))}
+          onToggle={(id) => toggleLink(node, id)} />
       : undefined
     return <PlanItemRow key={node.key} node={node} onDelete={onDelete} link={link}
       done={isDone(node)} movedTo={movedLabel(node) ?? undefined} saved={savedKey === node.key}
@@ -668,7 +680,7 @@ function Inner() {
   const writeLabel = `Write ${aOrAn(periodWord)} ${periodWord} goal`
   const addHere = async (text: string, lifeArea?: WriteArea | null, isFun?: boolean) => {
     const id = crypto.randomUUID()
-    const ok = await runCreate(level, text, isFun ? `Add “${text}” for fun` : forNode ? `Add “${text}” for “${forNode.title}”` : `Add “${text}”`, id, { lifeArea, isFun, link: forNode })
+    const ok = await runCreate(level, text, isFun ? `Add “${text}” for fun` : forNodes.length ? `Add “${text}” for ${forNodes.map((n) => `“${n.title}”`).join(' and ')}` : `Add “${text}”`, id, { lifeArea, isFun, links: forNodes })
     if (ok) reveal.current = `${level}:${id}`
     return ok
   }
@@ -686,7 +698,7 @@ function Inner() {
       async () => !!(await addTask(parse.title, parse.quick.contactId, parse.quick.projectId, at, {
         id, isAllDay: !parse.hasTime, assignedTo: people[0] ?? meId ?? undefined, assignedToAll: people.length > 1 ? people : undefined,
         location: parse.location, context: parse.quick.context ?? contextFor(lifeArea), ...(lifeArea ? { areaId: lifeArea.id } : {}), ...(isFun ? { isFun: true } : {}),
-        ...linkFields(forNode),
+        ...newLinkFields(forNodes),
       })), { ids: [id], undo: async () => { await deleteTask(id) } })
     if (ok) pageWrote()
     return ok
@@ -723,7 +735,7 @@ function Inner() {
       kicker: level === 2 ? `Season · ${periodRange(seasonB.start, seasonB.end)}` : 'Year',
       title: level === 2 ? seasonB.label : String(year),
       rows: above.map((n) => {
-        const k = allNodes.filter((c) => c.level === level && c.parent === n.key && c.id !== n.id && isOpen(c)).length
+        const k = allNodes.filter((c) => c.level === level && (c.parent === n.key || !!c.also?.includes(n.key)) && c.id !== n.id && isOpen(c)).length
         return { id: n.id, title: n.title, ...(k ? { count: `${k} ${periodWord} goal${k === 1 ? '' : 's'}` } : {}) }
       }),
       doneCount: allNodes.filter((n) => n.level === level - 1 && isDone(n)).length,
@@ -1032,7 +1044,7 @@ function Inner() {
       {(isMobile || !mastHost) && <p className="above-sheet-kicker plan-sheet-kicker">{level === 0 ? 'Year' : `${level === 1 ? 'Season' : 'Month'} · ${periodRange(bounds.start, bounds.end)}`}</p>}
       <h2 className="above-sheet-title plan-sheet-title">{periodWord} goals</h2>
       <PlanOrderList key={`${level}:${localYmd(bounds.start)}`} label={`${periodWord} goals`} items={items} headingOf={headingOf} groupOf={groupOf} headKind={headKind}
-        keyOf={(n) => n.key} titleOf={(n) => n.title}
+        keyOf={(n) => n.linkGroup ? `${n.key}@${n.linkGroup}` : n.key} titleOf={(n) => n.title}
         // Only an open line orders; done and moved-on lines keep their place.
         orderIdOf={(n) => isOpen(n) ? n.id : null}
         renderRow={renderItem} onReorder={reorderLine}
@@ -1046,7 +1058,7 @@ function Inner() {
       {areaChips}
       <WriteLine placeholder={fun ? `Something fun for ${periodWord}` : picked ? `${writeLabel} for ${picked.name}` : writeLabel} period={{ start: bounds.start, end: new Date(bounds.end.getTime() - 1) }} periodWord={periodWord}
         onWrite={writeLineIn(picked ? { id: picked.id, context: picked.context ?? null } : null, fun)} extra={picked ? null : area.picker}
-        forItem={forNode ? { label: `For ${aboveWord}: ${forNode.title}`, onClear: () => setForPick(null) } : null} />
+        forItem={forLabel ? { label: forLabel, onClear: () => setForPick(null) } : null} />
       {folded.length > 0 && <button type="button" className="plan-done-fold" aria-expanded={showDone} onClick={() => prefs.set('done', !showDone)}>
         <span className="plan-done-fold-text">{doneLine}</span>
         <span className="canvas-link plan-done-fold-go">{showDone ? 'Hide' : 'Show'}</span>
@@ -1069,7 +1081,7 @@ function Inner() {
         frontLabel={fold?.look ? `${prevB.label}, looking back` : undefined}
         above={fold?.look ? <LookSheet>{fold.look}</LookSheet>
           : <AboveSheet {...aboveSheet} title={`${level === 2 ? seasonWord : aboveSheet.title} goals`} className={level > 0 ? `vt-sheet-${PERIODS[level - 1]}` : undefined}
-            onSelect={level > 0 ? pickFor : undefined} selectedId={forNode?.id ?? null}
+            onSelect={level > 0 ? pickFor : undefined} selectedIds={forNodes.map((n) => n.id)}
             foot={level > 0 ? `Tap one to write ${periodWord} goals for it. Optional.` : `For reading. Write ${periodWord} in its own words.`}>
             {level === 1 && fold?.stepId === 'from-year' && somedayRows()}
           </AboveSheet>}

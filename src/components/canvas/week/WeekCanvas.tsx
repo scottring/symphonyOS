@@ -196,16 +196,18 @@ export interface WeekMonthSheet {
   kicker: string
   rows: { id: string; title: string; count?: string }[]
   doneCount: number
-  /** Linked goals (Scott, 2026-11-29): the month line selected to write for,
-   *  a tap selecting (again, unselecting) one, and the write line's chip. */
-  selectedId?: string | null
+  /** Linked goals (Scott, 2026-11-29): the month lines selected to write for
+   *  (one or several, 2026-11-30), a tap selecting (again, unselecting) one,
+   *  and the write line's chip. */
+  selectedIds?: string[]
   onSelect?: (id: string) => void
   forLabel?: string | null
   onClearFor?: () => void
-  /** The month line a week task is for, if any (and if it can be seen). */
-  lineOf?: (t: Task) => LinkChoice | null
-  /** Put a task under a month line, or unlink it (null), with Undo. */
-  linkTask?: (t: Task, lineId: string | null) => void
+  /** The month lines a week task is for, first link first (only those the
+   *  reader can see). A task carried from the month is its own line. */
+  linesOf?: (t: Task) => LinkChoice[]
+  /** Tick or untick one month line for a task, with Undo. */
+  toggleLink?: (t: Task, lineId: string) => void
 }
 
 export interface WeekCanvasProps {
@@ -915,7 +917,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
       calendar={calendar} calendarLabel={calendar ? 'Week calendar' : undefined}
       above={look ? <LookSheet>{look}</LookSheet>
         : <AboveSheet kicker={month.kicker} title={`${month.word} goals`} rows={month.rows} doneCount={month.doneCount} className="vt-sheet-month"
-          onSelect={month.onSelect} selectedId={month.selectedId}
+          onSelect={month.onSelect} selectedIds={month.selectedIds}
           foot={month.onSelect ? 'Tap one to write this week’s tasks for it. Optional.' : 'For reading. Write this week in its own words.'} empty={`No ${month.word} goals yet.`} />}>
       {node}
     </PaperFold>
@@ -966,7 +968,9 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     // day's Today. The same task, not a copy: done on Today is done here.
     // No times: a day is a day. Routines are on Today, on their days.
     const listed = new Set<string>()
-    type ListRow = { task: Task; day: CanvasDay | null }
+    // `group`: the month line this appearance sits under, when the list is
+    // gathered by what its tasks are for (a task for two shows under each).
+    type ListRow = { task: Task; day: CanvasDay | null; group?: string }
     const rowsOf = (ts: Task[]): ListRow[] => ts.flatMap((t) => (listed.has(t.id) ? [] : (listed.add(t.id), [{ task: t, day: null }])))
     const ownList = rowsOf(ownRows)
     const olderList = rowsOf(older)
@@ -982,14 +986,15 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     // Linked goals (Scott, 2026-11-29): once any task here is for a month
     // line, the list gathers under them in the month's order ("For November:
     // …"), the rest last ("Not linked"). A task with a day keeps its day mark.
-    const lineOf = month?.lineOf
-    const linkGrouped = !!lineOf && sorted.some((r) => lineOf(r.task))
-    const mainList = linkGrouped
-      ? [...(month?.rows ?? []).flatMap((m) => sorted.filter((r) => lineOf!(r.task)?.id === m.id)),
-        ...sorted.filter((r) => { const l = lineOf!(r.task); return !l || !(month?.rows ?? []).some((m) => m.id === l.id) })]
+    const monthRows = month?.rows ?? []
+    const shownLines = (t: Task) => (month?.linesOf?.(t) ?? []).filter((l) => monthRows.some((m) => m.id === l.id))
+    const linkGrouped = sorted.some((r) => shownLines(r.task).length > 0)
+    const mainList: ListRow[] = linkGrouped
+      ? [...monthRows.flatMap((m) => sorted.filter((r) => shownLines(r.task).some((l) => l.id === m.id)).map((r) => ({ ...r, group: m.id }))),
+        ...sorted.filter((r) => shownLines(r.task).length === 0)]
       : sorted
-    const linkGroupOf = (r: ListRow) => { const l = lineOf?.(r.task); return l && (month?.rows ?? []).some((m) => m.id === l.id) ? l.id : '' }
-    const linkHeadingOf = (r: ListRow) => { const g = linkGroupOf(r); return g ? `For ${month?.word}: ${lineOf!(r.task)!.title}` : 'Not linked' }
+    const linkGroupOf = (r: ListRow) => r.group ?? ''
+    const linkHeadingOf = (r: ListRow) => { const m = r.group ? monthRows.find((x) => x.id === r.group) : undefined; return m ? `For ${month?.word}: ${m.title}` : 'Not linked' }
     olderList.sort(byOrder)
     const openMain = mainList.filter((r) => !r.task.completed).map((r) => r.task)
     // The same thing written twice reads as such (board W): the later row says so.
@@ -1044,9 +1049,10 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
                 onClick={() => { setPicker(null); setWhenOpen(whenOpen === key ? null : key) }}>When ▾</button>
             )}
             {/* Linked goals: what this task is for, on the month above. */}
-            {!t.completed && month?.linkTask && month.lineOf?.(t)?.id !== t.id && (
-              <LinkMenu title={t.title} aboveWord={month.word} choices={month.rows}
-                currentId={month.lineOf?.(t)?.id ?? null} onLink={(id) => month.linkTask!(t, id)} />
+            {!t.completed && month?.toggleLink && !(month.linesOf?.(t) ?? []).some((l) => l.id === t.id) && (
+              <LinkMenu title={t.title} aboveWord={month.word}
+                choices={[...month.rows, ...(month.linesOf?.(t) ?? []).filter((l) => !month.rows.some((m) => m.id === l.id))]}
+                linkedIds={(month.linesOf?.(t) ?? []).map((l) => l.id)} onToggle={(id) => month.toggleLink!(t, id)} />
             )}
             {/* Delete on the row, with Undo (Scott, 2026-11-08). */}
             {writers.deleteTask && (
@@ -1171,7 +1177,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
           {mainList.length > 0 && (
             <PlanOrderList label={sheetTitle} className="cw-rows wc-items wl-items" items={mainList}
               {...(linkGrouped ? { headingOf: linkHeadingOf, groupOf: linkGroupOf, headKind: 'link' as const } : {})}
-              keyOf={(r) => `list:${r.task.id}`} titleOf={(r) => r.task.title}
+              keyOf={(r) => r.group ? `list:${r.task.id}@${r.group}` : `list:${r.task.id}`} titleOf={(r) => r.task.title}
               // An open task orders; a done one keeps its place.
               orderIdOf={(r) => (writers.reorderTask && !r.task.completed ? r.task.id : null)}
               renderRow={(r, order) => listRow(r, order)}

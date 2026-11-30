@@ -28,6 +28,7 @@ const NOT_FOR_AI: Record<string, string> = {
   picked_at: 'internal: when the day session picked it',
   planned_on: 'gap: "plan for today" from the week sheet (the agent schedules instead)',
   supports_goal_task_id: 'gap: "Part of…" goal link for a task (the agent links with source_id)',
+  also_for: 'gap: the further items one level up a line is also for (linked goals, 2026-11-30); the agent links one, with source_id',
   // routines
   default_assignee: 'internal: legacy instance generation',
   followup_task_templates: 'gap: follow-up tasks a routine creates',

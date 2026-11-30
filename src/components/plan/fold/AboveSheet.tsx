@@ -12,8 +12,9 @@
 // (onComplete; Scott 2026-11-09). Without them, nothing here is a control.
 //
 // Linked goals (Scott, 2026-11-29, reversing part of 2026-11-04): on Season,
-// Month and Week the rows above may be selected (onSelect): tap one and every
-// line written on this period is for it, until it is tapped again. A row
+// Month and Week the rows above may be selected (onSelect): tap one (or
+// several, Scott 2026-11-30) and every line written on this period is for
+// them, until tapped again. A row
 // with lines for it says how many ("2 November goals"). Optional throughout.
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react'
@@ -52,10 +53,10 @@ export interface AboveSheetProps {
   /** Today's week sheet only: a title tap opens the task. */
   onOpen?: (id: string) => void
   /** Linked goals: a row tap selects it (again, unselects) — new lines on
-   *  this period are written for the one selected. */
+   *  this period are written for the ones selected (one or several). */
   onSelect?: (id: string) => void
-  /** Linked goals: the row selected, drawn pressed. */
-  selectedId?: string | null
+  /** Linked goals: the rows selected, drawn pressed. */
+  selectedIds?: string[]
   /** Today's week sheet only: the rows drag onto the day. */
   onDragRow?: (id: string, ev: DragEvent<HTMLLIElement>) => void
   /** Today's week sheet only: a row dropped among the rows takes that place
@@ -124,7 +125,7 @@ export interface SheetRowsProps {
   onDragRow?: (id: string, ev: DragEvent<HTMLLIElement>) => void
   onReorder?: (id: string, toIndex: number) => void
   onSelect?: (id: string) => void
-  selectedId?: string | null
+  selectedIds?: string[]
 }
 
 const LinkGlyph = () => (
@@ -135,7 +136,7 @@ const LinkGlyph = () => (
 
 /** The sheet's ruled lines: plain text, or (Today) a title that opens, a +
  *  and a drag onto the day. */
-export function SheetRows({ rows, label, onPick, pickLabel = defaultPickLabel, onComplete, rowTools, onReopen, onNextStep, onOpen, onDragRow, onReorder, onSelect, selectedId }: SheetRowsProps) {
+export function SheetRows({ rows, label, onPick, pickLabel = defaultPickLabel, onComplete, rowTools, onReopen, onNextStep, onOpen, onDragRow, onReorder, onSelect, selectedIds = [] }: SheetRowsProps) {
   const [statusFor, setStatusFor] = useState<string | null>(null)
   const statusMenu = (id: string): RowStatusMenu => ({
     open: statusFor === id,
@@ -246,14 +247,14 @@ export function SheetRows({ rows, label, onPick, pickLabel = defaultPickLabel, o
           </span>
         </li>
       ) : onSelect ? (
-        <li key={r.id} className={`above-sheet-row is-selectable${selectedId === r.id ? ' is-selected' : ''}`} data-guide-anchor={r.anchor}>
-          <button type="button" className="above-sheet-select" aria-pressed={selectedId === r.id}
-            title={selectedId === r.id ? 'Writing for this. Tap again to stop.' : 'Write for this'} onClick={() => onSelect(r.id)}>
+        <li key={r.id} className={`above-sheet-row is-selectable${selectedIds.includes(r.id) ? ' is-selected' : ''}`} data-guide-anchor={r.anchor}>
+          <button type="button" className="above-sheet-select" aria-pressed={selectedIds.includes(r.id)}
+            title={selectedIds.includes(r.id) ? 'Writing for this. Tap again to stop.' : 'Write for this (tap more than one if it is for several)'} onClick={() => onSelect(r.id)}>
             <span className="above-sheet-row-main">
               <span className="above-sheet-row-title">{r.title}</span>
               {r.count && <span className="above-sheet-row-count"><LinkGlyph />{r.count}</span>}
             </span>
-            {selectedId === r.id && <Tick />}
+            {selectedIds.includes(r.id) && <Tick />}
           </button>
         </li>
       ) : <li key={r.id} data-guide-anchor={r.anchor}>{r.title}{r.mark && <span className="above-sheet-row-mark"> {r.mark}</span>}</li>)}
@@ -261,7 +262,7 @@ export function SheetRows({ rows, label, onPick, pickLabel = defaultPickLabel, o
   )
 }
 
-export function AboveSheet({ kicker, title, rows, doneCount, foot, empty, onPick, pickLabel, onComplete, rowTools, onReopen, doneRows, onNextStep, onOpen, onDragRow, onReorder, onSelect, selectedId, shortList, expanded, children, className, rowsHeading }: AboveSheetProps) {
+export function AboveSheet({ kicker, title, rows, doneCount, foot, empty, onPick, pickLabel, onComplete, rowTools, onReopen, doneRows, onNextStep, onOpen, onDragRow, onReorder, onSelect, selectedIds, shortList, expanded, children, className, rowsHeading }: AboveSheetProps) {
   const [ownShowAll, setShowAll] = useState(false)
   const [showDone, setShowDone] = useState(false)
   const owned = expanded !== undefined
@@ -274,7 +275,7 @@ export function AboveSheet({ kicker, title, rows, doneCount, foot, empty, onPick
       <h2 className="above-sheet-title">{title}</h2>
       {rowsHeading && <h3 className="above-sheet-sub above-sheet-rows-h">{rowsHeading}</h3>}
       {rows.length > 0 ? (
-        <SheetRows rows={shown} label={title} onPick={onPick} pickLabel={pickLabel} onComplete={onComplete} rowTools={rowTools} onReopen={onReopen} onNextStep={onNextStep} onOpen={onOpen} onDragRow={onDragRow} onReorder={onReorder} onSelect={onSelect} selectedId={selectedId} />
+        <SheetRows rows={shown} label={title} onPick={onPick} pickLabel={pickLabel} onComplete={onComplete} rowTools={rowTools} onReopen={onReopen} onNextStep={onNextStep} onOpen={onOpen} onDragRow={onDragRow} onReorder={onReorder} onSelect={onSelect} selectedIds={selectedIds} />
       ) : empty ? (
         <p className="above-sheet-empty">{empty}</p>
       ) : null}

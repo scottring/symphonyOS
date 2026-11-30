@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {connectionPair,eligibleParents,moveUnderPatch} from './connections'
+import {connectionPair,eligibleParents,moveUnderPatch,toggleLinkPatch,newLinkFields,parentsOf} from './connections'
 import {planNodes} from './model'
 import type {Task} from '@/types/task'
 import type {Goal} from '@/types/goal'
@@ -40,5 +40,39 @@ describe('moveUnderPatch',()=>{
   const n=planNodes([],[[],[task('m')],[task('w',{sourceId:'m',goalTaskId:'m'}),task('v',{sourceId:'private'})]])
   expect(moveUnderPatch(n,n.find(x=>x.key==='3:w')!,null)?.after).toStrictEqual({sourceId:undefined,goalTaskId:undefined})
   expect(moveUnderPatch(n,n.find(x=>x.key==='3:v')!,null)).toBeNull()
+ })
+})
+
+// Linked goals, more than one (Scott, 2026-11-30).
+describe('toggleLinkPatch',()=>{
+ const season=(id:string)=>({id,title:id,bucket:'quarter'}) as any
+ const month=(x:any)=>({id:'m',title:'M',bucket:'month',...x}) as any
+ const nodesFor=(m:any)=>planNodes([], [[season('s1'),season('s2'),season('s3')],[m]])
+ const child=(ns:any[])=>ns.find(n=>n.level===2)!
+ const at=(ns:any[],id:string)=>ns.find(n=>n.level===1&&n.id===id)!
+ it('nothing linked: the first tick is source_id',()=>{
+  const ns=nodesFor(month({}))
+  expect(toggleLinkPatch(ns,child(ns),at(ns,'s1'))).toEqual({after:{sourceId:'s1'},before:{sourceId:undefined}})
+ })
+ it('linked once: a second tick goes in also_for; untick it takes it out',()=>{
+  let ns=nodesFor(month({sourceId:'s1'}))
+  expect(toggleLinkPatch(ns,child(ns),at(ns,'s2'))).toEqual({after:{alsoFor:['s2']},before:{alsoFor:[]}})
+  ns=nodesFor(month({sourceId:'s1',alsoFor:['s2']}))
+  expect(parentsOf(ns,child(ns)).map(n=>n.id)).toEqual(['s1','s2'])
+  expect(toggleLinkPatch(ns,child(ns),at(ns,'s2'))).toEqual({after:{alsoFor:[]},before:{alsoFor:['s2']}})
+ })
+ it('unticking the first promotes the next to source_id',()=>{
+  const ns=nodesFor(month({sourceId:'s1',alsoFor:['s2','s3']}))
+  expect(toggleLinkPatch(ns,child(ns),at(ns,'s1'))).toEqual({after:{sourceId:'s2',alsoFor:['s3']},before:{sourceId:'s1',alsoFor:['s2','s3']}})
+ })
+ it('an also_for id the reader cannot see is kept',()=>{
+  const ns=nodesFor(month({sourceId:'s1',alsoFor:['hidden']}))
+  expect(toggleLinkPatch(ns,child(ns),at(ns,'s2'))).toEqual({after:{alsoFor:['hidden','s2']},before:{alsoFor:['hidden']}})
+ })
+ it('newLinkFields: the first as always, the rest in also_for; a year goal is goal_id',()=>{
+  const ns=planNodes([{id:'g',name:'G',year:2026} as any],[[{...season('s1'),goalId:'g'},season('s2')]])
+  expect(newLinkFields([at(ns,'s1'),at(ns,'s2')])).toEqual({sourceId:'s1',goalId:'g',alsoFor:['s2']})
+  expect(newLinkFields([ns.find(n=>n.level===0)!])).toEqual({goalId:'g'})
+  expect(newLinkFields([])).toEqual({})
  })
 })

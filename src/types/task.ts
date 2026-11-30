@@ -189,6 +189,10 @@ export interface Task {
    *  to a goal. The other half of the pair needs no field — a season goal's
    *  parent is a year goal, which is a goals-table row, so it is goalId. */
   supportsGoalTaskId?: string
+  /** Linked goals (2026-11-30): further items one level up this one is ALSO
+   *  for — the first is sourceId (goalId for a season line). Task ids, or goal
+   *  ids for a season line. Readers name only the ones they can see. */
+  alsoFor?: string[]
   /** Fun-audit mark (Best Laid Plans): this item exists because it's fun. */
   isFun?: boolean
   /** Manual position: among items with no time on Today (all-day,

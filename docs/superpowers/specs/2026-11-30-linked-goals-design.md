@@ -32,9 +32,27 @@ exactly as they do now.
 - **Today**: a task linked to a month goal shows that same quiet line.
 - Year has nothing above it to link to (last year's sheet stays read-only).
 
-## Data (no migration)
+## More than one (Scott, 2026-11-30)
 
-The fields already exist and `planNodes` already derives parents:
+A line may be for several items above ("Set up a weekly chore chart" for both
+"Chore system running for the kids" and "Create kids chore chart"). Scott
+chose **under each**: the line shows in every group it is for — the same item,
+so ticking it done anywhere is done everywhere — and counts on each item above.
+- The sheet above takes several taps; the chip reads "For Fall: A + B" (or
+  "For 3 Fall goals"). The first tapped is the line's first link.
+- The row's link button is a checklist (tick / untick), and stays open while
+  ticking.
+- Data: one additive column, `tasks.also_for uuid[] not null default '{}'`
+  (migration `20261130090000_task_also_for.sql`). The first link stays in
+  source_id / goal_id, so every older reader keeps working; the rest go in
+  also_for. Unticking the first promotes the next. The tasks table's RLS
+  covers it; readers name only ids they can see. No FK (arrays cannot), so a
+  gone item is simply not shown.
+- Today's quiet line names each: "A · B".
+
+## Data
+
+The first link uses fields that already exist, and `planNodes` already derives it:
 - Season → year goal: `tasks.goal_id`.
 - Month → season item: `tasks.source_id` (legacy `supports_goal_task_id`,
   `goal_task_id` still read).

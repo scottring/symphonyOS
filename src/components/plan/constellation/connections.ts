@@ -23,7 +23,7 @@ export function eligibleParents(nodes: PlanNode[], child: PlanNode): PlanNode[] 
  return nodes.filter(n=>n.level===child.level-1&&!!connectionPair(nodes,child.key,n.key))
 }
 
-type LinkPatch = Partial<Pick<Task, LinkField | 'goalId'>>
+type LinkPatch = Partial<Pick<Task, LinkField | 'goalId' | 'alsoFor'>>
 
 /**
  * The write that puts `child` under `parent` (or under no parent), and the
@@ -70,6 +70,56 @@ export function moveUnderPatch(nodes: PlanNode[], child: PlanNode, parent: PlanN
  const keys=(Object.keys(after) as (keyof LinkPatch)[]).filter(k=>after[k]!==task[k])
  if(!keys.length)return null
  const changed:LinkPatch={},before:LinkPatch={}
- for(const k of keys){changed[k]=after[k];before[k]=task[k]}
+ const c=changed as Record<string,unknown>,b=before as Record<string,unknown>
+ for(const k of keys){c[k]=after[k];b[k]=task[k]}
  return {after:changed,before}
+}
+
+/** Every visible item one level up `child` is for: its first link, then the rest (also_for). */
+export function parentsOf(nodes: PlanNode[], child: PlanNode): PlanNode[] {
+ const keys=[child.parent,...(child.also??[])].filter((k):k is string=>!!k)
+ return keys.flatMap(k=>{const n=nodes.find(x=>x.key===k);return n&&n.id!==child.id?[n]:[]})
+}
+
+/**
+ * Linked goals, more than one (Scott, 2026-11-30): tick or untick one item
+ * above for `child`. The first link stays in the field it always lived in
+ * (moveUnderPatch's source_id / goal_id), so every older reader keeps
+ * working; the rest go in also_for. Unticking the first promotes the next.
+ * An also_for id the reader cannot see is kept as it was. Null when nothing
+ * would change.
+ */
+export function toggleLinkPatch(nodes: PlanNode[], child: PlanNode, parent: PlanNode): { after: LinkPatch; before: LinkPatch } | null {
+ const task=child.task
+ if(!task||child.level<1||parent.level!==child.level-1)return null
+ const raw=task.alsoFor??[]
+ const first=child.parent?nodes.find(n=>n.key===child.parent):undefined
+ const firstId=first&&first.id!==child.id?first.id:null
+ const linked=parentsOf(nodes,child).some(n=>n.id===parent.id)
+ let move:{after:LinkPatch;before:LinkPatch}|null=null
+ let alsoFor=raw
+ if(linked&&firstId===parent.id){
+  const next=parentsOf(nodes,child).find(n=>n.id!==parent.id)??null
+  move=moveUnderPatch(nodes,child,next)
+  if(next)alsoFor=raw.filter(id=>id!==next.id)
+ }else if(linked){
+  alsoFor=raw.filter(id=>id!==parent.id)
+ }else if(!firstId){
+  move=moveUnderPatch(nodes,child,parent)
+ }else{
+  alsoFor=[...raw,parent.id]
+ }
+ const after:LinkPatch={...(move?.after??{})},before:LinkPatch={...(move?.before??{})}
+ const same=alsoFor.length===raw.length&&alsoFor.every((id,i)=>id===raw[i])
+ if(!same){after.alsoFor=alsoFor;before.alsoFor=raw}
+ return Object.keys(after).length?{after,before}:null
+}
+
+/** The fields a NEW line written for `links` (items one level up) carries:
+ *  the first as it always was, the rest in also_for. */
+export function newLinkFields(links: PlanNode[]): { goalId?: string; sourceId?: string; alsoFor?: string[] } {
+ const [first,...rest]=links
+ if(!first)return {}
+ const base=first.goal?{goalId:first.id}:{sourceId:first.id,...(first.task?.goalId?{goalId:first.task.goalId}:{})}
+ return {...base,...(rest.length?{alsoFor:rest.map(n=>n.id)}:{})}
 }

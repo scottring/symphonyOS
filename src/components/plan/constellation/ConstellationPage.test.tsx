@@ -414,21 +414,43 @@ describe('a sheet: the period in its own words, the level above folded beside it
   await writeOn('Write a November goal','Make a budget')
   expect(api.addTask.mock.calls[1][4].sourceId).toBeUndefined()
  })
- it('Month: a row links to a Fall goal, moves to another, and unlinks, each with Undo',async()=>{
+ it('Month: a row’s link button ticks Fall goals — one, then a second, then off — each with Undo',async()=>{
   api.tasks=[{id:'s1',title:'Family activities',bucket:'quarter'},{id:'s2',title:'Get more organized',bucket:'quarter'},
    {id:'a',title:'Plan music lessons',bucket:'month',sourceId:'s1'},{id:'b',title:'Make a budget',bucket:'month'}]
   open(NOV)
   // Grouped: what is for something first, in the order above; the rest last.
   expect(titles('November goals')).toEqual(['Plan music lessons','Make a budget'])
   expect(linkHeads()).toEqual(['For Fall: Family activities','Not linked'])
+  // Nothing linked yet: the first tick is its first link (source_id).
   fireEvent.click(within(row('Make a budget')).getByRole('button',{name:'Link Make a budget to a Fall goal'}))
-  await act(async()=>{fireEvent.click(screen.getByRole('menuitem',{name:'Get more organized'}))})
+  await act(async()=>{fireEvent.click(within(row('Make a budget')).getByRole('menuitemcheckbox',{name:'Get more organized'}))})
   expect(api.updateTask).toHaveBeenLastCalledWith('b',{sourceId:'s2'})
   expect(lastRun().label).toBe('“Make a budget” for “Get more organized”')
+  // Already for one: a second tick goes in also_for.
   fireEvent.click(within(row('Plan music lessons')).getByRole('button',{name:'Change what Plan music lessons is for'}))
-  await act(async()=>{fireEvent.click(screen.getByRole('menuitem',{name:/^Unlink/}))})
+  await act(async()=>{fireEvent.click(within(row('Plan music lessons')).getByRole('menuitemcheckbox',{name:'Get more organized'}))})
+  expect(api.updateTask).toHaveBeenLastCalledWith('a',{alsoFor:['s2']})
+  // Its only link unticked: unlinked.
+  await act(async()=>{fireEvent.click(within(row('Plan music lessons')).getByRole('menuitemcheckbox',{name:'Family activities'}))})
   expect(api.updateTask).toHaveBeenLastCalledWith('a',{sourceId:undefined})
-  expect(lastRun().label).toBe('Unlink “Plan music lessons”')
+  expect(lastRun().label).toBe('“Plan music lessons” no longer for “Family activities”')
+ })
+ it('Month: a goal for two Fall goals shows under each — the same item — and counts on both',()=>{
+  api.tasks=[{id:'s1',title:'Chore system running for the kids',bucket:'quarter'},{id:'s2',title:'Create kids chore chart',bucket:'quarter'},
+   {id:'a',title:'Set up a weekly chore chart',bucket:'month',sourceId:'s1',alsoFor:['s2']},{id:'b',title:'Plan sabbatical',bucket:'month'}]
+  open(NOV)
+  expect(linkHeads()).toEqual(['For Fall: Chore system running for the kids','For Fall: Create kids chore chart','Not linked'])
+  expect(titles('November goals')).toEqual(['Set up a weekly chore chart','Set up a weekly chore chart','Plan sabbatical'])
+  expect(sheetAbove().textContent!.match(/1 November goal/g)).toHaveLength(2)
+ })
+ it('Month: two Fall goals selected, the line written is for both (the first in source_id, the rest in also_for)',async()=>{
+  api.tasks=[{id:'s1',title:'Chore system running for the kids',bucket:'quarter',goalId:'g'},{id:'s2',title:'Create kids chore chart',bucket:'quarter'}]
+  open(NOV)
+  pickAbove('Create kids chore chart'); pickAbove('Chore system running for the kids')
+  expect(screen.getByText('For Fall: Create kids chore chart + Chore system running for the kids')).toBeInTheDocument()
+  await writeOn('Write a November goal, For Fall: Create kids chore chart + Chore system running for the kids','Set up a weekly chore chart')
+  expect(api.addTask.mock.calls[0][4]).toMatchObject({bucket:'month',sourceId:'s2',alsoFor:['s1']})
+  expect(lastRun().label).toBe('Add “Set up a weekly chore chart” for “Create kids chore chart” and “Chore system running for the kids”')
  })
  it('Month: nothing linked, nothing grouped — the list reads as it always did',()=>{
   api.tasks=[{id:'s1',title:'Family activities',bucket:'quarter'},{id:'b',title:'Make a budget',bucket:'month'}]

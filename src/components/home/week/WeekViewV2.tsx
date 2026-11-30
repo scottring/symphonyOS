@@ -69,7 +69,7 @@ import { weekListTasks, weekShownTasks } from '@/lib/planning/weekList'
 import { selectPeriodTasks, isUndatedLegacyDone } from '@/lib/planning/periodPage'
 import { readSeasons } from '@/lib/cadence/seasons'
 import { planNodes } from '@/components/plan/constellation/model'
-import { moveUnderPatch } from '@/components/plan/constellation/connections'
+import { toggleLinkPatch, newLinkFields } from '@/components/plan/constellation/connections'
 import { weekRhythm, rhythmLines } from '@/lib/week/weekRhythm'
 import { densityDescription } from '@/lib/planning/dayDensity'
 import { dayFreeWindows, formatFree } from '@/lib/week/dayShape'
@@ -787,12 +787,14 @@ export function WeekViewV2(props: WeekViewV2Props) {
   const planMonth = useMemo(() => monthStartOf(new Date(weekAnchor.getTime() + 3 * 86_400_000)), [weekAnchor])
   const planLines = useMemo(() => selectPeriodTasks(layerTasks.filter(lens.keep), 'month', planMonth,
     planMonth.getTime() === monthStartOf(new Date()).getTime(), lens.scopeId, readSeasons()), [layerTasks, lens, planMonth])
-  // Linked goals (Scott, 2026-11-29): the month line selected on the sheet
-  // beside the week; every task written while it is selected is for it. Held
-  // with the week it was picked on, so it never carries to another week.
-  const [forPick, setForPick] = useState<{ week: string; id: string } | null>(null)
+  // Linked goals (Scott, 2026-11-29): the month lines selected on the sheet
+  // beside the week — one, or several (2026-11-30); every task written while
+  // they are selected is for them. Held with the week they were picked on, so
+  // they never carry to another week. The first tapped is the first link.
+  const [forPick, setForPick] = useState<{ week: string; ids: string[] } | null>(null)
   const weekKeyNow = localYmd(weekAnchor)
-  const forLine = forPick && forPick.week === weekKeyNow ? planLines.find((t) => t.id === forPick.id && !t.completed) ?? null : null
+  const forLines = useMemo(() => forPick && forPick.week === weekKeyNow
+    ? forPick.ids.flatMap((id) => planLines.filter((t) => t.id === id && !t.completed)) : [], [forPick, weekKeyNow, planLines])
   // The month, folded beside the days (paper-style horizons, 2026-11-04): its
   // open lines, titles only, through the same filters — each one a choice to
   // write for, with what this week holds for it.
@@ -800,12 +802,12 @@ export function WeekViewV2(props: WeekViewV2Props) {
     const monthEnd = new Date(planMonth.getFullYear(), planMonth.getMonth() + 1, 1)
     const byId = new Map(planLines.map((t) => [t.id, t]))
     // A task carried from the month (the same record) is that line itself;
-    // otherwise the line it names (source_id, older rows goal_task_id).
-    const lineOf = (t: Task) => {
-      if (byId.has(t.id)) return { id: t.id, title: t.title }
-      const id = t.sourceId ?? t.goalTaskId
-      const line = id ? byId.get(id) : undefined
-      return line ? { id: line.id, title: line.title } : null
+    // otherwise the lines it names: the first (source_id, older rows
+    // goal_task_id), then also_for — only those the reader can see.
+    const linesOf = (t: Task) => {
+      if (byId.has(t.id)) return [{ id: t.id, title: t.title }]
+      const ids = [t.sourceId ?? t.goalTaskId, ...(t.alsoFor ?? [])].filter((id, i, a): id is string => !!id && id !== t.id && a.indexOf(id) === i)
+      return ids.flatMap((id) => { const line = byId.get(id); return line ? [{ id: line.id, title: line.title }] : [] })
     }
     const open = planLines.filter((t) => !t.completed)
     const word = planMonth.toLocaleDateString('en-US', { month: 'long' })
@@ -813,29 +815,35 @@ export function WeekViewV2(props: WeekViewV2Props) {
       word,
       kicker: `Month · ${periodRange(planMonth, monthEnd)}`,
       rows: open.map((line) => {
-        const k = weekShown.filter((t) => !t.completed && t.id !== line.id && lineOf(t)?.id === line.id).length
+        const k = weekShown.filter((t) => !t.completed && t.id !== line.id && linesOf(t).some((l) => l.id === line.id)).length
         return { id: line.id, title: line.title, ...(k ? { count: `${k} ${k === 1 ? 'task' : 'tasks'} this week` } : {}) }
       }),
       doneCount: planLines.filter((t) => t.completed).length,
-      selectedId: forLine?.id ?? null,
-      onSelect: (id: string) => setForPick((cur) => cur && cur.week === weekKeyNow && cur.id === id ? null : { week: weekKeyNow, id }),
-      forLabel: forLine ? `For ${word}: ${forLine.title}` : null,
+      selectedIds: forLines.map((l) => l.id),
+      onSelect: (id: string) => setForPick((cur) => {
+        const ids = cur && cur.week === weekKeyNow ? cur.ids : []
+        const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
+        return next.length ? { week: weekKeyNow, ids: next } : null
+      }),
+      forLabel: forLines.length === 0 ? null : forLines.length === 1 ? `For ${word}: ${forLines[0].title}`
+        : forLines.length === 2 ? `For ${word}: ${forLines[0].title} + ${forLines[1].title}` : `For ${forLines.length} ${word} goals`,
       onClearFor: () => setForPick(null),
-      lineOf,
-      // Put a task under a month line, move it, or unlink it, with Undo
-      // (connections.ts: a legacy field still naming the old line is cleared).
-      linkTask: (t: Task, lineId: string | null) => {
+      linesOf,
+      // Tick or untick a month line for a task, with Undo (connections.ts:
+      // the first link stays in source_id, the rest go in also_for).
+      toggleLink: (t: Task, lineId: string) => {
         const nodes = planNodes([], [[], planLines, [t]])
         const child = nodes.find((n) => n.level === 3 && n.id === t.id)
-        const parent = lineId ? nodes.find((n) => n.level === 2 && n.id === lineId) ?? null : null
-        const patch = child && moveUnderPatch(nodes, child, parent)
+        const parent = nodes.find((n) => n.level === 2 && n.id === lineId)
+        const patch = child && parent && toggleLinkPatch(nodes, child, parent)
         if (!patch) return
-        const label = parent ? `“${t.title}” for “${parent.title}”` : `Unlink “${t.title}”`
+        const was = linesOf(t).some((l) => l.id === lineId)
+        const label = was ? `“${t.title}” no longer for “${parent.title}”` : `“${t.title}” for “${parent.title}”`
         void activity.run(label, async () => (await onUpdateTask(t.id, patch.after)) !== false,
           { ids: [t.id], undo: async () => (await onUpdateTask(t.id, patch.before)) !== false })
       },
     }
-  }, [planLines, planMonth, weekShown, forLine, weekKeyNow, activity, onUpdateTask])
+  }, [planLines, planMonth, weekShown, forLines, weekKeyNow, activity, onUpdateTask])
   // A guided session listening for the canvas's saved writes (WeekV2's
   // session marks the week planned when one lands on its choosing step).
   const canvasWriteListener = useRef<(() => void) | null>(null)
@@ -952,7 +960,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
           location: parse.location, context: parse.quick.context,
           ...(at ? { isAllDay: !parse.hasTime } : { bucket: 'week' as const, weekStart: weekAnchor }),
           // Linked goals: written while a month line is selected, it is for it.
-          ...(forLine ? { sourceId: forLine.id, ...(forLine.goalId ? { goalId: forLine.goalId } : {}) } : {}),
+          ...newLinkFields(planNodes([], [[], forLines]).filter((n) => n.level === 2)),
         })), { ids: [id], undo: async () => { await deleteTask(id) } })
         if (ok && !layers.has(parse.quick.context ?? 'unsorted')) showToast('Added, but hidden by your current view', 'warning', 8000)
         return ok !== false
@@ -1004,7 +1012,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
     }
     // handleSelectBlock is a plain function of onSelectItem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, onUpdateTask, onUpdateEvent, toggleTask, writeOrders, markDone, undoDone, setPlanned, moveRoutineToDay, tasks, weekAnchor, planActions, onSelectItem, gated, addTask, deleteTask, meId, layers, familyMembers, onUpdateEventContext, onAssignEventAll, eventContextOverrides, forLine])
+  }, [activity, onUpdateTask, onUpdateEvent, toggleTask, writeOrders, markDone, undoDone, setPlanned, moveRoutineToDay, tasks, weekAnchor, planActions, onSelectItem, gated, addTask, deleteTask, meId, layers, familyMembers, onUpdateEventContext, onAssignEventAll, eventContextOverrides, forLines])
   const canvasSpans = useMemo(() => toCanvasSpans(journalSpans, journalDays), [journalSpans, journalDays])
   const canvasDayDescriptions = useMemo(() => Object.fromEntries((dayChoices ?? []).map((c) => [
     localYmd(c.date), densityDescription(c.density, c.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),

@@ -431,11 +431,15 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .dark .link-menu-head { color: var(--color-neutral-400); }
 .link-menu-list { max-height: 240px; overflow-y: auto; }
 .link-menu-item {
-  all: unset; box-sizing: border-box; display: block; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer;
+  all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer;
 }
+.link-menu-box {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 1px;
+  border: 1.5px solid var(--color-neutral-400); border-radius: 4px; color: #fff;
+}
+.link-menu-item.is-on .link-menu-box { background: var(--color-primary-600); border-color: var(--color-primary-600); }
 .link-menu-item:hover, .link-menu-item:focus-visible { background: var(--color-neutral-100); }
 .dark .link-menu-item:hover, .dark .link-menu-item:focus-visible { background: var(--color-neutral-800); }
-.link-menu-item.is-unlink { color: var(--color-danger-700, #a3321f); }
 
 /* A list grouped by what its lines are for: "For Fall: …" over each group. */
 .plan-goal-list > .plan-area-head.is-link-head,
