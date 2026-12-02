@@ -721,10 +721,11 @@ describe('review fixes: log reads', () => {
   })
 
   it('the MCP server mirrors it: a ticked plan keeps its planned time, and an empty id names nothing', () => {
-    const mcp = readFileSync('tools/symphony-mcp-server.ts', 'utf8')
+    const mcp = readFileSync('supabase/functions/_shared/symphony-tools/register.ts', 'utf8')
     const logLocal = mcp.slice(mcp.indexOf('async function goalLogsLocal'), mcp.indexOf('async function readChoicesLocal'))
     expect(logLocal).toContain('const time = at(p.scheduled_for!, p.is_all_day).time')
-    const logEvent = mcp.slice(mcp.indexOf("'symphony_log_event'"), mcp.indexOf('async (params)', mcp.indexOf("'symphony_log_event'")))
+    const tool = mcp.indexOf("'symphony_log_event'", mcp.indexOf('export function registerSymphonyTools'))
+    const logEvent = mcp.slice(tool, mcp.indexOf('async (params)', tool))
     for (const id of ['goal_task_id', 'goal_id', 'option_id']) expect(logEvent).toContain(`${id}: z.string().min(1).optional()`)
   })
 
