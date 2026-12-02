@@ -49,6 +49,10 @@ The arguments look like
 ## Steps
 
 1. **Read.** Call `symphony_school_messages`.
+   - Connectors can still be loading when the run starts. If the Symphony,
+     Gmail or Calendar tools are not in your list yet, call
+     `<SYMPHONY>__symphony_school_messages` anyway; it connects on first use.
+     Only after that call fails is it `DIGEST_RESULT: failed`.
    - If `count` is 0, print `DIGEST_RESULT: nothing new` and stop. There is
      no email.
    - If `truncated` is true, handle what you were given. The next run takes
