@@ -13,6 +13,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { z } from 'zod'
 import { placesRow, reviveIfPlaced } from '../letGoRow.ts'
 import { APP_TZ, localDayBounds, localToday, toAppTime } from '../schedule.ts'
+import { registerSchoolTools, SCHOOL_TOOL_NAMES } from './school.ts'
 
 /** Every tool, in registration order. */
 export const SYMPHONY_TOOL_NAMES = [
@@ -41,6 +42,7 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_add_list_item',
   'symphony_get_note_by_title',
   'symphony_upsert_note',
+  ...SCHOOL_TOOL_NAMES,
 ] as const
 
 export type ToolContext = { db: SupabaseClient; userId: string; now?: () => Date }
@@ -1184,4 +1186,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     const log = await goalLogsLocal(readGoals, new Map(options.map((o) => [o.id, o.name])), today, named ? MAX_DONE : MAX_DONE_ALL)
     return JSON.stringify({ choices, log })
   }
+
+  // The school digest's tools (school.ts), registered last.
+  registerSchoolTools(server, ctx)
 }
