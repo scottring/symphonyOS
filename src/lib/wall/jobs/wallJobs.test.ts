@@ -81,7 +81,7 @@ describe('wallJobs: each kid’s jobs today', () => {
     const m = wallJobs({
       routines: [
         routine({ name: 'Kids Bedtime routine', assigned_to_all: ['ella'], show_on_kiosk: false }),
-        routine({ name: 'Tidy bedrooms', assigned_to_all: ['ella'], paused_until: '2026-12-10T00:00:00Z' }),
+        routine({ name: 'Tidy bedrooms', assigned_to_all: ['ella'], visibility: 'reference', paused_until: '2026-12-10T00:00:00Z' }),
         routine({ name: 'Feed Jax', assigned_to_all: ['ella'], background: true }),
         routine({ name: 'Tidy together', assigned_to_all: ['ella'], recurrence_pattern: { type: 'weekly', days: ['sat'] } }),
       ],

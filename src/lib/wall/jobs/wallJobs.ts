@@ -8,7 +8,7 @@
 
 import type { Routine } from '@/types/actionable'
 import type { FamilyMember } from '@/types/family'
-import { routineOwners, matchesRecurrenceForDate } from '@/lib/routineUtils'
+import { matchesRecurrenceForDate, resolveRoutineOnWall } from '@/lib/routineUtils'
 import { groupRoutineSteps } from '@/lib/today/routineCollections'
 import { stepAppliesOnDate } from '@/lib/today/stepSchedule'
 
@@ -61,8 +61,6 @@ const PART_OF_DAY: Partial<Record<JobPicture, string>> = {
 }
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const resting = (r: Pick<Routine, 'paused_until'>, date: Date) => !!r.paused_until && r.paused_until.slice(0, 10) > ymd(date)
 const offWall = (r: Routine) => r.show_on_kiosk === false || !!r.background
 
 function job(r: Routine, parent: Routine | null, kidIds: string[], picture: JobPicture): WallJob {
@@ -76,25 +74,25 @@ function job(r: Routine, parent: Routine | null, kidIds: string[], picture: JobP
 /** Every job due on `date`, once each, with the kids it's for. */
 function jobsOn(routines: Routine[], kidIds: ReadonlySet<string>, date: Date): WallJob[] {
   const out: WallJob[] = []
+  // Whether a routine is on the wall today is the wall's one rule
+  // (resolveRoutineOnWall): off the wall, in the background, resting, not
+  // due today or outside the Family layer — hidden.
   const take = (r: Routine, parent: Routine | null) => {
     const picture = jobPicture(r.name)
     if (!picture) return
-    const kidsFor = routineOwners(r).filter((id) => kidIds.has(id))
+    const on = resolveRoutineOnWall(r, date)
+    if (!on.shows) return
+    const kidsFor = on.owners.filter((id) => kidIds.has(id))
     if (kidsFor.length) out.push(job(r, parent, kidsFor, picture))
   }
   const { collections, standalone } = groupRoutineSteps(routines)
-  for (const r of standalone) {
-    if (offWall(r) || r.visibility !== 'active' || resting(r, date) || !matchesRecurrenceForDate(r, date, null)) continue
-    take(r, null)
-  }
-  // A collection's parent may be 'reference' and unassigned on purpose: its
-  // steps carry who does them. The parent decides the days and the time.
+  for (const r of standalone) take(r, null)
+  // A collection's parent may be resting and unassigned on purpose: its steps
+  // carry who does them. The parent, off the wall, takes its steps with it;
+  // its days and time are the steps' too.
   for (const c of collections) {
-    if (offWall(c) || resting(c, date) || !matchesRecurrenceForDate(c, date, null)) continue
-    for (const s of c.steps) {
-      if (offWall(s) || s.visibility !== 'active' || resting(s, date) || !stepAppliesOnDate(s, date)) continue
-      take(s, c)
-    }
+    if (offWall(c) || !matchesRecurrenceForDate(c, date, null)) continue
+    for (const s of c.steps) if (stepAppliesOnDate(s, date)) take(s, c)
   }
   return out.sort((a, b) => (a.minutes ?? 1e4) - (b.minutes ?? 1e4) || a.title.localeCompare(b.title))
 }
