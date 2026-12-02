@@ -194,9 +194,9 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       // Let go is off every list; a title search still finds it.
       else query = query.is('dismissed_at', null)
       if (params.scheduled_for) {
-        const start = `${params.scheduled_for}T00:00:00`
-        const end = `${params.scheduled_for}T23:59:59`
-        query = query.gte('scheduled_for', start).lte('scheduled_for', end)
+        // The household's day, not the UTC one: a 9pm task stays on its day.
+        const { start, end } = localDayBounds(params.scheduled_for.slice(0, 10))
+        query = query.gte('scheduled_for', start).lt('scheduled_for', end)
       }
 
       query = query.limit(params.limit)

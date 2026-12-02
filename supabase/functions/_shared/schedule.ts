@@ -34,6 +34,7 @@ function offsetAtMs(ms: number): number {
  *  is still EST though noon is EDT. */
 function localWallMs(dateStr: string, time = '00:00:00'): number {
   const wall = Date.parse(`${dateStr}T${time}Z`)
+  if (Number.isNaN(wall)) return NaN
   const guess = wall - etOffsetMinutes(dateStr) * 60000
   return wall - offsetAtMs(guess) * 60000
 }
@@ -82,7 +83,8 @@ export function toAppTime<T>(value: T): T | string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return value
   const hasTime = /T\d{2}:\d{2}/.test(value)
   if (!hasTime) {
-    return new Date(localWallMs(dateStr)).toISOString()
+    const ms = localWallMs(dateStr)
+    return Number.isNaN(ms) ? value : new Date(ms).toISOString()
   }
   if (/(?:Z|[+-]\d{2}:?\d{2})$/.test(value)) return value
   const utcMs = localWallMs(dateStr, value.slice(11))

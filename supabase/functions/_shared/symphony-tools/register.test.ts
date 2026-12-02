@@ -61,4 +61,13 @@ describe('registerSymphonyTools', () => {
     expect(today).toContainEqual(['gte', 'scheduled_for', '2026-12-02T05:00:00.000Z'])
     expect(today).toContainEqual(['lt', 'scheduled_for', '2026-12-03T05:00:00.000Z'])
   })
+
+  it("list_tasks for a day uses that day's Eastern bounds (review #2)", async () => {
+    const { db, chains } = recordingDb()
+    const client = await connect({ db, userId: 'u-1' })
+    await client.callTool({ name: 'symphony_list_tasks', arguments: { scheduled_for: '2026-12-02' } })
+    const calls = chains.find((c) => c.table === 'tasks')!.calls
+    expect(calls).toContainEqual(['gte', 'scheduled_for', '2026-12-02T05:00:00.000Z'])
+    expect(calls).toContainEqual(['lt', 'scheduled_for', '2026-12-03T05:00:00.000Z'])
+  })
 })

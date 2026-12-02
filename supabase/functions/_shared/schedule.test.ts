@@ -43,4 +43,9 @@ describe('toAppTime', () => {
     expect(toAppTime(undefined)).toBeUndefined()
     expect(toAppTime(null)).toBeNull()
   })
+  it('passes through a value it cannot read instead of throwing (review #3)', () => {
+    expect(toAppTime('2026-12-10T15:00:00-05')).toBe('2026-12-10T15:00:00-05')
+    expect(toAppTime('2026-12-10T15:00:00z')).toBe('2026-12-10T15:00:00z')
+    expect(toAppTime('2026-12-10T99:99')).toBe('2026-12-10T99:99')
+  })
 })

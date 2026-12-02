@@ -11,10 +11,16 @@ import { supabase } from '@/lib/supabase'
 type View =
   | { kind: 'loading' }
   | { kind: 'message'; text: string }
-  | { kind: 'ask'; id: string; client: string; email: string }
+  | { kind: 'ask'; id: string; client: string; site: string | null; email: string }
 
 const INCOMPLETE = 'This link is incomplete. Start again from Claude.'
 const EXPIRED = 'This request has expired. Start again from Claude.'
+
+/** The host an app says it is from, or null. Self-declared, so it's shown
+ *  as a hint beside the caution line, never trusted. */
+function siteOf(uri: string | undefined): string | null {
+  try { return uri ? new URL(uri).hostname || null : null } catch { return null }
+}
 
 export function OAuthConsentPage() {
   const [id] = useState(() => new URLSearchParams(window.location.search).get('authorization_id'))
@@ -28,7 +34,7 @@ export function OAuthConsentPage() {
       if (!live) return
       if (error || !data) { setView({ kind: 'message', text: EXPIRED }); return }
       if (data.redirect_url) { window.location.assign(data.redirect_url); return }
-      setView({ kind: 'ask', id, client: data.client.name || 'An app', email: data.user.email })
+      setView({ kind: 'ask', id, client: data.client.name || 'An app', site: siteOf(data.client.uri), email: data.user.email })
     })
     return () => { live = false }
   }, [id])
@@ -56,13 +62,17 @@ export function OAuthConsentPage() {
           {view.kind === 'message' && <p className="text-neutral-700 text-center">{view.text}</p>}
           {view.kind === 'ask' && (
             <>
-              <h1 className="font-display text-xl font-medium text-neutral-800 mb-4">
+              <h1 className="font-display text-xl font-medium text-neutral-800 mb-1">
                 {view.client} wants to use Symphony as you
               </h1>
-              <p className="text-neutral-600 mb-6 [overflow-wrap:anywhere]">
+              <p className="text-sm text-neutral-500 mb-4">
+                {view.site ? `From ${view.site}` : 'This app did not say which site it is from.'}
+              </p>
+              <p className="text-neutral-600 mb-3 [overflow-wrap:anywhere]">
                 It can read and change what you can see in Symphony: tasks, lists, meals, notes, contacts and choices.
                 It signs in as {view.email}, so your Work and Personal items stay yours.
               </p>
+              <p className="text-sm text-neutral-700 mb-6">Only allow this if you just connected Symphony from Claude yourself.</p>
               <div className="flex gap-3">
                 <button type="button" className="flex-1 btn-primary py-3 rounded-xl" disabled={busy} onClick={() => void decide(true)}>
                   Allow

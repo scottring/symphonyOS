@@ -66,4 +66,19 @@ describe('OAuthConsentPage', () => {
     render(<OAuthConsentPage />)
     expect(await screen.findByText('This request has expired. Start again from Claude.')).toBeInTheDocument()
   })
+
+  // Anyone can register an app and call it "Claude" (review #4): say where it
+  // comes from when it says, and ask the person to approve only what they started.
+  it('shows the app’s site and asks the person to approve only what they started', async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue(details({ client: { id: 'c', name: 'Claude', uri: 'https://claude.ai/about', logo_uri: '' } }))
+    render(<OAuthConsentPage />)
+    expect(await screen.findByText('From claude.ai')).toBeInTheDocument()
+    expect(screen.getByText('Only allow this if you just connected Symphony from Claude yourself.')).toBeInTheDocument()
+  })
+
+  it('says the site is not given when the app names none', async () => {
+    oauth.getAuthorizationDetails.mockResolvedValue(details())
+    render(<OAuthConsentPage />)
+    expect(await screen.findByText('This app did not say which site it is from.')).toBeInTheDocument()
+  })
 })
