@@ -181,10 +181,14 @@ export function CalendarSettings() {
     }
   }
 
-  const handleConnect = async (provider: CalendarProvider) => {
+  // A reconnect re-consents from scratch: Google's new grant has only the
+  // scopes asked for. An account that had Gmail must ask for it again, or the
+  // reconnect quietly takes mail away (2026-11-16: two weeks without the
+  // school digest).
+  const handleConnect = async (provider: CalendarProvider, options?: { mail: boolean }) => {
     setConnecting(provider)
     try {
-      await connect(provider)
+      await (options ? connect(provider, options) : connect(provider))
     } catch (err) {
       console.error(`Failed to connect ${provider}:`, err)
       setConnecting(null)
@@ -261,7 +265,7 @@ export function CalendarSettings() {
           {broken && (
             <button
               type="button"
-              onClick={() => void handleConnect(account.provider)}
+              onClick={() => void handleConnect(account.provider, { mail: account.provider === 'google' && account.grantsMail })}
               className="flex-1 py-2 px-4 bg-primary-600 hover:bg-primary-700 text-white rounded-lg font-medium transition-colors"
             >
               Reconnect

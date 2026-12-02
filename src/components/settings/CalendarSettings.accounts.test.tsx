@@ -124,4 +124,21 @@ describe('several Google accounts', () => {
     expect(within(card('me@work.com')).getByRole('button', { name: 'Reconnect' })).toBeInTheDocument()
     expect(within(card('me@gmail.com')).queryByRole('button', { name: 'Reconnect' })).toBeNull()
   })
+
+  // 2026-11-16: a calendar-only re-consent replaced the Gmail grant on Scott's
+  // account, and the 5pm school digest could not send for two weeks.
+  it('reconnecting an account that had Gmail asks for Gmail again', async () => {
+    state.reconnectAccountIds = ['work']
+    const { unmount } = render(<CalendarSettings />)
+    await screen.findByLabelText('Create events on')
+    fireEvent.click(within(card('me@work.com')).getByRole('button', { name: 'Reconnect' }))
+    await waitFor(() => expect(connect).toHaveBeenCalledWith('google', { mail: true }))
+    unmount()
+    connect.mockClear()
+    state.reconnectAccountIds = ['personal']
+    render(<CalendarSettings />)
+    await waitFor(() => within(card('me@gmail.com')).getByRole('button', { name: 'Reconnect' }))
+    fireEvent.click(within(card('me@gmail.com')).getByRole('button', { name: 'Reconnect' }))
+    await waitFor(() => expect(connect).toHaveBeenCalledWith('google', { mail: false }))
+  })
 })

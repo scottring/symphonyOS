@@ -78,6 +78,10 @@ Deno.serve(async (req) => {
     authUrl.searchParams.set('response_type', 'code')
     authUrl.searchParams.set('scope', scopes.join(' '))
     authUrl.searchParams.set('access_type', 'offline')
+    // Incremental authorization: the new token keeps every scope this person
+    // already granted the app, so a calendar-only re-consent can no longer
+    // take Gmail away from an account that had it (2026-11-16).
+    authUrl.searchParams.set('include_granted_scopes', 'true')
     // 'select_account' forces Google to show the account chooser instead of
     // silently reusing the browser's signed-in account — essential when a user
     // connected the wrong Google account and needs to switch. 'consent' is kept
