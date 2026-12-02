@@ -171,6 +171,9 @@ describe('where you are',()=>{
  })
 
  it('steps periods with the arrows and offers the way back in ⋯',()=>{
+  // Pinned in the fall: season() opens the season of today, and from
+  // Dec 1 2026 the real clock lands in winter.
+  at(new Date(2026,9,20,9)); onTestFinished(()=>{vi.useRealTimers()})
   season()
   expect(menu()).not.toContain('Back to this season')
   fireEvent.click(screen.getByRole('button',{name:'Next season'}))
@@ -293,6 +296,9 @@ describe('this period’s calendar, folded on the right',()=>{
   expect(calSheet().querySelector('table')).not.toBeNull()
  })
  it('Season: “Fall calendar”, its fixed dates by month',()=>{
+  // Pinned in the fall: season() opens the season of today, and from
+  // Dec 1 2026 the real clock lands in winter.
+  at(new Date(2026,9,20,9)); onTestFinished(()=>{vi.useRealTimers()})
   season()
   // Folded and never opened, it is not drawn (nothing read).
   expect(calSheet().querySelector('ul[aria-label="The season’s fixed dates"]')).toBeNull()

@@ -80,6 +80,9 @@ describe('useSeasonEvents — one read of the calendar for the season still to c
   })
 
   it('a read that failed says so, and the next time the step opens it reads again', async () => {
+    // Pinned inside the season: from Dec 1 2026 the real clock is past
+    // WINTER, the season reads as over and nothing is read at all.
+    at(new Date(2026, 9, 17, 15))
     invoke.mockResolvedValue({ data: null, error: new Error('boom') })
     const first = renderHook(() => useSeasonEvents(FALL, WINTER, true))
     await waitFor(() => expect(first.result.current.failed).toBe(true))
