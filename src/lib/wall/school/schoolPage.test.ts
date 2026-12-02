@@ -38,6 +38,14 @@ describe('schoolPage: the digest as Bring tomorrow · homework · teachers · co
     ])
   })
 
+  it('homework already on a kid’s list is not coming up again', () => {
+    const p = schoolPage({
+      digest: digest([{ source: 'ClassDojo', toDo: [{ title: 'Study for Unit 4 math test', when: 'Thu Oct 15' }, { title: 'Winter concert', when: 'Fri Dec 11' }], goodToKnow: [], chatter: '' }]),
+      kids: [kid(ella, { work: { today: [], week: [{ id: 'u4', title: 'Study for Unit 4 math test', due: 'Thu' }] } })], now,
+    })
+    expect(p.comingUp.map((c) => c.title)).toEqual(['Winter concert'])
+  })
+
   it('coming up holds three at most', () => {
     const toDo = ['Mon Dec 7', 'Tue Dec 8', 'Wed Dec 9', 'Fri Dec 11'].map((when) => ({ title: when, when }))
     expect(schoolPage({ digest: digest([{ source: 'ClassDojo', toDo, goodToKnow: [], chatter: '' }]), kids: [], now }).comingUp).toHaveLength(3)

@@ -369,7 +369,7 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
     case 'energy':
       return 'Energy'
     case 'digest':
-      return 'School digest'
+      return 'School'
     case 'jobs':
       return 'Jobs'
     case 'howto':

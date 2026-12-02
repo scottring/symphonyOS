@@ -519,8 +519,9 @@ function Side({ p, which }: { p: KioskHomeV1Props; which: 'day' | 'dinner' | 'ni
   const dinnerCard = which === 'day' && !!p.dinner && p.now.getHours() * 60 + p.now.getMinutes() < p.anchors.dinner + 60
   // The kids' jobs, from the morning until the dinner screen (spec 2026-12-02).
   const jobsCard = which === 'day' && !evening && allJobs(p).length > 0
-  // Lines that fit beside the day: four, less one each for dinner, the jobs and tomorrow.
-  const budget = 4 - (dinnerCard ? 1 : 0) - (jobsCard ? 1 : 0) - (evening ? 1 : 0)
+  // Lines that fit beside the day: four, less one for dinner, two for the
+  // jobs' pictures and one for tomorrow.
+  const budget = 4 - (dinnerCard ? 1 : 0) - (jobsCard ? 2 : 0) - (evening ? 1 : 0)
   const waitMax = Math.min(waits, school ? Math.max(1, budget - 1) : budget)
   const schoolMax = Math.min(school, Math.max(0, budget - waitMax))
   return (

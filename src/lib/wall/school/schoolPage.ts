@@ -66,5 +66,7 @@ export function schoolPage(input: { digest: SchoolDigest | null; kids: V1Kid[]; 
     ]
     return { member: k.member, items: all.slice(0, HOMEWORK_PER_KID), more: Math.max(0, all.length - HOMEWORK_PER_KID) }
   })
-  return { bring, homework, teachers, comingUp: comingUp.slice(0, COMING_UP) }
+  // Homework already on a kid's list isn't "coming up" a second time.
+  const onLists = new Set(kids.flatMap((k) => [...(k.work?.today ?? []).map((w) => w.row.title), ...(k.work?.week ?? []).map((w) => w.title)]).map((t) => t.trim().toLowerCase()))
+  return { bring, homework, teachers, comingUp: comingUp.filter((c) => !onLists.has(c.title.trim().toLowerCase())).slice(0, COMING_UP) }
 }

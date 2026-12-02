@@ -37,7 +37,7 @@
 .kiosk-canvas .kj-job-art { flex: 1; min-height: 0; width: 100%; max-height: calc(150 * var(--p)); }
 .kiosk-canvas .kj-job-t { font: 700 calc(34 * var(--p)) / 1.1 var(--kj-fun); text-align: center; }
 .kiosk-canvas .kj-job-w { font: 600 calc(24 * var(--p)) / 1.1 var(--kj-fun); color: var(--kj-soft); }
-.kiosk-canvas .kj-more { align-self: flex-start; min-height: calc(80 * var(--p)); padding: 0 calc(30 * var(--p)); border-radius: 999px; font-size: calc(30 * var(--p)); font-weight: 700; }
+.kiosk-canvas .kj-more { margin-left: auto; min-height: calc(72 * var(--p)); padding: 0 calc(28 * var(--p)); border-radius: 999px; font-size: calc(28 * var(--p)); font-weight: 700; }
 .kiosk-canvas .kj-none { margin: auto 0; font: 600 calc(34 * var(--p)) / 1.2 var(--kj-fun); color: var(--kj-soft); text-align: center; }
 .kiosk-canvas .kj-week { display: flex; gap: calc(24 * var(--p)); }
 .kiosk-canvas .kj-week-i { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(18 * var(--p)); padding: calc(8 * var(--p)) calc(22 * var(--p)) calc(8 * var(--p)) calc(10 * var(--p)); border-radius: calc(24 * var(--p)); background: var(--kw-surface); border: 1px solid var(--kw-line); }

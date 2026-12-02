@@ -206,6 +206,12 @@ describe('the wall, today first: the kids’ jobs (guidance, not tracking)', () 
     expect(onOpenJobs).toHaveBeenCalled()
   })
 
+  it('Jobs today is two lines tall: beside dinner, one wait fits under it', () => {
+    render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 10, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs: vi.fn() })} />)
+    const waits = screen.getByRole('region', { name: 'Waiting for' })
+    expect(waits.querySelectorAll('.kh-li')).toHaveLength(1)
+  })
+
   it('Jobs today sits beside the day until dinner, and not at night', () => {
     const onOpenJobs = vi.fn()
     const { unmount } = render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 10, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs })} />)

@@ -42,7 +42,10 @@ export function JobsStage({ jobs, onOpenComic, onOpenKid }: JobsStageProps) {
           const extra = mine.length - PER_KID
           return (
             <section key={member.id} className="kj-panel" style={kidTint(member)} aria-label={`${first}’s jobs`}>
-              <div className="kj-kid"><KidFace member={member} /><h2>{first}</h2></div>
+              <div className="kj-kid">
+                <KidFace member={member} /><h2>{first}</h2>
+                {extra > 0 && <button type="button" className="kj-card kj-more" onClick={() => onOpenKid(member.id)}>+{extra} more</button>}
+              </div>
               {mine.length === 0
                 ? <p className="kj-none">Nothing today</p>
                 : (
@@ -50,7 +53,6 @@ export function JobsStage({ jobs, onOpenComic, onOpenKid }: JobsStageProps) {
                     {mine.slice(0, PER_KID).map((j) => <JobCard key={j.id} job={j} onOpenComic={onOpenComic} />)}
                   </div>
                 )}
-              {extra > 0 && <button type="button" className="kj-card kj-more" onClick={() => onOpenKid(member.id)}>+{extra} more</button>}
             </section>
           )
         })}

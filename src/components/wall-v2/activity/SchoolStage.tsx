@@ -14,7 +14,7 @@ import { pageOf } from '@/lib/wall/activity/wallBoard'
 import { nextSchoolDay, schoolPage } from '@/lib/wall/school/schoolPage'
 import type { V1Kid } from './KioskHomeV1'
 
-const NOTES_PER_PAGE = 4
+const NOTES_PER_PAGE = 3
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 function Face({ member }: { member: FamilyMember | undefined }) {
@@ -75,8 +75,17 @@ export function SchoolStage({ digests, kids, now }: { digests: SchoolDigest[]; k
         ? <p className="kw-quiet kd-empty">No school digest kept yet. Each day’s 5pm digest shows here once it’s emailed.</p>
         : (
           <div className="ks-foot">
-            <section className="ks-card ks-teachers" aria-label="From the teachers">
-              <span className="ks-lab">From the teachers</span>
+            <section className="ks-teachers" aria-label="From the teachers">
+              <div className="ks-row-h">
+                <span className="ks-lab">From the teachers</span>
+                {notes.pages > 1 && (
+                  <nav className="ks-pager" aria-label="Pages">
+                    <button type="button" disabled={notes.page === 0} onClick={() => { setPage(notes.page - 1); setOpen(null) }}><ChevronLeft aria-hidden="true" />Previous</button>
+                    <span>Page {notes.page + 1} of {notes.pages}</span>
+                    <button type="button" disabled={notes.page === notes.pages - 1} onClick={() => { setPage(notes.page + 1); setOpen(null) }}>Next<ChevronRight aria-hidden="true" /></button>
+                  </nav>
+                )}
+              </div>
               {s.teachers.length === 0 && <p className="ks-none">Nothing new that day.</p>}
               {notes.items.map((n, i) => {
                 const key = notes.page * NOTES_PER_PAGE + i
@@ -90,17 +99,10 @@ export function SchoolStage({ digests, kids, now }: { digests: SchoolDigest[]; k
                   </button>
                 )
               })}
-              {notes.pages > 1 && (
-                <nav className="kd-pager" aria-label="Pages">
-                  <button type="button" className="kw-btn is-quiet" disabled={notes.page === 0} onClick={() => { setPage(notes.page - 1); setOpen(null) }}><ChevronLeft aria-hidden="true" />Previous</button>
-                  <span className="kd-page">Page {notes.page + 1} of {notes.pages}</span>
-                  <button type="button" className="kw-btn is-quiet" disabled={notes.page === notes.pages - 1} onClick={() => { setPage(notes.page + 1); setOpen(null) }}>Next<ChevronRight aria-hidden="true" /></button>
-                </nav>
-              )}
             </section>
             {s.comingUp.length > 0 && (
-              <section className="ks-card ks-coming" aria-label="Coming up">
-                <span className="ks-lab">Coming up</span>
+              <section className="ks-coming" aria-label="Coming up">
+                <div className="ks-row-h"><span className="ks-lab">Coming up</span></div>
                 {s.comingUp.map((c, i) => <div key={i} className="ks-up"><span className="ks-up-w">{c.when}</span><span className="ks-up-t">{c.title}</span></div>)}
               </section>
             )}
