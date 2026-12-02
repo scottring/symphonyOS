@@ -171,7 +171,7 @@ function JobsCard({ p }: { p: KioskHomeV1Props }) {
   )
 }
 
-function DinnerBanner({ p, job }: { p: KioskHomeV1Props; job?: WallJob | null }) {
+function DinnerBanner({ p, jobs }: { p: KioskHomeV1Props; jobs: WallJob[] }) {
   const d = p.dinner!
   return (
     <section className="kh-card kh-lead is-dinner" aria-label="Dinner">
@@ -185,7 +185,7 @@ function DinnerBanner({ p, job }: { p: KioskHomeV1Props; job?: WallJob | null })
         {d.key && <button type="button" className="kh-btn is-primary" onClick={p.onStartCooking}>Step by step</button>}
         {d.hasRecipe && <button type="button" className="kh-btn" onClick={p.onOpenRecipe}>Recipe</button>}
       </span>
-      {job && <JobLine p={p} job={job} />}
+      {jobs.map((j) => <JobLine key={j.id} p={p} job={j} />)}
     </section>
   )
 }
@@ -522,7 +522,8 @@ function Side({ p, which }: { p: KioskHomeV1Props; which: 'day' | 'dinner' | 'ni
   // Lines that fit beside the day: four, less one for dinner, two for the
   // jobs' pictures and one for tomorrow.
   const budget = 4 - (dinnerCard ? 1 : 0) - (jobsCard ? 2 : 0) - (evening ? 1 : 0)
-  const waitMax = Math.min(waits, school ? Math.max(1, budget - 1) : budget)
+  // Waiting gives up lines first: with one line left, it's School's.
+  const waitMax = Math.min(waits, school ? Math.max(budget >= 2 ? 1 : 0, budget - 1) : budget)
   const schoolMax = Math.min(school, Math.max(0, budget - waitMax))
   return (
     <>
@@ -553,9 +554,11 @@ export function KioskWallHome(p: KioskHomeV1Props) {
   const jobs = allJobs(p)
   const due = dueJobs(jobs, p.now, left.flatMap((r) => (r.startsAt != null ? [r.startsAt] : [])))
   const job = due[0] ?? null
-  const line = job ? <JobLine p={p} job={job} /> : undefined
+  // Inside a bigger banner, up to two jobs due at once ride along.
+  const riding = due.slice(0, 2)
+  const line = riding.length ? <>{riding.map((j) => <JobLine key={j.id} p={p} job={j} />)}</> : undefined
   const lead = which === 'dinner' && p.dinner
-    ? <DinnerBanner p={p} job={job} />
+    ? <DinnerBanner p={p} jobs={riding} />
     : (() => {
       if (!night && job && !outTheDoorNow(p)) {
         const siblings = job.parentId ? jobs.filter((j) => j.id !== job.id && j.parentId === job.parentId && j.kidIds.some((k) => job.kidIds.includes(k))).slice(0, 3) : []

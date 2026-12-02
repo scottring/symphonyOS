@@ -8,6 +8,8 @@ import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import type { V1Kid } from '@/components/wall-v2/activity/KioskHomeV1'
 
 export interface SchoolPage {
+  /** Which morning the bag is for: "This morning" before school, else "Thursday morning". */
+  bringLabel: string
   bring: { kidId: string | null; text: string }[]
   homework: { member: FamilyMember; items: { id: string; title: string; due: string; soon: boolean }[]; more: number }[]
   teachers: { source: string; kidId: string | null; title: string; details: string | null }[]
@@ -16,23 +18,63 @@ export interface SchoolPage {
 
 const HOMEWORK_PER_KID = 3
 const COMING_UP = 3
+/** Until 9 on a school day the bag is this morning's; after, the next school day's. */
+const MORNING_ENDS = 9
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+const WEEKDAY = /\b(sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:nesday)?|thu(?:rs(?:day)?)?|fri(?:day)?|sat(?:urday)?)\b/i
+const MONTH_DAY = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/i
+const DAY_MONTH = /\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i
+const SLASH = /\b(\d{1,2})\/(\d{1,2})\b/
+const RELATIVE = /\b(today|tonight|tomorrow)\b/i
+
+const noon = (y: number, m: number, d: number) => new Date(y, m, d, 12)
+const dayOf = (d: Date) => noon(d.getFullYear(), d.getMonth(), d.getDate())
+const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+const isSchoolDay = (d: Date) => d.getDay() !== 0 && d.getDay() !== 6
+const short = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '')
 
 /** The next school day after `now`: tomorrow, or Monday from a Friday or weekend. */
 export function nextSchoolDay(now: Date): Date {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 12)
-  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1)
+  const d = noon(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+  while (!isSchoolDay(d)) d.setDate(d.getDate() + 1)
   return d
 }
 
-/** Is the digest's free-text `when` the next school day? "Tomorrow …", or
- *  that weekday by name — unless it names another date ("Thu Dec 10"). */
-function isNextSchoolDay(when: string, next: Date): boolean {
-  if (/\btomorrow\b/i.test(when)) return true
-  const name = DAYS[next.getDay()]
-  if (!new RegExp(`\\b(${name}|${name.slice(0, 3)})\\b`, 'i').test(when)) return false
-  const dates = (when.match(/\b\d{1,2}\b/g) ?? []).map(Number).filter((n) => n >= 1 && n <= 31)
-  return dates.length === 0 || dates.includes(next.getDate())
+/** The morning the bag is for: today before school, else the next school day. */
+function bringDay(now: Date): Date {
+  return isSchoolDay(now) && now.getHours() < MORNING_ENDS ? dayOf(now) : nextSchoolDay(now)
+}
+
+/** A month and day near the digest's own date (a January item in a December digest is next year). */
+function nearDate(month: number, day: number, from: Date): Date | null {
+  if (month < 0 || month > 11 || day < 1 || day > 31) return null
+  const d = noon(from.getFullYear(), month, day)
+  if (from.getTime() - d.getTime() > 180 * 86_400_000) d.setFullYear(d.getFullYear() + 1)
+  return d
+}
+
+/** The day a digest's free-text `when` means, counted from the day the digest
+ *  was written; null when it names no day ("next week", "soon"). A number is
+ *  a date only beside a month ("Dec 3", "3/12"), never a time ("7:40am"). */
+export function whenDay(when: string, written: Date): Date | null {
+  const rel = when.match(RELATIVE)?.[1].toLowerCase()
+  if (rel === 'tomorrow') return noon(written.getFullYear(), written.getMonth(), written.getDate() + 1)
+  if (rel) return dayOf(written)
+  const md = when.match(MONTH_DAY)
+  if (md) return nearDate(MONTHS.indexOf(md[1].toLowerCase()), Number(md[2]), written)
+  const dm = when.match(DAY_MONTH)
+  if (dm) return nearDate(MONTHS.indexOf(dm[2].toLowerCase()), Number(dm[1]), written)
+  const sl = when.replace(/\b\d{1,2}:\d{2}\b/g, '').match(SLASH)
+  if (sl) return nearDate(Number(sl[1]) - 1, Number(sl[2]), written)
+  const wd = when.match(WEEKDAY)
+  if (wd) {
+    const want = DAYS.findIndex((n) => n.toLowerCase().startsWith(wd[1].toLowerCase().slice(0, 3)))
+    const d = noon(written.getFullYear(), written.getMonth(), written.getDate() + 1)
+    while (d.getDay() !== want) d.setDate(d.getDate() + 1)
+    return d
+  }
+  return null
 }
 
 /** The kid a section or item is about: their first name in the source or the title. */
@@ -46,16 +88,22 @@ function kidFor(kids: V1Kid[], ...texts: string[]): string | null {
 
 export function schoolPage(input: { digest: SchoolDigest | null; kids: V1Kid[]; now: Date }): SchoolPage {
   const { digest, kids, now } = input
-  const next = nextSchoolDay(now)
-  const bring: SchoolPage['bring'] = kids.flatMap((k) => (k.tomorrowBag ?? []).map((text) => ({ kidId: k.member.id, text })))
+  const band = bringDay(now)
+  const today = dayOf(now)
+  const bringLabel = sameDay(band, today) ? 'This morning' : `${DAYS[band.getDay()]} morning`
+  const bring: SchoolPage['bring'] = kids.flatMap((k) => ((sameDay(band, today) ? k.bag : k.tomorrowBag) ?? []).map((text) => ({ kidId: k.member.id, text })))
   const teachers: SchoolPage['teachers'] = []
   const comingUp: SchoolPage['comingUp'] = []
+  const [y, m, d] = (digest?.date ?? '').split('-').map(Number)
+  const written = digest && y ? noon(y, m - 1, d) : today
   for (const s of digest?.sections ?? []) {
     for (const t of s.toDo) {
       const kidId = kidFor(kids, s.source, t.title)
-      if (t.when && isNextSchoolDay(t.when, next)) bring.push({ kidId, text: t.title })
-      else if (t.when) comingUp.push({ when: t.when, title: t.title })
-      else teachers.push({ source: s.source, kidId, title: t.title, details: t.details ?? null })
+      if (!t.when) { teachers.push({ source: s.source, kidId, title: t.title, details: t.details ?? null }); continue }
+      const on = whenDay(t.when, written)
+      if (on && sameDay(on, band)) bring.push({ kidId, text: t.title })
+      else if (on && on < today) continue
+      else comingUp.push({ when: on && RELATIVE.test(t.when) ? (sameDay(on, today) ? 'Today' : short(on)) : t.when, title: t.title })
     }
     for (const g of s.goodToKnow) teachers.push({ source: s.source, kidId: kidFor(kids, s.source, g), title: g, details: null })
   }
@@ -68,5 +116,5 @@ export function schoolPage(input: { digest: SchoolDigest | null; kids: V1Kid[]; 
   })
   // Homework already on a kid's list isn't "coming up" a second time.
   const onLists = new Set(kids.flatMap((k) => [...(k.work?.today ?? []).map((w) => w.row.title), ...(k.work?.week ?? []).map((w) => w.title)]).map((t) => t.trim().toLowerCase()))
-  return { bring, homework, teachers, comingUp: comingUp.filter((c) => !onLists.has(c.title.trim().toLowerCase())).slice(0, COMING_UP) }
+  return { bringLabel, bring, homework, teachers, comingUp: comingUp.filter((c) => !onLists.has(c.title.trim().toLowerCase())).slice(0, COMING_UP) }
 }

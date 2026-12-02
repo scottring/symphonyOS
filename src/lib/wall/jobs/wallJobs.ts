@@ -39,7 +39,7 @@ export interface WallJobsModel {
 // Checked in order: the more particular picture first ("clean out book bags"
 // is the book bag, not the broom; "make bed and straighten room" the bed).
 const PICTURES: [JobPicture, RegExp][] = [
-  ['jax', /\bjaxx?\b|\bfeed\b/i],
+  ['jax', /\bjaxx?\b/i],
   ['bookbag', /book ?bags?|bookbag|clean out .*bag/i],
   ['backpack', /backpack|bag packed|by the door/i],
   ['table', /\bset (the )?table/i],

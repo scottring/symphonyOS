@@ -11,7 +11,7 @@ import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { dayLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { pageOf } from '@/lib/wall/activity/wallBoard'
-import { nextSchoolDay, schoolPage } from '@/lib/wall/school/schoolPage'
+import { schoolPage } from '@/lib/wall/school/schoolPage'
 import type { V1Kid } from './KioskHomeV1'
 
 const NOTES_PER_PAGE = 3
@@ -31,7 +31,6 @@ export function SchoolStage({ digests, kids, now }: { digests: SchoolDigest[]; k
   const s = schoolPage({ digest: shown, kids, now })
   const member = (id: string | null) => kids.find((k) => k.member.id === id)?.member
   const notes = pageOf(s.teachers, NOTES_PER_PAGE, page)
-  const morning = nextSchoolDay(now).toLocaleDateString('en-US', { weekday: 'long' })
   return (
     <div className="ks-stage">
       <div className="kd-head">
@@ -49,7 +48,7 @@ export function SchoolStage({ digests, kids, now }: { digests: SchoolDigest[]; k
 
       {s.bring.length > 0 && (
         <section className="ks-bring" aria-label="Bring tomorrow">
-          <div className="ks-bring-h"><span className="ks-lab">Bring tomorrow</span><b>{morning} morning</b></div>
+          <div className="ks-bring-h"><span className="ks-lab">Bring tomorrow</span><b>{s.bringLabel}</b></div>
           <ul>{s.bring.map((b, i) => <li key={i}><Face member={member(b.kidId)} />{b.text}</li>)}</ul>
         </section>
       )}

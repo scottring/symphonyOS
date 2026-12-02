@@ -50,6 +50,8 @@ describe('jobPicture: a job is a routine whose name has a picture', () => {
     expect(jobPicture('Puzzle Trail: 1 round')).toBeNull()
     expect(jobPicture('Kaleb haircut every 6 weeks')).toBeNull()
     expect(jobPicture('Food shopping')).toBeNull()
+    // Final review: feeding something else is not Jax (no pill comic).
+    expect(jobPicture('Feed the fish')).toBeNull()
   })
 })
 

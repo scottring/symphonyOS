@@ -40,10 +40,36 @@ describe('schoolPage: the digest as Bring tomorrow · homework · teachers · co
 
   it('homework already on a kid’s list is not coming up again', () => {
     const p = schoolPage({
-      digest: digest([{ source: 'ClassDojo', toDo: [{ title: 'Study for Unit 4 math test', when: 'Thu Oct 15' }, { title: 'Winter concert', when: 'Fri Dec 11' }], goodToKnow: [], chatter: '' }]),
+      digest: digest([{ source: 'ClassDojo', toDo: [{ title: 'Study for Unit 4 math test', when: 'Thu Dec 10' }, { title: 'Winter concert', when: 'Fri Dec 11' }], goodToKnow: [], chatter: '' }]),
       kids: [kid(ella, { work: { today: [], week: [{ id: 'u4', title: 'Study for Unit 4 math test', due: 'Thu' }] } })], now,
     })
     expect(p.comingUp.map((c) => c.title)).toEqual(['Winter concert'])
+  })
+
+  // Final review, 2026-12-02: "tomorrow" is the digest's tomorrow, not the clock's.
+  it('last night’s “tomorrow” is this morning’s bag, with today’s bag beside it', () => {
+    const tue = { ...digest([{ source: 'Kaleb – Ms Ruiz', toDo: [{ title: 'Pajama day', when: 'Tomorrow' }], goodToKnow: [], chatter: '' }]), date: '2026-12-01' }
+    const p = schoolPage({ digest: tue, kids: [kid(kaleb, { bag: ['Library book'], tomorrowBag: ['Swim bag'] })], now: new Date(2026, 11, 2, 7, 15) })
+    expect(p.bringLabel).toBe('This morning')
+    expect(p.bring).toEqual([{ kidId: 'kaleb', text: 'Library book' }, { kidId: 'kaleb', text: 'Pajama day' }])
+  })
+
+  it('after school, the bag is for the next school day', () => {
+    const p = schoolPage({ digest: null, kids: [kid(kaleb, { bag: ['Library book'], tomorrowBag: ['Swim bag'] })], now })
+    expect(p.bringLabel).toBe('Thursday morning')
+    expect(p.bring.map((b) => b.text)).toEqual(['Swim bag'])
+  })
+
+  it('a weekday with a time is still that day; a time is not a date', () => {
+    const p = schoolPage({ digest: digest([{ source: 'ClassDojo', toDo: [{ title: 'Field trip, arrive early', when: 'Thursday 7:40am' }, { title: 'Picture day', when: 'Thu 8am' }], goodToKnow: [], chatter: '' }]), kids: [], now })
+    expect(p.bring.map((b) => b.text)).toEqual(['Field trip, arrive early', 'Picture day'])
+  })
+
+  it('what has passed is gone from coming up; a relative day shows as its date', () => {
+    const mon = { ...digest([{ source: 'ClassDojo', toDo: [{ title: 'Spirit day', when: 'Mon Nov 30' }, { title: 'Bake sale', when: 'Tomorrow' }, { title: 'Book fair', when: 'Fri Dec 4' }], goodToKnow: [], chatter: '' }]), date: '2026-12-02' }
+    const p = schoolPage({ digest: { ...mon, sections: [{ ...mon.sections[0], toDo: [...mon.sections[0].toDo, { title: 'Concert', when: 'Wednesday' }] }] }, kids: [], now: new Date(2026, 11, 2, 7, 15) })
+    // At 7:15 Wednesday the bag is this morning's; tomorrow (Thursday) is coming up, by its date.
+    expect(p.comingUp).toEqual([{ when: 'Thu Dec 3', title: 'Bake sale' }, { when: 'Fri Dec 4', title: 'Book fair' }, { when: 'Wednesday', title: 'Concert' }])
   })
 
   it('coming up holds three at most', () => {
@@ -66,6 +92,6 @@ describe('schoolPage: the digest as Bring tomorrow · homework · teachers · co
 
   it('no digest: nothing from it', () => {
     const p = schoolPage({ digest: null, kids: [kid(ella)], now })
-    expect(p).toEqual({ bring: [], homework: [{ member: ella, items: [], more: 0 }], teachers: [], comingUp: [] })
+    expect(p).toEqual({ bringLabel: 'Thursday morning', bring: [], homework: [{ member: ella, items: [], more: 0 }], teachers: [], comingUp: [] })
   })
 })

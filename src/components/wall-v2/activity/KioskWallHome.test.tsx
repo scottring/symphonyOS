@@ -212,6 +212,22 @@ describe('the wall, today first: the kids’ jobs (guidance, not tracking)', () 
     expect(waits.querySelectorAll('.kh-li')).toHaveLength(1)
   })
 
+  // Final review: Waiting gives up its line first, so School keeps its card.
+  it('beside dinner and the jobs, School keeps its one line and Waiting gives way', () => {
+    const p = props('rest', { now: new Date(2026, 10, 10, 10, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs: vi.fn() })
+    render(<KioskWallHome {...p} board={{ ...p.board!, news: { label: 'Tue, Nov 10', items: [{ title: 'Holiday fair', sub: null }] } }} />)
+    expect(screen.getByRole('region', { name: 'School' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Waiting for' })).toBeNull()
+  })
+
+  it('two jobs due inside a bigger banner: both ride along', () => {
+    const plate = job('pl', 'Plate to the sink', 'k', '07:00', 'plate')
+    const { container } = render(<KioskWallHome {...props('out-the-door', { now: new Date(2026, 10, 10, 7, 5), jobs: jobs([jaxAm, plate]), onOpenComic: vi.fn(), onOpenJobs: vi.fn(), onOpenDay: vi.fn() })} />)
+    const lead = within(container.querySelector('.kh-lead') as HTMLElement)
+    expect(lead.getByRole('button', { name: /Jax’s breakfast/ })).toBeInTheDocument()
+    expect(lead.getByRole('button', { name: /Plate to the sink/ })).toBeInTheDocument()
+  })
+
   it('Jobs today sits beside the day until dinner, and not at night', () => {
     const onOpenJobs = vi.fn()
     const { unmount } = render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 10, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs })} />)
