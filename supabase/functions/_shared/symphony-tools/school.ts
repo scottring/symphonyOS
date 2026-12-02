@@ -28,7 +28,13 @@ const NOTICE_DAYS = 14
 const MAX_MESSAGES = 500
 
 const ok = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] })
-const fail = (message: string) => ({ content: [{ type: 'text' as const, text: `Error: ${message}` }] })
+// isError, so the model sees a failure as a failure (and does not go on to finish).
+const fail = (message: string) => ({ content: [{ type: 'text' as const, text: `Error: ${message}` }], isError: true })
+
+/** Homework finished this recently still blocks a re-add: a run that wrote it
+ * and then died is retried the next day, after the kids may have done it. A
+ * weekly "Reading log" finished a week ago is new work again. */
+const RECENTLY_DONE_MS = 3 * 86_400_000
 
 /** YYYY-MM-DD `days` before `ymd`. */
 function ymdMinus(ymd: string, days: number): string {
@@ -75,15 +81,20 @@ export function registerSchoolTools(server: McpServer, ctx: ToolContext): void {
       const hw = await loadHomeworkContext(db, ctx.userId, now())
       if (!hw) return fail('no household')
       let q = db.from('school_feed_messages')
-        .select('id, connector, source_label, sent_at, sender, text')
+        .select('id, connector, source_label, sent_at, created_at, sender, text')
         .eq('household_id', hw.householdId)
       q = since_hours
         ? q.gte('created_at', new Date(now().getTime() - since_hours * 3_600_000).toISOString())
         : q.is('handled_at', null)
-      const { data, error } = await q.order('sent_at', { ascending: true }).limit(MAX_MESSAGES)
+      // Stored order (created_at, id), so read_until is a clean cutoff: every
+      // row at or before it was returned. Shown to Claude in sent order.
+      const { data, error } = await q.order('created_at', { ascending: true }).order('id', { ascending: true }).limit(MAX_MESSAGES)
       if (error) return fail(error.message)
+      type Row = { id: string; connector: string; source_label: string; sent_at: string; created_at: string; sender: string; text: string }
+      const rows = (data ?? []) as Row[]
+      const last = rows[rows.length - 1]
       const bySource = new Map<string, { label: string; connector: string; messages: unknown[] }>()
-      for (const m of (data ?? []) as { id: string; connector: string; source_label: string; sent_at: string; sender: string; text: string }[]) {
+      for (const m of [...rows].sort((a, b) => a.sent_at.localeCompare(b.sent_at))) {
         const s = bySource.get(m.source_label) ?? { label: m.source_label, connector: m.connector, messages: [] }
         s.messages.push({ id: m.id, sent_at: m.sent_at, local: localLabel(m.sent_at, hw.timezone), sender: m.sender, text: m.text })
         bySource.set(m.source_label, s)
@@ -96,6 +107,7 @@ export function registerSchoolTools(server: McpServer, ctx: ToolContext): void {
         count: (data ?? []).length,
         truncated: (data ?? []).length === MAX_MESSAGES,
         sources: [...bySource.values()],
+        read_until: last ? { created_at: last.created_at, id: last.id } : null,
       })
     },
   )
@@ -108,13 +120,17 @@ export function registerSchoolTools(server: McpServer, ctx: ToolContext): void {
       const hw = await loadHomeworkContext(db, ctx.userId, now())
       if (!hw) return fail('no household')
       const names = new Map(hw.members.map((m) => [m.id, m.name]))
+      const cutoff = now().getTime() - RECENTLY_DONE_MS
+      const existing = hw.existing.map((e) => (e.completed && (e.category ?? 'homework') === 'homework' && e.completed_at && Date.parse(e.completed_at) >= cutoff
+        ? { ...e, completed: false } // counts as still there, for the dedupe only
+        : e))
       const base = { members: hw.members, userId: ctx.userId, todayYmd: hw.today.ymd }
       const rows: HomeworkRow[] = []
       const added: { title: string; for: string[]; due: string; kind: string }[] = []
       const skipped: { title: string; reason: 'duplicate' | 'low confidence' | 'no child' }[] = []
       for (const item of items as HomeworkItem[]) {
         if (item.confidence < MIN_CONFIDENCE) { skipped.push({ title: item.title, reason: 'low confidence' }); continue }
-        const mine = planHomework({ ...base, items: [item], existing: [...hw.existing, ...rows] })
+        const mine = planHomework({ ...base, items: [item], existing: [...existing, ...rows] })
         if (mine.length === 0) {
           const forSomeone = planHomework({ ...base, items: [item], existing: [] }).length > 0
           skipped.push({ title: item.title, reason: forSomeone ? 'duplicate' : 'no child' })
@@ -209,12 +225,12 @@ export function registerSchoolTools(server: McpServer, ctx: ToolContext): void {
 
   server.tool(
     'symphony_finish_school_digest',
-    'The LAST step of a school digest run, after the email has gone: keeps a copy for More → School digest and marks the messages covered as handled. Never call it in a dry run. If anything before this failed, do not call it, so the next run reads the same messages again.',
+    'The LAST step of a school digest run, after the email has gone: keeps a copy for More → School digest and marks every message up to read_until (from symphony_school_messages) as handled. Never call it in a dry run. If anything before this failed, do not call it, so the next run reads the same messages again.',
     {
       digest_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
       date_label: z.string().describe('As in the subject, e.g. "Wed, Dec 2".'),
       sections: z.array(digestSection).describe('One per source, as emailed. Calendar, homework and wall additions may go in one more section with source "Added by the digest".'),
-      message_ids: z.array(z.string().uuid()).describe('Every message id the digest covered.'),
+      read_until: z.object({ created_at: z.string(), id: z.string() }).describe('Exactly the read_until that symphony_school_messages returned.'),
     },
     async (p) => {
       const toDo = p.sections.reduce((n, s) => n + s.toDo.length, 0)
@@ -223,10 +239,13 @@ export function registerSchoolTools(server: McpServer, ctx: ToolContext): void {
         p_date_label: p.date_label,
         p_sections: p.sections,
         p_to_do_count: toDo,
-        p_message_ids: p.message_ids,
+        p_until_created_at: p.read_until.created_at,
+        p_until_id: p.read_until.id,
       })
       if (error) return fail(error.message)
-      return ok({ digest_id: data })
+      const r = data as { digest_id: string; marked: number }
+      if (!r?.digest_id || !(r.marked > 0)) return fail('no messages were marked handled; the digest was not finished')
+      return ok({ digest_id: r.digest_id, marked: r.marked })
     },
   )
 }

@@ -19,8 +19,8 @@ export interface HomeworkContext {
   members: Member[]
   /** The household's active members, whose rows the dedupe reads. */
   userIds: string[]
-  /** Open homework, and papers open or finished (done or "Not ours") in the last 30 days. */
-  existing: ExistingHomework[]
+  /** Open homework, and homework and papers finished (done or "Not ours") in the last 30 days. */
+  existing: (ExistingHomework & { completed_at?: string | null })[]
 }
 
 export function dayIn(now: Date, tz: string): { ymd: string; weekday: string } {
@@ -54,10 +54,10 @@ export async function loadHomeworkContext(db: Db, userId: string, now: Date): Pr
   // A paper done Monday must not come back when Tuesday's posts mention it again.
   const since = new Date(now.getTime() - 30 * 86_400_000).toISOString()
   const { data: open, error: openError } = await db
-    .from('tasks').select('title, assigned_to, assigned_to_all, category, completed')
+    .from('tasks').select('title, assigned_to, assigned_to_all, category, completed, completed_at')
     .in('user_id', userIds).in('category', ['homework', 'paper'])
     .or(`completed.eq.false,completed_at.gte.${since},dismissed_at.gte.${since}`)
     .limit(500)
   if (openError) throw new Error(`homework read failed: ${openError.message}`)
-  return { householdId, timezone, today: dayIn(now, timezone), members, userIds, existing: (open ?? []) as ExistingHomework[] }
+  return { householdId, timezone, today: dayIn(now, timezone), members, userIds, existing: (open ?? []) as HomeworkContext['existing'] }
 }

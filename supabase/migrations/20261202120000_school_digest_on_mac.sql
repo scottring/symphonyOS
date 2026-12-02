@@ -76,36 +76,45 @@ create policy school_digest_events_update on public.school_digest_events
   with check (public.school_mail_can_review(household_id));
 
 -- The last step of a run: keep the digest that was emailed (More → School
--- digest reads school_digests) and mark the messages it covered as handled, in
--- one transaction. A run that dies before this leaves the messages unhandled,
--- so the next run reads them again; the homework/notice tools dedupe.
+-- digest reads school_digests) and mark handled every message the run read,
+-- in one transaction. "What the run read" is a cutoff, not a list of ids: the
+-- Symphony tool returns messages in stored order (created_at, id) and hands
+-- back the last one, so every unhandled message at or before it was read.
+-- The household is the cutoff message's own. Nothing marked = nothing saved:
+-- the call fails and the next run reads the same messages again; the
+-- homework/notice tools dedupe.
 create or replace function public.finish_school_digest(
   p_digest_date date,
   p_date_label text,
   p_sections jsonb,
   p_to_do_count integer,
-  p_message_ids uuid[]
-) returns uuid
+  p_until_created_at timestamptz,
+  p_until_id uuid
+) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_household uuid;
   v_id uuid;
+  v_marked integer;
 begin
-  select household_id into v_household from public.household_members
-    where user_id = auth.uid() and status = 'active' and role in ('owner', 'admin', 'member')
-    order by joined_at nulls last limit 1;
+  select household_id into v_household from public.school_feed_messages where id = p_until_id;
   if v_household is null or not public.school_mail_can_review(v_household) then
     raise exception 'not allowed' using errcode = '42501';
+  end if;
+  update public.school_feed_messages set handled_at = now()
+    where household_id = v_household and handled_at is null
+      and (created_at, id) <= (p_until_created_at, p_until_id);
+  get diagnostics v_marked = row_count;
+  if v_marked = 0 then
+    raise exception 'nothing to mark: these messages were already handled' using errcode = 'P0002';
   end if;
   insert into public.school_digests (household_id, user_id, digest_date, date_label, sections, to_do_count)
     values (v_household, auth.uid(), p_digest_date, p_date_label, coalesce(p_sections, '[]'::jsonb), coalesce(p_to_do_count, 0))
     returning id into v_id;
-  update public.school_feed_messages set handled_at = now()
-    where household_id = v_household and id = any(coalesce(p_message_ids, '{}')) and handled_at is null;
-  return v_id;
+  return jsonb_build_object('digest_id', v_id, 'marked', v_marked);
 end;
 $$;
-revoke all on function public.finish_school_digest(date, text, jsonb, integer, uuid[]) from public, anon;
-grant execute on function public.finish_school_digest(date, text, jsonb, integer, uuid[]) to authenticated;
+revoke all on function public.finish_school_digest(date, text, jsonb, integer, timestamptz, uuid) from public, anon;
+grant execute on function public.finish_school_digest(date, text, jsonb, integer, timestamptz, uuid) to authenticated;
 
 notify pgrst, 'reload schema';

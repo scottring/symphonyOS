@@ -494,6 +494,8 @@ returns null.
 - [ ] **Step 1:** Rebase on `origin/main` and run the full pre-push suite
   (`tsc -b` plus `vitest run`). Expected: green.
 - [ ] **Step 2: With Scott's OK:**
+  - Apply the migration (`mcp__supabase__apply_migration`) and rerun
+    `tests/sql/school_digest_on_mac.rls.sql` against it.
   - Push the branch to main.
   - Deploy `symphony-mcp`, `school-digest`, and `school-feed-check` with
     `supabase functions deploy <fn> --use-api --project-ref mwadppyrqzuzgstmwpuy`.
@@ -517,8 +519,16 @@ returns null.
 - [ ] **Step 1: Compare** each trial email against the old email, and
   against the homework the old path wrote that day. Count the misses and
   the extras, and report them to Scott.
-- [ ] **Step 2: With Scott's OK:**
-  - `fly secrets set DIGEST_MODE=table -a symphony-connectors`
+- [ ] **Step 2: With Scott's OK, in this order:**
+  - Mark every trial-period message handled, so the first real run does not
+    re-read days of messages the old path already covered (and the stall
+    check does not fire at once):
+    `update school_feed_messages set handled_at = now() where handled_at is null and created_at < now();`
+    (final review, 2026-12-02).
+  - In `connectors/fly.toml` `[env]`: `DIGEST_MODE = "table"` and
+    `FLUSH_HOURS_LOCAL = "16"` (it is set there, not as a secret), then
+    `fly deploy`. ClassDojo is pulled only on the flush hour, so 4 pm puts the day's posts
+    in Symphony before the 5 pm run (final review, 2026-12-02).
   - In the env file: `DRY_RUN=0`, with recipients Scott and Iris.
   - Set the plist minute to 0, and reinstall.
   - `supabase secrets set DIGEST_ON_MAC=1`

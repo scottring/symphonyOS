@@ -17,6 +17,12 @@ WhatsApp groups. You do four things:
 This runs unattended. Nobody can answer a question. Never ask one: decide,
 and say what you decided in the email.
 
+**A tool result that begins with `Error:` is a failure.** If any write fails
+(homework, a notice, a calendar event, recording one): still send the email,
+say in it what failed, do NOT finish (step 6), and end with
+`DIGEST_RESULT: failed <reason>`. The next run reads the same messages again,
+and the tools skip what was already done.
+
 ## Settings (from the command line)
 
 The arguments look like
@@ -47,10 +53,13 @@ The arguments look like
      no email.
    - If `truncated` is true, handle what you were given. The next run takes
      the rest.
+   - Keep the `read_until` it returns: step 6 needs it exactly.
    - Each message has `local` (when it was sent, on the household's clock).
      **Resolve every date against the day the message was sent, not
-     today.** "Friday" in a Monday message is that week's Friday. A date
-     already in the past is not news; leave it out.
+     today.** "Friday" in a Monday message is that week's Friday. An event
+     whose date has passed is not news; leave it out. Homework that was due
+     while the laptop was closed still goes on the wall, due the next school
+     day.
 
 2. **Homework and papers.** These are things a child does or hands in, or a
    paper a parent signs, fills in or pays that the child brings back.
@@ -67,7 +76,13 @@ The arguments look like
    plan around: a concert, a field trip, an early dismissal, a no-school
    day, a class party, picture day.
    - First call `symphony_list_school_events`. These are the only events you
-     may change.
+     may change. Before updating or deleting one, `get_event` it and check
+     its description still ends with `Added by the school digest`; if not,
+     a person has taken it over: leave it and say so in the email.
+   - An event on CAL whose description ends with `Added by the school
+     digest` but is NOT on the list was created by a run that died before
+     recording it: record it now (status `active`) instead of adding it
+     again.
    - For each event in the messages:
      - **New:** look at CAL on that day (`list_events`). If an event with
        the same key words is already there, leave it.
@@ -77,7 +92,8 @@ The arguments look like
        - No guests, no reminders.
        - The description ends with the source quote and the line
          `Added by the school digest`.
-     - Then call `symphony_record_school_event` with status `active`.
+     - Right away, call `symphony_record_school_event` with status `active`
+       and `calendar_id` = CAL.
      - **Moved or cancelled, and on the list:** update the event (or delete
        it, if cancelled), then record it with status `active` or `deleted`.
      - **Moved or cancelled, but not on the list** (a person entered it):
@@ -122,14 +138,19 @@ The arguments look like
    - one section per source (`toDo`, `goodToKnow`, `chatter`), plus a
      section with source "Added by the digest" listing calendar, homework
      and wall additions as `toDo`,
-   - **every** message id you read.
+   - `read_until`, exactly as step 1 returned it.
+
+   It returns `digest_id`. If it returns an error, print
+   `DIGEST_RESULT: failed digest not saved: <reason>`.
 
    If any earlier step failed, do not finish. The next run reads the same
    messages again, and the tools skip what is already done.
 
 7. **Last line of output.** Print exactly one of these:
-   - `DIGEST_RESULT: sent <n> messages`: the email went out (also in a dry
-     run).
+   - `DIGEST_RESULT: sent <n> messages digest <digest_id>`: the email went
+     out and the digest was finished.
+   - `DIGEST_RESULT: sent <n> messages`: a dry run only, after the email
+     went out.
    - `DIGEST_RESULT: nothing new`
    - `DIGEST_RESULT: failed <one short reason>`: anything else, including
      an email that could not be sent.
