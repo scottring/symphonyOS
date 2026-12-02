@@ -124,6 +124,14 @@ minimum_password_length = 6
 # are: `letters_digits`, `lower_upper_letters_digits`, `lower_upper_letters_digits_symbols`
 password_requirements = ""
 
+# Claude signs people in to the hosted connector (functions/symphony-mcp)
+# through this OAuth 2.1 server; the consent page is the app's /oauth/consent.
+# Production is set in the dashboard (Authentication > OAuth Server).
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
 [auth.email]
 # Allow/disallow new user signups via email to your project.
 enable_signup = true
@@ -344,3 +352,9 @@ s3_region = "env(S3_REGION)"
 s3_access_key = "env(S3_ACCESS_KEY)"
 # Configures AWS_SECRET_ACCESS_KEY for S3 bucket
 s3_secret_key = "env(S3_SECRET_KEY)"
+
+# Discovery must answer Claude before it has a token (401 + resource
+# metadata), so the gateway can't require one; index.ts checks the token
+# itself and runs every query as that person.
+[functions.symphony-mcp]
+verify_jwt = false
