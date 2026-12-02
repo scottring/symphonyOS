@@ -186,8 +186,8 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
     case 'math':
     case 'energy':
     case 'agenda':
-    case 'digest':
     // The jobs are pictures to glance at: an idle wall goes home.
+    case 'digest':
     case 'jobs':
     case 'howto':
       return false

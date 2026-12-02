@@ -35,3 +35,8 @@ export function comicFor(job: Pick<WallJob, 'picture' | 'minutes'>): JobComic | 
   if (job.picture !== 'jax' || job.minutes == null) return null
   return JOB_COMICS[job.minutes < 720 ? 'jax-breakfast' : 'jax-dinner']
 }
+
+/** What Read it to me says: the title, then each step by number. */
+export function comicSpeech(comic: JobComic): string {
+  return `${comic.title}. ${comic.panels.map((p, i) => `${i + 1}, ${p.caption}.`).join(' ')}`
+}

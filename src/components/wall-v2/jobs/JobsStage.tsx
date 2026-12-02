@@ -7,7 +7,8 @@
 import type { WallJob, WallJobsModel } from '@/lib/wall/jobs/wallJobs'
 import { comicFor, type JobComic } from '@/lib/wall/jobs/jobComics'
 import { JobArt } from './JobArt'
-import { KidFace, kidTint } from './jobBits'
+import { KidFace } from './jobBits'
+import { kidTint } from './kidTint'
 
 const PER_KID = 4
 

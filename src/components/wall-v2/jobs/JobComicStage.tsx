@@ -2,15 +2,10 @@
 // numbered panels with big captions, and "Read it to me" where the wall can
 // speak (the listener's voice). Back is the dock's.
 import { Volume2 } from 'lucide-react'
-import type { JobComic } from '@/lib/wall/jobs/jobComics'
+import { comicSpeech, type JobComic } from '@/lib/wall/jobs/jobComics'
 import { ComicArtView } from './JobArt'
 
 const TINTS = ['#ffe3dd', '#fff4d6', '#dcecfb', '#dff3ea']
-
-/** What Read it to me says: the title, then each step by number. */
-export function comicSpeech(comic: JobComic): string {
-  return `${comic.title}. ${comic.panels.map((p, i) => `${i + 1}, ${p.caption}.`).join(' ')}`
-}
 
 export function JobComicStage({ comic, readAloud }: { comic: JobComic; readAloud?: (text: string) => void }) {
   return (
