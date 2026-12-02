@@ -163,6 +163,7 @@ export interface KioskCanvasProps {
   onRefreshDigests?: () => void
 }
 
+const JOBS_FONT = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap'
 const V2_FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Instrument+Sans:wght@400;500;600;700&display=swap'
 /** Kitchen wall v2's faces, loaded once when the v1 wall mounts. */
 function useWallFonts(on: boolean) {
@@ -173,6 +174,12 @@ function useWallFonts(on: boolean) {
     link.rel = 'stylesheet'
     link.href = V2_FONTS
     document.head.appendChild(link)
+    // The jobs' rounded face (spec 2026-12-02): for the kids' jobs only.
+    const fun = document.createElement('link')
+    fun.id = 'kw-fonts-jobs'
+    fun.rel = 'stylesheet'
+    fun.href = JOBS_FONT
+    document.head.appendChild(fun)
   }, [on])
 }
 

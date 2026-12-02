@@ -1,0 +1,79 @@
+/* ===== The kids' jobs on the wall ==============================================
+   Spec 2026-12-02-wall-jobs-and-school; mockup
+   https://claude.ai/artifact/CVkkpC4XKFhCYFJn3AcbZd. Cartoon guidance, not
+   tracking: thick ink outlines, an offset sticker shadow, bright flat fills
+   and Fredoka — for jobs only. The cards stay light on the slate evening wall
+   on purpose. Sizes in --p (1/1920 of the wall). */
+.kiosk-canvas {
+  --kj-ink: #23201c;
+  --kj-soft: #5b4f44;
+  --kj-fun: "Fredoka", "DM Sans", system-ui, sans-serif;
+}
+.kiosk-canvas .kj-art { display: block; width: 100%; height: 100%; }
+.kiosk-canvas .kj-card {
+  box-sizing: border-box; background: #fff; color: var(--kj-ink);
+  border: calc(5 * var(--p)) solid var(--kj-ink); border-radius: calc(28 * var(--p));
+  box-shadow: calc(6 * var(--p)) calc(8 * var(--p)) 0 var(--kj-ink);
+  font-family: var(--kj-fun);
+}
+.kiosk-canvas button.kj-card { cursor: pointer; -webkit-tap-highlight-color: transparent; font: inherit; font-family: var(--kj-fun); text-align: center; }
+.kiosk-canvas button.kj-card:active { transform: translate(calc(3 * var(--p)), calc(4 * var(--p))); box-shadow: calc(3 * var(--p)) calc(4 * var(--p)) 0 var(--kj-ink); }
+.kiosk-canvas .kj-face {
+  display: inline-grid; place-items: center; flex: none; border-radius: 999px; color: #fff;
+  width: calc(var(--kj-face, 44) * var(--p)); height: calc(var(--kj-face, 44) * var(--p));
+  font: 700 calc(var(--kj-face, 44) * .5 * var(--p)) / 1 var(--kj-fun);
+  border: calc(3 * var(--p)) solid var(--kj-ink);
+}
+
+/* A: the Jobs board */
+.kiosk-canvas .kj-board { height: 100%; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: calc(24 * var(--p)); }
+.kiosk-canvas .kj-panels { min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(36 * var(--p)); }
+.kiosk-canvas .kj-panels.is-one { grid-template-columns: minmax(0, 1fr); }
+.kiosk-canvas .kj-panel { min-height: 0; display: flex; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(22 * var(--p)) calc(28 * var(--p)) calc(30 * var(--p)); border-radius: calc(40 * var(--p)); }
+.kiosk-canvas .kj-kid { display: flex; align-items: center; gap: calc(18 * var(--p)); --kj-face: 72; }
+.kiosk-canvas .kj-kid h2 { margin: 0; font: 700 calc(52 * var(--p)) / 1 var(--kj-fun); color: var(--kj-ink); }
+.kiosk-canvas .kj-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(22 * var(--p)); }
+.kiosk-canvas .kj-job { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--p)); padding: calc(12 * var(--p)) calc(16 * var(--p)) calc(14 * var(--p)); }
+.kiosk-canvas .kj-job-art { flex: 1; min-height: 0; width: 100%; max-height: calc(150 * var(--p)); }
+.kiosk-canvas .kj-job-t { font: 700 calc(34 * var(--p)) / 1.1 var(--kj-fun); text-align: center; }
+.kiosk-canvas .kj-job-w { font: 600 calc(24 * var(--p)) / 1.1 var(--kj-fun); color: var(--kj-soft); }
+.kiosk-canvas .kj-more { align-self: flex-start; min-height: calc(80 * var(--p)); padding: 0 calc(30 * var(--p)); border-radius: 999px; font-size: calc(30 * var(--p)); font-weight: 700; }
+.kiosk-canvas .kj-none { margin: auto 0; font: 600 calc(34 * var(--p)) / 1.2 var(--kj-fun); color: var(--kj-soft); text-align: center; }
+.kiosk-canvas .kj-week { display: flex; gap: calc(24 * var(--p)); }
+.kiosk-canvas .kj-week-i { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(18 * var(--p)); padding: calc(8 * var(--p)) calc(22 * var(--p)) calc(8 * var(--p)) calc(10 * var(--p)); border-radius: calc(24 * var(--p)); background: var(--kw-surface); border: 1px solid var(--kw-line); }
+.kiosk-canvas .kj-week-art { flex: none; width: calc(108 * var(--p)); height: calc(88 * var(--p)); }
+.kiosk-canvas .kj-week-t { font: 500 calc(30 * var(--p)) / 1.2 var(--kj-fun); color: var(--kw-ink); }
+.kiosk-canvas .kj-week-t b { font-weight: 700; }
+
+/* B: a how-to comic */
+.kiosk-canvas .kj-comic { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: calc(40 * var(--p)); }
+.kiosk-canvas .kj-comic-head { display: flex; align-items: center; justify-content: space-between; gap: calc(24 * var(--p)); }
+.kiosk-canvas .kj-comic-head h2 { margin: 0; font: 700 calc(76 * var(--p)) / 1 var(--kj-fun); color: var(--kw-ink); }
+.kiosk-canvas .kj-read { display: inline-flex; align-items: center; gap: calc(14 * var(--p)); min-height: calc(96 * var(--p)); padding: 0 calc(34 * var(--p)); border: 0; border-radius: 999px; background: var(--kw-sym); color: var(--kw-on-sym); font: 700 calc(30 * var(--p)) / 1 var(--kw-sans); cursor: pointer; }
+.kiosk-canvas .kj-read svg { width: calc(34 * var(--p)); height: calc(34 * var(--p)); }
+.kiosk-canvas .kj-strip { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: calc(44 * var(--p)); padding: calc(26 * var(--p)) calc(16 * var(--p)) 0; }
+.kiosk-canvas .kj-strip.is-two { padding-inline: 18%; }
+.kiosk-canvas .kj-panel-fig { position: relative; margin: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: calc(18 * var(--p)); padding: calc(30 * var(--p)) calc(26 * var(--p)); border-radius: calc(34 * var(--p)); }
+.kiosk-canvas .kj-num { position: absolute; top: calc(-26 * var(--p)); left: calc(-18 * var(--p)); display: grid; place-items: center; width: calc(76 * var(--p)); height: calc(76 * var(--p)); border-radius: 999px; background: #f9c35c; border: calc(5 * var(--p)) solid var(--kj-ink); font: 700 calc(44 * var(--p)) / 1 var(--kj-fun); color: var(--kj-ink); }
+.kiosk-canvas .kj-panel-art { flex: 1; min-height: 0; width: 100%; box-sizing: border-box; padding: calc(10 * var(--p)); background: #fff; border: calc(4 * var(--p)) solid var(--kj-ink); border-radius: calc(22 * var(--p)); }
+.kiosk-canvas .kj-panel-fig figcaption { font: 700 calc(44 * var(--p)) / 1.1 var(--kj-fun); color: var(--kj-ink); text-align: center; }
+
+/* C: the job leads Home, or rides inside a bigger banner */
+.is-v1 .kh-lead.is-job { display: flex; align-items: center; gap: calc(28 * var(--p)); padding: calc(18 * var(--p)) calc(28 * var(--p)); background: #fff4d6; border: calc(5 * var(--p)) solid var(--kj-ink); box-shadow: calc(6 * var(--p)) calc(8 * var(--p)) 0 var(--kj-ink); color: var(--kj-ink); }
+.is-v1 .kh-lead.is-job .kh-eb { color: var(--kj-soft); }
+.is-v1 .kj-lead-art { flex: none; width: calc(200 * var(--p)); height: calc(160 * var(--p)); }
+.is-v1 .kj-lead-words { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: calc(8 * var(--p)); }
+.is-v1 .kj-lead-title { font: 700 calc(54 * var(--p)) / 1.05 var(--kj-fun); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.is-v1 .kj-lead-sub { display: flex; align-items: center; gap: calc(10 * var(--p)); font: 600 calc(26 * var(--p)) / 1.1 var(--kj-fun); color: var(--kj-soft); --kj-face: 40; }
+.is-v1 .kj-steps { flex: none; display: flex; gap: calc(14 * var(--p)); }
+.is-v1 .kj-step { width: calc(116 * var(--p)); display: flex; flex-direction: column; align-items: center; gap: calc(4 * var(--p)); font: 600 calc(18 * var(--p)) / 1.1 var(--kj-fun); text-align: center; }
+.is-v1 .kj-step .kj-art { width: calc(108 * var(--p)); height: calc(84 * var(--p)); background: #fff; border: calc(3 * var(--p)) solid var(--kj-ink); border-radius: calc(16 * var(--p)); }
+.is-v1 .kj-also { font: 600 calc(22 * var(--p)) / 1.2 var(--kj-fun); color: var(--kj-soft); }
+.is-v1 .kj-line { display: inline-flex; align-items: center; gap: calc(12 * var(--p)); min-height: calc(80 * var(--p)); padding: calc(4 * var(--p)) calc(18 * var(--p)) calc(4 * var(--p)) calc(6 * var(--p)); border-radius: calc(20 * var(--p)); --kj-face: 32; }
+.is-v1 .kj-line .kj-art { width: calc(84 * var(--p)); height: calc(68 * var(--p)); }
+.is-v1 .kj-line-t { font: 700 calc(26 * var(--p)) / 1.1 var(--kj-fun); white-space: nowrap; }
+.is-v1 .kj-line-w { font: 600 calc(22 * var(--p)) / 1.1 var(--kj-fun); color: var(--kj-soft); white-space: nowrap; }
+
+/* Home's Jobs today card */
+.is-v1 .kj-today { display: flex; gap: calc(14 * var(--p)); padding: calc(4 * var(--p)) 0; }
+.is-v1 .kj-today .kj-tile { width: calc(112 * var(--p)); height: calc(90 * var(--p)); padding: calc(4 * var(--p)); border-width: calc(4 * var(--p)); border-radius: calc(18 * var(--p)); box-shadow: calc(4 * var(--p)) calc(5 * var(--p)) 0 var(--kj-ink); }
