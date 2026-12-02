@@ -20,7 +20,9 @@ Remove the connector in Claude (Settings > Connectors). Supabase also keeps a li
 
 ## Production settings (Supabase dashboard)
 
-Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dynamic OAuth apps **off** (it would let anyone register an app with a trusted-sounding name). The one "Claude" app is registered by hand under Authentication > OAuth Apps. The Site URL must be `https://app.symphony-os.com`. Deploy with `supabase functions deploy symphony-mcp --no-verify-jwt --use-api`.
+Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dynamic OAuth apps **off** (it would let anyone register an app with a trusted-sounding name). The one "Claude" app is registered by hand under Authentication > OAuth Apps: confidential, token auth method **Request body (`client_secret_post`)** — claude.ai sends the secret in the body, and the default header method fails with "client is registered for 'client_secret_basic'".
+
+The project signs tokens with an ES256 key (Settings > JWT Keys, rotated 2026-12-02): Claude asks for `openid`, and Supabase refuses to sign ID tokens with the legacy HS256 secret. The legacy secret stays under *Previously used* and must not be revoked while the legacy `anon` and `service_role` keys are in use. The Site URL must be `https://app.symphony-os.com`. Deploy with `supabase functions deploy symphony-mcp --no-verify-jwt --use-api`.
 
 ## Dates
 
