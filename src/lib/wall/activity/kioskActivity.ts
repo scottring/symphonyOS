@@ -15,7 +15,7 @@
 //
 // PURE: no React, no storage, no clock reads. Time arrives on events.
 
-import type { JobComic } from '@/lib/wall/jobs/jobComics'
+import { JOB_COMICS, type JobComic } from '@/lib/wall/jobs/jobComics'
 import { addMinute, soonestTimer, startTimer, formatRemaining, remainingMs, isTimerDone, type KioskTimer } from './kioskTimers'
 import {
   applyGroceryResults, markSaving, toggleGroceryLine,
@@ -187,6 +187,9 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
     case 'energy':
     case 'agenda':
     case 'digest':
+    // The jobs are pictures to glance at: an idle wall goes home.
+    case 'jobs':
+    case 'howto':
       return false
     // A web app: touches inside it never reach the wall, so idle can't judge
     // it; the stage closes itself after a while instead (WebAppStage).
@@ -367,6 +370,10 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
       return 'Energy'
     case 'digest':
       return 'School digest'
+    case 'jobs':
+      return 'Jobs'
+    case 'howto':
+      return `Jobs · ${JOB_COMICS[stage.comic].title}`
     case 'relish':
       return 'Relish'
     case 'agenda':

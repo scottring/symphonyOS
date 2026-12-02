@@ -77,3 +77,8 @@
 /* Home's Jobs today card */
 .is-v1 .kj-today { display: flex; gap: calc(14 * var(--p)); padding: calc(4 * var(--p)) 0; }
 .is-v1 .kj-today .kj-tile { width: calc(112 * var(--p)); height: calc(90 * var(--p)); padding: calc(4 * var(--p)); border-width: calc(4 * var(--p)); border-radius: calc(18 * var(--p)); box-shadow: calc(4 * var(--p)) calc(5 * var(--p)) 0 var(--kj-ink); }
+/* A banner holding a job line: the banner's own button, then the job. */
+.is-v1 .kh-lead.has-job .kh-lead-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(26 * var(--p)); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.is-v1 .kh-lead.is-job .kh-lead-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: calc(28 * var(--p)); padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.is-v1 .kh-lead.is-job::before { display: none; }
+.is-v1 .kh-lead .kj-line { flex: none; }

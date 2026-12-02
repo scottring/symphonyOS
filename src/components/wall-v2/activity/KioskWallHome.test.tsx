@@ -151,3 +151,70 @@ describe('the wall, today first: dinner and night', () => {
     expect(container.querySelector('.kh-main')).toHaveClass('is-dim')
   })
 })
+
+describe('the wall, today first: the kids’ jobs (guidance, not tracking)', () => {
+  const job = (id: string, title: string, kid: string, time: string | null, picture: 'jax' | 'plate' | 'bed' = 'jax', parentId: string | null = null) => {
+    const minutes = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null
+    return { id, parentId, title, picture, kidIds: [kid], time, when: time ? `${Math.floor(minutes! / 60) % 12 || 12}:${time.slice(3, 5)}` : 'Anytime', minutes }
+  }
+  const jobs = (list: ReturnType<typeof job>[]) => ({
+    kids: [{ member: ella, jobs: list.filter((j) => j.kidIds.includes('e')) }, { member: kaleb, jobs: list.filter((j) => j.kidIds.includes('k')) }],
+    week: [],
+  })
+  const jaxPm = job('jpm', 'Jax’s dinner', 'k', '18:00')
+  const jaxAm = job('jam', 'Jax’s breakfast', 'e', '07:00')
+
+  it('at its time the job leads Home as its picture, and opens its comic', () => {
+    const onOpenComic = vi.fn()
+    render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 18, 10), jobs: jobs([jaxPm]), onOpenComic, onOpenJobs: vi.fn() })} />)
+    const lead = screen.getByRole('button', { name: /Jax’s dinner/ })
+    expect(lead.closest('.kh-lead')).toHaveClass('is-job')
+    fireEvent.click(lead)
+    expect(onOpenComic).toHaveBeenCalledWith('jax-dinner')
+  })
+
+  it('out the door stays the lead; the job rides inside it', () => {
+    const onOpenComic = vi.fn()
+    const { container } = render(<KioskWallHome {...props('out-the-door', { now: new Date(2026, 10, 10, 7, 5), jobs: jobs([jaxAm]), onOpenComic, onOpenJobs: vi.fn(), onOpenDay: vi.fn() })} />)
+    expect(container.querySelectorAll('.kh-lead')).toHaveLength(1)
+    const door = screen.getByRole('button', { name: /Out the door at 7:20/ })
+    const line = within(container.querySelector('.kh-lead') as HTMLElement).getByRole('button', { name: /Jax’s breakfast/ })
+    expect(line.closest('.kh-lead')).toBe(door.closest('.kh-lead'))
+    fireEvent.click(line)
+    expect(onOpenComic).toHaveBeenCalledWith('jax-breakfast')
+  })
+
+  it('at dinner, dinner leads and the job is a line in it', () => {
+    render(<KioskWallHome {...props('dinner', { now: new Date(2026, 10, 10, 18, 10), jobs: jobs([jaxPm]), onOpenComic: vi.fn(), onOpenJobs: vi.fn() })} />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Sheet-Pan Pesto Salmon' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Jax’s dinner/ }).closest('section')).toHaveAttribute('aria-label', 'Dinner')
+  })
+
+  it('two at once: one leads, the other is a second line — never two banners', () => {
+    const { container } = render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 18, 10), jobs: jobs([jaxPm, job('pl', 'Plate to the sink', 'e', '18:00', 'plate')]), onOpenComic: vi.fn(), onOpenJobs: vi.fn() })} />)
+    expect(container.querySelectorAll('.kh-lead')).toHaveLength(1)
+    expect(container.querySelector('.kh-lead')).toHaveTextContent('Also now: Plate to the sink')
+  })
+
+  it('a job with no comic opens the board; its siblings in the routine show as small pictures', () => {
+    const onOpenJobs = vi.fn()
+    const list = [job('b', 'Make bed', 'e', '06:45', 'bed', 'sm'), job('p', 'Dishes away', 'e', '06:45', 'plate', 'sm')]
+    const { container } = render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 6, 50), jobs: jobs(list), onOpenComic: vi.fn(), onOpenJobs })} />)
+    const lead = within(container.querySelector('.kh-lead') as HTMLElement).getByRole('button', { name: /Dishes away/ })
+    expect(lead).toHaveTextContent('Make bed')
+    fireEvent.click(lead)
+    expect(onOpenJobs).toHaveBeenCalled()
+  })
+
+  it('Jobs today sits beside the day until dinner, and not at night', () => {
+    const onOpenJobs = vi.fn()
+    const { unmount } = render(<KioskWallHome {...props('rest', { now: new Date(2026, 10, 10, 10, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs })} />)
+    const card = screen.getByRole('region', { name: 'Jobs today' })
+    expect(within(card).getAllByRole('img')).toHaveLength(2)
+    fireEvent.click(within(card).getByRole('button', { name: /See the jobs/ }))
+    expect(onOpenJobs).toHaveBeenCalled()
+    unmount()
+    render(<KioskWallHome {...props('night', { now: new Date(2026, 10, 10, 21, 0), jobs: jobs([jaxAm, jaxPm]), onOpenComic: vi.fn(), onOpenJobs })} />)
+    expect(screen.queryByRole('region', { name: 'Jobs today' })).toBeNull()
+  })
+})
