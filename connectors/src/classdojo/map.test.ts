@@ -62,6 +62,12 @@ describe('toConnectorMessages', () => {
     expect(m.timestamp.toISOString()).toBe('2026-08-25T13:00:00.000Z')
   })
 
+  // Without the post id the buffer could not tell a re-pulled post from a new
+  // one (2026-12-02: 2,100 copies of ~30 posts).
+  it('carries the post id so a re-pulled post is buffered once', () => {
+    expect(toConnectorMessages([post({ id: 'abc' })], null)[0].id).toBe('abc')
+  })
+
   it('drops posts at or before the since mark', () => {
     const posts = [
       post({ id: 'old', createdAt: '2026-08-24T13:00:00Z', body: 'old' }),

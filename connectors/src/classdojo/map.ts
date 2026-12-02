@@ -56,7 +56,7 @@ export function toConnectorMessages(posts: DojoPost[], since: Date | null): Conn
       return true
     })
     .sort((a, b) => a.at.getTime() - b.at.getTime())
-    .map(({ p, at }) => ({ timestamp: at, sender: p.author, text: p.body }))
+    .map(({ p, at }) => ({ id: p.id, timestamp: at, sender: p.author, text: p.body }))
 }
 
 export interface DiscoveredTarget {

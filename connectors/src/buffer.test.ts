@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MessageBuffer } from './buffer'
@@ -64,6 +64,44 @@ describe('MessageBuffer', () => {
     const b = new MessageBuffer()
     expect(b.add('s', { ...msg('2026-11-11T12:00:00Z', 'a'), id: 'X' })).toBe(true)
     expect(b.add('s', { ...msg('2026-11-11T12:00:00Z', 'a'), id: 'X' })).toBe(false)
+    expect(b.drain('s')).toHaveLength(1)
+  })
+
+  // 2026-12-02: ClassDojo posts carried no id, and every 5-minute retry after
+  // a failed send re-pulled the same posts. Two weeks of retries turned ~30
+  // posts into 2,100 copies, and the bloated digest prompt then ran through
+  // the AI allowance. A message without an id is kept once by its content.
+  it('keeps a message without an id once, by when, who and what', () => {
+    const b = new MessageBuffer()
+    expect(b.add('s', msg('2026-11-11T12:00:00Z', 'a'))).toBe(true)
+    expect(b.add('s', msg('2026-11-11T12:00:00Z', 'a'))).toBe(false)
+    expect(b.add('s', msg('2026-11-11T12:00:00Z', 'b'))).toBe(true)
+    expect(b.drain('s')).toHaveLength(2)
+  })
+
+  it('a restored batch does not double what was re-added meanwhile', () => {
+    const b = new MessageBuffer()
+    b.add('s', msg('2026-11-11T12:00:00Z', 'a'))
+    const failed = b.drain('s')
+    b.add('s', msg('2026-11-11T12:00:00Z', 'a'))
+    b.add('s', msg('2026-11-11T12:05:00Z', 'new'))
+    b.restore('s', failed)
+    expect(b.drain('s').map((m) => m.text)).toEqual(['a', 'new'])
+  })
+
+  it('loading a file that already holds copies keeps one of each', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'buf-')), 'buffer.json')
+    const copy = { timestamp: '2026-11-17T20:26:20.255Z', sender: 'Ms. B', text: 'Field trip Friday' }
+    writeFileSync(file, JSON.stringify({ 'classdojo:x': [copy, copy, copy, { ...copy, text: 'Other' }] }))
+    const b = new MessageBuffer(file)
+    b.load()
+    expect(b.drain('classdojo:x').map((m) => m.text)).toEqual(['Field trip Friday', 'Other'])
+  })
+
+  it('a re-pulled post that now has an id matches its id-less copy', () => {
+    const b = new MessageBuffer()
+    b.add('s', msg('2026-11-17T20:26:20.255Z', 'Field trip Friday'))
+    expect(b.add('s', { ...msg('2026-11-17T20:26:20.255Z', 'Field trip Friday'), id: 'p1' })).toBe(false)
     expect(b.drain('s')).toHaveLength(1)
   })
 })

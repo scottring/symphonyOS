@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { attachReceiver, backoffMs, PAIRING_RETRY_MS, superviseSocket, toConnectorMessage, type RawMessage, type SocketLike } from './adapter'
+import { attachReceiver, backoffMs, currentWaVersion, PAIRING_RETRY_MS, superviseSocket, toConnectorMessage, type RawMessage, type SocketLike } from './adapter'
 import { MessageBuffer } from '../buffer'
 import type { WatchedSource } from '../types'
 
@@ -251,6 +251,20 @@ describe('superviseSocket — a dropped link reconnects in place', () => {
     expect(backoffMs(0)).toBe(5_000)
     expect(backoffMs(1)).toBe(10_000)
     expect(backoffMs(20)).toBe(300_000)
+  })
+})
+
+// 2026-12-01: WhatsApp began refusing the client version Baileys 6.7.24 has
+// built in (2.3000.1043857760) with a 405 on every connect, and the digest
+// lost its WhatsApp half. The socket now announces the current web version.
+describe('currentWaVersion', () => {
+  it('uses the version WhatsApp Web serves today', async () => {
+    expect(await currentWaVersion(async () => ({ version: [2, 3000, 1056908692], isLatest: true }))).toEqual([2, 3000, 1056908692])
+  })
+
+  it('falls back to the library default when the lookup fails', async () => {
+    expect(await currentWaVersion(async () => ({ version: [2, 3000, 1], isLatest: false }))).toBeUndefined()
+    expect(await currentWaVersion(async () => { throw new Error('offline') })).toBeUndefined()
   })
 })
 

@@ -1,4 +1,4 @@
-import makeWASocket, { useMultiFileAuthState, DisconnectReason } from '@whiskeysockets/baileys'
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion } from '@whiskeysockets/baileys'
 import qrcode from 'qrcode-terminal'
 import { join } from 'node:path'
 import { rename } from 'node:fs/promises'
@@ -221,6 +221,25 @@ export async function superviseSocket(opts: {
   await open()
 }
 
+type WaVersion = [number, number, number]
+
+/** The WhatsApp Web version to announce, or undefined for the library default.
+ *
+ * WhatsApp refuses a client version it considers too old with a 405 on every
+ * connect (2026-12-01: Baileys 6.7.24's built-in 2.3000.1043857760 was turned
+ * away). The lookup reads WhatsApp Web's public service-worker file, nothing
+ * of the account's. */
+export async function currentWaVersion(
+  fetchLatest: () => Promise<{ version: number[]; isLatest: boolean }> = () => fetchLatestWaWebVersion({}),
+): Promise<WaVersion | undefined> {
+  try {
+    const r = await fetchLatest()
+    return r.isLatest && r.version.length === 3 ? (r.version as WaVersion) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Build the companion-device socket.
  *
  * markOnlineOnConnect: false is load-bearing — a linked device that marks
@@ -230,7 +249,10 @@ export async function superviseSocket(opts: {
  * through the pipeline on first connect. */
 export async function makeReceiveOnlySocket(stateDir: string): Promise<SocketLike> {
   const { state, saveCreds } = await useMultiFileAuthState(join(stateDir, 'wa-auth'))
+  const version = await currentWaVersion()
+  console.log(`whatsapp: announcing web version ${version ? version.join('.') : 'library default'}`)
   const sock = makeWASocket({
+    ...(version ? { version } : {}),
     auth: state,
     markOnlineOnConnect: false,
     syncFullHistory: false,

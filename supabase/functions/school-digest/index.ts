@@ -258,14 +258,17 @@ Deno.serve(async (req: Request) => {
   // transcripts these are: the worker holds a shared secret, not a JWT.
   const paidFetch = guardedAiFetchFor(supabase, userId, 'school-digest')
   try {
-    const digest = parseDigestResponse(await callClaude(buildDigestPrompt(sources, dateLabel), Deno.env.get('ANTHROPIC_API_KEY')!, paidFetch))
-    if (digest.sections.length === 0) throw new Error('Digest came back empty — not sending')
-
+    // The mailbox first, Claude second: a Google link without mail access
+    // used to fail AFTER the digest was written, and the hourly retries spent
+    // the AI allowance on emails that could never go (2026-11-16 to 12-01).
     const accessToken = await gmailAccessToken(supabase, userId)
     const profile = await (await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', {
       headers: { Authorization: `Bearer ${accessToken}` },
     })).json()
     if (profile.error) throw new Error(`Gmail profile fetch failed: ${JSON.stringify(profile.error)}`)
+
+    const digest = parseDigestResponse(await callClaude(buildDigestPrompt(sources, dateLabel), Deno.env.get('ANTHROPIC_API_KEY')!, paidFetch))
+    if (digest.sections.length === 0) throw new Error('Digest came back empty — not sending')
     const from = profile.emailAddress as string
     const to = (body.to ?? []).filter((t) => typeof t === 'string' && t.includes('@'))
     if (to.length === 0) to.push(from)
