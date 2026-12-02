@@ -67,7 +67,7 @@ import { WallV2PhoneScreen, type PhoneFixture } from '../WallV2PhoneScreen'
 import { MathStage } from './MathStage'
 import type { KidMath } from '@/hooks/useKidMath'
 import { EnergyStage } from './EnergyStage'
-import { DigestStage } from './DigestStage'
+import { SchoolStage } from './SchoolStage'
 import { JobsStage } from '../jobs/JobsStage'
 import { JobComicStage } from '../jobs/JobComicStage'
 import { JOB_COMICS } from '@/lib/wall/jobs/jobComics'
@@ -536,7 +536,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       content = <JobComicStage comic={JOB_COMICS[stage.comic]} readAloud={readAloud} />
       break
     case 'digest':
-      content = <DigestStage digests={p.schoolDigests ?? []} todayYmd={localYmd(p.now)} />
+      content = <SchoolStage digests={p.schoolDigests ?? []} kids={p.v1?.kids ?? []} now={p.v1?.at ?? p.now} />
       break
     case 'relish':
       content = <RelishStage now={p.now} onClose={goHome} onOpenRelish={() => dispatch({ type: 'OPEN', stage: { kind: 'webapp', ...RELISH_APP } })} />
