@@ -70,6 +70,23 @@ export class MessageBuffer {
     return list
   }
 
+  /** A copy of what is waiting for a source, left in place. */
+  peek(sourceKey: string): ConnectorMessage[] {
+    return [...(this.bySource.get(sourceKey) ?? [])]
+  }
+
+  /** Drop exactly these messages (once stored elsewhere), keeping anything
+   * that arrived while they were being stored. */
+  discard(sourceKey: string, messages: ConnectorMessage[]): void {
+    const gone = new Set(messages.flatMap(keysOf))
+    const list = this.bySource.get(sourceKey)
+    if (!list) return
+    const left = list.filter((m) => !keysOf(m).some((k) => gone.has(k)))
+    if (left.length) this.bySource.set(sourceKey, left)
+    else this.bySource.delete(sourceKey)
+    this.save()
+  }
+
   /** Put a failed batch back at the FRONT, so time order survives a retry. */
   restore(sourceKey: string, messages: ConnectorMessage[]): void {
     if (messages.length === 0) return

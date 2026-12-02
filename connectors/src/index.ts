@@ -5,6 +5,8 @@ import { loadWatchlist, registerDiscovered } from './watchlist.ts'
 import { attachReceiver, makeReceiveOnlySocket, setAsideUnlinkedAuth, superviseSocket } from './whatsapp/adapter.ts'
 import { dueNow, flushAll, flushSlot } from './scheduler.ts'
 import { recordHealth, touchHealth } from './health.ts'
+import { storeMessages } from './store.ts'
+import { createClient } from '@supabase/supabase-js'
 import { makeClassDojoClient } from './classdojo/client.ts'
 import { toConnectorMessages, discoverTargets } from './classdojo/map.ts'
 import { SessionStore, OtcRequiredError } from './classdojo/session.ts'
@@ -58,10 +60,34 @@ async function main(): Promise<void> {
   const beat = () => { void touchHealth(config, 'whatsapp', { heartbeat_at: new Date().toISOString() }) }
   beat()
 
+  // The household the messages are stored under. Looked up once; a failed
+  // lookup is retried on the next tick rather than stopping the worker.
+  let householdId: string | null = null
+  const findHousehold = async (): Promise<string | null> => {
+    if (householdId) return householdId
+    const { data, error } = await createClient(config.supabaseUrl, config.serviceRoleKey)
+      .from('household_members').select('household_id').eq('user_id', config.userId).eq('status', 'active').limit(1)
+    if (error) console.error('store: household lookup failed:', error)
+    householdId = (data?.[0] as { household_id?: string } | undefined)?.household_id ?? null
+    return householdId
+  }
+  // Every message goes into Symphony as it is collected, for the laptop's
+  // school digest (spec 2026-12-02). Keys this process already stored.
+  const stored = new Set<string>()
+  const store = async (): Promise<boolean> => {
+    const hid = await findHousehold()
+    if (!hid) return false
+    const r = await storeMessages({ buffer, sources, config, highWater, householdId: hid, seen: stored })
+    if (r.failed) await recordHealth(config, 'whatsapp', { ok: false, error: 'storing school messages failed' })
+    return !r.failed
+  }
+  console.log(`digest mode: ${config.digestMode}`)
+
   // Day AND hour of the last digest sent — see flushSlot for why not the hour alone.
   let lastFiredSlot: string | null = null
   setInterval(() => {
     beat()
+    void store().catch((e) => console.error('store tick failed; the next tick retries:', e))
     // Caught whole: an unhandled rejection here (a network blip reading the
     // watchlist) would crash the process, which is how the digest died before.
     void (async () => {
@@ -122,6 +148,20 @@ async function main(): Promise<void> {
             error: needsCode ? 'awaiting one-time code — run otcLogin on the machine' : String(e),
           })
         }
+      }
+
+      // ClassDojo's posts were just pulled into the buffer: store them now.
+      const storedOk = await store()
+
+      // 'table': the laptop writes the digest, so there is no email to send.
+      // The run is still stamped, so school-feed-check sees the worker alive.
+      if (config.digestMode === 'table') {
+        if (!storedOk) return
+        lastFiredSlot = flushSlot(now, config.timezone)
+        await touchHealth(config, 'whatsapp', { last_flush_at: new Date().toISOString() })
+        await recordHealth(config, 'whatsapp', { ok: true })
+        if (dojoOk && dojoSources.length > 0) await recordHealth(config, 'classdojo', { ok: true })
+        return
       }
 
       // One email for everything buffered today, across both feeds.

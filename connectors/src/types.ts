@@ -39,6 +39,10 @@ export interface Config {
   /** Local hours at which the buffer is flushed into a digest email. One
    * hour = one email a day. */
   flushHoursLocal: number[]
+  /** 'both': store messages in Symphony AND send today's 5pm email through
+   * school-digest (the trial). 'table': only store them; the laptop job
+   * writes the digest (spec 2026-12-02). */
+  digestMode: 'both' | 'table'
   /** Who receives the digest. Empty means the Gmail account itself. */
   digestTo: string[]
   /** ClassDojo credentials. Optional: the worker must still boot with

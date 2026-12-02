@@ -34,7 +34,13 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   rejectPlaceholder('CLASSDOJO_PASSWORD', env.CLASSDOJO_PASSWORD)
   rejectPlaceholder('CAPTURE_USER_EMAIL', env.CAPTURE_USER_EMAIL)
 
+  const digestMode = env.DIGEST_MODE ?? 'both'
+  if (digestMode !== 'both' && digestMode !== 'table') {
+    throw new Error(`DIGEST_MODE must be "both" or "table", not "${digestMode}"`)
+  }
+
   return {
+    digestMode,
     supabaseUrl: required(env, 'SUPABASE_URL'),
     serviceRoleKey: required(env, 'SUPABASE_SERVICE_ROLE_KEY'),
     captureSecret: required(env, 'CAPTURE_SHARED_SECRET'),

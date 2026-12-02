@@ -76,3 +76,13 @@ describe('classdojo cookie', () => {
     expect(loadConfig(full).classdojoCookie).toBeUndefined()
   })
 })
+
+describe('DIGEST_MODE', () => {
+  it('defaults to both and accepts table', () => {
+    expect(loadConfig(full).digestMode).toBe('both')
+    expect(loadConfig({ ...full, DIGEST_MODE: 'table' }).digestMode).toBe('table')
+  })
+  it('rejects other values', () => {
+    expect(() => loadConfig({ ...full, DIGEST_MODE: 'email' })).toThrow(/DIGEST_MODE/)
+  })
+})

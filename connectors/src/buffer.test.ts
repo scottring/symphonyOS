@@ -105,3 +105,22 @@ describe('MessageBuffer', () => {
     expect(b.drain('s')).toHaveLength(1)
   })
 })
+
+describe('MessageBuffer peek and discard (storing to Symphony)', () => {
+  it('peek returns a copy and leaves the buffer alone', () => {
+    const b = new MessageBuffer()
+    b.add('s', msg('2026-12-02T12:00:00Z', 'a'))
+    const seen = b.peek('s')
+    seen.pop()
+    expect(b.peek('s').map((m) => m.text)).toEqual(['a'])
+  })
+
+  it('discard removes only the stored messages, keeping one that arrived meanwhile', () => {
+    const b = new MessageBuffer()
+    b.add('s', msg('2026-12-02T12:00:00Z', 'a'))
+    const stored = b.peek('s')
+    b.add('s', msg('2026-12-02T12:05:00Z', 'b'))
+    b.discard('s', stored)
+    expect(b.peek('s').map((m) => m.text)).toEqual(['b'])
+  })
+})
