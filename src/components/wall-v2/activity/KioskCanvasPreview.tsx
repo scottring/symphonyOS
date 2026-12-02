@@ -7,7 +7,7 @@
 //
 // scene: home-morning · home-afternoon · home-evening · quiet · dinner ·
 //        groceries · cooking · held · departure · bedtime · call · math ·
-//        energy · agenda · agenda-weekend · digest · relish
+//        energy · agenda · agenda-weekend · digest · relish · jobs · howto
 // theme: 'light' (the wall's default) | 'dark' (the wall's dark view)
 // v1Screen: a wall v1 Home screen instead (night · rest · weekend · …);
 //        night is dark, the others follow theme.
@@ -37,6 +37,7 @@ import { useLocalKidMath } from './useLocalKidMath'
 import type { EnergyLive, EnergyPeriod } from '@/lib/wall/energy/homeEnergy'
 import type { AgendaDay, AgendaRow } from '@/lib/wall/wallAgenda'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
+import type { JobPicture, WallJob } from '@/lib/wall/jobs/wallJobs'
 
 // The kept school digests: today's (two sources) and yesterday's.
 const DIGESTS: SchoolDigest[] = [
@@ -82,6 +83,11 @@ export type { KioskScene } from './kioskScenes'
 const m = (id: string, name: string, role: string, color?: string): FamilyMember => ({ id, name, initials: name.slice(0, 1), role_label: role, color } as unknown as FamilyMember)
 const MEMBERS = [m('sk', 'Scott', 'parent', '#2B4FD8'), m('ir', 'Iris', 'parent', '#7A2A8A'), m('li', 'Liam', 'child', '#1D8A74'), m('mi', 'Mia', 'child', '#C7861C')]
 const KIDS = MEMBERS.slice(2)
+const PART: Record<string, string> = { bed: 'Before school', table: 'Before dinner', plate: 'After dinner', backpack: 'Before bed' }
+const FJ = (id: string, title: string, picture: JobPicture, time: string | null, kids: string, parentId: string | null = null): WallJob => {
+  const minutes = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null
+  return { id, parentId, title, picture, kidIds: kids.split(','), time, minutes, when: minutes != null ? `${Math.floor(minutes / 60) % 12 || 12}:${time!.slice(3, 5)}` : PART[picture] ?? 'Anytime' }
+}
 
 const SCENE_CLOCK: Record<KioskScene, { moment: WallMoment; h: number; min: number }> = {
   'home-morning': { moment: 'morning', h: 7, min: 24 },
@@ -98,6 +104,8 @@ const SCENE_CLOCK: Record<KioskScene, { moment: WallMoment; h: number; min: numb
   math: { moment: 'after', h: 15, min: 42 },
   energy: { moment: 'dinner', h: 18, min: 20 },
   agenda: { moment: 'after', h: 14, min: 5 },
+  jobs: { moment: 'after', h: 15, min: 30 },
+  howto: { moment: 'morning', h: 7, min: 2 },
   'agenda-weekend': { moment: 'after', h: 14, min: 5 },
   digest: { moment: 'dinner', h: 17, min: 30 },
   relish: { moment: 'dinner', h: 18, min: 35 },
@@ -184,6 +192,8 @@ function sceneState(scene: KioskScene, dateKey: string, nowMs: number): KioskSta
     'agenda-weekend': [{ type: 'OPEN', stage: { kind: 'agenda', view: 'weekend' } }],
     digest: [{ type: 'OPEN', stage: { kind: 'digest' } }],
     relish: [{ type: 'OPEN', stage: { kind: 'relish' } }],
+    jobs: [{ type: 'OPEN', stage: { kind: 'jobs' } }],
+    howto: [{ type: 'OPEN', stage: { kind: 'jobs' } }, { type: 'OPEN', stage: { kind: 'howto', comic: 'jax-breakfast' } }],
   }
   let s = events[scene].reduce(kioskReducer, initialKioskState(dateKey))
   // "Cumin — probably in the pantry": the board shows one line left off.
@@ -359,6 +369,15 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     question: 'If our family had a flag, what would be on it?',
     tomorrow: { label: 'Thursday', outTheDoor: v1Screen === 'night' ? '7:20' : null, specials: KIDS.map((k, i) => ({ member: k, text: i ? 'Library' : 'Music' })) },
     weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'] }, { title: 'Food planning', owners: ['ir'] }, { title: 'Paper mail', owners: [] }], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
+    // The kids' jobs (spec 2026-12-02): Liam feeds Jax in the morning, Mia at
+    // dinner, a school morning's bed and the evening's jobs; a Saturday tidy.
+    jobs: {
+      kids: [
+        { member: KIDS[0], jobs: [FJ('jam', 'Jax’s breakfast', 'jax', '07:00', 'li'), FJ('bed', 'Make your bed', 'bed', '06:45', 'li,mi', 'sm'), FJ('tbl', 'Set the table', 'table', null, 'li,mi'), FJ('bp', 'Backpack by the door', 'backpack', null, 'li,mi')] },
+        { member: KIDS[1], jobs: [FJ('bed', 'Make your bed', 'bed', '06:45', 'li,mi', 'sm'), FJ('jpm', 'Jax’s dinner', 'jax', '18:00', 'mi'), FJ('tbl', 'Set the table', 'table', null, 'li,mi'), FJ('clr', 'Clear the table', 'plate', null, 'li,mi'), FJ('bp', 'Backpack by the door', 'backpack', null, 'li,mi')] },
+      ],
+      week: [{ day: 'Saturday', picture: 'broom', titles: ['Tidy together: living room, kitchen, porch'] }],
+    },
     onNotes: noop, next: V1_NEXT[v1Screen],
     scenes: { choices: ['out-the-door', 'home', 'dinner', 'bedtime'], clock: v1Screen, held: false, onPick: noop },
     // The board (rest): sample waits both ways, and a digest's announcements.

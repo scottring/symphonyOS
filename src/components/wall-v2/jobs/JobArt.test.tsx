@@ -4,7 +4,7 @@ import { JobArt, ComicArtView } from './JobArt'
 import type { JobPicture } from '@/lib/wall/jobs/wallJobs'
 import type { ComicArt } from '@/lib/wall/jobs/jobComics'
 
-const pictures: JobPicture[] = ['jax', 'bookbag', 'backpack', 'plate', 'clothes', 'bedtime', 'bed', 'broom']
+const pictures: JobPicture[] = ['jax', 'bookbag', 'backpack', 'plate', 'clothes', 'bedtime', 'bed', 'broom', 'table']
 const comics: ComicArt[] = ['probiotic', 'half-pill', 'cup', 'water']
 
 describe('JobArt', () => {

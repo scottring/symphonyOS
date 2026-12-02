@@ -13,6 +13,7 @@ import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewed
 // design-payload mock. The design payload now lives only in the dev-only
 // `/wall-design` preview (see `wallV2Mock.ts`).
 
+import { wallJobs } from '@/lib/wall/jobs/wallJobs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Sun, Moon, Plus, ClipboardList, Settings, StickyNote, Users, BookOpen } from 'lucide-react';
 import { useActionableInstances } from '@/hooks/useActionableInstances';
@@ -941,8 +942,10 @@ export function WallV2Shell() {
       },
       onNotes: () => { setScratchpadFocus(null); setShowScratchpad(true); },
       at: previewAt ?? undefined,
+      // The kids' jobs today, as pictures (spec 2026-12-02): guidance, not tracking.
+      jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now }),
     };
-  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, scratchRows, memberName, discussionPrompt, turnOf]);
+  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.routines, scratchRows, memberName, discussionPrompt, turnOf]);
 
   // ─── Talking with Symphony (Kitchen wall v2, stage 3) ───
   // The app's own task store (shared cache; the discussion items already

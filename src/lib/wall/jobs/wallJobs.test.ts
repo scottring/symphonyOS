@@ -34,6 +34,17 @@ describe('jobPicture: a job is a routine whose name has a picture', () => {
     expect(jobPicture('Tidy together: living room, kitchen, porch')).toBe('broom')
   })
 
+  // Scott, 2026-12-02: the living room morning and evening, Kaleb's laundry
+  // to the basement, clearing and setting the dinner table.
+  it('Scott’s new jobs each get their picture', () => {
+    expect(jobPicture('Straighten up the living room')).toBe('broom')
+    expect(jobPicture('Clothes and sheets down to the basement')).toBe('clothes')
+    expect(jobPicture('Sheets to the basement')).toBe('clothes')
+    expect(jobPicture('Clear off and wipe the dinner table')).toBe('plate')
+    expect(jobPicture('Set the table for dinner')).toBe('table')
+    expect(jobPicture('Set table')).toBe('table')
+  })
+
   it('has no picture for things that are not chores', () => {
     expect(jobPicture('Get dressed')).toBeNull()
     expect(jobPicture('Puzzle Trail: 1 round')).toBeNull()

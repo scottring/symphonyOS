@@ -12,7 +12,7 @@ import { routineOwners, matchesRecurrenceForDate } from '@/lib/routineUtils'
 import { groupRoutineSteps } from '@/lib/today/routineCollections'
 import { stepAppliesOnDate } from '@/lib/today/stepSchedule'
 
-export type JobPicture = 'jax' | 'bookbag' | 'backpack' | 'plate' | 'clothes' | 'bedtime' | 'bed' | 'broom'
+export type JobPicture = 'jax' | 'bookbag' | 'backpack' | 'table' | 'plate' | 'clothes' | 'bedtime' | 'bed' | 'broom'
 
 export interface WallJob {
   id: string
@@ -42,8 +42,9 @@ const PICTURES: [JobPicture, RegExp][] = [
   ['jax', /\bjaxx?\b|\bfeed\b/i],
   ['bookbag', /book ?bags?|bookbag|clean out .*bag/i],
   ['backpack', /backpack|bag packed|by the door/i],
-  ['plate', /\bplates?\b|dish|clear (the|your)/i],
-  ['clothes', /clothes|laundry|hamper/i],
+  ['table', /\bset (the )?table/i],
+  ['plate', /\bplates?\b|dish|\bclear\b/i],
+  ['clothes', /clothes|laundry|hamper|\bsheets\b/i],
   ['bedtime', /bedtime/i],
   ['bed', /\bbeds?\b/i],
   ['broom', /tidy|clean|sweep|straighten/i],
@@ -56,7 +57,7 @@ export function jobPicture(name: string): JobPicture | null {
 }
 
 const PART_OF_DAY: Partial<Record<JobPicture, string>> = {
-  bed: 'Before school', plate: 'After dinner', backpack: 'Before bed', clothes: 'Before bed', bedtime: 'Before bed',
+  bed: 'Before school', table: 'Before dinner', plate: 'After dinner', backpack: 'Before bed', clothes: 'Before bed', bedtime: 'Before bed',
 }
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
