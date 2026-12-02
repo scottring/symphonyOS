@@ -127,10 +127,12 @@ password_requirements = ""
 # Claude signs people in to the hosted connector (functions/symphony-mcp)
 # through this OAuth 2.1 server; the consent page is the app's /oauth/consent.
 # Production is set in the dashboard (Authentication > OAuth Server).
+# Dynamic registration stays off: anyone could register an app with a
+# trusted-sounding name. Claude uses one app registered by hand (OAuth Apps).
 [auth.oauth_server]
 enabled = true
 authorization_url_path = "/oauth/consent"
-allow_dynamic_registration = true
+allow_dynamic_registration = false
 
 [auth.email]
 # Allow/disallow new user signups via email to your project.

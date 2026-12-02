@@ -91,7 +91,7 @@ Move the code without changing behavior, with three exceptions. Module globals `
 - Create: `supabase/functions/symphony-mcp/auth.ts`
 - Create: `supabase/functions/symphony-mcp/auth.test.ts`
 - Create: `supabase/functions/symphony-mcp/deno.json` (imports: `zod` → `npm:zod@^4.3.6`, `@modelcontextprotocol/sdk/` → `npm:/@modelcontextprotocol/sdk@1.27.1/`, `@supabase/supabase-js` → `npm:@supabase/supabase-js@2.86.0`, `hono` → `npm:hono@^4.9.7`)
-- Modify: `supabase/config.toml` (add `[functions.symphony-mcp]` with `verify_jwt = false` and its comment, plus `[auth.oauth_server] enabled = true`, `authorization_url_path = "/oauth/consent"`, `allow_dynamic_registration = true` for local parity)
+- Modify: `supabase/config.toml` (add `[functions.symphony-mcp]` with `verify_jwt = false` and its comment, plus `[auth.oauth_server] enabled = true`, `authorization_url_path = "/oauth/consent"`, `allow_dynamic_registration = false` for local parity)
 
 **Interfaces:**
 - Consumes: Task 2 `registerSymphonyTools`.
@@ -143,7 +143,7 @@ Fixed copy:
 **Files:**
 - Modify: `docs/` (add a short `docs/claude-connector.md`: connector URL, how to add it in claude.ai, how to revoke, the "sees what you see" rule)
 
-- [ ] **Step 1 (Scott OK):** In the Supabase dashboard, open Authentication > OAuth Server. Enable it, set Authorization Path to `/oauth/consent`, and turn on dynamic registration. Confirm the Site URL is `https://app.symphony-os.com`. Check: `curl -s -o /dev/null -w '%{http_code}' https://mwadppyrqzuzgstmwpuy.supabase.co/.well-known/oauth-authorization-server/auth/v1` → `200`.
+- [ ] **Step 1 (Scott OK):** In the Supabase dashboard, open Authentication > OAuth Server. Enable it, set Authorization Path to `/oauth/consent`, and leave dynamic registration off (decided 2026-12-02: Supabase warns it lets anyone register a lookalike app). Register one "Claude" app by hand under OAuth Apps with redirect `https://claude.ai/api/mcp/auth_callback`. Confirm the Site URL is `https://app.symphony-os.com`. Check: `curl -s -o /dev/null -w '%{http_code}' https://mwadppyrqzuzgstmwpuy.supabase.co/.well-known/oauth-authorization-server/auth/v1` → `200`.
 - [ ] **Step 2 (Scott OK):** Rebase on origin/main, run `npm run build`, open a PR, and merge to main after Scott approves. Confirm the consent page loads at app.symphony-os.com. Then run `supabase functions deploy symphony-mcp --no-verify-jwt --use-api`.
 - [ ] **Step 3:** Smoke checks. An unauthenticated `POST` to the connector URL → 401 with the `WWW-Authenticate` header. `GET …/symphony-mcp/.well-known/oauth-protected-resource` → the metadata JSON. A garbage `Bearer x` → 401 (Review Focus 4).
 - [ ] **Step 4:** In MCP Inspector (`npx -y @modelcontextprotocol/inspector`), connect to the connector URL. The OAuth flow should reach the consent page, sign in as the test account, and list 25 tools. Note the requested scope. If it includes `openid`, stop and bring Scott the signing-key decision (Review Focus 5).

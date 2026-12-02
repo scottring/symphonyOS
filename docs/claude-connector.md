@@ -8,7 +8,7 @@ Lets claude.ai and the Claude apps read and change Symphony as the signed-in per
 
 ## Add it in Claude
 
-In claude.ai, go to Settings > Connectors > Add custom connector and paste the URL. Claude opens Symphony's sign-in page; sign in as yourself and tap **Allow**. Each person adds it on their own Claude account and signs in as themselves.
+In claude.ai, go to Settings > Connectors > Add custom connector and paste the URL. Under OAuth client choose **Use your own OAuth client** and paste the client ID and secret of the "Claude" app (Supabase dashboard > Authentication > OAuth Apps; its redirect URI is `https://claude.ai/api/mcp/auth_callback`). Claude opens Symphony's sign-in page; sign in as yourself and tap **Allow**. Each person adds it on their own Claude account and signs in as themselves; everyone uses the same client ID and secret.
 
 ## The rule: it sees what you see
 
@@ -20,7 +20,7 @@ Remove the connector in Claude (Settings > Connectors). Supabase also keeps a li
 
 ## Production settings (Supabase dashboard)
 
-Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dynamic client registration on. The Site URL must be `https://app.symphony-os.com`. Deploy with `supabase functions deploy symphony-mcp --no-verify-jwt --use-api`.
+Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dynamic OAuth apps **off** (it would let anyone register an app with a trusted-sounding name). The one "Claude" app is registered by hand under Authentication > OAuth Apps. The Site URL must be `https://app.symphony-os.com`. Deploy with `supabase functions deploy symphony-mcp --no-verify-jwt --use-api`.
 
 ## Dates
 
