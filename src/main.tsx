@@ -157,6 +157,7 @@ const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/Kiosk
 const ChoiceFixture = import.meta.env.DEV ? lazy(() => import('./dev/choiceFixture')) : null
 const KidKiosk = lazy(() => import('./components/kids/KidKioskRoute'))
 const KidKioskPreview = lazy(() => import('./components/kids/KidKioskPreviewRoute'))
+const OAuthConsentPage = lazy(() => import('./pages/OAuthConsentPage').then((m) => ({ default: m.OAuthConsentPage })))
 
 // P5 cutover (gated). /, /today, /inbox, /task/:id route to the new Shell-mounted
 // TasksApp when the flag is enabled, otherwise to legacy App.tsx. Both paths now
@@ -204,6 +205,10 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/getting-started" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><OnboardingFlow key={user.id} user={user} /></EditionGate>}</AuthGate>} />
               {/* /, /today, /inbox, /task/:id are served by the Shell via the
                   /* catch-all below (explicit routes here win by specificity). */}
+              {/* Claude's sign-in to the hosted connector (supabase/functions/symphony-mcp).
+                  AuthGate only: a person mid-setup can still approve, and a
+                  signed-out person signs in on this URL and stays here. */}
+              <Route path="/oauth/consent" element={<AuthGate>{() => <Suspense fallback={null}><OAuthConsentPage /></Suspense>}</AuthGate>} />
               <Route path="/goals/*" element={cutoverShell} />
               <Route path="/choice/*" element={cutoverShell} />
               {/* Dev only: the comparison page with fixed data, outside AuthGate. */}

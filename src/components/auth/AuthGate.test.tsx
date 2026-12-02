@@ -161,6 +161,24 @@ describe('AuthGate', () => {
       expect(screen.queryByText(/Your session ended/)).not.toBeInTheDocument()
     })
 
+    // The hosted connector's consent link (/oauth/consent?authorization_id=…)
+    // opens signed out in a fresh tab; signing in must keep that URL, or the
+    // person lands on Today and Claude never hears back.
+    it('stays on the page it was opened on after a plain sign-in', async () => {
+      authState.user = null
+      window.history.replaceState({}, '', '/oauth/consent?authorization_id=abc')
+
+      const { rerender } = render(<AuthGate>{() => <div>PROTECTED</div>}</AuthGate>)
+      await screen.findByText('AUTH_FORM')
+
+      authState.user = { id: 'u1', email: 'a@b.com' }
+      rerender(<AuthGate>{() => <div>PROTECTED</div>}</AuthGate>)
+
+      await screen.findByText('PROTECTED')
+      expect(mockNavigate).not.toHaveBeenCalled()
+      expect(window.location.pathname + window.location.search).toBe('/oauth/consent?authorization_id=abc')
+    })
+
     it('navigates to the stored return route after signing back in', async () => {
       authState.user = null
       window.history.replaceState({}, '', '/?return=%2Fweek')
