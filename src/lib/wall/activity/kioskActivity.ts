@@ -15,6 +15,7 @@
 //
 // PURE: no React, no storage, no clock reads. Time arrives on events.
 
+import type { JobComic } from '@/lib/wall/jobs/jobComics'
 import { addMinute, soonestTimer, startTimer, formatRemaining, remainingMs, isTimerDone, type KioskTimer } from './kioskTimers'
 import {
   applyGroceryResults, markSaving, toggleGroceryLine,
@@ -41,6 +42,10 @@ export type KioskStage =
   | { kind: 'relish' }
   /** Everything on today, or the weekend, each task and routine with its check. */
   | { kind: 'agenda'; view: 'today' | 'weekend' }
+  /** The kids' jobs today as pictures (spec 2026-12-02: guidance, not tracking). */
+  | { kind: 'jobs' }
+  /** A job's how-to comic (Jax's breakfast or dinner). */
+  | { kind: 'howto'; comic: JobComic['id'] }
   /** A web app from a kid's routine (wallApps), full screen. `routineId` is
    *  checked off when the app says it's done. */
   | { kind: 'webapp'; url: string; title: string; origin: string; routineId?: string; allow?: string }
