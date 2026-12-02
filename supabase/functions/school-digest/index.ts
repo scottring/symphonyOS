@@ -20,8 +20,8 @@ import {
   buildDigestPrompt, parseDigestResponse, renderDigestHtml, renderDigestText, digestDateLabel,
   type DigestSource,
 } from './lib/digest.ts'
-import { buildHomeworkPrompt, parseHomework, planHomework, type ExistingHomework } from './lib/homework.ts'
-import type { Member } from '../extract-email/lib/types.ts'
+import { buildHomeworkPrompt, parseHomework, planHomework } from './lib/homework.ts'
+import { dayIn, loadHomeworkContext } from '../_shared/schoolHomework.ts'
 import { AiUsageError, guardedAiFetchFor } from '../_shared/aiUsage.ts'
 import { loadGoogleConnection } from '../_shared/calendar-providers/googleConnection.ts'
 
@@ -143,12 +143,7 @@ async function sendGmail(accessToken: string, mime: string): Promise<string> {
 // ── The kids' work ─────────────────────────────────────────────────────
 
 /** Today's YYYY-MM-DD and weekday on the household's wall clock. */
-function todayIn(tz: string): { ymd: string; weekday: string } {
-  const now = new Date()
-  const p = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now)
-  const g = (t: string) => p.find((x) => x.type === t)?.value
-  return { ymd: `${g('year')}-${g('month')}-${g('day')}`, weekday: now.toLocaleDateString('en-US', { timeZone: tz, weekday: 'long' }) }
-}
+const todayIn = (tz: string) => dayIn(new Date(), tz)
 
 /**
  * Pull the children's work out of today's transcripts and write it as
@@ -158,49 +153,21 @@ function todayIn(tz: string): { ymd: string; weekday: string } {
  */
 // deno-lint-ignore no-explicit-any -- the client is untyped here, as elsewhere in this file
 type Db = any
-interface RosterRow { id: string; name: string; role_label: string | null; is_full_user: boolean | null }
 
 async function postKidsWork(
   supabase: Db, userId: string, sources: DigestSource[], apiKey: string, transport: typeof fetch = fetch,
 ): Promise<{ written: number; skipped?: string }> {
-  // The household this user belongs to, its clock and its roster — read the
-  // way extract-email reads them.
-  const { data: mine } = await supabase.from('household_members').select('household_id').eq('user_id', userId).eq('status', 'active').limit(1)
-  const householdId = mine?.[0]?.household_id
-  if (!householdId) return { written: 0, skipped: 'no household' }
-  const { data: hh } = await supabase.from('households').select('timezone').eq('id', householdId).single()
-  const today = todayIn(hh?.timezone ?? 'America/New_York')
-  const { data: hm, error: hmError } = await supabase.from('household_members').select('user_id').eq('household_id', householdId).eq('status', 'active')
-  if (hmError) throw new Error(`household_members read failed: ${hmError.message}`)
-  const userIds = ((hm ?? []) as { user_id: string }[]).map((m) => m.user_id)
-  const { data: fm, error: fmError } = await supabase
-    .from('family_members').select('id, name, role_label, member_type, display_order, is_full_user')
-    .in('user_id', userIds).eq('member_type', 'core').order('display_order', { ascending: true })
-  if (fmError) throw new Error(`family_members read failed: ${fmError.message}`)
-  const seen = new Set<string>()
-  const members: Member[] = ((fm ?? []) as RosterRow[]).flatMap((m) => {
-    const key = m.name.trim().toLowerCase()
-    if (seen.has(key)) return []
-    seen.add(key)
-    const isChild = m.role_label === 'child' ? true : m.role_label === 'parent' ? false : !m.is_full_user
-    return [{ id: m.id, name: m.name, isChild }]
-  })
+  // The household, its clock, its roster and the homework already there
+  // (_shared/schoolHomework.ts, shared with the Symphony MCP's add_homework).
+  const hw = await loadHomeworkContext(supabase, userId, new Date())
+  if (!hw) return { written: 0, skipped: 'no household' }
+  const { members, today } = hw
   if (!members.some((m) => m.isChild)) return { written: 0, skipped: 'no children in the household' }
 
   const items = parseHomework(await callClaude(buildHomeworkPrompt(sources, members, today.ymd, today.weekday), apiKey, transport))
   if (items.length === 0) return { written: 0 }
 
-  // For the dedupe: open homework, and papers open or finished (in the
-  // backpack, or "Not ours") in the last 30 days — a paper done Monday must
-  // not come back when Tuesday's posts mention it again.
-  const since = new Date(Date.now() - 30 * 86_400_000).toISOString()
-  const { data: open, error: openError } = await supabase
-    .from('tasks').select('title, assigned_to, assigned_to_all, category, completed')
-    .in('user_id', userIds).in('category', ['homework', 'paper'])
-    .or(`completed.eq.false,completed_at.gte.${since},dismissed_at.gte.${since}`)
-    .limit(500)
-  if (openError) throw new Error(`homework read failed: ${openError.message}`)
-  const rows = planHomework({ items, members, userId, todayYmd: today.ymd, existing: (open ?? []) as ExistingHomework[] })
+  const rows = planHomework({ items, members, userId, todayYmd: today.ymd, existing: hw.existing })
   if (rows.length === 0) return { written: 0 }
   const { error } = await supabase.from('tasks').insert(rows)
   if (error) throw new Error(`homework insert failed: ${error.message}`)
