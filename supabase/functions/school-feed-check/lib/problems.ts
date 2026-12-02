@@ -87,6 +87,20 @@ export function feedProblems(rows: readonly HealthRow[], watched: ReadonlySet<st
   return out
 }
 
+/** The laptop runs the digest daily; a message waiting this long means it hasn't. */
+const STALLED_AFTER_MS = 30 * 60 * 60_000
+
+/** School messages stored but never covered by a digest (spec 2026-12-02: the
+ * laptop job can stop with nobody told — a closed laptop, an unloaded job). */
+export function digestStalled(oldestUnhandledCreatedAt: string | null, now: Date): Problem | null {
+  const at = ms(oldestUnhandledCreatedAt)
+  if (at === null || now.getTime() - at <= STALLED_AFTER_MS) return null
+  return {
+    key: 'digest-stalled',
+    text: 'School messages have waited over a day for the digest. The laptop job may be off: open the laptop, or check /tmp/school-digest.log.',
+  }
+}
+
 /** One key for the whole set, so a change in what is wrong is mailed again. */
 export function alertKey(problems: readonly Problem[]): string | null {
   return problems.length ? problems.map((p) => p.key).sort().join('+') : null

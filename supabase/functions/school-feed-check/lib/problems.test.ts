@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { alertKey, awake, feedProblems, shouldMail, type HealthRow } from './problems'
+import { alertKey, awake, digestStalled, feedProblems, shouldMail, type HealthRow } from './problems'
 
 const TZ = 'America/New_York'
 // Wed Nov 11 2026, 2:00pm in New York (19:00 UTC).
@@ -84,5 +84,21 @@ describe('mailing', () => {
     expect(awake(NOW, TZ)).toBe(true)
     expect(awake(new Date('2026-11-12T03:30:00Z'), TZ)).toBe(false) // 10:30pm
     expect(awake(new Date('2026-11-12T12:05:00Z'), TZ)).toBe(true) // 7:05am
+  })
+})
+
+describe('digestStalled (the laptop digest, spec 2026-12-02)', () => {
+  const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000).toISOString()
+  it('null when nothing is unhandled', () => {
+    expect(digestStalled(null, NOW)).toBeNull()
+  })
+  it('null at 29 hours', () => {
+    expect(digestStalled(hoursAgo(29), NOW)).toBeNull()
+  })
+  it('digest-stalled at 31 hours', () => {
+    expect(digestStalled(hoursAgo(31), NOW)).toEqual({
+      key: 'digest-stalled',
+      text: 'School messages have waited over a day for the digest. The laptop job may be off: open the laptop, or check /tmp/school-digest.log.',
+    })
   })
 })

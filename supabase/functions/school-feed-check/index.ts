@@ -8,7 +8,7 @@
 // Auth: the scheduler's service-role key as a bearer token (lib/auth.ts).
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { isScheduler } from './lib/auth.ts'
-import { alertKey, awake, feedProblems, shouldMail, type HealthRow } from './lib/problems.ts'
+import { alertKey, awake, digestStalled, feedProblems, shouldMail, type HealthRow } from './lib/problems.ts'
 import { buildMime, gmailAccessToken, gmailAddress, sendGmail } from '../_shared/gmailSend.ts'
 
 const TIMEZONE = 'America/New_York'
@@ -38,6 +38,15 @@ export async function handler(req: Request): Promise<Response> {
       if (watched.size === 0) { results[userId] = 'no feeds'; continue }
 
       const problems = feedProblems(rows, watched, now, TIMEZONE)
+      // The digest runs on Scott's laptop once DIGEST_ON_MAC is set (spec
+      // 2026-12-02); before that, nothing marks messages handled, so the check
+      // would cry wolf.
+      if (Deno.env.get('DIGEST_ON_MAC') === '1') {
+        const { data: oldest } = await supabase.from('school_feed_messages').select('created_at')
+          .eq('user_id', userId).is('handled_at', null).order('created_at', { ascending: true }).limit(1).maybeSingle()
+        const stalled = digestStalled((oldest as { created_at?: string } | null)?.created_at ?? null, now)
+        if (stalled) problems.push(stalled)
+      }
       const k = alertKey(problems)
       const { data: last } = await supabase.from('connector_alerts').select('alert_key, alerted_at').eq('user_id', userId).maybeSingle()
       const mail = shouldMail(k, last, now)
