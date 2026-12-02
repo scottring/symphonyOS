@@ -181,12 +181,12 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
   const stage = currentStage(s)
   switch (stage.kind) {
     // An idle math screen goes home; the drawing and typing wait on the stage.
+    // The jobs are pictures to glance at: an idle wall goes home too.
     case 'home':
     case 'dinner':
     case 'math':
     case 'energy':
     case 'agenda':
-    // The jobs are pictures to glance at: an idle wall goes home.
     case 'digest':
     case 'jobs':
     case 'howto':
