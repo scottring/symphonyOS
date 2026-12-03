@@ -104,6 +104,32 @@ describe('wallJobs: each kid’s jobs today', () => {
     expect(m.kids[0].jobs.map((j) => [j.id, j.when])).toEqual([['jax', '6:00'], ['plate', 'After dinner'], ['tidy', 'Anytime']])
   })
 
+  // Scott, 2026-12-02: ten jobs a day is too many cards; a job whose time
+  // has gone by leaves the board (half an hour after its time, when it stops
+  // leading Home). A job with no time stays all day.
+  it('with now, a timed job leaves the board half an hour after its time', () => {
+    const routines = [
+      routine({ id: 'am', name: 'Feed Jax AM Meal', assigned_to: 'ella', time_of_day: '07:00:00' }),
+      routine({ id: 'set', name: 'Set the table for dinner', assigned_to: 'ella', time_of_day: '17:50:00' }),
+      routine({ id: 'tidy', name: 'Tidy bedrooms', assigned_to: 'ella' }),
+    ]
+    const ids = (now: Date) => wallJobs({ routines, kids, date: now, now }).kids[0].jobs.map((j) => j.id)
+    expect(ids(new Date(2026, 11, 2, 7, 29))).toEqual(['am', 'set', 'tidy'])
+    expect(ids(new Date(2026, 11, 2, 7, 30))).toEqual(['set', 'tidy'])
+    expect(ids(new Date(2026, 11, 2, 18, 20))).toEqual(['tidy'])
+    // Without now, the whole day (the tests above, the preview).
+    expect(wallJobs({ routines, kids, date: new Date(2026, 11, 2, 18, 20) }).kids[0].jobs.map((j) => j.id)).toEqual(['am', 'set', 'tidy'])
+  })
+
+  it('a job gone by today does not move into this week as tomorrow’s', () => {
+    const routines = [
+      routine({ id: 'am', name: 'Feed Jax AM Meal', assigned_to: 'ella', time_of_day: '07:00:00' }),
+      routine({ name: 'Tidy together', assigned_to: 'ella', recurrence_pattern: { type: 'weekly', days: ['sat'] } }),
+    ]
+    const now = new Date(2026, 11, 2, 9, 0)
+    expect(wallJobs({ routines, kids, date: now, now }).week.map((w) => w.titles)).toEqual([['Tidy together']])
+  })
+
   it('this week: the jobs on other days, under their day, each once', () => {
     const m = wallJobs({
       routines: [

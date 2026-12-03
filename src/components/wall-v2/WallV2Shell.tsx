@@ -943,7 +943,7 @@ export function WallV2Shell() {
       onNotes: () => { setScratchpadFocus(null); setShowScratchpad(true); },
       at: previewAt ?? undefined,
       // The kids' jobs today, as pictures (spec 2026-12-02): guidance, not tracking.
-      jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now }),
+      jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now, now: previewAt ?? now }),
     };
   }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.routines, scratchRows, memberName, discussionPrompt, turnOf]);
 

@@ -18,7 +18,7 @@ The kids' chores already exist as routines, but nobody ticks them: each was tick
   - **Jobs** and **School** become places in the bottom bar.
   - A small **Jobs today** card of cartoon tiles sits in the side column, with dinner and school.
 - **Jobs uses option A plus option C, with how-to comics for Jax** ("yes, A and C, with comics for Jax"):
-  - **A, Jobs board:** a Jobs place showing each kid's jobs today as cartoon cards in that kid's colour. There are no ticks, checkboxes, streaks or counts.
+  - **A, Jobs board:** a Jobs place showing each kid's jobs today as cartoon cards in that kid's colour. There are no ticks, checkboxes, streaks or counts. A timed job leaves the board half an hour after its time (when it stops leading Home); a job with no time stays all day. *(Scott, 2026-12-02: with ten jobs a day the board was showing "+6 more".)*
   - **C, Right on time:** when a job's time comes, Home's lead banner becomes that job's cartoon: big title, kid faces, the time, and up to three picture steps. It then steps aside on its own.
   - **B, How-to comic:** only for feeding Jax for now (breakfast and dinner differ). A Jax card on the board, or the Jax cartoon on Home, opens that meal's comic with a "Read it to me" button.
 - **Keep everything else:** recipes and the meal viewer, kidsPhone, Lists, Notes, Relish, cooking timers, voice, Math and Puzzle Trail all stay and work as today.

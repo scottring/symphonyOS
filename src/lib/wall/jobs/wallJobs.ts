@@ -97,8 +97,15 @@ function jobsOn(routines: Routine[], kidIds: ReadonlySet<string>, date: Date): W
   return out.sort((a, b) => (a.minutes ?? 1e4) - (b.minutes ?? 1e4) || a.title.localeCompare(b.title))
 }
 
-export function wallJobs(input: { routines: Routine[]; kids: FamilyMember[]; date: Date }): WallJobsModel {
-  const { routines, kids, date } = input
+/** How long a timed job stays on the board after its time: as long as it
+ *  may lead Home (dueJobs). */
+const GONE_BY_MINUTES = 30
+
+/** With `now`, a timed job whose time has gone by (half an hour after it)
+ *  leaves the board; a job with no time stays all day. Without it, the day's
+ *  every job. */
+export function wallJobs(input: { routines: Routine[]; kids: FamilyMember[]; date: Date; now?: Date }): WallJobsModel {
+  const { routines, kids, date, now } = input
   const kidIds = new Set(kids.map((k) => k.id))
   const today = jobsOn(routines, kidIds, date)
   const todayIds = new Set(today.map((j) => j.id))
@@ -111,8 +118,10 @@ export function wallJobs(input: { routines: Routine[]; kids: FamilyMember[]; dat
     jobs.forEach((j) => seen.add(j.id))
     week.push({ day: DAY_NAMES[day.getDay()], picture: jobs[0].picture, titles: jobs.map((j) => j.title) })
   }
+  const nowMinutes = now ? now.getHours() * 60 + now.getMinutes() : null
+  const onBoard = today.filter((j) => nowMinutes == null || j.minutes == null || nowMinutes < j.minutes + GONE_BY_MINUTES)
   return {
-    kids: kids.map((member) => ({ member, jobs: today.filter((j) => j.kidIds.includes(member.id)) })),
+    kids: kids.map((member) => ({ member, jobs: onBoard.filter((j) => j.kidIds.includes(member.id)) })),
     week,
   }
 }
