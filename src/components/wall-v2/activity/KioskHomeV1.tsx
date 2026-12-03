@@ -28,6 +28,8 @@
 // only: the Shell owns data, permissions and writes. Lists are limited so
 // nothing scrolls at 1920×1080.
 
+import type { WallJobsModel } from '@/lib/wall/jobs/wallJobs'
+import type { JobComic } from '@/lib/wall/jobs/jobComics'
 import { createElement, useState, type ReactNode } from 'react'
 import {
   Check, ChevronRight, ShoppingCart, BookOpen, ChefHat, MessageSquare, Shirt, ShoppingBasket, BedDouble,
@@ -137,6 +139,12 @@ export interface KioskHomeV1Props {
   onOpenSchool?: () => void
   /** The Dinner place: tonight's dinner, large. */
   onOpenDinner?: () => void
+  /** The kids' jobs today (spec 2026-12-02): guidance, never ticked here. */
+  jobs?: WallJobsModel
+  /** The Jobs board. */
+  onOpenJobs?: () => void
+  /** A job's how-to comic (Jax's breakfast or dinner). */
+  onOpenComic?: (id: JobComic['id']) => void
 }
 
 const SHARED = '__shared'

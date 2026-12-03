@@ -22,7 +22,7 @@
 // one adult's own tasks dropped by wallTodayRows). Nothing here adds a query.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, Home, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart } from 'lucide-react'
+import { ArrowLeft, Home, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart, Star } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import type { WallMoment } from '@/lib/wall/wallMoment'
@@ -67,7 +67,10 @@ import { WallV2PhoneScreen, type PhoneFixture } from '../WallV2PhoneScreen'
 import { MathStage } from './MathStage'
 import type { KidMath } from '@/hooks/useKidMath'
 import { EnergyStage } from './EnergyStage'
-import { DigestStage } from './DigestStage'
+import { SchoolStage } from './SchoolStage'
+import { JobsStage } from '../jobs/JobsStage'
+import { JobComicStage } from '../jobs/JobComicStage'
+import { JOB_COMICS } from '@/lib/wall/jobs/jobComics'
 import { RelishStage } from './RelishStage'
 import { RELISH_APP } from '@/lib/wall/activity/wallApps'
 import { dayLabel, toDoLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
@@ -163,6 +166,7 @@ export interface KioskCanvasProps {
   onRefreshDigests?: () => void
 }
 
+const JOBS_FONT = 'https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap'
 const V2_FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Instrument+Sans:wght@400;500;600;700&display=swap'
 /** Kitchen wall v2's faces, loaded once when the v1 wall mounts. */
 function useWallFonts(on: boolean) {
@@ -173,11 +177,17 @@ function useWallFonts(on: boolean) {
     link.rel = 'stylesheet'
     link.href = V2_FONTS
     document.head.appendChild(link)
+    // The jobs' rounded face (spec 2026-12-02): for the kids' jobs only.
+    const fun = document.createElement('link')
+    fun.id = 'kw-fonts-jobs'
+    fun.rel = 'stylesheet'
+    fun.href = JOBS_FONT
+    document.head.appendChild(fun)
   }, [on])
 }
 
 /** What the Shell hands the v1 Home; the canvas adds the handlers. */
-export type KioskV1Data = Pick<KioskHomeV1Props, 'pick' | 'anchors' | 'kids' | 'restLine' | 'restSub' | 'notes' | 'talks' | 'question' | 'tomorrow' | 'weekend' | 'onAnotherQuestion' | 'board'> & {
+export type KioskV1Data = Pick<KioskHomeV1Props, 'pick' | 'anchors' | 'kids' | 'restLine' | 'restSub' | 'notes' | 'talks' | 'question' | 'tomorrow' | 'weekend' | 'onAnotherQuestion' | 'board' | 'jobs'> & {
   onNotes: () => void
   /** The day's scenes, for picking one by hand (Scott, 2026-10-20). `clock`
    *  is the scene the clock would show; `held` when a pick is leading. */
@@ -350,6 +360,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
   // on the moments live here (and by voice). Typing is a tap on the mic.
   // Toggles keep it open so their new label shows; everything else closes it.
   const l = tell.listener
+  // Read it to me: the comic's steps in the wall's voice, where it can speak.
+  const readAloud = tell.live ? (text: string) => { void speechFor(text).then((wav) => (wav ? l.play(wav) : l.say(text))) } : undefined
   const shellTile = (id: string): MoreTile | null => {
     const t = p.tools.more.find((m) => m.id === id)
     return t ? { ...t, onSelect: () => { if (id !== 'theme') setMoreOpen(false); t.onSelect() } } : null
@@ -441,6 +453,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
           onOpenDay={p.agenda && p.onSetDone ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: p.now.getDay() === 0 || p.now.getDay() === 6 ? 'weekend' : 'today' } }) } : undefined}
           onOpenSchool={p.schoolDigests ? () => { setMoreOpen(false); p.onRefreshDigests?.(); dispatch({ type: 'OPEN', stage: { kind: 'digest' } }) } : undefined}
           onOpenDinner={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'dinner' } }) }}
+          onOpenJobs={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'jobs' } }) }}
+          onOpenComic={(comic) => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'howto', comic } }) }}
         />
       ) : (
         <KioskHome
@@ -510,8 +524,19 @@ export function KioskCanvas(p: KioskCanvasProps) {
     case 'energy':
       content = <EnergyStage live={energy} now={p.now} loadPeriod={p.loadEnergyPeriod} />
       break
+    // The kids' jobs (spec 2026-12-02): pictures to look at, and Jax's comics.
+    case 'jobs':
+      content = p.v1?.jobs
+        ? <JobsStage jobs={p.v1.jobs}
+            onOpenComic={(comic) => dispatch({ type: 'OPEN', stage: { kind: 'howto', comic } })}
+            onOpenKid={(memberId) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId } })} />
+        : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
+      break
+    case 'howto':
+      content = <JobComicStage comic={JOB_COMICS[stage.comic]} readAloud={readAloud} />
+      break
     case 'digest':
-      content = <DigestStage digests={p.schoolDigests ?? []} todayYmd={localYmd(p.now)} />
+      content = <SchoolStage digests={p.schoolDigests ?? []} kids={p.v1?.kids ?? []} now={p.v1?.at ?? p.now} />
       break
     case 'relish':
       content = <RelishStage now={p.now} onClose={goHome} onOpenRelish={() => dispatch({ type: 'OPEN', stage: { kind: 'webapp', ...RELISH_APP } })} />
@@ -567,7 +592,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   if (v1) {
     // The calm wall's places (Scott, 2026-11-10: "allows you to navigate to
     // where you need to navigate"): one tap each, from any screen.
-    const go = (kind: 'dinner' | 'digest' | 'relish') => () => {
+    const go = (kind: 'dinner' | 'digest' | 'relish' | 'jobs') => () => {
       setMoreOpen(false)
       if (kind === 'digest') p.onRefreshDigests?.()
       dispatch({ type: 'OPEN', stage: { kind } })
@@ -580,6 +605,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
         onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: p.now.getDay() === 0 || p.now.getDay() === 6 ? 'weekend' : 'today' } }) },
       }] : []),
       { id: 'dinner', label: 'Dinner', icon: Utensils, onSelect: go('dinner'), current: stage.kind === 'dinner' && !moreOpen },
+      ...(v1.jobs?.kids.length ? [{ id: 'jobs', label: 'Jobs', icon: Star, onSelect: go('jobs'), current: (stage.kind === 'jobs' || stage.kind === 'howto') && !moreOpen }] : []),
       { id: 'relish', label: 'Relish', icon: MessageCircleHeart, onSelect: go('relish'), current: stage.kind === 'relish' && !moreOpen },
       ...(lists ? [{ id: 'lists', label: 'Lists', icon: ShoppingCart, onSelect: lists.onSelect }] : []),
       ...(p.schoolDigests ? [{ id: 'school', label: 'School', icon: GraduationCap, onSelect: go('digest'), current: stage.kind === 'digest' && !moreOpen }] : []),

@@ -22,6 +22,9 @@ import { Bus, ChevronRight, Moon, ShoppingBag, Utensils } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { stillOnToday, type WallTodayRow } from '@/lib/wall/wallMomentsModel'
 import { boardAssignments, wallHome, type BoardWait } from '@/lib/wall/activity/wallBoard'
+import { dueJobs, type WallJob } from '@/lib/wall/jobs/wallJobs'
+import { comicFor } from '@/lib/wall/jobs/jobComics'
+import { JobArt } from '../jobs/JobArt'
 import type { KioskHomeV1Props, V1Kid } from './KioskHomeV1'
 import { Photo } from './KioskStages'
 
@@ -73,7 +76,7 @@ function Head({ title, count, more, onMore, moreLabel }: { title: string; count?
 
 interface Lead { eyebrow: string; title: string; sub?: ReactNode; who?: string[]; icon: 'go' | 'night'; onTap?: () => void }
 
-function Banner({ lead, members }: { lead: Lead; members: FamilyMember[] }) {
+function Banner({ lead, members, extra }: { lead: Lead; members: FamilyMember[]; extra?: ReactNode }) {
   const Icon = lead.icon === 'night' ? Moon : Bus
   const body = (
     <>
@@ -86,12 +89,89 @@ function Banner({ lead, members }: { lead: Lead; members: FamilyMember[] }) {
       {lead.onTap && <span className="kh-btn" aria-hidden="true">Details<Chev /></span>}
     </>
   )
+  // A job riding along (spec 2026-12-02 §4) is a button of its own, so the
+  // banner becomes a card holding two buttons instead of being one.
+  if (extra) {
+    return (
+      <section className="kh-card kh-lead has-job" aria-label={lead.eyebrow}>
+        {lead.onTap
+          ? <button type="button" className="kh-lead-main" onClick={lead.onTap} aria-label={`${lead.eyebrow}: ${lead.title}`}>{body}</button>
+          : <span className="kh-lead-main">{body}</span>}
+        {extra}
+      </section>
+    )
+  }
   return lead.onTap
     ? <button type="button" className="kh-card kh-lead" onClick={lead.onTap} aria-label={`${lead.eyebrow}: ${lead.title}`}>{body}</button>
     : <section className="kh-card kh-lead" aria-label={lead.eyebrow}>{body}</section>
 }
 
-function DinnerBanner({ p }: { p: KioskHomeV1Props }) {
+// ─── The kids' jobs on Home (spec 2026-12-02 §4): guidance, not tracking ───
+
+/** Each job once, though it's on both kids' lists. */
+function allJobs(p: KioskHomeV1Props): WallJob[] {
+  const seen = new Set<string>()
+  return (p.jobs?.kids ?? []).flatMap((k) => k.jobs).filter((j) => (seen.has(j.id) ? false : (seen.add(j.id), true)))
+}
+
+/** A job's tap: its comic when it has one, else the Jobs board. */
+function openJob(p: KioskHomeV1Props, job: WallJob): (() => void) | undefined {
+  const comic = comicFor(job)
+  if (comic && p.onOpenComic) return () => p.onOpenComic!(comic.id)
+  return p.onOpenJobs
+}
+
+/** The job whose time has come, leading Home: its picture, title, kids and
+ *  time, and the other jobs of the same routine as small pictures. */
+function JobBanner({ p, job, also, siblings }: { p: KioskHomeV1Props; job: WallJob; also: WallJob | null; siblings: WallJob[] }) {
+  return (
+    <section className="kh-card kh-lead is-job" aria-label="Now">
+      <button type="button" className="kh-lead-main" onClick={openJob(p, job)} disabled={!openJob(p, job)} aria-label={`${job.title} · ${job.when}${siblings.length ? ` · then ${siblings.map((s) => s.title).join(', ')}` : ''}`}>
+        <span className="kj-lead-art"><JobArt picture={job.picture} /></span>
+        <span className="kj-lead-words">
+          <span className="kh-eb">Now</span>
+          <span className="kj-lead-title">{job.title}</span>
+          <span className="kj-lead-sub"><Faces ids={job.kidIds} members={p.members} small />{job.when}</span>
+          {also && <span className="kj-also">Also now: {also.title}</span>}
+        </span>
+        {siblings.length > 0 && (
+          <span className="kj-steps">
+            {siblings.map((s) => <span key={s.id} className="kj-step"><JobArt picture={s.picture} />{s.title}</span>)}
+          </span>
+        )}
+      </button>
+    </section>
+  )
+}
+
+/** A job riding inside a bigger banner (out the door, dinner, the night). */
+function JobLine({ p, job }: { p: KioskHomeV1Props; job: WallJob }) {
+  const open = openJob(p, job)
+  return (
+    <button type="button" className="kj-card kj-line" onClick={open} disabled={!open} aria-label={`${job.title} · ${job.when}`}>
+      <JobArt picture={job.picture} />
+      <span className="kj-line-t">{job.title}</span>
+      <Faces ids={job.kidIds} members={p.members} small />
+      <span className="kj-line-w">{job.when}</span>
+    </button>
+  )
+}
+
+/** Beside the day until dinner: today's jobs as small pictures, one door to the board. */
+function JobsCard({ p }: { p: KioskHomeV1Props }) {
+  const jobs = allJobs(p)
+  if (!jobs.length) return null
+  return (
+    <section className="kh-card kh-list" aria-label="Jobs today">
+      <Head title="Jobs today" more="See the jobs" onMore={p.onOpenJobs} moreLabel="See the jobs" />
+      <button type="button" className="kj-today" onClick={p.onOpenJobs} disabled={!p.onOpenJobs} aria-label={`Jobs today: ${jobs.slice(0, 4).map((j) => j.title).join(', ')}`}>
+        {jobs.slice(0, 4).map((j) => <span key={j.id} className="kj-card kj-tile"><JobArt picture={j.picture} /></span>)}
+      </button>
+    </section>
+  )
+}
+
+function DinnerBanner({ p, jobs }: { p: KioskHomeV1Props; jobs: WallJob[] }) {
   const d = p.dinner!
   return (
     <section className="kh-card kh-lead is-dinner" aria-label="Dinner">
@@ -105,6 +185,7 @@ function DinnerBanner({ p }: { p: KioskHomeV1Props }) {
         {d.key && <button type="button" className="kh-btn is-primary" onClick={p.onStartCooking}>Step by step</button>}
         {d.hasRecipe && <button type="button" className="kh-btn" onClick={p.onOpenRecipe}>Recipe</button>}
       </span>
+      {jobs.map((j) => <JobLine key={j.id} p={p} job={j} />)}
     </section>
   )
 }
@@ -112,12 +193,17 @@ function DinnerBanner({ p }: { p: KioskHomeV1Props }) {
 const specialsLine = (kids: V1Kid[], key: 'special' | 'tomorrowSpecial') =>
   kids.filter((k) => k[key]).map((k) => `${first(k.member)} ${k[key]}`).join(' · ')
 
+/** Whether the morning's door leads: the out-the-door screen, until just after leaving. */
+function outTheDoorNow(p: KioskHomeV1Props): boolean {
+  const m = p.anchors.morning
+  return !!m && p.pick.screen === 'out-the-door' && p.now.getHours() * 60 + p.now.getMinutes() < m.end + 10
+}
+
 /** What leads the day: the morning's door, else the next thing on the clock. */
 function dayLead(p: KioskHomeV1Props, left: WallTodayRow[]): Lead | null {
   const now = p.now
-  const t = now.getHours() * 60 + now.getMinutes()
   const m = p.anchors.morning
-  if (m && p.pick.screen === 'out-the-door' && t < m.end + 10) {
+  if (m && outTheDoorNow(p)) {
     const school = left.find((r) => /school/i.test(r.title))
     const bag = p.kids.filter((k) => k.bag.length).map((k) => `${first(k.member)}: ${k.bag.join(', ')}`).join(' · ')
     const at = new Date(now); at.setHours(Math.floor(m.end / 60), m.end % 60, 0, 0)
@@ -431,13 +517,18 @@ function Side({ p, which }: { p: KioskHomeV1Props; which: 'day' | 'dinner' | 'ni
   const evening = which === 'dinner' || p.now.getHours() * 60 + p.now.getMinutes() >= p.anchors.dinner
   // Dinner sits beside the day until it's eaten (an hour after it starts).
   const dinnerCard = which === 'day' && !!p.dinner && p.now.getHours() * 60 + p.now.getMinutes() < p.anchors.dinner + 60
-  // Lines that fit beside the day: four, less one for dinner and one for tomorrow.
-  const budget = 4 - (dinnerCard ? 1 : 0) - (evening ? 1 : 0)
-  const waitMax = Math.min(waits, school ? Math.max(1, budget - 1) : budget)
+  // The kids' jobs, from the morning until the dinner screen (spec 2026-12-02).
+  const jobsCard = which === 'day' && !evening && allJobs(p).length > 0
+  // Lines that fit beside the day: four, less one for dinner, two for the
+  // jobs' pictures and one for tomorrow.
+  const budget = 4 - (dinnerCard ? 1 : 0) - (jobsCard ? 2 : 0) - (evening ? 1 : 0)
+  // Waiting gives up lines first: with one line left, it's School's.
+  const waitMax = Math.min(waits, school ? Math.max(budget >= 2 ? 1 : 0, budget - 1) : budget)
   const schoolMax = Math.min(school, Math.max(0, budget - waitMax))
   return (
     <>
       {dinnerCard && <DinnerCard p={p} />}
+      {jobsCard && <JobsCard p={p} />}
       <WaitingCard p={p} max={waitMax} ours={which === 'dinner'} />
       <SchoolCard p={p} max={schoolMax} />
       {evening && <TomorrowCard p={p} />}
@@ -450,6 +541,7 @@ function sideHas(p: KioskHomeV1Props, which: 'day' | 'dinner' | 'night'): boolea
   const w = p.board?.waits
   if (which === 'night') return !!w?.ours.length || p.weekend.rows.some((r) => r.open) || p.weekend.anytime.length > 0 || p.talks.length > 0
   const evening = which === 'dinner' || p.now.getHours() * 60 + p.now.getMinutes() >= p.anchors.dinner
+  if (which === 'day' && !evening && allJobs(p).length > 0) return true
   return evening || (which === 'day' && !!p.dinner && p.now.getHours() * 60 + p.now.getMinutes() < p.anchors.dinner + 60) || !!(w && (w.ours.length || w.theirs.length)) || boardAssignments(p.kids).length > 0 || !!p.board?.news?.items.length
 }
 
@@ -457,11 +549,24 @@ export function KioskWallHome(p: KioskHomeV1Props) {
   const which = wallHome(p.pick, p.now)
   const night = which === 'night'
   const left = p.weekend.rows.filter(stillOnToday)
+  // A job whose time has come leads the ordinary day; inside the bigger
+  // moments (out the door, dinner, the night) it rides along as a line.
+  const jobs = allJobs(p)
+  const due = dueJobs(jobs, p.now, left.flatMap((r) => (r.startsAt != null ? [r.startsAt] : [])))
+  const job = due[0] ?? null
+  // Inside a bigger banner, up to two jobs due at once ride along.
+  const riding = due.slice(0, 2)
+  const line = riding.length ? <>{riding.map((j) => <JobLine key={j.id} p={p} job={j} />)}</> : undefined
   const lead = which === 'dinner' && p.dinner
-    ? <DinnerBanner p={p} />
+    ? <DinnerBanner p={p} jobs={riding} />
     : (() => {
+      if (!night && job && !outTheDoorNow(p)) {
+        const siblings = job.parentId ? jobs.filter((j) => j.id !== job.id && j.parentId === job.parentId && j.kidIds.some((k) => job.kidIds.includes(k))).slice(0, 3) : []
+        const also = due.find((j) => j.id !== job.id && !siblings.includes(j)) ?? null
+        return <JobBanner p={p} job={job} also={also} siblings={siblings} />
+      }
       const l = night ? nightLead(p) : dayLead(p, left)
-      return l ? <Banner lead={l} members={p.members} /> : <Banner lead={{ eyebrow: p.weekend.rows.length ? 'The rest of today' : 'A free day', title: p.weekend.rows.length ? 'Nothing else on the clock today.' : 'Nothing on the clock today.', icon: 'go', onTap: p.onOpenDay }} members={p.members} />
+      return l ? <Banner lead={l} members={p.members} extra={line} /> : <Banner lead={{ eyebrow: p.weekend.rows.length ? 'The rest of today' : 'A free day', title: p.weekend.rows.length ? 'Nothing else on the clock today.' : 'Nothing on the clock today.', icon: 'go', onTap: p.onOpenDay }} members={p.members} extra={line} />
     })()
   const panel = p.aside ?? p.talk
   return (

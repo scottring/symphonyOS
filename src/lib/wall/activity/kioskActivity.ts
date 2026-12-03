@@ -15,6 +15,7 @@
 //
 // PURE: no React, no storage, no clock reads. Time arrives on events.
 
+import { JOB_COMICS, type JobComic } from '@/lib/wall/jobs/jobComics'
 import { addMinute, soonestTimer, startTimer, formatRemaining, remainingMs, isTimerDone, type KioskTimer } from './kioskTimers'
 import {
   applyGroceryResults, markSaving, toggleGroceryLine,
@@ -41,6 +42,10 @@ export type KioskStage =
   | { kind: 'relish' }
   /** Everything on today, or the weekend, each task and routine with its check. */
   | { kind: 'agenda'; view: 'today' | 'weekend' }
+  /** The kids' jobs today as pictures (spec 2026-12-02: guidance, not tracking). */
+  | { kind: 'jobs' }
+  /** A job's how-to comic (Jax's breakfast or dinner). */
+  | { kind: 'howto'; comic: JobComic['id'] }
   /** A web app from a kid's routine (wallApps), full screen. `routineId` is
    *  checked off when the app says it's done. */
   | { kind: 'webapp'; url: string; title: string; origin: string; routineId?: string; allow?: string }
@@ -176,12 +181,15 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
   const stage = currentStage(s)
   switch (stage.kind) {
     // An idle math screen goes home; the drawing and typing wait on the stage.
+    // The jobs are pictures to glance at: an idle wall goes home too.
     case 'home':
     case 'dinner':
     case 'math':
     case 'energy':
     case 'agenda':
     case 'digest':
+    case 'jobs':
+    case 'howto':
       return false
     // A web app: touches inside it never reach the wall, so idle can't judge
     // it; the stage closes itself after a while instead (WebAppStage).
@@ -361,7 +369,11 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
     case 'energy':
       return 'Energy'
     case 'digest':
-      return 'School digest'
+      return 'School'
+    case 'jobs':
+      return 'Jobs'
+    case 'howto':
+      return `Jobs · ${JOB_COMICS[stage.comic].title}`
     case 'relish':
       return 'Relish'
     case 'agenda':

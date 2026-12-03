@@ -253,6 +253,45 @@ const v1Rest: KioskV1Data = {
 const topBand = () => within(screen.getByRole('banner'))
 const dock = () => within(screen.getByRole('contentinfo', { name: 'Kiosk' }))
 
+const ellaJ = { id: 'el', name: 'Ella', initials: 'EL', color: 'teal' } as unknown as FamilyMember
+const v1Jobs: KioskV1Data = {
+  ...v1Rest,
+  jobs: {
+    kids: [{ member: ellaJ, jobs: [{ id: 'jam', parentId: null, title: 'Jax’s breakfast', picture: 'jax', kidIds: ['el'], time: '07:00', when: '7:00', minutes: 420 }] }],
+    week: [],
+  },
+}
+
+describe('Kitchen wall v2: the kids’ jobs', () => {
+  beforeEach(() => { localStorage.clear() })
+  const nav = () => within(dock().getByRole('navigation', { name: 'Wall' }))
+
+  it('Jobs rides the bar after Dinner and opens the board; a Jax card opens its comic; Back returns to the board', () => {
+    render(<Harness v1={v1Jobs} />)
+    expect(nav().getAllByRole('button').map((b) => b.textContent)).toEqual(['Dinner', 'Jobs', 'Relish', 'More'])
+    fireEvent.click(nav().getByRole('button', { name: 'Jobs' }))
+    expect(topBand().getByRole('heading', { level: 1 })).toHaveTextContent('Jobs')
+    expect(nav().getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(within(screen.getByRole('region', { name: 'Ella’s jobs' })).getByRole('button', { name: /Jax’s breakfast/ }))
+    expect(screen.getByRole('heading', { level: 2, name: 'Jax’s breakfast' })).toBeInTheDocument()
+    expect(screen.getAllByRole('figure')).toHaveLength(4)
+    fireEvent.click(nav().getByRole('button', { name: /Back/ }))
+    expect(screen.getByRole('region', { name: 'Ella’s jobs' })).toBeInTheDocument()
+  })
+
+  it('no jobs, no Jobs place', () => {
+    render(<Harness v1={v1Rest} />)
+    expect(nav().queryByRole('button', { name: 'Jobs' })).toBeNull()
+  })
+
+  it('without a listener there is no Read it to me', () => {
+    render(<Harness v1={v1Jobs} />)
+    fireEvent.click(nav().getByRole('button', { name: 'Jobs' }))
+    fireEvent.click(screen.getByRole('button', { name: /Jax’s breakfast/ }))
+    expect(screen.queryByRole('button', { name: /Read it to me/ })).toBeNull()
+  })
+})
+
 describe('Kitchen wall v2: the frame', () => {
   beforeEach(() => { localStorage.clear() })
 

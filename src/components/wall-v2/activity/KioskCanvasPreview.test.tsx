@@ -26,6 +26,8 @@ const PLACE: Record<string, RegExp> = {
   agenda: /^All of today$/,
   'agenda-weekend': /^This weekend · [A-Z][a-z]{2} \d/,
   relish: /^Relish$/,
+  jobs: /^Jobs$/,
+  howto: /^Jobs · Jax’s breakfast$/,
 }
 
 describe('KioskCanvasPreview (dev fixture)', () => {
@@ -34,6 +36,15 @@ describe('KioskCanvasPreview (dev fixture)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(PLACE[scene])
     expect(container.firstElementChild?.classList.contains('dark')).toBe(theme === 'dark')
     unmount()
+  })
+
+  it('scene=jobs in the live wall’s frame shows each kid’s jobs; howto shows Jax’s breakfast', () => {
+    const { unmount } = render(<KioskCanvasPreview scene="jobs" v1Screen="home" />)
+    expect(screen.getByRole('region', { name: 'Liam’s jobs' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Mia’s jobs' })).toBeInTheDocument()
+    unmount()
+    render(<KioskCanvasPreview scene="howto" v1Screen="out-the-door" />)
+    expect(screen.getAllByRole('figure')).toHaveLength(4)
   })
 
   // Scott, 2026-10-18: "an option on the main screen".
