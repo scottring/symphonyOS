@@ -82,6 +82,7 @@ import { TodaySectionList, findTimelineItem } from './TodaySectionList'
 import { TodayDragProvider } from './TodayDragProvider'
 import { TodayDayScale, type DayScaleHandle } from './TodayDayScale'
 import { TodayAgenda } from './TodayAgenda'
+import { TodayPicture } from '@/components/today-picture/TodayPicture'
 import { TodayRoutineChecklist } from './TodayRoutineChecklist'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
 import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
@@ -134,6 +135,9 @@ import { PLANNING_PAGE_CLASS } from '@/components/layout/pageLayout'
 // ─── Props: identical to TodayScheduleProps ───────────────────────────────────
 
 interface TodayViewProps {
+  /** Today as a picture (illustrated Today, 2026-12-04): a display, with
+   *  changes made through Claude. Unset keeps the editing journal. */
+  picture?: boolean
   // View-specific data
   tasks: Task[]
   /** Whose Today this is — focus (task_focus) is per person. */
@@ -226,6 +230,7 @@ function writeShowHours(v: boolean) {
 }
 
 export function TodayView({
+  picture,
   tasks,
   userId,
   events,
@@ -1416,6 +1421,33 @@ export function TodayView({
                 })}
               </ul>
             )
+
+  if (picture) {
+    // The kids' specials as badges; other all-day things by name.
+    const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
+    const otherAllDay = journal.allDayEvents.filter((ev) => !parseSpecials(ev.title)).map((ev) => ({ id: ev.id, title: ev.title }))
+    return (
+      <TodayPicture
+        viewedDate={viewedDate}
+        isToday={data.isToday}
+        now={nowForDisplay}
+        sentence={headerSentence}
+        specials={specials}
+        otherAllDay={otherAllDay}
+        dinner={dinner}
+        // Background routines (the quiet bands) are the day's texture, not stops.
+        dayItems={agendaItems.filter((i) => !i.originalRoutine?.background)}
+        todo={(['allday', 'unscheduled'] as DaySection[]).flatMap((k) => focusActive[k] ?? [])}
+        comingUp={comingUpItems}
+        loading={loading}
+        peopleOf={peopleOf}
+        onSelect={handleSelectItem}
+        onToggleDone={toggleDayItem}
+        onOpenTask={(id) => handleSelectItem(`task-${id}`)}
+        onDateChange={onDateChange}
+      />
+    )
+  }
 
   return (
     // @container: the day's own layout reads the page's width.

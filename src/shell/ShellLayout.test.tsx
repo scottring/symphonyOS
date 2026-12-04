@@ -12,6 +12,15 @@ import { useConversationWalk } from '@/components/canvas/conversationWalk'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import { AssistantLaunchProvider, useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 
+// The picture Today (2026-12-04) is the device default; these tests describe
+// the classic shell chrome unless a test turns the picture on.
+const todayLook = vi.hoisted(() => ({ picture: false }))
+vi.mock('@/lib/today/todayLook', () => ({
+  isPictureToday: (pathname: string) => pathname === '/today' && todayLook.picture,
+  readTodayLook: () => (todayLook.picture ? 'picture' : 'classic'),
+  writeTodayLook: () => {},
+}))
+
 vi.mock('@/lib/canvas/reviewedChange', async () => {
   const {applyChangeSet} = await import('@/lib/canvas/applyChangeSet')
   return {createReviewedWriter:()=>({client:undefined}),applyReviewedChange:applyChangeSet}
@@ -758,5 +767,31 @@ describe('change cards on a let-go item', () => {
     expect(ok).toBe(true)
     expect(tasksState.updateTask).toHaveBeenCalledWith('lg1', expect.anything())
     tasksState.letGoTasks = []
+  })
+})
+
+describe('The picture Today (2026-12-04)', () => {
+  beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; todayLook.picture = true })
+  afterEach(() => { todayLook.picture = false })
+
+  it('drops the top bar, the chat pane and the round + on /today: changes go through Claude', () => {
+    renderAt('/today')
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /Chat with/ })).not.toBeInTheDocument()
+    expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'false')
+    expect(screen.getByTestId('app-content')).toBeInTheDocument()
+  })
+
+  it('drops the phone dock’s + on /today and keeps the dock itself', () => {
+    mobileState.isMobile = true
+    renderAt('/today')
+    const dock = screen.getByRole('navigation', { name: 'Main' })
+    expect(within(dock).queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
+    expect(within(dock).getByRole('button', { name: /Today/ })).toBeInTheDocument()
+  })
+
+  it('keeps the usual chrome on every other page', () => {
+    renderAt('/week')
+    expect(screen.getByRole('button', { name: 'Chat' })).toBeInTheDocument()
   })
 })

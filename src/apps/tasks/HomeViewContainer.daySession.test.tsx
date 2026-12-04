@@ -48,6 +48,9 @@ const s = vi.hoisted(() => {
   }
 })
 
+// The Day session belongs to the classic Today (the picture Today, 2026-12-04,
+// is a display and has no session of its own).
+vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
 vi.mock('@/hooks/useSupabaseTasks', () => ({ useSupabaseTasks: () => s.tasks }))
 vi.mock('@/hooks/useGoogleCalendar', () => ({ useGoogleCalendar: () => s.calendar, CalendarReconnectError: class extends Error {} }))
 vi.mock('@/hooks/useEventNotes', () => ({ useEventNotes: () => s.eventNotes }))

@@ -1,3 +1,4 @@
+import { isPictureToday } from '@/lib/today/todayLook';
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
 import { makeChoiceWriters } from '@/lib/choices/applyDeps'
 import {approveWaitingCard, resolveConversationAction} from '@/lib/conversationActions';
@@ -204,7 +205,10 @@ function ShellLayoutInner({ children }: Props) {
   // Today, Week, Plan and Routines on desktop have one conversation: the bar
   // docked at the window's foot (approved boards, 2026-10-10). The side pane
   // is for Details there.
-  const dockedBar = !isMobile && conversationStripPath(location.pathname);
+  // The picture Today is a display (2026-12-04): no bar, no chat, no + —
+  // changes go through Claude.
+  const pictureToday = isPictureToday(location.pathname);
+  const dockedBar = !pictureToday && !isMobile && conversationStripPath(location.pathname);
   // Plan's docked bar is the desktop floor the landscape stands on.
   const sceneryFloor = isMobile ? `calc(${MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))` : undefined;
 
@@ -382,7 +386,7 @@ function ShellLayoutInner({ children }: Props) {
   const phoneChatRef = useRef<HTMLDivElement>(null);
   useDialogFocus(phoneChatOpen && isMobile, phoneChatRef, () => setPhoneChatOpen(false));
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
-  const aiOpen = !isMobile && !aiHidden;
+  const aiOpen = !isMobile && !aiHidden && !pictureToday;
   // A new selection brings Details to the front.
   const selectionKey = selection ? `${selection.kind}:${selection.id}` : null;
   useEffect(() => { if (selectionKey) setPane('details'); }, [selectionKey]);
@@ -508,7 +512,7 @@ function ShellLayoutInner({ children }: Props) {
     window.addEventListener('symphony-school-review-saved', refresh);
     return () => window.removeEventListener('symphony-school-review-saved', refresh);
   }, [canvasRefetch]);
-  const showStrip = conversationStripPath(location.pathname);
+  const showStrip = !pictureToday && conversationStripPath(location.pathname);
   const stripVoice = { available: voiceEnabled, active: voiceEnabled && voice.active, status: voice.status, error: voice.error, speaking: voice.speaking, working: voice.working, start: () => { void voice.start(); }, stop: voice.stop, heard: voice.heard, reply: voice.reply, turn: voice.turn, talk: voice.talk, done: voice.done };
   // One chat pane on every page, desktop and phone (Scott, 2026-10-24: the
   // planning pages had "Chat" and the rest an older "Symphony AI" pane, so the
@@ -594,7 +598,7 @@ function ShellLayoutInner({ children }: Props) {
         {isMobile ? (
           <div className="scenery-page">
             <PhoneBack isRoot={location.pathname === HOME_ROUTE || !!planPeriodForPath(location.pathname)} />
-            <PlanNavigation mobile mobileControlsRef={setMobilePlanControls} />
+            {!pictureToday && <PlanNavigation mobile mobileControlsRef={setMobilePlanControls} />}
             {location.pathname !== '/discussions' && (
               <WaitingOnYouBanner rows={discussionRows}
                 onOpen={(row) => navigate(row ? `/discussions?open=${row.sessionId}` : '/discussions')} />
@@ -608,7 +612,7 @@ function ShellLayoutInner({ children }: Props) {
           // the pinned reference lists.
           <>
           <div className={`desktop-workspace relative${referencesVisible ? ' has-references' : ''}`}>
-            <div className="desktop-workspace-nav scenery-page">
+            {!pictureToday && <div className="desktop-workspace-nav scenery-page">
         <DesktopNavigation inboxCount={inboxCount} discussionsUnread={discussionsUnread}
           onSearch={() => setQuickAddOpen(true)} onSignOut={signOut}
           userName={user?.user_metadata?.name ?? user?.email}
@@ -633,8 +637,8 @@ function ShellLayoutInner({ children }: Props) {
             </button>}
           </div>
         )} />
-            </div>
-            <div className="desktop-workspace-page min-w-0"><PlanNavigation paused={referencesPaused} />
+            </div>}
+            <div className="desktop-workspace-page min-w-0">{!pictureToday && <PlanNavigation paused={referencesPaused} />}
               <SideColumn
                 hasSelection={!!selection}
                 aiOpen={aiOpen}
@@ -685,7 +689,7 @@ function ShellLayoutInner({ children }: Props) {
           // ⌘K add box as the shortcut. Phones add
           // through the dock's + (and the capture bar) instead.
           // The Tell Symphony bar carries the + where it shows (2026-11-11).
-          showFab={!isMobile && !dockedBar}
+          showFab={!isMobile && !dockedBar && !pictureToday}
           rightInset={isMobile ? 0 : paneWidth}
           onAdd={tracked(chrome.onQuickAdd)}
           onAddRich={tracked(chrome.onQuickAddRich)}
@@ -764,11 +768,11 @@ function ShellLayoutInner({ children }: Props) {
               <span>Today</span>
             </button>
             <div className="phone-dock-add-slot">
-              <button type="button" className="phone-dock-add" {...addPressHandlers}
+              {!pictureToday && <button type="button" className="phone-dock-add" {...addPressHandlers}
                 onClick={() => { if (addPress.current.fired) { addPress.current.fired = false; return; } setQuickAddOpen(true); }}
                 aria-label={voiceEnabled ? 'Add (press and hold to talk to Symphony)' : 'Add'}>
                 <Plus aria-hidden="true" />
-              </button>
+              </button>}
             </div>
             <button
               type="button"
