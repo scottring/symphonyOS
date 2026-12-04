@@ -83,16 +83,17 @@ struct TodayView: View {
     /// The picture Today (2026-12-04) unless this device chose the classic
     /// page. The light edition keeps its walk-led page.
     @AppStorage(TodayLook.key) private var todayLook = ""
+    @Environment(\.openURL) private var openURL
     private var showsPicture: Bool { todayLook != TodayLook.classic && appState.edition != .light && !isSearching }
 
     var body: some View {
         Group {
             switch layout {
-            case .journal: journal
-            case .dayPage: dayPage
-            case .glance: glance
-            case .glanceWide: glanceWide
-            case .oneColumn: if showsPicture { picture } else { oneColumn }
+            case .journal: if showsPicture { picture(.spread) } else { journal }
+            case .dayPage: if showsPicture { picture(.inside) } else { dayPage }
+            case .glance: if showsPicture { picture(.outside) } else { glance }
+            case .glanceWide: if showsPicture { picture(.outsideWide) } else { glanceWide }
+            case .oneColumn: if showsPicture { picture(.phone) } else { oneColumn }
             }
         }
         #if DEBUG
@@ -105,7 +106,7 @@ struct TodayView: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.bgBase.ignoresSafeArea())
         // The picture's sky runs up under the clock; other pages keep the scrim.
-        .statusBarScrim(if: !(showsPicture && layout == .oneColumn))
+        .statusBarScrim(if: !showsPicture)
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
@@ -156,19 +157,36 @@ struct TodayView: View {
         .onChange(of: eventsRevision) { _, _ in rebuildTimeline() }
         // Tell from the Lock Screen control or a symphony://tell link.
         .onChange(of: appState.tellRequested) { _, asked in
-            if asked { appState.tellRequested = false; showTell = true }
+            if asked { appState.tellRequested = false; tell() }
         }
-        .onAppear { if appState.tellRequested { appState.tellRequested = false; showTell = true } }
+        .onAppear { if appState.tellRequested { appState.tellRequested = false; tell() } }
     }
 
     // MARK: - Layouts
 
-    /// The iPhone's Today as a picture: changes go through Claude.
-    private var picture: some View {
-        TodayPicture(date: date, isToday: appState.isToday, schedule: viewModel.schedule,
+    /// Today as a picture, in the shape of this window: changes go through Claude.
+    private func picture(_ shape: PictureShape) -> some View {
+        TodayPicture(shape: shape, date: date, isToday: appState.isToday, schedule: viewModel.schedule,
                      toDo: viewModel.forToday, dinner: dinner,
                      unfinished: viewModel.carriedOverTasks.count, userId: userId,
-                     onTitle: onTitle, onOpen: { opened = $0 }, onUnfinished: { showUnfinished = true })
+                     onTitle: onTitle, onOpen: { opened = $0 }, onUnfinished: { showUnfinished = true }) {
+            let carried = appState.isToday
+                ? CarriedRoutines.select(routines: routines, instances: instances, today: .now,
+                                         domain: appState.domainFilter.contextValue)
+                : []
+            if !carried.isEmpty {
+                StillToDo(carried: carried, today: .now,
+                          onDone: { c in settleCarried(c, status: "completed") },
+                          onSkip: { c in settleCarried(c, status: "skipped") },
+                          plain: true)
+            }
+        }
+    }
+
+    /// Tell (the Lock Screen control, symphony://tell, the Tell bar): with the
+    /// picture Today it is a doorway to Claude; the classic page keeps its sheet.
+    private func tell() {
+        if showsPicture { openURL(ClaudePortal.url) } else { showTell = true }
     }
 
     private var oneColumn: some View {

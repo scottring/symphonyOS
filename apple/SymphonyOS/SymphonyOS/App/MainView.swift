@@ -43,7 +43,7 @@ struct iOSMainView: View {
     private var dock: some View {
         @Bindable var state = appState
         return SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), chat: dockChats) {
-            if dockChats { if let url = URL(string: "https://claude.ai/new") { openURL(url) } } else { showCapture = true }
+            if dockChats { openURL(ClaudePortal.url) } else { showCapture = true }
         }
             // Report the dock's real height (it grows with text size) so the
             // floating capture bar and toolbars sit exactly above it.
@@ -65,7 +65,9 @@ struct iOSMainView: View {
         if layout.edge != .bottom && !appState.dailyHidesDock {
             ZStack(alignment: .topLeading) {
                 Color.clear
-                SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), edge: layout.edge, iconsOnly: layout.iconsOnly) { showCapture = true }
+                SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), edge: layout.edge, iconsOnly: layout.iconsOnly, chat: dockChats) {
+                    if dockChats { openURL(ClaudePortal.url) } else { showCapture = true }
+                }
                     .frame(width: layout.frame.width, height: layout.frame.height, alignment: .top)
                     .offset(x: layout.frame.minX, y: layout.frame.minY)
             }
@@ -495,9 +497,10 @@ private struct SymphonyDock: View {
     // Side column: "+" on top, then the tabs, as the system's vertical bars.
     private var sideColumn: some View {
         VStack(spacing: iconsOnly ? 14 : 4) {
-            if !iconsOnly {
+            if !iconsOnly || chat {
                 addButton
-                    .padding(.bottom, 10)
+                    .scaleEffect(iconsOnly ? 0.8 : 1)
+                    .padding(.bottom, iconsOnly ? 0 : 10)
             }
             ForEach(tabs) { t in tab(t, icon: t.icon, label: t.rawValue) }
             Spacer(minLength: 0)

@@ -21,6 +21,10 @@ struct HalfOpenView: View {
     @State private var opened: TimelineItem?
     @State private var showTell = false
     @State private var showAdd = false
+    @AppStorage(TodayLook.key) private var todayLook = ""
+    /// The picture Today's half-open display (approved 2026-12-04): the sky
+    /// and the day's path where you look; Claude is the way in.
+    private var picture: Bool { todayLook != TodayLook.classic }
 
     @Query private var allTasks: [SymphonyTask]
     @Query private var routines: [Routine]
@@ -101,7 +105,64 @@ struct HalfOpenView: View {
 
     // MARK: - Where you look
 
-    private var look: some View {
+    @ViewBuilder private var look: some View {
+        if picture { pictureLook } else { classicLook }
+    }
+
+    /// The sky over the overlook print: the date and the time large, the
+    /// day's sentence, the sun's path with each thing named.
+    private var pictureLook: some View {
+        TimelineView(.everyMinute) { context in
+            ZStack(alignment: .topLeading) {
+                LinearGradient(colors: [Color(hex: 0x9FBDD3), Color(hex: 0xC9DBE6), Color(hex: 0xE9EEEE)],
+                               startPoint: .top, endPoint: .bottom)
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        Image("OverlookPrint")
+                            .resizable()
+                            .aspectRatio(contentMode: .fill)
+                            .frame(height: 260, alignment: .bottom)
+                            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)],
+                                                 startPoint: .top, endPoint: .bottom))
+                    }
+                    .clipped()
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(context.date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                            .font(.custom("DMSans-SemiBold", size: 13))
+                            .textCase(.uppercase)
+                            .tracking(1.2)
+                            .foregroundStyle(Color(hex: 0x2D4152))
+                        Spacer()
+                        Text(context.date.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
+                            .font(.custom("CrimsonPro-Regular", size: 56))
+                            .monospacedDigit()
+                            .foregroundStyle(Color(hex: 0x16232B))
+                    }
+                    if let sentence = DaySentence.make(schedule: viewModel.schedule, toDo: viewModel.forToday.filter { !$0.completed }.count,
+                                                       now: context.date, isToday: true) {
+                        Text(sentence)
+                            .font(.custom("CrimsonPro-Regular", size: 32))
+                            .foregroundStyle(Color(hex: 0x16232B))
+                            .lineLimit(2)
+                    }
+                    SunPathView(timed: viewModel.schedule.filter { !$0.isAllDay && $0.startTime != nil }
+                                    .sorted { $0.startTime! < $1.startTime! },
+                                now: context.date, isToday: true, labels: true) { opened = $0 }
+                        .frame(height: 130)
+                        .padding(.horizontal, 24)
+                        .padding(.top, 34)
+                }
+                .padding(.horizontal, 30)
+                .padding(.top, 24)
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+    }
+
+    private var classicLook: some View {
         VStack(alignment: .leading, spacing: 0) {
             TimelineView(.everyMinute) { context in
                 VStack(alignment: .leading, spacing: 6) {
@@ -144,6 +205,10 @@ struct HalfOpenView: View {
                                   plain: true)
                         Color.clear.frame(height: 18)
                     }
+                    if picture {
+                        PictureNowCard(items: viewModel.schedule, isToday: true) { opened = $0 }
+                            .padding(.bottom, 18)
+                    }
                     GlanceToDoList(items: viewModel.forToday, date: today, userId: userId) { opened = $0 }
                     if let dinner {
                         HalfOpenDinner(dinner: dinner) { cook(dinner) }
@@ -154,8 +219,19 @@ struct HalfOpenView: View {
                 .padding(.bottom, 12)
             }
             .scrollBounceBehavior(.basedOnSize)
-            GlanceTellBar(onTell: { showTell = true }, onAdd: { showAdd = true })
+            if picture {
+                HStack {
+                    Text("To change anything, tell Claude.")
+                        .font(.custom("CrimsonPro-Italic", size: 17))
+                        .foregroundStyle(Color.textSecondary)
+                    Spacer()
+                    AskClaudeButton()
+                }
                 .padding(.vertical, 12)
+            } else {
+                GlanceTellBar(onTell: { showTell = true }, onAdd: { showAdd = true })
+                    .padding(.vertical, 12)
+            }
         }
         .padding(.horizontal, across ? 28 : 30)
     }

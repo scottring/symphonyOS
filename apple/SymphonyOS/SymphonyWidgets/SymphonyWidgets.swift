@@ -116,6 +116,6 @@ struct TellSymphonyControl: ControlWidget {
             }
         }
         .displayName("Tell Symphony")
-        .description("Say what changed; Symphony puts it in your Inbox, or on the day you name.")
+        .description("Say what changed: opens Claude, which updates Symphony for you. (The light app keeps its own Tell.)")
     }
 }
