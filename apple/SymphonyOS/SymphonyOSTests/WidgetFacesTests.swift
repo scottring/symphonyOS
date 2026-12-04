@@ -18,11 +18,11 @@ struct WidgetFacesTests {
         Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 14, hour: h, minute: m))!
     }
 
-    func draw<V: View>(_ name: String, _ size: CGSize, _ face: V) throws {
+    func draw<V: View>(_ name: String, _ size: CGSize, _ face: V, sky: Bool = false) throws {
         let framed = face
             .padding(16)
             .frame(width: size.width, height: size.height)
-            .background(WidgetPalette.paper)
+            .background { if sky { WidgetSky(printShare: 0.55) } else { WidgetPalette.paper } }
             .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
         let renderer = ImageRenderer(content: framed)
         renderer.scale = 3
@@ -44,8 +44,8 @@ struct WidgetFacesTests {
             ("unopened", .make(nil, now: at(8))),
         ]
         for (name, m) in moments {
-            try draw("nextup-small-\(name)", Self.small, NextUpSmall(moment: m))
-            try draw("nextup-medium-\(name)", Self.medium, NextUpMedium(moment: m))
+            try draw("nextup-small-\(name)", Self.small, NextUpSmall(moment: m), sky: m.featured != nil)
+            try draw("nextup-medium-\(name)", Self.medium, NextUpMedium(moment: m), sky: m.featured != nil)
             try draw("todo-small-\(name)", Self.small, ToDoSmall(moment: m))
             try draw("todo-medium-\(name)", Self.medium, ToDoMedium(moment: m))
             try draw("today-medium-\(name)", Self.medium, TodayMedium(moment: m))

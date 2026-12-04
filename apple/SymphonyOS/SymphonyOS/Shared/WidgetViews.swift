@@ -196,6 +196,71 @@ private struct WidgetRule: View {
     }
 }
 
+// MARK: - The picture (2026-12-04)
+
+/// The picture Today's sky with the woodblock overlook print at its foot:
+/// the Next up widget's background.
+struct WidgetSky: View {
+    /// How much of the tile's height the print takes.
+    var printShare: CGFloat = 0.5
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .bottom) {
+                LinearGradient(colors: [Color(red: 0.62, green: 0.74, blue: 0.83), Color(red: 0.79, green: 0.86, blue: 0.90),
+                                        Color(red: 0.91, green: 0.93, blue: 0.93)],
+                               startPoint: .top, endPoint: .bottom)
+                Image("OverlookPrint")
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: geo.size.width, height: geo.size.height * printShare, alignment: .bottom)
+                    .clipped()
+                    .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.4)],
+                                         startPoint: .top, endPoint: .bottom))
+            }
+        }
+    }
+}
+
+/// The day's timed things on the sun's path, small: icon discs, a now dot.
+struct WidgetDayPath: View {
+    let day: WidgetDay?
+    let now: Date
+
+    var body: some View {
+        let timed = (day?.timed ?? []).sorted { $0.start < $1.start }
+        let stops = SunPath.place(timed.map { (item: $0, at: $0.start) }, minSep: 0.1)
+        GeometryReader { geo in
+            let w = geo.size.width, h = geo.size.height
+            ZStack(alignment: .topLeading) {
+                Path { p in
+                    p.move(to: CGPoint(x: SunPath.p0.x * w, y: SunPath.p0.y * h))
+                    p.addQuadCurve(to: CGPoint(x: SunPath.p2.x * w, y: SunPath.p2.y * h),
+                                   control: CGPoint(x: SunPath.p1.x * w, y: SunPath.p1.y * h))
+                }
+                .stroke(.white, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [1.5, 5]))
+                let n = SunPath.point(SunPath.fraction(now))
+                Circle().fill(Color(red: 0.91, green: 0.53, blue: 0.36))
+                    .frame(width: 9, height: 9)
+                    .background(Circle().fill(Color(red: 0.91, green: 0.53, blue: 0.36).opacity(0.3)).frame(width: 17, height: 17))
+                    .position(x: n.x * w, y: n.y * h)
+                ForEach(stops, id: \.item.id) { stop in
+                    let past = (stop.item.end ?? stop.item.start) < now || stop.item.completed
+                    Image(systemName: ItemSymbol.name(for: stop.item.title) ?? "calendar")
+                        .font(.system(size: 9, weight: .medium))
+                        .foregroundStyle(Color(red: 0.18, green: 0.25, blue: 0.32))
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(Color(red: 1, green: 0.98, blue: 0.94)))
+                        .overlay(Circle().stroke(Color(red: 0.18, green: 0.25, blue: 0.32), lineWidth: 1))
+                        .opacity(past ? 0.55 : 1)
+                        .position(x: stop.point.x * w, y: stop.point.y * h)
+                }
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 // MARK: - Faces, by size
 
 /// Small: what's next, and the thing after it. The outside screen's glance.
@@ -206,10 +271,13 @@ struct NextUpSmall: View {
             NextUpFace(moment: moment)
             Spacer(minLength: 4)
             if let then = moment.later.first {
+                // On a pale pill: it sits over the print (2026-12-04).
                 Text("Then \(widgetClock(then.start)) \(then.title)")
                     .font(.widgetSans(11.5))
-                    .foregroundStyle(WidgetPalette.tertiary)
+                    .foregroundStyle(WidgetPalette.ink)
                     .lineLimit(2)
+                    .padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(WidgetPalette.paper.opacity(0.9), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -221,6 +289,23 @@ struct NextUpSmall: View {
 struct NextUpMedium: View {
     let moment: WidgetMoment
     var body: some View {
+        if moment.featured != nil {
+            // The picture (2026-12-04): what's next over the sky, the day's
+            // path across the print below it.
+            VStack(alignment: .leading, spacing: 0) {
+                NextUpFace(moment: moment, titleSize: 22)
+                Spacer(minLength: 2)
+                WidgetDayPath(day: moment.day, now: moment.now)
+                    .frame(height: 40)
+                    .padding(.horizontal, 6)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            classic
+        }
+    }
+
+    private var classic: some View {
         HStack(alignment: .top, spacing: 14) {
             NextUpFace(moment: moment, titleSize: 22)
             WidgetRule(vertical: true)

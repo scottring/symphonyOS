@@ -37,6 +37,17 @@ struct DayProvider: TimelineProvider {
 private let today = URL(string: "symphony://today")
 
 private extension View {
+    /// Next up over the picture Today's sky and print (2026-12-04) while
+    /// something is still to come; paper once the day's timed things are over.
+    @ViewBuilder func pictureWidget(when on: Bool) -> some View {
+        if on {
+            containerBackground(for: .widget) { WidgetSky(printShare: 0.55) }
+                .widgetURL(today)
+        } else {
+            symphonyWidget()
+        }
+    }
+
     func symphonyWidget() -> some View {
         containerBackground(for: .widget) { WidgetPalette.paper }
             .widgetURL(today)
@@ -48,7 +59,7 @@ private extension View {
 struct NextUpWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "com.scottkaufman.symphonyos.nextup", provider: DayProvider()) { entry in
-            NextUpWidgetView(moment: entry.moment).symphonyWidget()
+            NextUpWidgetView(moment: entry.moment).pictureWidget(when: entry.moment.featured != nil)
         }
         .configurationDisplayName("Next up")
         .description("What's on now or next, when, and where.")
