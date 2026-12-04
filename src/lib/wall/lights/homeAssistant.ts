@@ -83,6 +83,22 @@ export function wallLights(states: HaState[]): { lights: WallLight[]; scenes: Wa
   return { lights, scenes }
 }
 
+/** A tap on the wall, held until Home Assistant reports it. */
+export interface Tapped { on: boolean; until: number }
+
+/** The lights as the wall shows them: a light just tapped keeps the tapped
+ *  state until Home Assistant agrees or `until` passes (the bulb reports back
+ *  a moment after the switch, so the first read after a tap is often stale).
+ *  Settled or expired taps are dropped from `tapped`. */
+export function withTapped(lights: WallLight[], tapped: Map<string, Tapped>, now: number): WallLight[] {
+  return lights.map((l) => {
+    const t = tapped.get(l.id)
+    if (!t) return l
+    if (t.on === l.on || now > t.until) { tapped.delete(l.id); return l }
+    return { ...l, on: t.on }
+  })
+}
+
 /** "2 on", "All off", for the Lights tile. */
 export function lightsSummary(lights: WallLight[]): string {
   const on = lights.filter((l) => l.on).length

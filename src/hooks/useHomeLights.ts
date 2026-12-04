@@ -8,13 +8,17 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  HA_REFRESH_KEY, HA_URL, authCodeFrom, authorizeUrl, readTokens, tokenBody, wallLights,
-  type HaState, type HaTokens, type WallLight, type WallScene,
+  HA_REFRESH_KEY, HA_URL, authCodeFrom, authorizeUrl, readTokens, tokenBody, wallLights, withTapped,
+  type HaState, type HaTokens, type Tapped, type WallLight, type WallScene,
 } from '@/lib/wall/lights/homeAssistant'
 
 const POLL_MS = 15_000
 /** No Home Assistant here: look again now and then, quietly. */
 const ABSENT_RETRY_MS = 5 * 60_000
+/** How long a tap holds against Home Assistant's older word. */
+const TAP_HOLD_MS = 10_000
+/** Read again this soon after a tap, once the bulb has had time to report. */
+const AFTER_TAP_MS = 1_500
 
 export type HomeLightsStatus = 'absent' | 'signed-out' | 'ready' | 'error'
 
@@ -45,7 +49,10 @@ export function useHomeLights(): HomeLights {
   const [lights, setLights] = useState<WallLight[]>([])
   const [scenes, setScenes] = useState<WallScene[]>([])
   const tokens = useRef<HaTokens | null>(null)
-  const kick = useRef<() => void>(() => {})
+  const kick = useRef<(ms: number) => void>(() => {})
+  const tapped = useRef(new Map<string, Tapped>())
+  const shown = useRef<WallLight[]>([])
+  shown.current = lights
 
   /** A fresh access token, refreshing it when it's about to lapse. */
   const access = useCallback(async (): Promise<string | null> => {
@@ -94,7 +101,7 @@ export function useHomeLights(): HomeLights {
         if (res.status === 401) { tokens.current = null; writeRefresh(null); if (!stopped) setStatus('signed-out'); return later(POLL_MS) }
         if (!res.ok) throw new Error(String(res.status))
         const next = wallLights((await res.json()) as HaState[])
-        if (!stopped) { setLights(next.lights); setScenes(next.scenes); setStatus('ready') }
+        if (!stopped) { setLights(withTapped(next.lights, tapped.current, Date.now())); setScenes(next.scenes); setStatus('ready') }
         later(POLL_MS)
       } catch {
         // Unreachable: not the wall Pi, or Home Assistant is restarting.
@@ -103,28 +110,38 @@ export function useHomeLights(): HomeLights {
         later(tokens.current || readRefresh() ? POLL_MS : ABSENT_RETRY_MS)
       }
     }
-    kick.current = () => later(0)
+    kick.current = (ms) => later(ms)
     void poll()
     return () => { stopped = true; clearTimeout(timer) }
   }, [call])
 
   const service = useCallback(async (domain: string, name: string, data: Record<string, unknown>) => {
     await call(`/api/services/${domain}/${name}`, data)
-    kick.current()
+    kick.current(AFTER_TAP_MS)
   }, [call])
 
+  /** Show these lights as switched at once, and hold that until Home Assistant agrees. */
+  const hold = useCallback((ids: string[], on: boolean) => {
+    const until = Date.now() + TAP_HOLD_MS
+    for (const id of ids) tapped.current.set(id, { on, until })
+    setLights((ls) => ls.map((l) => (ids.includes(l.id) ? { ...l, on } : l)))
+  }, [])
+
   const toggle = useCallback(async (id: string) => {
-    // Show the change at once; the next read settles it.
-    setLights((ls) => ls.map((l) => (l.id === id ? { ...l, on: !l.on } : l)))
-    await service('light', 'toggle', { entity_id: id })
-  }, [service])
+    const light = shown.current.find((l) => l.id === id)
+    if (!light) return
+    // Say on or off outright, so a quick second tap means what it shows.
+    const on = !light.on
+    hold([id], on)
+    await service('light', on ? 'turn_on' : 'turn_off', { entity_id: id })
+  }, [hold, service])
 
   const runScene = useCallback((id: string) => service('scene', 'turn_on', { entity_id: id }), [service])
 
   const allOff = useCallback(async () => {
-    setLights((ls) => ls.map((l) => ({ ...l, on: false })))
+    hold(shown.current.filter((l) => l.on).map((l) => l.id), false)
     await service('light', 'turn_off', { entity_id: 'all' })
-  }, [service])
+  }, [hold, service])
 
   const connect = useCallback(() => { window.location.assign(authorizeUrl(window.location.origin)) }, [])
 

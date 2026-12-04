@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HA_AUTH_STATE, authCodeFrom, authorizeUrl, lightsSummary, readTokens, tokenBody, wallLights, type HaState } from './homeAssistant'
+import { HA_AUTH_STATE, authCodeFrom, authorizeUrl, lightsSummary, readTokens, tokenBody, wallLights, withTapped, type HaState, type WallLight } from './homeAssistant'
 
 const ORIGIN = 'https://app.symphony-os.com'
 const st = (entity_id: string, state: string, attributes: HaState['attributes'] = {}): HaState => ({ entity_id, state, attributes })
@@ -49,5 +49,19 @@ describe('Home Assistant for the wall’s lights', () => {
     expect(lightsSummary([l(false), l(false)])).toBe('All off')
     expect(lightsSummary([l(true), l(false)])).toBe('1 on')
     expect(lightsSummary([l(true), l(true)])).toBe('All on')
+  })
+
+  it('keeps a tapped light as tapped until Home Assistant agrees or the wait runs out', () => {
+    // 2026-12-04 on the Pi: the read right after a tap still had the old state
+    // (the bulb reports back a moment later), so the tile flipped back for 15s.
+    const light = (id: string, on: boolean): WallLight => ({ id, name: id, on, unavailable: false, brightness: null })
+    const tapped = new Map([['light.a', { on: false, until: 10_000 }], ['light.b', { on: true, until: 10_000 }]])
+    // Home Assistant still says on for a, and already agrees for b.
+    const seen = withTapped([light('light.a', true), light('light.b', true), light('light.c', true)], tapped, 5_000)
+    expect(seen.map((l) => l.on)).toEqual([false, true, true])
+    expect([...tapped.keys()]).toEqual(['light.a'])
+    // Past the wait, Home Assistant's word stands and the tap is forgotten.
+    expect(withTapped([light('light.a', true)], tapped, 10_001)[0].on).toBe(true)
+    expect(tapped.size).toBe(0)
   })
 })
