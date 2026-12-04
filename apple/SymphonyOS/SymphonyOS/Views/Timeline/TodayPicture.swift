@@ -368,11 +368,20 @@ struct SunPathView: View {
 
     @Query private var familyMembers: [FamilyMember]
 
+    /// A stop's time label is about this wide; a name needs about this much.
+    static let timeWidth: CGFloat = 46
+    static let nameWidth: CGFloat = 124
+
     var body: some View {
-        let stops = SunPath.place(timed.map { (item: $0, at: $0.startTime!) }, minSep: labels ? 0.11 : 0.09)
         let d: CGFloat = labels ? 38 : 32
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
+            // Stops sit at least a disc (and, labelled, a time) apart across
+            // the page's real width: on a narrow page a fixed share of the arc
+            // crowded them (Scott, 2026-12-04, Duo open sideways).
+            let span = max(1, w * (SunPath.p2.x - SunPath.p0.x))
+            let minSep = min(0.3, (labels ? max(d + 8, Self.timeWidth) : d + 6) / span)
+            let stops = SunPath.place(timed.map { (item: $0, at: $0.startTime!) }, minSep: minSep)
             ZStack(alignment: .topLeading) {
                 Path { p in
                     p.move(to: CGPoint(x: SunPath.p0.x * w, y: SunPath.p0.y * h))
@@ -388,9 +397,13 @@ struct SunPathView: View {
                         .position(x: n.x * w, y: n.y * h)
                         .accessibilityLabel("Now")
                 }
-                ForEach(stops, id: \.item.id) { stop in
+                ForEach(Array(stops.enumerated()), id: \.element.item.id) { index, stop in
                     let item = stop.item
                     let past = isToday && (item.endTime ?? item.startTime!) < now
+                    // The name only where it has room beside its neighbours; the trail always has it.
+                    let room = min(index > 0 ? stop.t - stops[index - 1].t : 1,
+                                   index < stops.count - 1 ? stops[index + 1].t - stop.t : 1) * span
+                    let named = room >= Self.nameWidth
                     Button { onOpen(item) } label: {
                         Image(systemName: ItemSymbol.name(for: item))
                             .font(.system(size: labels ? 15 : 13, weight: .medium))
@@ -400,7 +413,7 @@ struct SunPathView: View {
                             .overlay(Circle().stroke(Color(hex: 0x2D4152), lineWidth: 1.5))
                             .shadow(color: Color(hex: 0x14283A).opacity(0.15), radius: 5, y: 3)
                             .overlay(alignment: stop.labelAbove ? .bottom : .top) {
-                                if labels { label(item).offset(y: stop.labelAbove ? -(d + 4) : d + 4) }
+                                if labels { label(item, named: named).offset(y: stop.labelAbove ? -(d + 4) : d + 4) }
                             }
                             .opacity(past ? 0.5 : 1)
                     }
@@ -412,19 +425,19 @@ struct SunPathView: View {
         }
     }
 
-    private func label(_ item: TimelineItem) -> some View {
+    private func label(_ item: TimelineItem, named: Bool) -> some View {
         let who = item.assignedTo.compactMap { id in familyMembers.first { $0.id == id }?.name.split(separator: " ").first.map(String.init) }
         return VStack(spacing: 1) {
             Text(item.startTime!.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
                 .font(.custom("DMSans-SemiBold", size: 13))
-            Text(item.title).font(.custom("DMSans-Regular", size: 12)).lineLimit(1)
-            if !who.isEmpty {
+            if named { Text(item.title).font(.custom("DMSans-Regular", size: 12)).lineLimit(1) }
+            if named && !who.isEmpty {
                 Text(ListFormatter.localizedString(byJoining: who)).font(.custom("DMSans-Regular", size: 11))
                     .foregroundStyle(Color(hex: 0x44525A))
             }
         }
         .foregroundStyle(Color(hex: 0x16232B))
-        .frame(maxWidth: 130)
+        .frame(maxWidth: Self.nameWidth)
         .fixedSize()
         .shadow(color: .white.opacity(0.9), radius: 3)
     }
