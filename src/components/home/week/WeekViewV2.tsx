@@ -1,3 +1,5 @@
+import { WeekPicture } from '@/components/today-picture/WeekPicture'
+import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePeriodReview } from '@/hooks/usePeriodReview'
@@ -155,6 +157,9 @@ interface WeekViewV2Props {
   selectedAssignees?: AssigneeFilter
   /** The checked layers (rung 4). Unsorted is a layer, not a wildcard. */
   layers: ReadonlySet<Layer>
+  /** Draw the week as a picture (WeekPicture), like the picture Today:
+   *  look, tick, open; changes through Claude (Scott, 2026-12-04). */
+  picture?: boolean
   onSelectItem: (id: string | null) => void
   onUpdateTask: (taskId: string, updates: Partial<Task>) => Promise<void | boolean> | void
   /** Move an event. Absent = this host cannot move events, and the grid says
@@ -1174,6 +1179,27 @@ export function WeekViewV2(props: WeekViewV2Props) {
     choose: chooseWeek,
     tasks: deckTasks,
     listenCanvasWrites,
+  }
+
+  if (props.picture) {
+    return (
+      <WeekPicture
+        weekStart={weekAnchor}
+        days={journalDays}
+        weekList={weekListed.filter((t) => !t.scheduledFor)}
+        isCurrent={weekIsCurrent}
+        now={new Date()}
+        forecast={forecast}
+        members={familyMembers}
+        inboxCount={filterInboxTasksForLayers(props.densityTasks ?? listedTasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}
+        onPrev={() => onWeekChange(addDays(weekStart, -dayCount))}
+        onNext={() => onWeekChange(addDays(weekStart, dayCount))}
+        onThisWeek={() => onWeekChange(weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn))}
+        onSelect={handleSelectBlock}
+        onToggleEntry={handleJournalToggle}
+        onToggleTask={(task) => journalDays[0] && handleJournalToggle({ id: `task-${task.id}`, kind: 'task', title: task.title, completed: task.completed, task }, journalDays[0])}
+      />
+    )
   }
 
   return (

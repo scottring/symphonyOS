@@ -17,6 +17,7 @@ import { AssistantLaunchProvider, useAssistantLauncher } from '@/contexts/Assist
 const todayLook = vi.hoisted(() => ({ picture: false }))
 vi.mock('@/lib/today/todayLook', () => ({
   isPictureToday: (pathname: string) => pathname === '/today' && todayLook.picture,
+  isPicturePage: (pathname: string) => ['/today', '/week', '/month', '/season', '/year'].includes(pathname) && todayLook.picture,
   readTodayLook: () => (todayLook.picture ? 'picture' : 'classic'),
   writeTodayLook: () => {},
 }))
@@ -790,8 +791,13 @@ describe('The picture Today (2026-12-04)', () => {
     expect(within(dock).getByRole('button', { name: /Today/ })).toBeInTheDocument()
   })
 
-  it('keeps the usual chrome on every other page', () => {
+  it('steps back on the other picture pages too: Week, Month, Season, Year', () => {
     renderAt('/week')
+    expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the usual chrome on pages that are not pictures', () => {
+    renderAt('/routines')
     expect(screen.getByRole('button', { name: 'Chat' })).toBeInTheDocument()
   })
 })

@@ -148,3 +148,20 @@ vi.mock('@/components/notes/TiptapEditor', () => ({
 afterEach(() => {
   cleanup()
 })
+
+// The picture pages (Today, Week, Month, Season, Year) are the app's default
+// look since 2026-12-04, but most suites were written against the classic
+// pages they still test. Under test the classic look is the default; a test
+// opts into the picture by storing 'picture' (or by mocking this module).
+vi.mock('@/lib/today/todayLook', async (importOriginal) => {
+  const real = await importOriginal<typeof import('@/lib/today/todayLook')>()
+  const readTodayLook = (): 'picture' | 'classic' => {
+    try { return localStorage.getItem('symphony-today-look') === 'picture' ? 'picture' : 'classic' } catch { return 'classic' }
+  }
+  return {
+    ...real,
+    readTodayLook,
+    isPicturePage: (pathname: string) => real.PICTURE_PATHS.includes(pathname) && readTodayLook() === 'picture',
+    isPictureToday: (pathname: string) => pathname === '/today' && readTodayLook() === 'picture',
+  }
+})

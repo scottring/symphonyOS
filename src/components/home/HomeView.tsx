@@ -520,6 +520,7 @@ export function HomeView({
             getDomainForCalendar={ctx.getDomainForCalendar}
             onAssignEventAll={ctx.onAssignEventAll}
             onUpdateEventContext={ctx.onUpdateEventContext}
+            picture={pictureWeek}
           />
         </>
       )
@@ -637,6 +638,10 @@ export function HomeView({
           />
   )
 
+  // The week as a picture, like Today (Scott, 2026-12-04): it draws its own
+  // sky, so the masthead, the notices and the column wrapper step back.
+  const pictureWeek = currentView === 'week' && isWeekV2Enabled() && readTodayLook() === 'picture'
+
   // Subtle domain background tint — only when exactly one real domain is checked.
   const tint = soleDomain ? domainById(soleDomain).bgClass : ''
 
@@ -648,13 +653,13 @@ export function HomeView({
           Week/Month headers stay outside the scroll container (full-width). */}
       {/* Week keeps its masthead on a phone too: it is the only way to step
           to another week or pick a shorter run there. */}
-      {(!isMobile || currentView === 'week') && currentView !== 'today' && !(weekMastheadHost && currentView === 'week' && !isMobile) && (
+      {!pictureWeek && (!isMobile || currentView === 'week') && currentView !== 'today' && !(weekMastheadHost && currentView === 'week' && !isMobile) && (
         <div className={`${PAGE_GUTTER_X} pt-2${weekColumn}`}>
 {homeHeader}
         </div>
       )}
       {/* Week as an open journal: the masthead on the week's own page. */}
-      {weekMastheadHost && currentView === 'week' && !isMobile && createPortal(homeHeader, weekMastheadHost)}
+      {!pictureWeek && weekMastheadHost && currentView === 'week' && !isMobile && createPortal(homeHeader, weekMastheadHost)}
 
       {/* On desktop the shell scrolls the page; an inner scroller here (one that
           never scrolls — it grows with its content) made every sticky column
@@ -669,12 +674,12 @@ export function HomeView({
             renders null, so it adds no padding while connected. */}
         {/* Today draws it under its own masthead, so every destination shows
             the heading first and notices beneath it (one page shape). */}
-        {currentView !== 'today' && (
+        {currentView !== 'today' && !pictureWeek && (
           <div className={`${PAGE_GUTTER_X} pt-4 empty:hidden`}>
             <CalendarReconnectBanner />
           </div>
         )}
-        {currentView === 'today' || showRiverView
+        {currentView === 'today' || showRiverView || pictureWeek
           ? renderContent()
           : (
             // Week/month/workweek draw no column of their own — they used to

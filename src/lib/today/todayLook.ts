@@ -23,7 +23,17 @@ export function writeTodayLook(look: TodayLook) {
   } catch { /* private mode: the default stands */ }
 }
 
-/** The shell's own chrome steps back on the picture Today. */
+/** The pages that are pictures (Today 2026-12-04; Week, Month, Season and
+ *  Year the same day: "overhaul … commensurate with the today page"). One
+ *  switch for all of them. */
+export const PICTURE_PATHS = ['/today', '/week', '/month', '/season', '/year']
+
+/** The shell's own chrome steps back on a picture page. */
+export function isPicturePage(pathname: string): boolean {
+  return PICTURE_PATHS.includes(pathname) && readTodayLook() === 'picture'
+}
+
+/** @deprecated The picture is no longer Today's alone: use isPicturePage. */
 export function isPictureToday(pathname: string): boolean {
   return pathname === '/today' && readTodayLook() === 'picture'
 }

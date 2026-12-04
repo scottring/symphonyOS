@@ -1,3 +1,5 @@
+import { HorizonPicture } from '@/components/today-picture/HorizonPicture'
+import { readTodayLook } from '@/lib/today/todayLook'
 // src/components/plan/constellation/ConstellationPage.tsx
 //
 // Year, Season and Month: one page shape for each (mockup approved
@@ -1213,4 +1215,8 @@ function Inner() {
   </main>
 }
 
-export function ConstellationPage() { return <GoalsProvider><Inner /></GoalsProvider> }
+// Month, Season and Year as pictures, like Today (Scott, 2026-12-04); the
+// planning page stays one switch away ("Classic pages").
+export function ConstellationPage() {
+  return <GoalsProvider>{readTodayLook() === 'picture' ? <HorizonPicture /> : <Inner />}</GoalsProvider>
+}

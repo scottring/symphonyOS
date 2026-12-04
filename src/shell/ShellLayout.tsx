@@ -1,4 +1,4 @@
-import { isPictureToday } from '@/lib/today/todayLook';
+import { isPicturePage } from '@/lib/today/todayLook';
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
 import { makeChoiceWriters } from '@/lib/choices/applyDeps'
 import {approveWaitingCard, resolveConversationAction} from '@/lib/conversationActions';
@@ -207,7 +207,9 @@ function ShellLayoutInner({ children }: Props) {
   // is for Details there.
   // The picture Today is a display (2026-12-04): no bar, no chat, no + —
   // changes go through Claude.
-  const pictureToday = isPictureToday(location.pathname);
+  // Any picture page (Today, Week, Month, Season, Year) draws its own sky and
+  // pages line; the shell's navigation, chat and add buttons step back.
+  const pictureToday = isPicturePage(location.pathname);
   const dockedBar = !pictureToday && !isMobile && conversationStripPath(location.pathname);
   // Plan's docked bar is the desktop floor the landscape stands on.
   const sceneryFloor = isMobile ? `calc(${MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))` : undefined;

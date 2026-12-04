@@ -1,7 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Palette, Dumbbell, Music, BookOpen, Utensils, Star, Menu, Inbox } from 'lucide-react'
-import { writeTodayLook } from '@/lib/today/todayLook'
+import { Palette, Dumbbell, Music, BookOpen, Utensils, Star } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember, FamilyMemberColor } from '@/types/family'
 import { FAMILY_COLORS } from '@/types/family'
@@ -10,8 +9,6 @@ import { agendaEntries } from '@/lib/today/agenda'
 import { displayTitle } from '@/lib/today/displayTitle'
 import { sayClock } from '@/lib/today/daySentence'
 import { formatTimeLong } from '@/lib/timeUtils'
-import { backgroundArt } from '@/components/place/panoramas'
-import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import { useTravelTime } from '@/hooks/useTravelTime'
 import { travelKey, useTravelChoice } from '@/lib/travelChoice'
 import { KindIcon } from '@/components/schedule/KindIcon'
@@ -21,6 +18,7 @@ import { TodayListsLine } from '@/components/schedule/TodayListsLine'
 import { comingUpWhen } from '@/components/schedule/TodayComingUp'
 import { overlapsOf } from '@/components/schedule/TodayAgenda'
 import { arcPath, dayFraction, placeStops, pointAt } from './sunPath'
+import { PictureSky } from './PictureSky'
 import '@/styles/today-picture.css'
 
 /**
@@ -66,7 +64,7 @@ function shiftDay(d: Date, by: number) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 }
 
-function Person({ member }: { member: FamilyMember }) {
+export function Person({ member }: { member: FamilyMember }) {
   const c = FAMILY_COLORS[member.color as FamilyMemberColor] ?? FAMILY_COLORS.blue
   return <span className={`tp-person ${c.bg} ${c.text}`}>{member.name.split(' ')[0]}</span>
 }
@@ -121,8 +119,6 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
 
 export function TodayPicture(props: TodayPictureProps) {
   const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, onOpenTask, onDateChange, inboxCount = 0 } = props
-  const { showScenery, sceneryBackground } = useSceneryPreferences()
-  const art = backgroundArt(sceneryBackground)
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
@@ -135,41 +131,15 @@ export function TodayPicture(props: TodayPictureProps) {
 
   return (
     <div className="tp-page" data-testid="today-picture">
-      <section className="tp-sky" aria-label={`${weekday} ${dateWords}`}>
-        {showScenery && <img className="tp-print" src={art.headingSrc ?? art.src} alt="" aria-hidden="true" draggable={false} />}
-        <div className="tp-sky-bar">
-          <nav className="tp-pill" aria-label="Pages">
-            <Link to="/today" className="is-on" aria-current="page">Today</Link>
-            <Link to="/week">Week</Link>
-          </nav>
-          <div className="tp-arrows">
-            {/* The Inbox in plain sight (Scott, 2026-12-04), with what's waiting in it. */}
-            <Link to="/inbox" className="tp-round tp-inbox"
-              aria-label={`Inbox${inboxCount ? `, ${inboxCount} ${inboxCount === 1 ? 'item' : 'items'}` : ''}`}>
-              <Inbox size={18} aria-hidden="true" /><span>Inbox</span>
-              {inboxCount > 0 && <span className="tp-count">{inboxCount}</span>}
-            </Link>
-            <details className="tp-menu">
-              <summary className="tp-round" aria-label="More pages"><Menu size={18} aria-hidden="true" /></summary>
-              <div className="tp-menu-list">
-                <Link to="/month">Month</Link>
-                <Link to="/season">Season</Link>
-                <Link to="/year">Year</Link>
-                <Link to="/routines">Routines</Link>
-                <Link to="/settings">Settings</Link>
-                <button type="button" onClick={() => { writeTodayLook('classic'); window.location.reload() }}>Classic Today</button>
-              </div>
-            </details>
-            {!isToday && <button type="button" className="tp-round tp-back" onClick={() => onDateChange(new Date())}>Today</button>}
-            <button type="button" className="tp-round" aria-label="Previous day" onClick={() => onDateChange(shiftDay(viewedDate, -1))}><ChevronLeft size={20} aria-hidden="true" /></button>
-            <button type="button" className="tp-round" aria-label="Next day" onClick={() => onDateChange(shiftDay(viewedDate, 1))}><ChevronRight size={20} aria-hidden="true" /></button>
-          </div>
-        </div>
-        <div className="tp-head">
-          <div className="tp-eyebrow">{isToday ? 'Today' : weekday}{isToday && <> · <WeatherChip now={now} /></>}</div>
-          <h1 className="tp-title">{weekday}, {dateWords}</h1>
-          {sentence && <p className="tp-sentence">{sentence}</p>}
-        </div>
+      <PictureSky page="today" label={`${weekday} ${dateWords}`} inboxCount={inboxCount}
+        eyebrow={<>{isToday ? 'Today' : weekday}{isToday && <> · <WeatherChip now={now} /></>}</>}
+        title={<>{weekday}, {dateWords}</>}
+        sentence={sentence}
+        step={{
+          prevLabel: 'Previous day', nextLabel: 'Next day',
+          onPrev: () => onDateChange(shiftDay(viewedDate, -1)), onNext: () => onDateChange(shiftDay(viewedDate, 1)),
+          back: isToday ? undefined : { label: 'Today', onBack: () => onDateChange(new Date()) },
+        }}>
         {stops.length > 0 && (
           <div className="tp-path" aria-hidden="true">
             <svg viewBox="0 0 1000 300" preserveAspectRatio="none" className="tp-path-svg">
@@ -185,7 +155,7 @@ export function TodayPicture(props: TodayPictureProps) {
             ))}
           </div>
         )}
-      </section>
+      </PictureSky>
 
       <div className="tp-sheet">
         <section aria-labelledby="tp-day">
