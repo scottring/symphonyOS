@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Palette, Dumbbell, Music, BookOpen, Utensils, Star, Menu } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Palette, Dumbbell, Music, BookOpen, Utensils, Star, Menu, Inbox } from 'lucide-react'
 import { writeTodayLook } from '@/lib/today/todayLook'
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember, FamilyMemberColor } from '@/types/family'
@@ -58,6 +58,8 @@ export interface TodayPictureProps {
   onToggleDone: (item: TimelineItem) => void
   onOpenTask: (id: string) => void
   onDateChange: (date: Date) => void
+  /** Unprocessed captures waiting in the Inbox; the sky bar's Inbox button shows it. */
+  inboxCount?: number
 }
 
 function shiftDay(d: Date, by: number) {
@@ -118,7 +120,7 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
 }
 
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, onOpenTask, onDateChange } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, onOpenTask, onDateChange, inboxCount = 0 } = props
   const { showScenery, sceneryBackground } = useSceneryPreferences()
   const art = backgroundArt(sceneryBackground)
 
@@ -141,6 +143,12 @@ export function TodayPicture(props: TodayPictureProps) {
             <Link to="/week">Week</Link>
           </nav>
           <div className="tp-arrows">
+            {/* The Inbox in plain sight (Scott, 2026-12-04), with what's waiting in it. */}
+            <Link to="/inbox" className="tp-round tp-inbox"
+              aria-label={`Inbox${inboxCount ? `, ${inboxCount} ${inboxCount === 1 ? 'item' : 'items'}` : ''}`}>
+              <Inbox size={18} aria-hidden="true" /><span>Inbox</span>
+              {inboxCount > 0 && <span className="tp-count">{inboxCount}</span>}
+            </Link>
             <details className="tp-menu">
               <summary className="tp-round" aria-label="More pages"><Menu size={18} aria-hidden="true" /></summary>
               <div className="tp-menu-list">
@@ -148,7 +156,6 @@ export function TodayPicture(props: TodayPictureProps) {
                 <Link to="/season">Season</Link>
                 <Link to="/year">Year</Link>
                 <Link to="/routines">Routines</Link>
-                <Link to="/inbox">Inbox</Link>
                 <Link to="/settings">Settings</Link>
                 <button type="button" onClick={() => { writeTodayLook('classic'); window.location.reload() }}>Classic Today</button>
               </div>

@@ -97,4 +97,16 @@ describe('TodayPicture', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Today' }))
     expect(props.onDateChange).toHaveBeenCalled()
   })
+
+  it('shows the Inbox in the sky bar with what is waiting in it', () => {
+    setup({ inboxCount: 3 })
+    const inbox = screen.getByRole('link', { name: 'Inbox, 3 items' })
+    expect(inbox).toHaveAttribute('href', '/inbox')
+    expect(inbox).toHaveTextContent('3')
+  })
+
+  it('shows the Inbox button without a count when it is empty', () => {
+    setup({ inboxCount: 0 })
+    expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/inbox')
+  })
 })

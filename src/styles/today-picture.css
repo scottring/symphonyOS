@@ -61,6 +61,13 @@
   font-size: 14px; font-weight: 600; cursor: pointer;
 }
 .tp-round:hover, .tp-pill a:hover { background: #fff; }
+.tp-inbox { gap: 6px; text-decoration: none; }
+.tp-count {
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--tp-ink); color: #fff; font-size: 12px; font-weight: 600;
+}
+@container (max-width: 760px) { .tp-inbox > span:not(.tp-count) { display: none; } }
 .tp-menu { position: relative; }
 .tp-menu summary { list-style: none; }
 .tp-menu summary::-webkit-details-marker { display: none; }

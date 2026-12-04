@@ -1,3 +1,4 @@
+import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useAlongsideWorkspace } from '@/components/plan/constellation/AlongsideContext'
 import { publishViewedDay } from '@/lib/viewedDaySignal'
 import { DesktopControlsContext } from '@/components/layout/DesktopNavigation'
@@ -1445,6 +1446,7 @@ export function TodayView({
         onToggleDone={toggleDayItem}
         onOpenTask={(id) => handleSelectItem(`task-${id}`)}
         onDateChange={onDateChange}
+        inboxCount={filterInboxTasksForLayers(tasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}
       />
     )
   }
