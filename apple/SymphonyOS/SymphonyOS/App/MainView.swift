@@ -32,9 +32,19 @@ struct iOSMainView: View {
     /// The Debug demo's walk (`-SymphonyWalk`) opens once per launch.
     @State private var demoWalkOpened = false
 
+    @AppStorage(TodayLook.key) private var todayLook = ""
+    @Environment(\.openURL) private var openURL
+    /// The picture Today (2026-12-04): the dock's one input is Claude, not +.
+    private var dockChats: Bool {
+        appState.activeTab == .planner && appState.horizon == .today
+            && appState.edition != .light && todayLook != TodayLook.classic
+    }
+
     private var dock: some View {
         @Bindable var state = appState
-        return SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition)) { showCapture = true }
+        return SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), chat: dockChats) {
+            if dockChats { if let url = URL(string: "https://claude.ai/new") { openURL(url) } } else { showCapture = true }
+        }
             // Report the dock's real height (it grows with text size) so the
             // floating capture bar and toolbars sit exactly above it.
             .background(GeometryReader { proxy in
@@ -474,6 +484,8 @@ private struct SymphonyDock: View {
     var edge: DockEdge = .bottom
     /// The outside screen: icons alone, no + (Today's Tell bar has it).
     var iconsOnly = false
+    /// The center button opens Claude instead of adding (picture Today).
+    var chat = false
     var onAdd: () -> Void
 
     var body: some View {
@@ -545,15 +557,15 @@ private struct SymphonyDock: View {
 
     private var addButton: some View {
         Button(action: onAdd) {
-            Image(systemName: "plus")
-                .font(.system(size: 24, weight: .semibold))
+            Image(systemName: chat ? "bubble.left.fill" : "plus")
+                .font(.system(size: chat ? 21 : 24, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(Color.ink))
                 .shadow(color: Color.cardShadow, radius: 8, y: 3)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Add")
+        .accessibilityLabel(chat ? "Ask Claude" : "Add")
     }
 }
 

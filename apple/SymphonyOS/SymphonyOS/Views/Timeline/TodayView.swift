@@ -80,6 +80,10 @@ struct TodayView: View {
     @State private var showAdd = false
     /// The day as a short list, or to scale (web "Show hours"); remembered.
     @AppStorage("today.showHours") private var showHours = false
+    /// The picture Today (2026-12-04) unless this device chose the classic
+    /// page. The light edition keeps its walk-led page.
+    @AppStorage(TodayLook.key) private var todayLook = ""
+    private var showsPicture: Bool { todayLook != TodayLook.classic && appState.edition != .light && !isSearching }
 
     var body: some View {
         Group {
@@ -88,7 +92,7 @@ struct TodayView: View {
             case .dayPage: dayPage
             case .glance: glance
             case .glanceWide: glanceWide
-            case .oneColumn: oneColumn
+            case .oneColumn: if showsPicture { picture } else { oneColumn }
             }
         }
         #if DEBUG
@@ -100,7 +104,8 @@ struct TodayView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = Self.pinnedSize ?? $0 }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.bgBase.ignoresSafeArea())
-        .statusBarScrim()
+        // The picture's sky runs up under the clock; other pages keep the scrim.
+        .statusBarScrim(if: !(showsPicture && layout == .oneColumn))
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
@@ -157,6 +162,14 @@ struct TodayView: View {
     }
 
     // MARK: - Layouts
+
+    /// The iPhone's Today as a picture: changes go through Claude.
+    private var picture: some View {
+        TodayPicture(date: date, isToday: appState.isToday, schedule: viewModel.schedule,
+                     toDo: viewModel.forToday, dinner: dinner,
+                     unfinished: viewModel.carriedOverTasks.count, userId: userId,
+                     onTitle: onTitle, onOpen: { opened = $0 }, onUnfinished: { showUnfinished = true })
+    }
 
     private var oneColumn: some View {
         ScrollView {
