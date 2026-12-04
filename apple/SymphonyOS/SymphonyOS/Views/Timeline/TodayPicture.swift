@@ -123,13 +123,16 @@ struct TodayPicture<Extra: View>: View {
             .background(Color.bgBase)
             .ignoresSafeArea(edges: .top)
         case .outsideWide:
-            HStack(spacing: 0) {
-                sky(now: now, topInset: 0, height: nil, headline: 24, pathHeight: 70, labels: false, bar: false)
-                    .frame(width: min(300, size.width * 0.44))
-                ScrollView { glanceLists(now: now).padding(20) }
-                    .frame(maxWidth: .infinity)
+            // The picture runs the whole width; the glance sits on a paper card over it.
+            ZStack {
+                skyBackdrop(printHeight: size.height * 0.6).ignoresSafeArea()
+                HStack(spacing: 0) {
+                    sky(now: now, topInset: 0, height: nil, headline: 24, pathHeight: 70, labels: false, bar: false, backdrop: false)
+                        .frame(width: min(300, size.width * 0.44))
+                    paperCard { ScrollView { glanceLists(now: now).padding(20) } }
+                        .padding([.vertical, .trailing], 12)
+                }
             }
-            .background(Color.bgBase)
         case .inside:
             ScrollView {
                 VStack(spacing: 0) {
@@ -148,25 +151,37 @@ struct TodayPicture<Extra: View>: View {
             .background(Color.bgBase)
             .ignoresSafeArea(edges: .top)
         case .spread:
-            HStack(spacing: 0) {
-                sky(now: now, topInset: topInset, height: nil, headline: 34, pathHeight: 150, labels: true, bar: true)
-                    .frame(width: size.width / 2)
-                    .ignoresSafeArea(edges: .top)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 24) {
-                        PictureTrail(timed: timed, now: now, isToday: isToday, onOpen: onOpen)
-                        lists(now: now, trail: false)
+            // The picture runs across both pages, under the status bar and down
+            // to the dock; the day sits on a paper card over the right page,
+            // as tall as the screen allows.
+            ZStack {
+                skyBackdrop(printHeight: (size.height + topInset) * 0.58).ignoresSafeArea()
+                HStack(spacing: 0) {
+                    sky(now: now, topInset: 0, height: nil, headline: 34, pathHeight: 150, labels: true, bar: true, backdrop: false)
+                        .frame(width: size.width / 2)
+                    paperCard {
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 24) {
+                                PictureTrail(timed: timed, now: now, isToday: isToday, onOpen: onOpen)
+                                lists(now: now, trail: false)
+                            }
+                            .padding(24)
+                        }
                     }
-                    .padding(24)
-                }
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .leading) {
-                    LinearGradient(colors: [.black.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing)
-                        .frame(width: 8).allowsHitTesting(false)
+                    .padding([.vertical, .trailing], 16)
                 }
             }
-            .background(Color.bgBase)
         }
+    }
+
+    /// The paper the day sits on where the picture runs behind it: fills
+    /// what it's given, rounded, lifted off the print.
+    private func paperCard<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color.bgBase)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
     }
 
     // MARK: Sky
@@ -174,25 +189,9 @@ struct TodayPicture<Extra: View>: View {
     /// The sky with the overlook print at its foot, the date, the day's
     /// sentence and the sun's path. `height` nil fills what it's given.
     private func sky(now: Date, topInset: CGFloat, height: CGFloat?, headline: CGFloat,
-                     pathHeight: CGFloat, labels: Bool, bar: Bool) -> some View {
+                     pathHeight: CGFloat, labels: Bool, bar: Bool, backdrop: Bool = true) -> some View {
         ZStack(alignment: .top) {
-            LinearGradient(colors: [Color(hex: 0x9FBDD3), Color(hex: 0xC9DBE6), Color(hex: 0xE9EEEE)],
-                           startPoint: .top, endPoint: .bottom)
-            // The web's woodblock overlook print (mountain-town-daytime.webp),
-            // its pale sky faded into this one. Sized by a clear frame so the
-            // picture never widens the page.
-            Color.clear
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .overlay(alignment: .bottom) {
-                    Image("OverlookPrint")
-                        .resizable()
-                        .aspectRatio(contentMode: .fill)
-                        .frame(height: (height ?? 600) * 0.62, alignment: .bottom)
-                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)],
-                                             startPoint: .top, endPoint: .bottom))
-                }
-                .clipped()
-                .accessibilityHidden(true)
+            if backdrop { skyBackdrop(printHeight: (height ?? 600) * 0.62) }
             VStack(alignment: .leading, spacing: 0) {
                 if bar { skyBar.padding(.bottom, 14) }
                 Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
@@ -219,8 +218,31 @@ struct TodayPicture<Extra: View>: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: height.map { $0 + topInset })
-        .frame(maxHeight: height == nil ? .infinity : nil)
+        .frame(maxHeight: height == nil ? .infinity : nil, alignment: .top)
         .simultaneousGesture(daySwipe)
+    }
+
+    /// The sky's gradient with the overlook print at its foot.
+    private func skyBackdrop(printHeight: CGFloat) -> some View {
+        ZStack {
+            LinearGradient(colors: [Color(hex: 0x9FBDD3), Color(hex: 0xC9DBE6), Color(hex: 0xE9EEEE)],
+                           startPoint: .top, endPoint: .bottom)
+            // The web's woodblock overlook print (mountain-town-daytime.webp),
+            // its pale sky faded into this one. Sized by a clear frame so the
+            // picture never widens the page.
+            Color.clear
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .bottom) {
+                    Image("OverlookPrint")
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                        .frame(height: printHeight, alignment: .bottom)
+                        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.35)],
+                                             startPoint: .top, endPoint: .bottom))
+                }
+                .clipped()
+                .accessibilityHidden(true)
+        }
     }
 
     private var skyBar: some View {
