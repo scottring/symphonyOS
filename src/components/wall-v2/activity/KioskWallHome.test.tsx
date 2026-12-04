@@ -6,6 +6,11 @@ import type { FamilyMember } from '@/types/family'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
 import type { KioskScreen } from '@/lib/wall/activity/kioskScreen'
 
+// These tests describe the classic wall; the illustrated wall (2026-12-04)
+// has its own tests in WallDayPath.test.tsx.
+vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
+
+
 const member = (id: string, name: string, color: string) => ({ id, name, initials: name[0], color }) as FamilyMember
 const ella = member('e', 'Ella', '#0a7'), kaleb = member('k', 'Kaleb', '#f90'), scott = member('s', 'Scott', '#00f'), iris = member('i', 'Iris', '#808')
 const row = (id: string, title: string, time: string, owners: string[] = [], past = false): WallTodayRow =>

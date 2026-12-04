@@ -27,6 +27,8 @@ import { comicFor } from '@/lib/wall/jobs/jobComics'
 import { JobArt } from '../jobs/JobArt'
 import type { KioskHomeV1Props, V1Kid } from './KioskHomeV1'
 import { Photo } from './KioskStages'
+import { WallDayPath } from './WallDayPath'
+import { readTodayLook } from '@/lib/today/todayLook'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 /** "4:15p" → "4:15", "4p" → "4:00". */
@@ -569,6 +571,24 @@ export function KioskWallHome(p: KioskHomeV1Props) {
       return l ? <Banner lead={l} members={p.members} extra={line} /> : <Banner lead={{ eyebrow: p.weekend.rows.length ? 'The rest of today' : 'A free day', title: p.weekend.rows.length ? 'Nothing else on the clock today.' : 'Nothing on the clock today.', icon: 'go', onTap: p.onOpenDay }} members={p.members} extra={line} />
     })()
   const panel = p.aside ?? p.talk
+  // The illustrated wall (2026-12-04): the day as the sun's path across the
+  // sky, the one thing that leads beneath it, the side cards beside that.
+  // At night the path is tomorrow's.
+  if (readTodayLook() === 'picture' && !panel) {
+    return (
+      <div className="kh-home is-picture" data-home={which}>
+        <div className="kh-main">
+          <WallDayPath rows={night ? p.weekend.tomorrow : p.weekend.rows} now={p.now} showNow={!night} members={p.members} onTapRow={p.onTapRow} />
+          <div className="kh-lead-col">
+            {lead}
+            <KidChips kids={p.kids} which={night ? 'tomorrow' : 'today'} onOpenKid={p.onOpenKid} />
+            {!night && <AnytimeChips items={p.weekend.anytime} label="Anytime" onOpen={p.onOpenDay} />}
+          </div>
+        </div>
+        {sideHas(p, which) && <aside className="kh-side" aria-label={night ? 'Left from today' : 'Also today'}><Side p={p} which={which} /></aside>}
+      </div>
+    )
+  }
   return (
     <div className={`kh-home ${panel ? 'has-panel' : ''}`} data-home={which}>
       <div className={`kh-main ${p.aside ? 'is-dim' : ''}`}>

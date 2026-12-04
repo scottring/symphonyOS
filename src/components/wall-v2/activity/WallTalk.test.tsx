@@ -28,6 +28,11 @@ import type { ChangeSet } from '@/lib/canvas/changeCard'
 import type { WallTalkWeek } from './WallTalk'
 import type { WallTalkDeps, WallApplyResult } from './useWallTalk'
 
+// These tests describe the classic wall; the illustrated wall (2026-12-04)
+// has its own tests in WallDayPath.test.tsx.
+vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
+
+
 const NOW = new Date(2026, 9, 10, 15, 0) // Sat Oct 10
 const members = [{ id: 'sk', name: 'Scott', initials: 'SK' }, { id: 'el', name: 'Ella', initials: 'EL' }] as unknown as FamilyMember[]
 const tools: KioskTools = { onGroceries: vi.fn(), onRecipes: vi.fn(), more: [] }

@@ -36,6 +36,11 @@ import type { GroceryLine, GroceryLineResult } from '@/lib/wall/activity/grocery
 import { buildBedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import { askWall } from '@/lib/wall/voice/wallVoiceActions'
 
+// These tests describe the classic wall; the illustrated wall (2026-12-04)
+// has its own tests in WallDayPath.test.tsx.
+vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
+
+
 const NOW = new Date(2026, 9, 10, 17, 30)
 const members = [{ id: 'sk', name: 'Scott', initials: 'SK' }, { id: 'el', name: 'Ella', initials: 'EL' }] as unknown as FamilyMember[]
 const dinner: KioskDinner = {

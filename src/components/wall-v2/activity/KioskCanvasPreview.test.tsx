@@ -11,6 +11,11 @@ import { KioskCanvasPreview } from './KioskCanvasPreview'
 import { KIOSK_SCENES } from './kioskScenes'
 import { supabase } from '@/lib/supabase'
 
+// These tests describe the classic wall; the illustrated wall (2026-12-04)
+// has its own tests in WallDayPath.test.tsx.
+vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
+
+
 const PLACE: Record<string, RegExp> = {
   'home-morning': /^Home · Morning$/,
   'home-afternoon': /^Home · Afternoon$/,
