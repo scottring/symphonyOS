@@ -22,7 +22,7 @@
 // one adult's own tasks dropped by wallTodayRows). Nothing here adds a query.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, Home, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart, Star } from 'lucide-react'
+import { ArrowLeft, Home, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart, Star, Lightbulb } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import type { WallMoment } from '@/lib/wall/wallMoment'
@@ -70,6 +70,9 @@ import { WallV2PhoneScreen, type PhoneFixture } from '../WallV2PhoneScreen'
 import { MathStage } from './MathStage'
 import type { KidMath } from '@/hooks/useKidMath'
 import { EnergyStage } from './EnergyStage'
+import { LightsStage } from './LightsStage'
+import type { HomeLights } from '@/hooks/useHomeLights'
+import { lightsSummary } from '@/lib/wall/lights/homeAssistant'
 import { SchoolStage } from './SchoolStage'
 import { JobsStage } from '../jobs/JobsStage'
 import { JobComicStage } from '../jobs/JobComicStage'
@@ -162,6 +165,9 @@ export interface KioskCanvasProps {
   energy?: EnergyLive | null
   /** A period's totals for the Energy stage's Today / 7 days / 30 days. */
   loadEnergyPeriod?: (days: number) => Promise<EnergyPeriod>
+  /** The house's lights through Home Assistant on the wall Pi (useHomeLights);
+   *  absent elsewhere, which hides the Lights button. */
+  lights?: HomeLights | null
   /** The kept 5pm school digests, newest day first (useSchoolDigests);
    *  absent hides the School digest tile. */
   schoolDigests?: SchoolDigest[]
@@ -392,6 +398,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   // Only the wall Pi runs the home-energy bridge; elsewhere the tile stays hidden.
   const energy = p.energy ?? null
   const energyNow = energy && hasReading(energy.now) ? energy.now : null
+  const hasLights = !!p.lights && p.lights.status !== 'absent'
   const moreTiles = [
     talk.enabled ? { id: 'plan', label: 'Help me plan the week', sub: planWeek(p.now, talk.weekStartsOn).label, icon: CalendarDays, onSelect: () => { setMoreOpen(false); void tell.handle('Help me plan the week', false) } } : null,
     math && math.kids.length > 0
@@ -399,6 +406,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
       : null,
     energyNow
       ? { id: 'energy', label: 'Energy', sub: `Solar ${formatWatts(energyNow.pv)} · using ${formatWatts(energyNow.house)}`, icon: Zap, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'energy' } }) } }
+      : null,
+    hasLights
+      ? { id: 'lights', label: 'Lights', sub: p.lights!.status === 'ready' ? lightsSummary(p.lights!.lights) : 'Connect the wall', icon: Lightbulb, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'lights' } }) } }
       : null,
     p.schoolDigests
       ? {
@@ -527,6 +537,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
     case 'energy':
       content = <EnergyStage live={energy} now={p.now} loadPeriod={p.loadEnergyPeriod} />
       break
+    case 'lights':
+      content = p.lights ? <LightsStage home={p.lights} /> : null
+      break
     // The kids' jobs (spec 2026-12-02): pictures to look at, and Jax's comics.
     case 'jobs':
       content = p.v1?.jobs
@@ -611,6 +624,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
       ...(v1.jobs?.kids.length ? [{ id: 'jobs', label: 'Jobs', icon: Star, onSelect: go('jobs'), current: (stage.kind === 'jobs' || stage.kind === 'howto') && !moreOpen }] : []),
       { id: 'relish', label: 'Relish', icon: MessageCircleHeart, onSelect: go('relish'), current: stage.kind === 'relish' && !moreOpen },
       ...(lists ? [{ id: 'lists', label: 'Lists', icon: ShoppingCart, onSelect: lists.onSelect }] : []),
+      // The lights (2026-12-04): only where Home Assistant answers, the wall Pi.
+      ...(hasLights ? [{ id: 'lights', label: 'Lights', icon: Lightbulb, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'lights' } }) }, current: stage.kind === 'lights' && !moreOpen }] : []),
       ...(p.schoolDigests ? [{ id: 'school', label: 'School', icon: GraduationCap, onSelect: go('digest'), current: stage.kind === 'digest' && !moreOpen }] : []),
       ...(notes ? [{ id: 'notes', label: 'Notes', icon: StickyNote, onSelect: notes.onSelect }] : []),
     ]
@@ -626,7 +641,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     // brings back the classic Home.
     const picture = stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
     const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
-    const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists'].includes(x.id)) : places
+    const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
     return (
       <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
         {wash && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}

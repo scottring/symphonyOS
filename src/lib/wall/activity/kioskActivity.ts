@@ -36,6 +36,8 @@ export type KioskStage =
   | { kind: 'math' }
   /** The house's power right now (the home-energy bridge on the wall Pi). */
   | { kind: 'energy' }
+  /** The house's lights through Home Assistant on the wall Pi (useHomeLights). */
+  | { kind: 'lights' }
   /** The kept 5pm school digests, newest day first (More → School digest). */
   | { kind: 'digest' }
   /** Relish at the table: tonight's question and dinnertime games (the dock's Relish). */
@@ -186,6 +188,7 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
     case 'dinner':
     case 'math':
     case 'energy':
+    case 'lights':
     case 'agenda':
     case 'digest':
     case 'jobs':
@@ -368,6 +371,8 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
       return 'Math of the day'
     case 'energy':
       return 'Energy'
+    case 'lights':
+      return 'Lights'
     case 'digest':
       return 'School'
     case 'jobs':

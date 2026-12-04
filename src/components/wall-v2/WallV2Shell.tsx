@@ -85,6 +85,7 @@ import { useScratchpad } from '@/hooks/useScratchpad';
 import { useDiscussionInbox } from '@/hooks/useDiscussionInbox';
 import { useKidMath } from '@/hooks/useKidMath';
 import { fetchEnergyPeriod, useHomeEnergy } from '@/hooks/useHomeEnergy';
+import { useHomeLights } from '@/hooks/useHomeLights';
 import { useSchoolDigests } from '@/hooks/useSchoolDigests';
 import { boardNews, boardWaits } from '@/lib/wall/activity/wallBoard';
 import { noSchoolReason } from '@/lib/today/noSchool';
@@ -724,6 +725,8 @@ export function WallV2Shell() {
   const kidMath = useKidMath(user?.id ?? null, kids, localYmd(now), mathFailed);
   // The house's power, from the home-energy bridge on the wall Pi (null elsewhere).
   const homeEnergy = useHomeEnergy();
+  // The house's lights, through Home Assistant on the wall Pi (absent elsewhere).
+  const homeLights = useHomeLights();
   // The kept 5pm school digests, for More → School digest.
   const schoolDigests = useSchoolDigests();
   const todayItems = useMemo(() => todayData?.items ?? emptySections<TimelineItem>(), [todayData]);
@@ -1303,6 +1306,7 @@ export function WallV2Shell() {
           math={kidMath}
           energy={homeEnergy}
           loadEnergyPeriod={fetchEnergyPeriod}
+          lights={homeLights}
           schoolDigests={schoolDigests.loading ? undefined : schoolDigests.digests}
           onRefreshDigests={() => { void schoolDigests.refresh(); }}
         />
