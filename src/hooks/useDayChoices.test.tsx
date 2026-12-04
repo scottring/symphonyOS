@@ -9,7 +9,10 @@ import { densityScale } from '@/lib/planning/dayDensity'
 import { __resetCalendarConnection, setCalendarConnected } from '@/lib/calendarConnection'
 
 const DAY = 86_400_000
-const wide = { start: Date.now() - 60 * DAY, end: Date.now() + 120 * DAY }
+// Read around the fixed test week (WINDOW, 5 Oct 2026), not around today:
+// pinned to the wall clock it slid past that week on 2026-12-04.
+const WIDE_ANCHOR = new Date(2026, 9, 5).getTime()
+const wide = { start: WIDE_ANCHOR - 60 * DAY, end: WIDE_ANCHOR + 120 * DAY }
 const calendar = {
   events: [] as CalendarEvent[], available: true, loading: false, failed: false,
   range: wide as { start: number; end: number } | null,
