@@ -58,6 +58,9 @@ import { KioskHome } from './KioskHome'
 import type { KioskHomeV1Props } from './KioskHomeV1'
 import { greeting } from '@/lib/home/bearings'
 import { KioskWallHome } from './KioskWallHome'
+import { WallDayPath } from './WallDayPath'
+import { readTodayLook } from '@/lib/today/todayLook'
+import { wallHome } from '@/lib/wall/activity/wallBoard'
 import { useDragScroll } from './useDragScroll'
 import { KioskPaged } from './KioskPaged'
 import {
@@ -617,13 +620,31 @@ export function KioskCanvas(p: KioskCanvasProps) {
     const away = stage.kind !== 'home' || moreOpen || takeover || talk.active || !!tell.answer
     const wallNow = v1.at ?? p.now
     const ampm = /PM$/i.test(p.clock) ? 'pm' : /AM$/i.test(p.clock) ? 'am' : ''
+    // The wall as the picture Today (Scott, 2026-12-04): the sky across the
+    // top holds the date, the clock, the print and the sun's path; Home's
+    // paper sheet sits below it. A side panel (More, the conversation)
+    // brings back the classic Home.
+    const picture = stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
+    const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
+    const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists'].includes(x.id)) : places
     return (
-      <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
+      <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
         {wash && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
+        {picture && (
+          <div className="kq-sky-path">
+            <WallDayPath rows={pictureNight ? v1.weekend.tomorrow : v1.weekend.rows} now={wallNow} showNow={!pictureNight} members={p.members} onTapRow={p.onTapRow} />
+          </div>
+        )}
         <header className={`kw-top ${stage.kind === 'home' ? 'is-home' : ''}`}>
           {/* Home's masthead (2026-11-17): the day's numeral, a greeting, the
-              date and the weather; the clock keeps the right edge everywhere. */}
-          {stage.kind === 'home' ? (
+              date and the weather; the clock keeps the right edge everywhere.
+              On the picture, Today's heading: the weather over the date. */}
+          {picture ? (
+            <span className="kq-mast">
+              <span className="kq-eyebrow">{pictureNight ? 'Tonight' : 'Today'}{W ? ` · ${Math.round(W.temp)}° and ${W.condition.toLowerCase()}` : ''}</span>
+              <b className="kq-title">{wallNow.toLocaleDateString('en-US', { weekday: 'long' })}, {wallNow.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</b>
+            </span>
+          ) : stage.kind === 'home' ? (
             <span className="kw-mast">
               <span className="kw-num" aria-hidden="true">{wallNow.getDate()}</span>
               <span className="kw-mast-words">
@@ -660,7 +681,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           held={heldEls.length ? <div className="kw-held" aria-label="Held activities">{heldEls}</div> : null}
           next={v1.next}
           replyInSide={talkInSide}
-          places={places}
+          places={shownPlaces}
         />
         {stickyOpen && p.onAddSticky && <StickySheet members={p.members} onSave={p.onAddSticky} onClose={() => setStickyOpen(false)} />}
       </div>

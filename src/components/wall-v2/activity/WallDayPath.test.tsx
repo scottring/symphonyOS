@@ -14,7 +14,7 @@ function row(over: Partial<WallTodayRow> & Pick<WallTodayRow, 'id' | 'title'>): 
 const iris = { id: 'm-iris', name: 'Iris Kaufman', color: 'teal' } as unknown as FamilyMember
 
 describe('WallDayPath', () => {
-  it('puts each timed thing on the path with its time, name and who', () => {
+  it('puts each timed thing on the path with its time; the name and who are for the ear', () => {
     render(<WallDayPath now={at(16, 20)} showNow members={[iris]} onTapRow={() => {}} rows={[
       row({ id: 'event-g', title: 'Grampappa', time: '4:00 PM', startsAt: at(16).getTime(), past: true }),
       row({ id: 'event-f', title: 'Flight to Boston', time: '5:10 PM', startsAt: at(17, 10).getTime(), owners: ['m-iris'], now: true }),
@@ -26,7 +26,9 @@ describe('WallDayPath', () => {
     expect(screen.getByRole('button', { name: /Grampappa/ })).toHaveClass('is-past')
     // Untimed things are not stops.
     expect(screen.queryByRole('button', { name: /Anytime thing/ })).not.toBeInTheDocument()
-    expect(screen.getByText('now')).toBeInTheDocument()
+    // Only the time is drawn: the words live on the sheet below.
+    expect(flight).not.toHaveTextContent('Flight')
+    expect(document.querySelector('.kp-now')).not.toBeNull()
   })
 
   it('opens a stop’s row when tapped', async () => {
@@ -36,11 +38,11 @@ describe('WallDayPath', () => {
     ]} />)
     await userEvent.click(screen.getByRole('button', { name: /Grampappa/ }))
     expect(onTapRow).toHaveBeenCalledWith('event-g')
-    expect(screen.queryByText('now')).not.toBeInTheDocument()
+    expect(document.querySelector('.kp-now')).toBeNull()
   })
 
-  it('says when nothing is on the clock', () => {
-    render(<WallDayPath now={at(9)} showNow members={[]} onTapRow={() => {}} rows={[]} />)
-    expect(screen.getByText('Nothing on the clock today.')).toBeInTheDocument()
+  it('draws nothing when nothing is on the clock: the sky stays a picture', () => {
+    const { container } = render(<WallDayPath now={at(9)} showNow members={[]} onTapRow={() => {}} rows={[]} />)
+    expect(container).toBeEmptyDOMElement()
   })
 })
