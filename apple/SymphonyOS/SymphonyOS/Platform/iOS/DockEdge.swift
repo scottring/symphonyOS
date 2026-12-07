@@ -46,6 +46,23 @@ struct DockLayout: Equatable {
 
     static let sideWidth: CGFloat = 72
 
+    /// Debug builds only: `-DuoSide 890x626` draws the side controls where a
+    /// Duo screen of that size has them, on any simulator (a 13-inch iPad fits them all; use it with a
+    /// `-TodaySize` of the same size; a simulator can't be folded open).
+    #if DEBUG
+    static let pinned: DockLayout? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-DuoSide"), i + 1 < args.count else { return nil }
+        let parts = args[i + 1].split(separator: "x").compactMap { Double($0) }
+        guard parts.count == 2 else { return nil }
+        let size = CGSize(width: parts[0], height: parts[1])
+        return DockLayout(edge: .trailing, frame: CGRect(x: size.width - 84, y: 112, width: sideWidth, height: size.height - 124),
+                          contentInset: 84, safeInset: 0, window: size)
+    }()
+    #else
+    static let pinned: DockLayout? = nil
+    #endif
+
     /// The bar region's insets → the dock's frame and the content inset.
     /// `onLeft` is the physical side (leading flips in right-to-left).
     static func side(_ edge: DockEdge, onLeft: Bool, window: CGSize, barInsets: UIEdgeInsets, safeInset: CGFloat) -> DockLayout {

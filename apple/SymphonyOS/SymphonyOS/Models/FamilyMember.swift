@@ -82,3 +82,11 @@ extension FamilyMember {
         return members.first(where: { $0.isFullUser })
     }
 }
+
+extension FamilyMember {
+    /// "Ella & Kaleb": first names, for a line about whose something is.
+    static func firstNames(_ ids: [UUID], in members: [FamilyMember]) -> String? {
+        let names = ids.compactMap { id in members.first { $0.id == id }?.name.split(separator: " ").first.map(String.init) }
+        return names.isEmpty ? nil : names.joined(separator: names.count == 2 ? " & " : ", ")
+    }
+}

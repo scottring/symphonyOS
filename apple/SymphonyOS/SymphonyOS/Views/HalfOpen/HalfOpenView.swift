@@ -23,7 +23,7 @@ struct HalfOpenView: View {
     @State private var showAdd = false
     @AppStorage(TodayLook.key) private var todayLook = ""
     /// The picture Today's half-open display (approved 2026-12-04): the sky
-    /// and the day's path where you look; Claude is the way in.
+    /// and the day's path where you look; the + sheet is the way in.
     private var picture: Bool { todayLook != TodayLook.classic }
 
     @Query private var allTasks: [SymphonyTask]
@@ -31,6 +31,7 @@ struct HalfOpenView: View {
     @Query private var instances: [ActionableInstance]
     @Query private var eventNotes: [EventNote]
     @Query private var focusRows: [TaskFocus]
+    @Query private var familyMembers: [FamilyMember]
 
     private var userId: UUID { auth.currentUser?.id ?? UUID() }
     private var across: Bool { posture == .laptop }
@@ -141,16 +142,16 @@ struct HalfOpenView: View {
                             .monospacedDigit()
                             .foregroundStyle(Color(hex: 0x16232B))
                     }
-                    if let sentence = DaySentence.make(schedule: viewModel.schedule, toDo: viewModel.forToday.filter { !$0.completed }.count,
-                                                       now: context.date, isToday: true) {
+                    let stops = DayStops.make(viewModel.schedule, dinner: dinner, date: today, now: context.date, isToday: true) {
+                        FamilyMember.firstNames($0, in: familyMembers)
+                    }
+                    if let sentence = DayStops.headline(stops, toDo: viewModel.forToday.filter { !$0.completed }.count, isToday: true) {
                         Text(sentence)
                             .font(.custom("CrimsonPro-Regular", size: 32))
                             .foregroundStyle(Color(hex: 0x16232B))
                             .lineLimit(2)
                     }
-                    SunPathView(timed: viewModel.schedule.filter { !$0.isAllDay && $0.startTime != nil }
-                                    .sorted { $0.startTime! < $1.startTime! },
-                                now: context.date, isToday: true, labels: true) { opened = $0 }
+                    SunPathView(stops: stops, now: context.date, isToday: true) { opened = $0 }
                         .frame(height: 130)
                         .padding(.horizontal, 24)
                         .padding(.top, 34)
@@ -221,11 +222,8 @@ struct HalfOpenView: View {
             .scrollBounceBehavior(.basedOnSize)
             if picture {
                 HStack {
-                    Text("To change anything, tell Claude.")
-                        .font(.custom("CrimsonPro-Italic", size: 17))
-                        .foregroundStyle(Color.textSecondary)
                     Spacer()
-                    AskClaudeButton()
+                    TellSymphonyButton()
                 }
                 .padding(.vertical, 12)
             } else {

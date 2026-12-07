@@ -33,18 +33,21 @@ struct iOSMainView: View {
     @State private var demoWalkOpened = false
 
     @AppStorage(TodayLook.key) private var todayLook = ""
-    @Environment(\.openURL) private var openURL
-    /// The picture Today (2026-12-04): the dock's one input is Claude, not +.
-    private var dockChats: Bool {
-        appState.activeTab == .planner && appState.horizon == .today
-            && appState.edition != .light && todayLook != TodayLook.classic
+    /// The + sheet's camera was tapped: the capture sheet opens once it's gone.
+    @State private var photoNext = false
+    /// With the picture Today, the + is one warm button that takes anything
+    /// (AskSheet), the same on every tab (Scott, 2026-12-07).
+    private var asks: Bool { appState.edition != .light && todayLook != TodayLook.classic }
+    /// The picture runs behind the side controls: Today insets its own content.
+    private var fullBleed: Bool { asks && appState.activeTab == .planner && appState.horizon == .today }
+
+    private func add() {
+        if asks { appState.askStart = .typing } else { showCapture = true }
     }
 
     private var dock: some View {
         @Bindable var state = appState
-        return SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), chat: dockChats) {
-            if dockChats { openURL(ClaudePortal.url) } else { showCapture = true }
-        }
+        return SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), asks: asks, onAdd: add)
             // Report the dock's real height (it grows with text size) so the
             // floating capture bar and toolbars sit exactly above it.
             .background(GeometryReader { proxy in
@@ -65,9 +68,7 @@ struct iOSMainView: View {
         if layout.edge != .bottom && !appState.dailyHidesDock {
             ZStack(alignment: .topLeading) {
                 Color.clear
-                SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), edge: layout.edge, iconsOnly: layout.iconsOnly, chat: dockChats) {
-                    if dockChats { openURL(ClaudePortal.url) } else { showCapture = true }
-                }
+                SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), edge: layout.edge, iconsOnly: layout.iconsOnly, asks: asks, onAdd: add)
                     .frame(width: layout.frame.width, height: layout.frame.height, alignment: .top)
                     .offset(x: layout.frame.minX, y: layout.frame.minY)
             }
@@ -80,7 +81,7 @@ struct iOSMainView: View {
     /// further in than the safe area.
     private func sidePadding(_ edge: DockEdge) -> CGFloat {
         let layout = appState.dockLayout
-        return layout.edge == edge && !appState.dailyHidesDock ? max(0, layout.contentInset - layout.safeInset) : 0
+        return layout.edge == edge && !appState.dailyHidesDock && !fullBleed ? max(0, layout.contentInset - layout.safeInset) : 0
     }
 
     private func applyEdition() {
@@ -177,7 +178,7 @@ struct iOSMainView: View {
         .overlay { sideDock }
         .background {
             Color.bgBase.ignoresSafeArea()
-            DockLayoutReader { layout in appState.dockLayout = layout }
+            DockLayoutReader { layout in appState.dockLayout = DockLayout.pinned ?? layout }
             HingeReader { reading in hinge = reading }
         }
         .accessibilityHidden(walk != nil)
@@ -244,6 +245,14 @@ struct iOSMainView: View {
             if let userId = auth.currentUser?.id {
                 CaptureSheet(userId: userId)
                     .presentationDetents([.medium])
+            }
+        }
+        .sheet(item: $state.askStart, onDismiss: {
+            if photoNext { photoNext = false; showCapture = true }
+        }) { start in
+            if let userId = auth.currentUser?.id {
+                AskSheet(userId: userId, start: start) { photoNext = true }
+                    .presentationDetents([.medium, .large])
             }
         }
         // Inbox and More, opened from beside the light bar where the dock has given way.
@@ -486,21 +495,72 @@ private struct SymphonyDock: View {
     var edge: DockEdge = .bottom
     /// The outside screen: icons alone, no + (Today's Tell bar has it).
     var iconsOnly = false
-    /// The center button opens Claude instead of adding (picture Today).
-    var chat = false
+    /// The warm + that takes anything, and (at the side) the tabs as one
+    /// glass capsule of icons at the foot, as the system's own side bars.
+    var asks = false
     var onAdd: () -> Void
 
     var body: some View {
-        if edge == .bottom { bottomBar } else { sideColumn }
+        if edge == .bottom { bottomBar } else if asks { floatingColumn } else { sideColumn }
+    }
+
+    @Environment(AppState.self) private var appState
+    @Query(filter: #Predicate<SymphonyTask> { $0.bucket == "inbox" && !$0.completed && $0.parentTaskId == nil })
+    private var inboxTasks: [SymphonyTask]
+    /// What the Inbox shows, under the same filter.
+    private var inboxCount: Int {
+        guard let context = appState.domainFilter.contextValue else { return inboxTasks.count }
+        return inboxTasks.filter { $0.context == context }.count
+    }
+
+    private var floatingColumn: some View {
+        VStack(spacing: 0) {
+            addButton
+            Spacer(minLength: 8)
+            VStack(spacing: 0) {
+                ForEach(tabs) { t in
+                    Button { activeTab = t } label: {
+                        Image(systemName: t.icon)
+                            .font(.system(size: 19, weight: activeTab == t ? .semibold : .regular))
+                            .foregroundStyle(Color.pictureInk)
+                            .frame(width: 44, height: 44)
+                            .background { if activeTab == t { Circle().fill(Color.pictureInk.opacity(0.12)) } }
+                            .overlay(alignment: .topTrailing) { if t == .inbox { badge } }
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(t == .inbox && inboxCount > 0 ? "Inbox, \(inboxCount)" : t.rawValue)
+                    .accessibilityAddTraits(activeTab == t ? .isSelected : [])
+                    .accessibilityShowsLargeContentViewer { Image(systemName: t.icon); Text(t.rawValue) }
+                }
+            }
+            .padding(3)
+            .floatingGlass()
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
+    }
+
+    @ViewBuilder private var badge: some View {
+        if inboxCount > 0 {
+            Text(inboxCount > 99 ? "99+" : "\(inboxCount)")
+                .font(.custom("DMSans-SemiBold", fixedSize: 11))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 4)
+                .frame(minWidth: 17, minHeight: 17)
+                .background(Color.pictureAccent, in: Capsule())
+                .offset(x: 1, y: 2)
+                .accessibilityHidden(true)
+        }
     }
 
     // Side column: "+" on top, then the tabs, as the system's vertical bars.
     private var sideColumn: some View {
         VStack(spacing: iconsOnly ? 14 : 4) {
-            if !iconsOnly || chat {
+            if !iconsOnly {
                 addButton
-                    .scaleEffect(iconsOnly ? 0.8 : 1)
-                    .padding(.bottom, iconsOnly ? 0 : 10)
+                    .padding(.bottom, 10)
             }
             ForEach(tabs) { t in tab(t, icon: t.icon, label: t.rawValue) }
             Spacer(minLength: 0)
@@ -535,6 +595,7 @@ private struct SymphonyDock: View {
         } label: {
             VStack(spacing: 3) {
                 Image(systemName: icon).font(.system(size: iconsOnly ? 21 : 20, weight: activeTab == t ? .semibold : .regular))
+                    .overlay(alignment: .topTrailing) { if asks && t == .inbox { badge.offset(x: 9, y: -8) } }
                 if !iconsOnly { Text(label).font(.captionBold) }
             }
             .foregroundStyle(activeTab == t ? Color.ink : Color.textTertiary)
@@ -560,15 +621,15 @@ private struct SymphonyDock: View {
 
     private var addButton: some View {
         Button(action: onAdd) {
-            Image(systemName: chat ? "bubble.left.fill" : "plus")
-                .font(.system(size: chat ? 21 : 24, weight: .semibold))
+            Image(systemName: "plus")
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(.white)
                 .frame(width: 56, height: 56)
-                .background(Circle().fill(Color.ink))
+                .background(Circle().fill(asks ? Color.pictureAccent : Color.ink))
                 .shadow(color: Color.cardShadow, radius: 8, y: 3)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(chat ? "Ask Claude" : "Add")
+        .accessibilityLabel("Add or ask")
     }
 }
 

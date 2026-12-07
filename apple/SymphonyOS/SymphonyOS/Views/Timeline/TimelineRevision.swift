@@ -48,6 +48,8 @@ enum TimelineRevision {
             hasher.combine(note.notes)
             hasher.combine(note.links?.count)
             hasher.combine(note.isFree)
+            hasher.combine(note.assignedTo)
+            hasher.combine(note.assignedToAll)
         }
         return hasher.finalize()
     }

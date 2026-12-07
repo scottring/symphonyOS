@@ -33,6 +33,8 @@ struct EventDetailView: View {
     @State private var newLinkURL = ""
     @State private var newLinkTitle = ""
     @State private var isFree = false
+    @State private var people: [UUID] = []
+    @Query(sort: \FamilyMember.name) private var familyMembers: [FamilyMember]
 
     /// Where the Free flag is written: the series when recurring, else the
     /// instance — mirrors the web's `freeKeyFor`.
@@ -42,6 +44,7 @@ struct EventDetailView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 header
+                if !familyMembers.isEmpty { peopleSection }
                 freeSection
                 Divider()
                 notesSection
@@ -94,6 +97,39 @@ struct EventDetailView: View {
         let f = DateFormatter()
         f.dateFormat = "EEEE, MMM d · h:mm a"
         return f.string(from: start)
+    }
+
+    // MARK: - Whose it is
+
+    /// The calendar doesn't say whose a flight is; one tap here does.
+    private var peopleSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Whose is it?").eyebrowStyle()
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(familyMembers) { member in
+                        let on = people.contains(member.id)
+                        Button { togglePerson(member.id) } label: {
+                            Text(member.name.split(separator: " ").first.map(String.init) ?? member.name)
+                                .font(.bodyMedium)
+                                .foregroundStyle(on ? Color.white : Color.textPrimary)
+                                .padding(.horizontal, 14).frame(minHeight: 44)
+                                .background(on ? Color.ink : Color.bgWarm, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
+    private func togglePerson(_ id: UUID) {
+        if people.contains(id) { people.removeAll { $0 == id } } else { people.append(id) }
+        let note = ensureNote()
+        note.assignedTo = people.first
+        note.assignedToAll = people
+        persist(note)
     }
 
     // MARK: - Free ("the kids just show up" — informational only)
@@ -255,6 +291,7 @@ struct EventDetailView: View {
             notesText = NotesHTML.toMarkdown(note.notes ?? "")
             links = note.links ?? []
         }
+        people = TimelineViewModel.eventPeople(eventKey: googleEventId, notes: allNotes)
         isFree = TimelineViewModel.isEventFree(eventKey: googleEventId, seriesKey: recurringEventId, notes: allNotes)
     }
 

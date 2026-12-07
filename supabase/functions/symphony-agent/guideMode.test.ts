@@ -236,7 +236,7 @@ describe('guided turns: reads and the card only', () => {
     expect(guideToolAllowed('symphony_read_plan', inboxStep)).toBe(true)
     expect(SRC).toContain('toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide)')
     expect(SRC).toContain('repairingProposal || guide ? [] : web')
-    expect(SRC).toContain('trace.proposalRepairs > 0, web, guide)')
+    expect(SRC).toContain('trace.proposalRepairs > 0, web, guide, direct)')
     expect(SRC).toMatch(/else if \(guide && !guideToolAllowed\(block\.name, guide\)\) \{\s*\/\/[^\n]*\n\s*result = `Error: \$\{block\.name\} is not available in a guided planning step/)
   })
 })

@@ -127,6 +127,8 @@ struct GlanceToDoList: View {
     let items: [TimelineItem]
     let date: Date
     let userId: UUID
+    /// A quiet line under a row, by item id ("From yesterday").
+    var notes: [String: String] = [:]
     var onOpen: (TimelineItem) -> Void
 
     @State private var showDone = false
@@ -153,7 +155,7 @@ struct GlanceToDoList: View {
                     .padding(.vertical, 12)
             }
             ForEach(open) { item in
-                GlanceRow(item: item, date: date, userId: userId, onOpen: onOpen)
+                GlanceRow(item: item, date: date, userId: userId, note: notes[item.id], onOpen: onOpen)
             }
             if !done.isEmpty {
                 Button {
@@ -178,7 +180,7 @@ struct GlanceToDoList: View {
                 .accessibilityHint(showDone ? "Folds the finished items away" : "Shows the finished items")
                 if showDone {
                     ForEach(done) { item in
-                        GlanceRow(item: item, date: date, userId: userId, onOpen: onOpen)
+                        GlanceRow(item: item, date: date, userId: userId, note: notes[item.id], onOpen: onOpen)
                     }
                     .transition(.opacity)
                 }
@@ -194,16 +196,18 @@ struct GlanceRow: View {
     let item: TimelineItem
     let date: Date
     let userId: UUID
+    let note: String?
     var onOpen: (TimelineItem) -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Query private var familyMembers: [FamilyMember]
     @State private var checked: Bool
 
-    init(item: TimelineItem, date: Date, userId: UUID, onOpen: @escaping (TimelineItem) -> Void) {
+    init(item: TimelineItem, date: Date, userId: UUID, note: String? = nil, onOpen: @escaping (TimelineItem) -> Void) {
         self.item = item
         self.date = date
         self.userId = userId
+        self.note = note
         self.onOpen = onOpen
         self._checked = State(initialValue: item.completed)
     }
@@ -215,12 +219,15 @@ struct GlanceRow: View {
             CheckCircle(checked: checked, size: 22, label: item.title) { toggle() }
             Button { onOpen(item) } label: {
                 HStack(spacing: 10) {
-                    Text(item.title)
-                        .font(.bodyLarge)
-                        .foregroundStyle(checked ? Color.textTertiary : Color.textPrimary)
-                        .strikethrough(checked, color: Color.textTertiary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(item.title)
+                            .font(.bodyLarge)
+                            .foregroundStyle(checked ? Color.textTertiary : Color.textPrimary)
+                            .strikethrough(checked, color: Color.textTertiary)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        if let note { Text(note).font(.bodySmall).foregroundStyle(Color.textSecondary) }
+                    }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if !others.isEmpty {
                         AssigneeAvatars(memberIds: others, members: familyMembers, size: 24)

@@ -83,7 +83,6 @@ struct TodayView: View {
     /// The picture Today (2026-12-04) unless this device chose the classic
     /// page. The light edition keeps its walk-led page.
     @AppStorage(TodayLook.key) private var todayLook = ""
-    @Environment(\.openURL) private var openURL
     private var showsPicture: Bool { todayLook != TodayLook.classic && appState.edition != .light && !isSearching }
 
     var body: some View {
@@ -155,6 +154,13 @@ struct TodayView: View {
         .onChange(of: focusRows.count) { _, _ in rebuildTimeline() }
         .onChange(of: eventNotesRevision) { _, _ in rebuildTimeline() }
         .onChange(of: eventsRevision) { _, _ in rebuildTimeline() }
+        // The agent saved something: its event or dinner may be new here.
+        .onChange(of: appState.agentWrites) { _, _ in
+            Task {
+                await calendar.refresh(date, maxAge: 0)
+                if appState.edition.allows(.dinner) { await dinners.refresh(date, maxAge: 0) }
+            }
+        }
         // Tell from the Lock Screen control or a symphony://tell link.
         .onChange(of: appState.tellRequested) { _, asked in
             if asked { appState.tellRequested = false; tell() }
@@ -164,11 +170,11 @@ struct TodayView: View {
 
     // MARK: - Layouts
 
-    /// Today as a picture, in the shape of this window: changes go through Claude.
+    /// Today as a picture, in the shape of this window: changes go through the + (AskSheet).
     private func picture(_ shape: PictureShape) -> some View {
         TodayPicture(shape: shape, date: date, isToday: appState.isToday, schedule: viewModel.schedule,
                      toDo: viewModel.forToday, dinner: dinner,
-                     unfinished: viewModel.carriedOverTasks.count, userId: userId,
+                     unfinished: viewModel.carriedOverTasks, userId: userId,
                      onTitle: onTitle, onOpen: { opened = $0 }, onUnfinished: { showUnfinished = true }) {
             let carried = appState.isToday
                 ? CarriedRoutines.select(routines: routines, instances: instances, today: .now,
@@ -184,9 +190,16 @@ struct TodayView: View {
     }
 
     /// Tell (the Lock Screen control, symphony://tell, the Tell bar): with the
-    /// picture Today it is a doorway to Claude; the classic page keeps its sheet.
+    /// picture Today it is the + sheet, already listening; the classic page keeps its own.
     private func tell() {
-        if showsPicture { openURL(ClaudePortal.url) } else { showTell = true }
+        #if os(iOS)
+        if showsPicture {
+            opened = nil; showUnfinished = false; showChooser = false
+            appState.askStart = .listening
+            return
+        }
+        #endif
+        showTell = true
     }
 
     private var oneColumn: some View {

@@ -150,6 +150,8 @@ final class TimelineViewModel {
                     event.notes = note.notes
                     event.links = note.links ?? []
                 }
+                // Whose it is, as set on the web or on the event's card.
+                event.assignedTo = Self.eventPeople(eventKey: key, notes: eventNotes)
             }
             event.isFree = Self.isEventFree(eventKey: event.eventKey, seriesKey: event.recurringEventId, notes: eventNotes)
             event.source = Self.source(type: .event, captureId: nil, scope: nil)
@@ -175,6 +177,14 @@ final class TimelineViewModel {
     /// `src/lib/today/eventFree.ts` exactly: instance OR series, plain OR,
     /// no per-occurrence opt-out (an instance note that exists but was never
     /// marked free must not defeat a flagged series).
+    static func eventPeople(eventKey: String, notes: [EventNote]) -> [UUID] {
+        for note in notes where note.googleEventId == eventKey {
+            if let all = note.assignedToAll, !all.isEmpty { return all }
+            if let one = note.assignedTo { return [one] }
+        }
+        return []
+    }
+
     static func isEventFree(eventKey: String?, seriesKey: String?, notes: [EventNote]) -> Bool {
         let instanceFree = eventKey.flatMap { key in notes.first { $0.googleEventId == key } }?.isFree ?? false
         let seriesFree = seriesKey.flatMap { key in notes.first { $0.googleEventId == key } }?.isFree ?? false

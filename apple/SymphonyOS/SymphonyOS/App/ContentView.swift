@@ -89,6 +89,8 @@ struct ContentView: View {
         syncEngine = engine
         // Lets account deletion stop sync and wait for it before wiping.
         appState.stopSync = { [weak engine] in await engine?.stop() }
+        appState.pushNow = { [weak engine] in await engine?.pushPendingChanges() }
+        appState.resyncNow = { [weak engine] in _ = await engine?.resync() }
         // A demo started over (`DemoReset`): stop and let what is under way finish, then sync again
         // from fresh for the same person.
         appState.pauseSync = { [weak engine] in await engine?.stopAndSettle() ?? true }
@@ -129,6 +131,8 @@ struct ContentView: View {
         syncedUserId = nil
         appState.pauseSync = nil
         appState.restartSync = nil
+        appState.pushNow = nil
+        appState.resyncNow = nil
         appState.signedOut()
         if let engine = syncEngine {
             Task {

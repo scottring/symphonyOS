@@ -143,6 +143,16 @@ final class AppState {
     /// Stops sync and waits for it to finish; set by `ContentView` so the
     /// delete-account flow can wipe without the engine re-inserting rows.
     var stopSync: (() async -> Void)?
+    /// Sends what's only on this phone / reads everything again: set by
+    /// `ContentView`, used around a turn with Symphony's agent.
+    var pushNow: (() async -> Void)?
+    var resyncNow: (() async -> Void)?
+    /// Counts the agent's writes: Today reads its calendar and dinner again.
+    var agentWrites = 0
+    #if os(iOS)
+    /// The + sheet, when asked for (the dock, the half-open display, Tell).
+    var askStart: AskStart?
+    #endif
     /// Stops sync and waits for a push or pull under way to finish (`SyncEngine.stopAndSettle`);
     /// false if it would not. Set by `ContentView` beside `stopSync`, for a demo started over.
     var pauseSync: (() async -> Bool)?

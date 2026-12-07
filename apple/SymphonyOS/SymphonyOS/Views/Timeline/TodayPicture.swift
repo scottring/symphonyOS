@@ -5,8 +5,8 @@ import SwiftData
 //
 // The iPhone's Today becomes something to look at: the woodblock overlook
 // under a sky, the day as the sun's path across it, then the day's stops in
-// order with their context. Changes go through Claude; the page keeps ticks
-// and taps (each tap opens the item). The web picture Today and the kitchen
+// order with their context. Changes go through the + (AskSheet); the page keeps
+// ticks and taps (each tap opens the item). The web picture Today and the kitchen
 // wall draw the same path (src/components/today-picture/sunPath.ts).
 
 /// Which Today this device shows: the picture (default) or the classic page.
@@ -46,11 +46,6 @@ enum PictureOverlap {
 
 // MARK: - The page
 
-/// Opens Claude, the one way in for changes on the picture pages.
-enum ClaudePortal {
-    static let url = URL(string: "https://claude.ai/new")!
-}
-
 /// Where the picture Today is drawn: each shape gets its own arrangement of
 /// the same parts (sky, path, trail, To do, dinner).
 enum PictureShape {
@@ -73,7 +68,7 @@ struct TodayPicture<Extra: View>: View {
     let schedule: [TimelineItem]
     let toDo: [TimelineItem]
     let dinner: Dinner?
-    let unfinished: Int
+    let unfinished: [SymphonyTask]
     let userId: UUID
     var onTitle: () -> Void
     var onOpen: (TimelineItem) -> Void
@@ -83,10 +78,40 @@ struct TodayPicture<Extra: View>: View {
 
     @Environment(AppState.self) private var appState
     @AppStorage(TodayLook.key) private var look = ""
+    @Query private var familyMembers: [FamilyMember]
+    /// The paper card's content height: the card fits it, up to the screen.
+    @State private var cardHeight: CGFloat = 0
 
-    private var timed: [TimelineItem] {
-        schedule.filter { !$0.isAllDay && $0.startTime != nil }.sorted { $0.startTime! < $1.startTime! }
+    private func stops(_ now: Date) -> [DayStop] {
+        DayStops.make(schedule, dinner: dinner, date: date, now: now, isToday: isToday) { FamilyMember.firstNames($0, in: familyMembers) }
     }
+
+    /// Yesterday's unfinished tasks, shown in To do (nothing is moved).
+    private var carried: [SymphonyTask] { isToday ? DayStops.carried(unfinished, today: date) : [] }
+
+    /// To do: what's chosen for the day, timed tasks whose hour went by, then
+    /// yesterday's, each with a quiet note saying so.
+    private func toDoRows(_ now: Date) -> (items: [TimelineItem], notes: [String: String]) {
+        let slipped = schedule.filter { DayStops.slipped($0, now: now, isToday: isToday) }
+        let late = carried.map { t in
+            TimelineItem(id: "task-\(t.id.uuidString)", type: .task, title: t.title, startTime: nil, isAllDay: true, completed: t.completed,
+                         context: t.context, entityId: t.id, assignedTo: t.assignedToAll ?? (t.assignedTo.map { [$0] } ?? []),
+                         location: t.location, notes: t.notes, links: t.links ?? [], phoneNumber: t.phoneNumber)
+        }
+        let here = Set((toDo + slipped).map(\.id))
+        var notes: [String: String] = [:]
+        for item in slipped { notes[item.id] = "Was at \(DayStops.clock(item.startTime!))" }
+        for item in late where !here.contains(item.id) { notes[item.id] = "From yesterday" }
+        return (late.filter { !here.contains($0.id) } + slipped + toDo, notes)
+    }
+
+    #if os(iOS)
+    /// How far the content stays in from the side controls; the picture runs behind them.
+    private func sideInset(_ edge: DockEdge) -> CGFloat {
+        let layout = appState.dockLayout
+        return layout.edge == edge ? max(0, layout.contentInset - layout.safeInset) : 0
+    }
+    #endif
     private var allDay: [TimelineItem] { schedule.filter(\.isAllDay) }
 
     var body: some View {
@@ -97,6 +122,10 @@ struct TodayPicture<Extra: View>: View {
             }
         }
         .safeAreaPadding(.bottom, appState.bottomInset)
+        #if os(iOS)
+        .safeAreaPadding(.leading, sideInset(.leading))
+        .safeAreaPadding(.trailing, sideInset(.trailing))
+        #endif
     }
 
     @ViewBuilder
@@ -105,7 +134,7 @@ struct TodayPicture<Extra: View>: View {
         case .phone:
             ScrollView {
                 VStack(spacing: 0) {
-                    sky(now: now, topInset: topInset, height: 470, headline: 30, pathHeight: 120, labels: false, bar: true)
+                    sky(now: now, topInset: topInset, height: 470, headline: 30, pathHeight: 120, bar: true)
                     sheet { lists(now: now, trail: true) }
                         .padding(.top, -28)
                 }
@@ -113,33 +142,38 @@ struct TodayPicture<Extra: View>: View {
             .background(Color.bgBase)
             .ignoresSafeArea(edges: .top)
         case .outside:
-            ScrollView {
-                VStack(spacing: 0) {
-                    sky(now: now, topInset: topInset, height: 300, headline: 26, pathHeight: 84, labels: false, bar: false)
-                    sheet { glanceLists(now: now) }
-                        .padding(.top, -24)
+            // The picture stays put behind the side controls; the day scrolls over it.
+            ZStack {
+                skyBackdrop(printHeight: size.height * 0.5).ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 0) {
+                        sky(now: now, topInset: 0, height: nil, headline: 26, pathHeight: 84, bar: false, backdrop: false)
+                        fitted { lists(now: now, trail: true) }
+                            .padding(.horizontal, 12)
+                            .padding(.top, 44)
+                            .padding(.bottom, 20)
+                    }
                 }
+                .scrollIndicators(.hidden)
             }
-            .background(Color.bgBase)
-            .ignoresSafeArea(edges: .top)
         case .outsideWide:
-            // The picture runs the whole width; the glance sits on a paper card over it.
+            // The picture runs the whole width; the day sits on a paper card over it.
             ZStack {
                 skyBackdrop(printHeight: size.height * 0.6).ignoresSafeArea()
-                HStack(spacing: 0) {
-                    sky(now: now, topInset: 0, height: nil, headline: 24, pathHeight: 70, labels: false, bar: false, backdrop: false)
-                        .frame(width: min(300, size.width * 0.44))
-                    paperCard { ScrollView { glanceLists(now: now).padding(20) } }
+                HStack(alignment: .top, spacing: 0) {
+                    sky(now: now, topInset: 0, height: nil, headline: 24, pathHeight: 70, bar: false, backdrop: false)
+                        .frame(width: min(300, size.width * 0.46))
+                    scrollingCard { lists(now: now, trail: true) }
                         .padding([.vertical, .trailing], 12)
                 }
             }
         case .inside:
             ScrollView {
                 VStack(spacing: 0) {
-                    sky(now: now, topInset: topInset, height: 520, headline: 36, pathHeight: 150, labels: true, bar: true)
+                    sky(now: now, topInset: topInset, height: 520, headline: 36, pathHeight: 150, bar: true)
                     sheet {
                         HStack(alignment: .top, spacing: 24) {
-                            PictureTrail(timed: timed, now: now, isToday: isToday, onOpen: onOpen)
+                            PictureTrail(stops: stops(now), schedule: schedule, now: now, isToday: isToday, onOpen: onOpen, dinner: dinner)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             VStack(alignment: .leading, spacing: 22) { lists(now: now, trail: false) }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -151,36 +185,52 @@ struct TodayPicture<Extra: View>: View {
             .background(Color.bgBase)
             .ignoresSafeArea(edges: .top)
         case .spread:
-            // The picture runs across both pages, under the status bar and down
-            // to the dock; the day sits on a paper card over the right page,
-            // as tall as the screen allows.
+            // The picture runs across both pages and behind the side controls
+            // (approved 2026-12-07, version 2); the day sits on a paper card
+            // no taller than it needs, with the days under it.
             ZStack {
-                skyBackdrop(printHeight: (size.height + topInset) * 0.58).ignoresSafeArea()
-                HStack(spacing: 0) {
-                    sky(now: now, topInset: 0, height: nil, headline: 34, pathHeight: 150, labels: true, bar: true, backdrop: false)
-                        .frame(width: size.width / 2)
-                    paperCard {
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 24) {
-                                PictureTrail(timed: timed, now: now, isToday: isToday, onOpen: onOpen)
-                                lists(now: now, trail: false)
-                            }
-                            .padding(24)
-                        }
+                skyBackdrop(printHeight: (size.height + topInset) * 0.46).ignoresSafeArea()
+                HStack(alignment: .top, spacing: 0) {
+                    sky(now: now, topInset: 0, height: nil, headline: 38, pathHeight: 150, bar: true, backdrop: false, arrows: false)
+                        .frame(width: size.width * 0.54)
+                    VStack(spacing: 12) {
+                        scrollingCard { lists(now: now, trail: true) }
+                        Spacer(minLength: 0)
+                        DayPicker(date: date)
                     }
-                    .padding([.vertical, .trailing], 16)
+                    .padding(.vertical, 16)
+                    .padding(.trailing, 8)
                 }
             }
         }
     }
 
-    /// The paper the day sits on where the picture runs behind it: fills
-    /// what it's given, rounded, lifted off the print.
-    private func paperCard<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        content()
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Color.bgBase)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+    /// The paper the day sits on where the picture runs behind it: as tall as
+    /// the day, rounded, lifted off the print.
+    private func fitted<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 20) { content() }
+            .padding(20)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background { paper }
+    }
+
+    /// The same card where it can't grow past the screen: it fits its content
+    /// until it reaches the height it's given, then scrolls inside.
+    private func scrollingCard<C: View>(@ViewBuilder _ content: () -> C) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) { content() }
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { cardHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: cardHeight > 0 ? cardHeight : nil)
+        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .background { paper }
+    }
+
+    private var paper: some View {
+        RoundedRectangle(cornerRadius: 24, style: .continuous).fill(Color.bgBase)
             .shadow(color: .black.opacity(0.14), radius: 18, y: 6)
     }
 
@@ -189,28 +239,30 @@ struct TodayPicture<Extra: View>: View {
     /// The sky with the overlook print at its foot, the date, the day's
     /// sentence and the sun's path. `height` nil fills what it's given.
     private func sky(now: Date, topInset: CGFloat, height: CGFloat?, headline: CGFloat,
-                     pathHeight: CGFloat, labels: Bool, bar: Bool, backdrop: Bool = true) -> some View {
-        ZStack(alignment: .top) {
+                     pathHeight: CGFloat, bar: Bool, backdrop: Bool = true, arrows: Bool = true) -> some View {
+        let day = stops(now)
+        return ZStack(alignment: .top) {
             if backdrop { skyBackdrop(printHeight: (height ?? 600) * 0.62) }
             VStack(alignment: .leading, spacing: 0) {
-                if bar { skyBar.padding(.bottom, 14) }
+                if bar { skyBar(arrows: arrows).padding(.bottom, 14) }
                 Text(date.formatted(.dateTime.weekday(.wide).day().month(.wide)))
                     .font(.custom("DMSans-SemiBold", size: 13))
                     .textCase(.uppercase)
                     .tracking(1.2)
                     .foregroundStyle(Color(hex: 0x2D4152))
-                if let sentence = DaySentence.make(schedule: schedule, toDo: toDo.filter { !$0.completed }.count,
-                                                   now: now, isToday: isToday) {
-                    Text(sentence)
+                let sentences = DayStops.sentences(day, toDo: toDoRows(now).items.filter { !$0.completed }.count, isToday: isToday)
+                if !sentences.isEmpty {
+                    Text(sentences.joined(separator: shape == .spread ? "\n" : " "))
                         .font(.custom("CrimsonPro-Regular", size: headline))
                         .foregroundStyle(Color(hex: 0x16232B))
                         .lineLimit(3)
+                        .minimumScaleFactor(0.75)
+                        .fixedSize(horizontal: false, vertical: true)
                         .padding(.top, 4)
                 }
-                SunPathView(timed: timed, now: now, isToday: isToday, labels: labels, onOpen: onOpen)
+                SunPathView(stops: day, now: now, isToday: isToday, onOpen: onOpen)
                     .frame(height: pathHeight)
-                    .padding(.top, labels ? 36 : 14)
-                    .padding(.horizontal, labels ? 18 : 0)
+                    .padding(.top, 38)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
@@ -245,7 +297,7 @@ struct TodayPicture<Extra: View>: View {
         }
     }
 
-    private var skyBar: some View {
+    private func skyBar(arrows: Bool) -> some View {
         HStack(spacing: 8) {
             Button(action: onTitle) {
                 HStack(spacing: 4) {
@@ -265,8 +317,10 @@ struct TodayPicture<Extra: View>: View {
                     .background(.white.opacity(0.72), in: Capsule())
             }
             Spacer()
-            dayArrow("chevron.left", "Previous day") { appState.goToPreviousDay() }
-            dayArrow("chevron.right", "Next day") { appState.goToNextDay() }
+            if arrows {
+                dayArrow("chevron.left", "Previous day") { appState.goToPreviousDay() }
+                dayArrow("chevron.right", "Next day") { appState.goToNextDay() }
+            }
             Menu {
                 Button("Classic Today") { look = TodayLook.classic }
             } label: {
@@ -311,34 +365,20 @@ struct TodayPicture<Extra: View>: View {
             .background(Color.bgBase, in: UnevenRoundedRectangle(topLeadingRadius: 28, topTrailingRadius: 28))
     }
 
-    /// All-day things, the trail (when asked), routines kept until done, To do, dinner, the footer.
+    /// The trail (when asked), all-day things, routines kept until done, To do, the footer.
     @ViewBuilder
     private func lists(now: Date, trail: Bool) -> some View {
+        if trail { PictureTrail(stops: stops(now), schedule: schedule, now: now, isToday: isToday, onOpen: onOpen, dinner: dinner) }
         if !allDay.isEmpty { allDayChips }
-        if trail { PictureTrail(timed: timed, now: now, isToday: isToday, onOpen: onOpen) }
         extra()
-        GlanceToDoList(items: toDo, date: date, userId: userId, onOpen: onOpen)
-        if unfinished > 0 {
-            CalmRow(text: "Review \(unfinished) unfinished \(unfinished == 1 ? "item" : "items")", action: onUnfinished)
+        let rows = toDoRows(now)
+        GlanceToDoList(items: rows.items, date: date, userId: userId, notes: rows.notes, onOpen: onOpen)
+        // Older ones: the review has them all, yesterday's too.
+        if unfinished.count > carried.count {
+            CalmRow(text: "Review all \(unfinished.count) unfinished", action: onUnfinished)
                 .padding(.horizontal, -20)
                 .padding(.top, -14)
         }
-        if let dinner { GlanceDinner(dinner: dinner).padding(.top, -14) }
-        footer
-    }
-
-    /// The outside screen's glance: what's on next, routines kept until done, To do, dinner.
-    @ViewBuilder
-    private func glanceLists(now: Date) -> some View {
-        PictureNowCard(items: schedule, isToday: isToday, onOpen: onOpen)
-        extra()
-        GlanceToDoList(items: toDo, date: date, userId: userId, onOpen: onOpen)
-        if unfinished > 0 {
-            CalmRow(text: "Review \(unfinished) unfinished \(unfinished == 1 ? "item" : "items")", action: onUnfinished)
-                .padding(.horizontal, -20)
-                .padding(.top, -14)
-        }
-        if let dinner { GlanceDinner(dinner: dinner).padding(.top, -14) }
     }
 
     private var allDayChips: some View {
@@ -360,50 +400,78 @@ struct TodayPicture<Extra: View>: View {
         }
     }
 
-    /// The dock's center button is the way in (it opens Claude here).
-    private var footer: some View {
-        Text("To change anything, tell Claude.")
-            .font(.custom("CrimsonPro-Italic", size: 17))
-            .foregroundStyle(Color.textSecondary)
-            .padding(.top, 4)
-    }
 }
 
-extension TodayPicture where Extra == EmptyView {
-    init(shape: PictureShape = .phone, date: Date, isToday: Bool, schedule: [TimelineItem], toDo: [TimelineItem],
-         dinner: Dinner?, unfinished: Int, userId: UUID, onTitle: @escaping () -> Void,
-         onOpen: @escaping (TimelineItem) -> Void, onUnfinished: @escaping () -> Void) {
-        self.init(shape: shape, date: date, isToday: isToday, schedule: schedule, toDo: toDo, dinner: dinner,
-                  unfinished: unfinished, userId: userId, onTitle: onTitle, onOpen: onOpen,
-                  onUnfinished: onUnfinished, extra: { EmptyView() })
-    }
-}
-
-/// The sun's path with each timed thing as an icon disc (and, where there is
-/// room, its time, name and who), and a now dot.
-struct SunPathView: View {
-    let timed: [TimelineItem]
-    let now: Date
-    let isToday: Bool
-    var labels = false
-    var onOpen: (TimelineItem) -> Void
-
-    @Query private var familyMembers: [FamilyMember]
-
-    /// A stop's time label is about this wide; a name needs about this much.
-    static let timeWidth: CGFloat = 46
-    static let nameWidth: CGFloat = 124
+/// Yesterday, the day shown and tomorrow, at the foot of the open Duo.
+struct DayPicker: View {
+    let date: Date
+    @Environment(AppState.self) private var appState
 
     var body: some View {
-        let d: CGFloat = labels ? 38 : 32
+        HStack(spacing: 4) {
+            ForEach(-1...1, id: \.self) { offset in
+                let day = PlanCalendar.addDays(date, offset)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        if offset < 0 { appState.goToPreviousDay() } else if offset > 0 { appState.goToNextDay() }
+                    }
+                } label: {
+                    VStack(spacing: 0) {
+                        Text(day.formatted(.dateTime.day())).font(.custom("CrimsonPro-SemiBold", size: 20))
+                        Text(day.formatted(.dateTime.weekday(.abbreviated))).font(.custom("DMSans-SemiBold", size: 11)).textCase(.uppercase)
+                    }
+                    .foregroundStyle(offset == 0 ? Color.pictureAccent : Color.pictureInk)
+                    .frame(width: 52, height: 46)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                .accessibilityAddTraits(offset == 0 ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 8)
+        .floatingGlass()
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+}
+
+extension View {
+    /// The system's glass behind a floating capsule of controls.
+    @ViewBuilder func floatingGlass() -> some View {
+        #if os(iOS)
+        if #available(iOS 26.0, *) {
+            self.glassEffect(.regular.tint(.white.opacity(0.5)), in: Capsule())
+        } else {
+            self.background(.thinMaterial, in: Capsule())
+        }
+        #else
+        self.background(.thinMaterial, in: Capsule())
+        #endif
+    }
+}
+
+/// The sun's path: what's still to come as named discs, what's over as small
+/// dots, a day worth marking bigger and warm, and a now dot.
+struct SunPathView: View {
+    let stops: [DayStop]
+    let now: Date
+    let isToday: Bool
+    var onOpen: (TimelineItem) -> Void
+
+    static func radius(_ stop: DayStop) -> CGFloat { stop.special ? 23 : 18 }
+
+    var body: some View {
         GeometryReader { geo in
             let w = geo.size.width, h = geo.size.height
-            // Stops sit at least a disc (and, labelled, a time) apart across
-            // the page's real width: on a narrow page a fixed share of the arc
-            // crowded them (Scott, 2026-12-04, Duo open sideways).
             let span = max(1, w * (SunPath.p2.x - SunPath.p0.x))
-            let minSep = min(0.3, (labels ? max(d + 8, Self.timeWidth) : d + 6) / span)
-            let stops = SunPath.place(timed.map { (item: $0, at: $0.startTime!) }, minSep: minSep)
+            let open = stops.filter { !$0.past }
+            let nowT = isToday ? SunPath.fraction(now) : nil
+            let ts = DayStops.along(open.map { (SunPath.fraction($0.at), Self.radius($0) / span, isToday && $0.at <= now) }, now: nowT, gap: 14 / span)
+            let centers = ts.map { t in CGPoint(x: SunPath.point(t).x * w, y: SunPath.point(t).y * h) }
+            let nowPoint = nowT.map { CGPoint(x: SunPath.point($0).x * w, y: SunPath.point($0).y * h) }
+            let labels = PathLabels.place(zip(open, centers).map { (center: $1, radius: Self.radius($0), name: $0.short) },
+                                          obstacles: nowPoint.map { [CGRect(x: $0.x - 9, y: $0.y - 9, width: 18, height: 18)] } ?? [],
+                                          bounds: CGRect(x: -16, y: -40, width: w + 32, height: h + 84))
             ZStack(alignment: .topLeading) {
                 Path { p in
                     p.move(to: CGPoint(x: SunPath.p0.x * w, y: SunPath.p0.y * h))
@@ -411,90 +479,108 @@ struct SunPathView: View {
                                    control: CGPoint(x: SunPath.p1.x * w, y: SunPath.p1.y * h))
                 }
                 .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 7]))
-                if isToday {
-                    let n = SunPath.point(SunPath.fraction(now))
+                ForEach(stops.filter(\.past)) { stop in
+                    let p = SunPath.point(SunPath.fraction(stop.at))
+                    Circle().fill(Color(hex: 0xF4F7F9))
+                        .overlay(Circle().stroke(Color(hex: 0x5F7585), lineWidth: 1.5))
+                        .frame(width: 10, height: 10)
+                        .position(x: p.x * w, y: p.y * h)
+                        .accessibilityHidden(true)
+                }
+                if let nowPoint {
                     Circle().fill(Color(hex: 0xE9875C))
                         .frame(width: 14, height: 14)
-                        .background(Circle().fill(Color(hex: 0xE9875C).opacity(0.3)).frame(width: 28, height: 28))
-                        .position(x: n.x * w, y: n.y * h)
+                        .background(Circle().fill(Color(hex: 0xE9875C).opacity(0.3)).frame(width: 26, height: 26))
+                        .position(nowPoint)
                         .accessibilityLabel("Now")
                 }
-                ForEach(Array(stops.enumerated()), id: \.element.item.id) { index, stop in
-                    let item = stop.item
-                    let past = isToday && (item.endTime ?? item.startTime!) < now
-                    // The name only where it has room beside its neighbours; the trail always has it.
-                    let room = min(index > 0 ? stop.t - stops[index - 1].t : 1,
-                                   index < stops.count - 1 ? stops[index + 1].t - stop.t : 1) * span
-                    let named = room >= Self.nameWidth
-                    Button { onOpen(item) } label: {
-                        Image(systemName: ItemSymbol.name(for: item))
-                            .font(.system(size: labels ? 15 : 13, weight: .medium))
-                            .foregroundStyle(Color(hex: 0x2D4152))
-                            .frame(width: d, height: d)
-                            .background(Circle().fill(Color(hex: 0xFFFAF0)))
-                            .overlay(Circle().stroke(Color(hex: 0x2D4152), lineWidth: 1.5))
-                            .shadow(color: Color(hex: 0x14283A).opacity(0.15), radius: 5, y: 3)
-                            .overlay(alignment: stop.labelAbove ? .bottom : .top) {
-                                if labels { label(item, named: named).offset(y: stop.labelAbove ? -(d + 4) : d + 4) }
-                            }
-                            .opacity(past ? 0.5 : 1)
+                ForEach(Array(open.enumerated()), id: \.element.id) { index, stop in
+                    disc(stop).position(centers[index])
+                    if let label = labels[index] {
+                        VStack(spacing: 0) {
+                            Text(DayStops.clock(stop.at)).font(.custom("DMSans-SemiBold", fixedSize: 13))
+                            if label.named { Text(stop.short).font(.custom("DMSans-Regular", fixedSize: 12)).lineLimit(1) }
+                        }
+                        .foregroundStyle(Color.pictureInk)
+                        .frame(width: label.rect.width, height: label.rect.height)
+                        .shadow(color: .white.opacity(0.9), radius: 3)
+                        .position(x: label.rect.midX, y: label.rect.midY)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     }
-                    .buttonStyle(.plain)
-                    .position(x: stop.point.x * w, y: stop.point.y * h)
-                    .accessibilityLabel("\(item.title), \(item.startTime!.formatted(date: .omitted, time: .shortened))")
                 }
             }
         }
     }
 
-    private func label(_ item: TimelineItem, named: Bool) -> some View {
-        let who = item.assignedTo.compactMap { id in familyMembers.first { $0.id == id }?.name.split(separator: " ").first.map(String.init) }
-        return VStack(spacing: 1) {
-            Text(item.startTime!.formatted(.dateTime.hour(.defaultDigits(amPM: .omitted)).minute()))
-                .font(.custom("DMSans-SemiBold", size: 13))
-            if named { Text(item.title).font(.custom("DMSans-Regular", size: 12)).lineLimit(1) }
-            if named && !who.isEmpty {
-                Text(ListFormatter.localizedString(byJoining: who)).font(.custom("DMSans-Regular", size: 11))
-                    .foregroundStyle(Color(hex: 0x44525A))
-            }
+    private func disc(_ stop: DayStop) -> some View {
+        let d = Self.radius(stop) * 2
+        return Button { if let item = stop.item { onOpen(item) } } label: {
+            Image(systemName: stop.symbol)
+                .font(.system(size: d * 0.4, weight: .medium))
+                .foregroundStyle(stop.special ? .white : Color(hex: 0x2D4152))
+                .frame(width: d, height: d)
+                .background(Circle().fill(stop.special ? Color.pictureAccent : Color(hex: 0xFFFAF0)))
+                .overlay(Circle().stroke(stop.special ? Color.clear : Color(hex: 0x2D4152), lineWidth: 1.5))
+                .shadow(color: Color(hex: 0x14283A).opacity(0.15), radius: 5, y: 3)
         }
-        .foregroundStyle(Color(hex: 0x16232B))
-        .frame(maxWidth: Self.nameWidth)
-        .fixedSize()
-        .shadow(color: .white.opacity(0.9), radius: 3)
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(stop.title), \(DayStops.clock(stop.at))")
     }
 }
 
-/// "The day": each timed thing as a stop on a dotted trail, with its context.
+/// What's still to come, with what's over folded behind "2 earlier". On
+/// another day, the whole day.
 struct PictureTrail: View {
-    let timed: [TimelineItem]
+    let stops: [DayStop]
+    let schedule: [TimelineItem]
     let now: Date
     let isToday: Bool
     var onOpen: (TimelineItem) -> Void
 
-    @Query private var familyMembers: [FamilyMember]
+    @State private var showEarlier = false
+    @State private var dinnerOpen = false
+    var dinner: Dinner? = nil
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("The day").eyebrowStyle().accessibilityAddTraits(.isHeader)
-                .padding(.bottom, 10)
-            if timed.isEmpty {
-                Text("Nothing on the clock.")
-                    .font(.bodyMedium).foregroundStyle(Color.textTertiary)
+        let earlier = isToday ? stops.filter(\.past) : []
+        let open = isToday ? stops.filter { !$0.past } : stops
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(isToday ? "Still to come" : "The day").eyebrowStyle().accessibilityAddTraits(.isHeader)
+                Spacer()
+                if !earlier.isEmpty {
+                    Button { withAnimation(.easeInOut(duration: 0.2)) { showEarlier.toggle() } } label: {
+                        HStack(spacing: 4) {
+                            Text("\(earlier.count) earlier").font(.bodySmall)
+                            Image(systemName: showEarlier ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold))
+                        }
+                        .foregroundStyle(Color.textSecondary)
+                        .padding(.vertical, 12).padding(.leading, 16)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -12)
+                }
             }
-            ForEach(Array(timed.enumerated()), id: \.element.id) { index, item in
-                StopRow(item: item,
-                        who: names(item.assignedTo),
-                        overlap: PictureOverlap.of(item, in: timed),
-                        past: isToday && (item.endTime ?? item.startTime!) < now,
-                        last: index == timed.count - 1) { onOpen(item) }
+            if showEarlier { ForEach(earlier) { row($0, next: false).opacity(0.55) } }
+            if open.isEmpty {
+                Text(earlier.isEmpty ? "Nothing on the clock." : "Nothing else on the clock today.")
+                    .font(.bodyMedium).foregroundStyle(Color.textSecondary)
             }
+            let next = isToday ? open.first { $0.at > now }?.id : nil
+            ForEach(open) { row($0, next: $0.id == next) }
+        }
+        .sheet(isPresented: $dinnerOpen) {
+            if let dinner { ScrollView { DinnerCard(dinner: dinner).padding(16) }.presentationDetents([.medium]) }
         }
     }
 
-    private func names(_ ids: [UUID]) -> String? {
-        let first = ids.compactMap { id in familyMembers.first { $0.id == id }?.name.split(separator: " ").first.map(String.init) }
-        return first.isEmpty ? nil : ListFormatter.localizedString(byJoining: first)
+    private func row(_ stop: DayStop, next: Bool) -> some View {
+        StopRow(stop: stop, soon: next ? DayGlance.countdown(from: now, to: stop.at) : nil,
+                overlap: stop.item.flatMap { PictureOverlap.of($0, in: schedule) }) {
+            if let item = stop.item { onOpen(item) } else { dinnerOpen = true }
+        }
     }
 }
 
@@ -515,103 +601,76 @@ struct PictureNowCard: View {
     }
 }
 
-/// The half-open display's one input: Claude.
-struct AskClaudeButton: View {
-    @Environment(\.openURL) private var openURL
+/// The half-open display's one input: the + sheet, already listening.
+struct TellSymphonyButton: View {
+    @Environment(AppState.self) private var appState
 
     var body: some View {
-        Button { openURL(ClaudePortal.url) } label: {
-            Label("Ask Claude", systemImage: "bubble.left.fill")
+        Button {
+            #if os(iOS)
+            appState.askStart = .listening
+            #endif
+        } label: {
+            Label("Tell Symphony", systemImage: "mic.fill")
                 .font(.bodyMediumBold)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18).frame(height: 44)
-                .background(Color(hex: 0x2D4152), in: Capsule())
+                .background(Color.pictureAccent, in: Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens Claude, which can read and change today through Symphony")
     }
 }
 
-/// One stop on the day's trail: time · disc on the dotted line · title and its context.
+/// One stop: time · disc · title and its context, "in 13 min" first on the next one.
 private struct StopRow: View {
-    let item: TimelineItem
-    let who: String?
+    let stop: DayStop
+    let soon: String?
     let overlap: String?
-    let past: Bool
-    let last: Bool
     var onOpen: () -> Void
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(alignment: .top, spacing: 12) {
-                Text(item.startTime!.formatted(date: .omitted, time: .shortened))
-                    .font(.custom("DMSans-SemiBold", size: 14))
+            HStack(alignment: .top, spacing: 10) {
+                Text(DayStops.clock(stop.at))
+                    .font(.custom("DMSans-SemiBold", size: 15))
                     .monospacedDigit()
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: 64, alignment: .trailing)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .frame(minWidth: 42, alignment: .trailing)
                     .padding(.top, 9)
-                VStack(spacing: 0) {
-                    Image(systemName: ItemSymbol.name(for: item))
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Color(hex: 0x2D4152))
-                        .frame(width: 34, height: 34)
-                        .background(Circle().fill(item.type == .event ? Color(hex: 0xEAF1F6)
-                                                  : item.type == .routine ? Color(hex: 0xEBE9F2) : Color(hex: 0xF7F2E8)))
-                        .overlay(Circle().stroke(Color(hex: 0x2D4152).opacity(0.7), lineWidth: 1.2))
-                    if !last {
-                        Rectangle()
-                            .fill(.clear)
-                            .frame(width: 2)
-                            .frame(maxHeight: .infinity)
-                            .overlay(Line().stroke(Color.textTertiary.opacity(0.6), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 6])))
-                    }
-                }
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title)
+                Image(systemName: stop.symbol)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(stop.special ? .white : Color(hex: 0x2D4152))
+                    .frame(width: 36, height: 36)
+                    .background(Circle().fill(stop.special ? Color.pictureAccent : Color(hex: 0xEAF1F6)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(stop.title)
                         .font(.custom("CrimsonPro-SemiBold", size: 20))
                         .foregroundStyle(Color.textPrimary)
                         .multilineTextAlignment(.leading)
-                    if let line = contextLine {
-                        Text(line).font(.bodySmall).foregroundStyle(Color.textSecondary)
+                    if soon != nil || stop.detail != nil {
+                        (Text(soon ?? "").font(.bodySmallBold).foregroundStyle(Color.pictureAccent)
+                         + Text(soon != nil && stop.detail != nil ? " \u{00B7} " : "").font(.bodySmall).foregroundStyle(Color.textSecondary)
+                         + Text(stop.detail ?? "").font(.bodySmall).foregroundStyle(Color.textSecondary))
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(2)
                     }
                     if let overlap {
-                        Text(overlap)
-                            .font(.bodySmallBold)
-                            .foregroundStyle(Color(hex: 0x8A4A10))
-                            .padding(.horizontal, 8).padding(.vertical, 3)
-                            .background(Color(hex: 0xFBEFDC), in: Capsule())
-                            .padding(.top, 2)
+                        Text(overlap).font(.bodySmall).foregroundStyle(Color(hex: 0x8A4A10))
                     }
                 }
-                .padding(.top, 5)
-                .padding(.bottom, last ? 0 : 18)
+                .padding(.top, 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .opacity(past ? 0.5 : 1)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
-    }
-
-    /// Until when, where, and whose it is.
-    private var contextLine: String? {
-        var parts: [String] = []
-        if let end = item.endTime { parts.append("Until \(end.formatted(date: .omitted, time: .shortened))") }
-        if let location = item.location, !location.isEmpty { parts.append(location) }
-        if let who { parts.append(who) }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
 extension View {
     @ViewBuilder func statusBarScrim(if on: Bool) -> some View {
         if on { statusBarScrim() } else { self }
-    }
-}
-
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path { p in p.move(to: CGPoint(x: rect.midX, y: rect.minY)); p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
     }
 }

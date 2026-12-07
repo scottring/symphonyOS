@@ -39,6 +39,7 @@ import { HOUSEHOLD_TOOLS, runHouseholdTool, syncGroceriesForDate } from './house
 import { summarizeTurn, type TurnWrite } from './outcome.ts'
 import { fenceRetrieved } from './untrusted.ts'
 import { type Surface, SCRATCHPAD_TOOL, WALL_WRITE_TOOLS, addToScratchpad, callerSurface, fenceDb, loadWallFence, parseSurface, systemForSurface, toolAllowed, toolsForSurface, wallClockLine, wallPlanLine } from './wallMode.ts'
+import { directSection, isDirect, toolsForDirect } from './directMode.ts'
 
 /** What the wall's Approve can apply today (WallV2Shell passes task writers only). */
 const WALL_CARD_OPS = new Set(['place', 'unplace', 'add', 'someday', 'assign'])
@@ -1426,6 +1427,7 @@ async function callAnthropic(
   repairingProposal = false,
   web: readonly unknown[] = [],
   guide: GuideTurnContext | null = null,
+  direct = false,
 ): Promise<{ content: AnthropicBlock[]; stop_reason: string; containerId: string | null }> {
   // Symphony's own tools first (minus the destructive ones once the web has
   // been read), then Anthropic's server-side web tools. The cache breakpoint
@@ -1434,7 +1436,7 @@ async function callAnthropic(
   // Pointing at the page needs a client that sends what is on it.
   // On the wall, only the family-layer tools (wallMode.ts); desktop unchanged.
   // In a guided planning step (guideMode.ts): reads and the change card only, no web.
-  const symphonyTools = toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
+  const symphonyTools = toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
   const tools: unknown[] = [...symphonyTools, ...(repairingProposal || guide ? [] : web)]
   const res = await paidFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -1446,7 +1448,7 @@ async function callAnthropic(
     body: JSON.stringify({
       model: MODEL,
       ...AGENT_MODELS[MODEL],
-      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + directSection(direct) + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
       tools: tools.map((t, i) =>
         i === tools.length - 1
           ? { ...(t as Record<string, unknown>), cache_control: { type: 'ephemeral' } }
@@ -1550,6 +1552,8 @@ Deno.serve(async (req) => {
   // change card is kept inside the step. Its tools are reads and the card only.
   const guided = guideForTurn(rawSessionContext)
   const guide = guided?.guide ?? null
+  // cards: false — a client with no change card (the iPhone app; directMode.ts).
+  const direct = isDirect(body.cards, surface, !!guide)
   if (!Array.isArray(incoming) || incoming.length === 0) return json({ error: 'messages is required' }, 400)
 
   // Who's who: inject the household roster so names like "Iris" or "Kaleb"
@@ -1667,7 +1671,7 @@ Deno.serve(async (req) => {
         let turn = 0
         for (; turn < MAX_TURNS; turn++) {
           const callStarted = Date.now()
-          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide)
+          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct)
           trace.providerCalls++
           trace.providerMs += Date.now() - callStarted
           const { content, stop_reason } = res
@@ -1819,7 +1823,7 @@ Deno.serve(async (req) => {
           // where it left off. Without this the answer truncates in silence.
           if (stop_reason === 'pause_turn') { finalText += responseText; continue }
           const candidateReply = finalText + responseText
-          if (!shown.proposal && claimsPreparedCard(candidateReply)) {
+          if (!direct && !shown.proposal && claimsPreparedCard(candidateReply)) {
             // Hold unsupported prose off every surface, including streamed text.
             // Repair inside this request so the person need not repeat a list.
             finalText = ''
