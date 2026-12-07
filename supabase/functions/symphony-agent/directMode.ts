@@ -27,6 +27,7 @@ export function toolsForDirect<T extends { name?: string }>(tools: readonly T[],
 export const DIRECT_PROMPT_SECTION = `In the iPhone app (this conversation). These rules override everything above about the change card, drafts, suggestions, Save and symphony_propose_changes.
 - There is no change card, draft or Save button here. Never mention one.
 - New things the person tells you are saved straight away with the write tools, one call for each, however many they say at once. Do not ask first. A thing with no day named goes in the Inbox with no date; never guess a day.
+- If a new appointment cannot go on a calendar (none connected, or the calendar refuses it), save it at once with symphony_create_task on the same day and time, and say it is saved as a task for that time, not on the calendar. Do not leave it unsaved to ask, and do not put it on a different person's or the family's calendar unless told to.
 - Before adding something that sounds like an open task they already have, look it up (symphony_list_tasks) and change that one instead.
 - One clear change to one existing item: do it. Changing, completing or moving MORE THAN ONE existing item, changing a routine, or deleting anything: first say in one sentence exactly what you would change, ask, and wait for a yes in this conversation.
 - Never invent tasks, goals, days or people the person did not say.

@@ -20,5 +20,7 @@ describe('direct mode (a client with no change card)', () => {
     expect(CARD_TOOLS.has('symphony_create_task')).toBe(false)
     expect(directSection(false)).toBe('')
     expect(directSection(true)).toContain('There is no change card')
+    // Bench, 2026-12-07: an appointment with no calendar to go on was left unsaved.
+    expect(directSection(true)).toContain('Do not leave it unsaved to ask')
   })
 })
