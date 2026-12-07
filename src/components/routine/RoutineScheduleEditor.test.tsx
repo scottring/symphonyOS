@@ -91,9 +91,19 @@ describe('RoutineScheduleEditor — monthly by position and the readback', () =>
     expect(onChange).toHaveBeenLastCalledWith({ recurrencePattern: { type: 'monthly', day_of_month: 1 }, timeOfDay: '' })
   })
 
-  it('reads the rule back with a next date', () => {
-    show({ type: 'monthly', week_of_month: 1, day_of_week: 'weekend' })
-    expect(screen.getByTestId('schedule-readback')).toHaveTextContent(/^Monthly, first weekend \(either day\) · next: Sat–Sun, /)
+  // Pinned dates: the next first weekend is a long one whenever a holiday
+  // touches it (New Year's Day 2027 is a Friday), so the real clock can't say.
+  it.each([
+    ['a plain weekend', new Date(2026, 9, 20, 12), /^Monthly, first weekend \(either day\) · next: Sat–Sun, /],
+    ['a holiday Friday joins it', new Date(2026, 11, 7, 12), /^Monthly, first weekend \(either day\) · next: Fri–Sun, Jan 1–3, 2027/],
+  ])('reads the rule back with a next date: %s', (_name, now, readback) => {
+    vi.useFakeTimers({ toFake: ['Date'], now })
+    try {
+      show({ type: 'monthly', week_of_month: 1, day_of_week: 'weekend' })
+      expect(screen.getByTestId('schedule-readback')).toHaveTextContent(readback)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('says plainly what Quarterly does', () => {
