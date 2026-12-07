@@ -41,8 +41,11 @@ describe('WallDayPath', () => {
     expect(document.querySelector('.kp-now')).toBeNull()
   })
 
-  it('draws nothing when nothing is on the clock: the sky stays a picture', () => {
-    const { container } = render(<WallDayPath now={at(9)} showNow members={[]} onTapRow={() => {}} rows={[]} />)
-    expect(container).toBeEmptyDOMElement()
+  it('a day with nothing on the clock keeps its sun; a blank night draws nothing', () => {
+    const { container, unmount } = render(<WallDayPath now={at(9)} showNow members={[]} onTapRow={() => {}} rows={[]} />)
+    expect(container.querySelector('.kp-now')).not.toBeNull()
+    unmount()
+    const night = render(<WallDayPath now={at(21)} showNow={false} members={[]} onTapRow={() => {}} rows={[]} />)
+    expect(night.container).toBeEmptyDOMElement()
   })
 })

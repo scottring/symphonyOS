@@ -104,7 +104,7 @@ export interface KioskHomeV1Props {
   question: string | null
   bedtime: BedtimeGrid
   tomorrow: { label: string; outTheDoor: string | null; specials: { member: FamilyMember; text: string }[] }
-  weekend: { rows: WallTodayRow[]; anytime: { title: string; owners: string[] }[]; tomorrow: WallTodayRow[]; tomorrowLabel: string }
+  weekend: { rows: WallTodayRow[]; anytime: { title: string; owners: string[] }[]; /** Yesterday's unfinished family tasks. */ yesterday?: { id: string; title: string; owners: string[] }[]; tomorrow: WallTodayRow[]; tomorrowLabel: string }
   onTick: (member: FamilyMember, row: KidRow) => void
   onOpenKid: (member: FamilyMember) => void
   onToggleHave: (index: number) => void

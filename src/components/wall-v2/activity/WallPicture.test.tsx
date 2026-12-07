@@ -50,9 +50,10 @@ describe('the wall as the picture Today', () => {
     const p = props('rest')
     render(<WallPicture p={p} night={false} />)
     const day = screen.getByRole('region', { name: 'The day' })
-    // What has passed fills the room that's left, faded.
-    expect(cardTitles(day)).toEqual(['Boxing', 'Ukulele Club', 'Swim'])
-    expect(within(day).getByRole('button', { name: /Boxing/ })).toHaveClass('is-past')
+    // Boxing has passed: it's on the path, not a card. Dinner is part of the day.
+    expect(cardTitles(day)).toEqual(['Ukulele Club', 'Swim', 'Turkey chili'])
+    fireEvent.click(within(day).getByRole('button', { name: /Turkey chili/ }))
+    expect(p.onOpenDinner).toHaveBeenCalled()
     const next = within(day).getByRole('button', { name: /^Next, in 2h: Ukulele Club/ })
     expect(next).toHaveClass('is-lead')
     expect(next).toHaveTextContent('Ella')
@@ -60,13 +61,13 @@ describe('the wall as the picture Today', () => {
     expect(p.onTapRow).toHaveBeenCalledWith('uke')
   })
 
-  it('shows five cards at most and counts the rest', () => {
+  it('shows four cards at most, dinner always one of them, and counts the rest', () => {
     const rows = [10, 11, 13, 14, 15, 16, 17].map((h) => row(`r${h}`, `Thing ${h}`, h))
     const p = props('rest', { now: at(9, 30), weekend: { ...props('rest').weekend, rows } })
     render(<WallPicture p={p} night={false} />)
     const day = screen.getByRole('region', { name: 'The day' })
-    expect(cardTitles(day)).toHaveLength(5)
-    fireEvent.click(within(day).getByRole('button', { name: '+2 more' }))
+    expect(cardTitles(day)).toEqual(['Thing 10', 'Thing 11', 'Thing 13', 'Turkey chili'])
+    fireEvent.click(within(day).getByRole('button', { name: '4 more' }))
     expect(p.onOpenDay).toHaveBeenCalled()
   })
 
@@ -77,21 +78,51 @@ describe('the wall as the picture Today', () => {
     expect(door).toHaveTextContent('In the bag · Ella: Library book')
   })
 
-  it('below: to do, the kids’ specials and dinner, and tomorrow — each opens', () => {
+  it('below: to do, the kids’ specials, and tomorrow — each opens', () => {
     const p = props('rest')
     render(<WallPicture p={p} night={false} />)
     fireEvent.click(within(screen.getByRole('region', { name: 'To do' })).getByRole('button', { name: /Paper mail/ }))
     expect(p.onOpenDay).toHaveBeenCalled()
     const home = screen.getByRole('region', { name: 'At school and home' })
-    // After noon, dinner comes before the specials.
-    expect([...home.querySelectorAll('.kq-badge-t')].map((n) => n.textContent)).toEqual(['Turkey chili', 'Ella has Library'])
+    // Dinner is said once, up in the day.
+    expect([...home.querySelectorAll('.kq-badge-t')].map((n) => n.textContent)).toEqual(['Ella has Library'])
     fireEvent.click(within(home).getByRole('button', { name: /Ella has Library/ }))
     expect(p.onOpenKid).toHaveBeenCalledWith(ella)
-    fireEvent.click(within(home).getByRole('button', { name: /Turkey chili/ }))
-    expect(p.onOpenDinner).toHaveBeenCalled()
     const tomorrow = screen.getByRole('region', { name: 'Tomorrow · Wednesday' })
     expect(tomorrow).toHaveTextContent('7:20Out the door')
     expect(tomorrow).toHaveTextContent('4:00Soccer')
+  })
+
+  it('a birthday dinner leads a day with nothing else on the clock (Iris’s birthday, 2026-12-07)', () => {
+    const base = props('rest')
+    const p = props('rest', { now: at(13, 53), weekend: { ...base.weekend, rows: [] }, dinner: { ...base.dinner!, title: 'Out for Iris’s birthday', at: at(18, 30).getTime() } })
+    render(<WallPicture p={p} night={false} />)
+    const card = within(screen.getByRole('region', { name: 'The day' })).getByRole('button', { name: 'Next, tonight: Out for Iris’s birthday, 6:30' })
+    expect(card).toHaveClass('is-lead', 'is-special')
+  })
+
+  it('what’s on now leads until the next thing is an hour off; the school day never does', () => {
+    const rows = (title: string) => [row('a', title, 9, [], { endsAt: at(14).getTime() }), row('b', 'Lunch', 13)]
+    const lead = (title: string, h: number) => {
+      const r = render(<WallPicture p={props('rest', { now: at(h, 5), weekend: { ...props('rest').weekend, rows: rows(title) } })} night={false} />)
+      const t = r.container.querySelector('.kq-card.is-lead .kq-card-title')?.textContent
+      r.unmount()
+      return t
+    }
+    expect(lead('Family outing', 10)).toBe('Family outing')
+    expect(lead('Family outing', 12)).toBe('Lunch')
+    expect(lead('School', 10)).toBe('Lunch')
+  })
+
+  it('a late task and yesterday’s leftovers wait in To do, not among the cards', () => {
+    const base = props('rest')
+    const p = props('rest', { weekend: { ...base.weekend, rows: [row('late', 'Call the plumber', 8, [], { kind: 'task', past: true, open: true })], yesterday: [{ id: 'task-tj', title: 'Trader Joe’s', owners: [] }] } })
+    render(<WallPicture p={p} night={false} />)
+    expect(cardTitles(screen.getByRole('region', { name: 'The day' }))).toEqual(['Turkey chili'])
+    const todo = screen.getByRole('region', { name: 'To do' })
+    expect(todo).toHaveTextContent('Call the plumberWas 8:00')
+    fireEvent.click(within(todo).getByRole('button', { name: /Trader Joe’s.*From yesterday/ }))
+    expect(p.onTapRow).toHaveBeenCalledWith('task-tj')
   })
 
   it('after bedtime: tomorrow’s cards, what’s left from today, who waits on us', () => {

@@ -188,6 +188,36 @@ function getDateRange(): { startDate: Date; endDate: Date; dates: Date[] } {
   return { startDate: today, endDate, dates }
 }
 
+export interface WallEventNote { google_event_id: string; is_free: boolean; assigned_to: string | null; shared_with_family?: boolean | null; context?: string | null }
+
+/**
+ * Events on a private calendar that someone tagged Family or shared with the
+ * family: the app's Family view shows them (filterEventsForLayers), so the
+ * wall does too. Nothing else from those calendars is kept. The cached copy
+ * only says whether there is one to look for — it can outlive a cancelled
+ * event — so the calendar itself is read, and only on a week that has one.
+ */
+export async function fetchSharedEvents(notes: WallEventNote[], have: CalendarEvent[], start: Date, end: Date): Promise<CalendarEvent[]> {
+  const known = new Set(have.map((e) => e.google_event_id || e.id))
+  const keys = new Set(notes.filter((n) => (n.shared_with_family || n.context === 'family') && !known.has(n.google_event_id)).map((n) => n.google_event_id))
+  if (!keys.size) return []
+  try {
+    const { data: cached } = await supabase
+      .from('calendar_events')
+      .select('google_event_id')
+      .in('google_event_id', [...keys])
+      .gte('start_time', start.toISOString())
+      .lte('start_time', end.toISOString())
+    if (!cached?.length) return []
+    const { data } = await supabase.functions.invoke('google-calendar-events', {
+      body: { startDate: start.toISOString(), endDate: end.toISOString(), domain: 'universal' },
+    })
+    return ((data?.events ?? []) as CalendarEvent[]).filter((e) => keys.has(e.google_event_id || e.id))
+  } catch {
+    return [] // the family calendars still show
+  }
+}
+
 export function useWallData(): UseWallDataReturn {
   const { user } = useAuth()
   const { isConnected, fetchEvents } = useGoogleCalendar()
@@ -365,8 +395,8 @@ export function useWallData(): UseWallDataReturn {
         // handoff like "Walk Ella & Kaleb to school". Same table, one read.
         supabase
           .from('event_notes')
-          .select('google_event_id, is_free, assigned_to')
-          .or('is_free.eq.true,assigned_to.not.is.null'),
+          .select('google_event_id, is_free, assigned_to, shared_with_family, context')
+          .or('is_free.eq.true,assigned_to.not.is.null,shared_with_family.eq.true,context.eq.family'),
 
         // 15. Open homework, any date. A homework chip sits on the kid's row
         // from the day it arrives until it is checked off — "until done" is
@@ -450,11 +480,13 @@ export function useWallData(): UseWallDataReturn {
       const routines = allRoutines
         .map(r => ({ ...r, time_of_day: effectiveTimeOfDay(r, routinesById) }))
       const instances = (instancesRes.data || []) as ActionableInstance[]
-      const events = (calendarEvents || []) as CalendarEvent[]
+      const familyEvents = (calendarEvents || []) as CalendarEvent[]
       const contacts = (contactsRes.data || []) as { id: string; name: string; birthday: string }[]
 
       // "Free" flags — a key can be an instance id OR a series (recurring_event_id) id.
-      const noteRows = (freeEventNotesRes.data || []) as { google_event_id: string; is_free: boolean; assigned_to: string | null }[]
+      const noteRows = (freeEventNotesRes.data || []) as WallEventNote[]
+      const shared = isConnected && !calendarFailed ? await fetchSharedEvents(noteRows, familyEvents, startDate, endDate) : []
+      const events = shared.length ? [...familyEvents, ...shared] : familyEvents
       const freeKeys = new Set(noteRows.filter((r) => r.is_free).map((r) => r.google_event_id))
       // Who is on an event. Instance first (this Tuesday), then the series
       // (every Tuesday) — an answer for one day must beat a standing default.

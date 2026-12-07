@@ -108,7 +108,7 @@ import { saveGroceryLines, type GroceryLine } from '@/lib/wall/activity/groceryP
 import { buildBedtimeGrid } from '@/lib/wall/activity/kioskRoutines';
 import { isIngredientLine } from '@/lib/wall/activity/cookingModel';
 import { wallMoment } from '@/lib/wall/wallMoment';
-import { wallTodayRows, wallAnytimeRows, specialsWeek, checklistFor, afterSchoolRows, afterSchoolCollection, kidSchoolWork, type WallTodayRow, bagWithPapers } from '@/lib/wall/wallMomentsModel';
+import { wallTodayRows, wallAnytimeRows, wallYesterdayRows, specialsWeek, checklistFor, afterSchoolRows, afterSchoolCollection, kidSchoolWork, type WallTodayRow, bagWithPapers } from '@/lib/wall/wallMomentsModel';
 import { agendaDays, agendaDay, agendaWeekend, type AgendaRow } from '@/lib/wall/wallAgenda';
 import { buildMemberDayModel, type KidRow } from '@/lib/wall/kidDayModel';
 import { memberShape } from '@/lib/wall/memberPageModel';
@@ -940,6 +940,7 @@ export function WallV2Shell() {
       weekend: {
         rows: todayRows,
         anytime,
+        yesterday: wallYesterdayRows(wallData.overdueTasks, wallData.familyMembers, previewAt ?? now),
         tomorrow: tomorrowData && tomorrowStart ? wallTodayRows(tomorrowData.items, wallData.familyMembers, tomorrowStart) : [],
         tomorrowLabel: weekdayName,
       },
@@ -948,7 +949,7 @@ export function WallV2Shell() {
       // The kids' jobs today, as pictures (spec 2026-12-02): guidance, not tracking.
       jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now, now: previewAt ?? now }),
     };
-  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.routines, scratchRows, memberName, discussionPrompt, turnOf]);
+  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.overdueTasks, wallData.routines, scratchRows, memberName, discussionPrompt, turnOf]);
 
   // ─── Talking with Symphony (Kitchen wall v2, stage 3) ───
   // The app's own task store (shared cache; the discussion items already
@@ -1069,8 +1070,11 @@ export function WallV2Shell() {
     const tapped = timeline.flatMap((s) => s.events).find((e) => e.id === id);
     if (tapped && (tapped.kind === 'routine' || tapped.kind === 'event' || tapped.kind === 'task')) { setActionSheetItem(tapped); return; }
     const row = todayRows.find((r) => r.id === id);
-    if (row) showFlash(row.title);
-  }, [timeline, todayRows, showFlash]);
+    if (row) { showFlash(row.title); return; }
+    // Tomorrow's rows aren't on today's timeline: say the whole line.
+    const next = kioskV1.weekend.tomorrow.find((r) => r.id === id);
+    if (next) showFlash([`${kioskV1.weekend.tomorrowLabel} ${next.time}`, next.title, next.sub].filter(Boolean).join(' · '));
+  }, [timeline, todayRows, showFlash, kioskV1]);
 
   // School work on the home screen opens like any wall row (Scott,
   // 2026-11-03): the whole title, the digest's notes (what to do, where it

@@ -61,6 +61,7 @@ import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
 import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
+import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
 import { useDragScroll } from './useDragScroll'
 import { KioskPaged } from './KioskPaged'
 import {
@@ -647,7 +648,13 @@ export function KioskCanvas(p: KioskCanvasProps) {
         {wash && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
         {picture && (
           <div className="kq-sky-path">
-            <WallDayPath rows={pictureNight ? v1.weekend.tomorrow : v1.weekend.rows} now={wallNow} showNow={!pictureNight} members={p.members} onTapRow={p.onTapRow} />
+            <WallDayPath
+              rows={wallDayRows(pictureNight ? v1.weekend.tomorrow : v1.weekend.rows, {
+                now: pictureNight ? new Date(new Date(wallNow).setHours(0, 0, 0, 0)) : wallNow, members: p.members,
+                dinner: pictureNight ? null : p.dinner, dinnerMin: v1.anchors.dinner,
+              })}
+              now={wallNow} showNow={!pictureNight} members={p.members}
+              onTapRow={(id) => (id === DINNER_ROW ? dispatch({ type: 'OPEN', stage: { kind: 'dinner' } }) : p.onTapRow(id))} />
           </div>
         )}
         <header className={`kw-top ${stage.kind === 'home' ? 'is-home' : ''}`}>

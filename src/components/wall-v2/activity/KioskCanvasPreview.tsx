@@ -301,7 +301,9 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     row('prep', 17, 30, 'Prep dinner', ['sk'], null, 18, 15, 'task'),
     row('showers', 19, 30, 'Showers', ['li', 'mi'], 'Bed at 8:30', 20, 0),
   ]
-  const rows = v1Screen === 'weekend' ? weekendRows : [
+  // ?party=1: a day with nothing on the clock but a birthday dinner out.
+  const party = new URLSearchParams(window.location.search).get('party') === '1'
+  const rows = party ? [] : v1Screen === 'weekend' ? weekendRows : [
     row('school', 7, 55, 'School', ['li', 'mi'], 'Hampden Elementary', 14, 30),
     row('dentist', 15, 30, 'Dentist', ['li'], 'Iris drives', 16, 30),
     row('swim', 16, 0, 'Swim', ['mi'], 'Scott picks up 5:00', 17),
@@ -324,7 +326,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
       ? { title: 'Bedtime', rows: [kr(`b1${i}`, 'Bath or shower', true), kr(`b2${i}`, 'Pajamas', i === 0), kr(`b3${i}`, 'Teeth'), kr(`b4${i}`, 'Pack tomorrow’s bag'), kr(`b5${i}`, 'Reading')] }
       : { title: 'Morning routine', rows: [kr(`m1${i}`, 'Dressed', true), kr(`m2${i}`, 'Breakfast', i === 0), kr(`m3${i}`, 'Teeth'), kr(`m4${i}`, 'Shoes')] },
   }))
-  const dinner = DINNER(now)
+  const dinner = party ? { ...DINNER(now), key: null, source: null, title: 'Out for Mia’s birthday' } : DINNER(now)
   const save = async (lines: GroceryLine[]) => lines.map((l) => ({ key: l.key, ok: true }))
   const noop = () => {}
   const tools: KioskTools = {
@@ -368,7 +370,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     notes: [{ id: 'n1', text: 'Plumber Thursday between 10 and 12', by: 'Iris' }, { id: 'n2', text: 'Library books back by Friday', by: 'Scott' }], talks: [{ id: 't1', text: 'Summer camp', by: null }, { id: 't2', text: 'Grandma’s visit', by: null }],
     question: 'If our family had a flag, what would be on it?',
     tomorrow: { label: 'Thursday', outTheDoor: v1Screen === 'night' ? '7:20' : null, specials: KIDS.map((k, i) => ({ member: k, text: i ? 'Library' : 'Music' })) },
-    weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'] }, { title: 'Food planning', owners: ['ir'] }, { title: 'Paper mail', owners: [] }], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
+    weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'] }, { title: 'Food planning', owners: ['ir'] }, { title: 'Paper mail', owners: [] }].slice(party ? 1 : 0), yesterday: party ? [{ id: 'task-tj', title: 'Trader Joe’s + unpack', owners: [] }] : [], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
     // The kids' jobs (spec 2026-12-02): Liam feeds Jax in the morning, Mia at
     // dinner, a school morning's bed and the evening's jobs; a Saturday tidy.
     jobs: {
