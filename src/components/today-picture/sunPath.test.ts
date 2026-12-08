@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dayFraction, placeStops, pointAt } from './sunPath'
+import { dayFraction, nowAmong, placeStops, pointAt } from './sunPath'
 
 const at = (h: number, m = 0) => new Date(2026, 11, 4, h, m)
 
@@ -30,6 +30,19 @@ describe('sunPath', () => {
     expect(stops[1].labelAbove).toBe(false)
     // 4:00 and 5:10 are close on a 16-hour arc: the second label flips.
     expect(stops[2].labelAbove).toBe(true)
+  })
+
+  it('keeps now between the right two stops when a crowded day is spread out', () => {
+    // The wall on 2026-12-08: at 2:14 the dot sat between 3:00 and 3:30.
+    const day = [at(9), at(9, 30), at(14, 10), at(15), at(15, 30), at(16, 30), at(17, 30), at(18), at(18, 30)]
+    const stops = placeStops(day.map((d) => ({ item: d, at: d })))
+    const where = (now: Date) => nowAmong(stops, (d) => d, now)
+    expect(where(at(14, 14))).toBeGreaterThan(stops[2].t)
+    expect(where(at(14, 14))).toBeLessThan(stops[3].t)
+    expect(where(at(8))).toBeLessThan(stops[0].t)
+    expect(where(at(21))).toBeGreaterThanOrEqual(stops[8].t)
+    expect(where(at(21))).toBeLessThanOrEqual(1)
+    expect(nowAmong([], (d: Date) => d, at(14))).toBeCloseTo(0.5)
   })
 
   it('keeps crowded evening stops apart, and inside the horizon', () => {

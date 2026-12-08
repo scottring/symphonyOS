@@ -87,6 +87,7 @@ import { useKidMath } from '@/hooks/useKidMath';
 import { fetchEnergyPeriod, useHomeEnergy } from '@/hooks/useHomeEnergy';
 import { useHomeLights } from '@/hooks/useHomeLights';
 import { useSchoolDigests } from '@/hooks/useSchoolDigests';
+import { schoolAhead } from '@/lib/wall/school/schoolAhead';
 import { boardNews, boardWaits } from '@/lib/wall/activity/wallBoard';
 import { noSchoolReason } from '@/lib/today/noSchool';
 import { openScratchpadRows, recentlySorted, type ScratchpadRow } from '@/lib/wall/scratchpad';
@@ -1202,6 +1203,7 @@ export function WallV2Shell() {
   const board = useMemo(() => ({
     waits: boardWaits(withSteps(storeTasks), wallData.familyMembers, now),
     news: schoolDigests.loading ? null : boardNews(schoolDigests.digests, now),
+    school: schoolAhead(schoolDigests.digests, now),
   }), [storeTasks, wallData.familyMembers, now, schoolDigests.loading, schoolDigests.digests]);
   const kioskV1Shown = useMemo(() => ({ ...kioskV1, pick: { ...kioskV1.pick, dark: isDark }, board }), [kioskV1, isDark, board]);
   // What's already on the grocery list, beside a proposal ("where they'll go").

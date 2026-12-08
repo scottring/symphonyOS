@@ -3,7 +3,7 @@ import type { FamilyMember } from '@/types/family'
 import { createElement } from 'react'
 import { Cake, Clock, Utensils } from 'lucide-react'
 import { itemIcon } from '@/lib/today/itemIcon'
-import { arcPath, dayFraction, placeStops, pointAt } from '@/components/today-picture/sunPath'
+import { arcPath, nowAmong, placeStops, pointAt } from '@/components/today-picture/sunPath'
 
 /**
  * The household's day as the sun's path across the wall's sky, drawn as the
@@ -24,7 +24,7 @@ export function WallDayPath({ rows, now, showNow, members, onTapRow }: {
   // A day with nothing on the clock still has its sun; a blank night doesn't.
   if (!timed.length && !showNow) return null
   const stops = placeStops(timed.map((r) => ({ item: r, at: new Date(r.startsAt!) })))
-  const nowPoint = showNow ? pointAt(dayFraction(now)) : null
+  const nowPoint = showNow ? pointAt(nowAmong(stops, (r) => new Date(r.startsAt!), now)) : null
   const firstName = (id: string) => members.find((m) => m.id === id)?.name.split(' ')[0]
   return (
     <section className="kp-path" aria-label="The day">

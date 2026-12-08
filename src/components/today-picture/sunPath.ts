@@ -69,3 +69,23 @@ export function placeStops<T>(items: readonly { item: T; at: Date }[], minSep = 
   })
   return out
 }
+
+/** Where now sits among stops that were spread apart: always between the one
+ *  before and the one after, and clear of both discs. Its plain place on the
+ *  clock would put 2:14 beside a 3:30 stop on a crowded afternoon. */
+export function nowAmong<T>(stops: readonly PathStop<T>[], startOf: (item: T) => Date, now: Date, clear = 0.05): number {
+  const t = dayFraction(now)
+  const times = stops.map((s) => dayFraction(startOf(s.item)))
+  const next = times.findIndex((f) => f > t)
+  const i = next === -1 ? stops.length : next
+  const from = i > 0 ? { f: times[i - 1], t: stops[i - 1].t } : null
+  const to = i < stops.length ? { f: times[i], t: stops[i].t } : null
+  if (!from && !to) return t
+  const a = from ?? { f: 0, t: 0 }
+  const b = to ?? { f: 1, t: 1 }
+  const raw = b.f > a.f ? a.t + ((t - a.f) / (b.f - a.f)) * (b.t - a.t) : b.t
+  const lo = from ? a.t + clear : 0
+  const hi = to ? b.t - clear : 1
+  const placed = lo > hi ? (from && to ? (lo + hi) / 2 : from ? 1 : 0) : Math.min(hi, Math.max(lo, raw))
+  return Math.min(1, Math.max(0, placed))
+}

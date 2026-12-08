@@ -23,6 +23,11 @@ describe('wallDayRows', () => {
     expect(rows.map((r) => r.title)).toEqual(['Prep dinner', 'Chili'])
   })
 
+  it('with no meal planned, a dinner on the calendar is the dinner', () => {
+    const rows = wallDayRows([row('Swim', 16), row('Dinner at Grandma’s', 18)], opts)
+    expect(rows.map((r) => !!r.dinner)).toEqual([false, true])
+  })
+
   it('a flight is the person it carries; in the air, the landing', () => {
     const f = row('Flight to Baltimore (WN 1717)', 11, { owners: ['i'], sub: 'Boston BOS', endsAt: at(12, 55).getTime() })
     expect(wallDayRows([f], { ...opts, now: at(9) })[0]).toMatchObject({ title: 'Iris flies to Baltimore', sub: 'WN 1717 · from Boston BOS' })

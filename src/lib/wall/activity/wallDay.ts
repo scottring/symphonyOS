@@ -44,7 +44,12 @@ export function wallDayRows(rows: WallTodayRow[], o: {
   dinnerMin: number
 }): WallDayRow[] {
   const day: WallDayRow[] = rows.map((r) => ({ ...flight(r, o.members, o.now), special: r.kind === 'event' && celebrates(r.title) }))
-  if (!o.dinner) return day
+  if (!o.dinner) {
+    // No meal planned, but "Dinner at Grandma's" on the calendar is dinner.
+    const from = (r: WallDayRow, h: number) => r.startsAt != null && new Date(r.startsAt).getHours() >= h
+    const out = day.find((r) => r.kind === 'event' && ((from(r, 16) && /\b(dinner|supper)\b/i.test(r.title)) || (r.special && from(r, 17))))
+    return out ? day.map((r) => (r === out ? { ...r, dinner: true } : r)) : day
+  }
   const { title } = o.dinner
   const at = o.dinner.at ?? new Date(o.now).setHours(Math.floor(o.dinnerMin / 60), o.dinnerMin % 60, 0, 0)
   const t = o.now.getTime()

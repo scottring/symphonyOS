@@ -83,14 +83,42 @@ describe('the wall as the picture Today', () => {
     render(<WallPicture p={p} night={false} />)
     fireEvent.click(within(screen.getByRole('region', { name: 'To do' })).getByRole('button', { name: /Paper mail/ }))
     expect(p.onOpenDay).toHaveBeenCalled()
-    const home = screen.getByRole('region', { name: 'At school and home' })
-    // Dinner is said once, up in the day.
-    expect([...home.querySelectorAll('.kq-badge-t')].map((n) => n.textContent)).toEqual(['Ella has Library'])
-    fireEvent.click(within(home).getByRole('button', { name: /Ella has Library/ }))
+    const school = screen.getByRole('region', { name: 'School' })
+    fireEvent.click(within(school).getByRole('button', { name: /Today.*Ella bring Library book/ }))
     expect(p.onOpenKid).toHaveBeenCalledWith(ella)
     const tomorrow = screen.getByRole('region', { name: 'Tomorrow · Wednesday' })
     expect(tomorrow).toHaveTextContent('7:20Out the door')
     expect(tomorrow).toHaveTextContent('4:00Soccer')
+  })
+
+  it('School lists late work, then homework and the digests’ asks by date; homework isn’t also in To do', () => {
+    const base = props('rest')
+    const hw = (id: string, title: string) => ({ row: { entityType: 'task' as const, id, title, done: false, timeOfDay: null, target: null }, note: 'late' })
+    const work = { today: [hw('t1', 'Math retest'), hw('t2', 'Spelling retest')], week: [{ id: 't3', title: 'Fluency homework', due: 'Thu' }] }
+    const p = props('rest', {
+      onOpenSchool: vi.fn(), kids: base.kids.map((k) => ({ ...k, special: null, bag: [], work })),
+      weekend: { ...base.weekend, yesterday: [{ id: 'task-t1', title: 'Math retest', owners: [] }] },
+      board: { ...base.board!, school: [{ title: 'Craft fair', when: 'Thu 2:30', inDays: 2, optional: false }, { title: 'Bazaar sign-up', when: 'Nov 19', inDays: 9, optional: false }, { title: 'Fluency homework sheet', when: 'Thu', inDays: 2, optional: false }] },
+    })
+    render(<WallPicture p={p} night={false} />)
+    const school = screen.getByRole('region', { name: 'School' })
+    expect(within(school).getAllByRole('button').map((b) => b.textContent)).toEqual(['2 lateMath retest · Spelling retest', 'ThuFluency homework', 'Thu 2:30Craft fair', 'Nov 19Bazaar sign-up'])
+    fireEvent.click(within(school).getByRole('button', { name: /Fluency/ }))
+    expect(p.onOpenWork).toHaveBeenCalledWith('t3')
+    expect(screen.getByRole('region', { name: 'To do' })).not.toHaveTextContent('Math retest')
+  })
+
+  it('says when no dinner is planned, until dinner is over; a dinner on the calendar counts', () => {
+    const titles = (over: Partial<KioskHomeV1Props>) => {
+      const r = render(<WallPicture p={props('rest', { dinner: null, ...over })} night={false} />)
+      const t = cardTitles(screen.getByRole('region', { name: 'The day' }))
+      r.unmount()
+      return t
+    }
+    const base = props('rest').weekend
+    expect(titles({})).toEqual(['Ukulele Club', 'Swim', 'Nothing planned yet'])
+    expect(titles({ now: at(19, 30) })).not.toContain('Nothing planned yet')
+    expect(titles({ weekend: { ...base, rows: [row('uke', 'Ukulele Club', 14), row('g', 'Dinner at Grandma’s', 18)] } })).toEqual(['Ukulele Club', 'Dinner at Grandma’s'])
   })
 
   it('a birthday dinner leads a day with nothing else on the clock (Iris’s birthday, 2026-12-07)', () => {
@@ -132,7 +160,7 @@ describe('the wall as the picture Today', () => {
     expect(cardTitles(day)).toEqual(['Out the door', 'Soccer'])
     expect(within(day).getByRole('button', { name: /^Next, first thing: Out the door/ })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Left from today' })).toHaveTextContent('Paper mail')
-    expect(screen.getByRole('region', { name: 'At school and home tomorrow' })).toHaveTextContent('Ella has Music')
+    expect(screen.getByRole('region', { name: 'School' })).toHaveTextContent('TomorrowElla Music')
     expect(screen.getByRole('region', { name: 'Waiting on us' })).toHaveTextContent('FFG tuition')
   })
 })

@@ -37,6 +37,7 @@ import { useLocalKidMath } from './useLocalKidMath'
 import type { EnergyLive, EnergyPeriod } from '@/lib/wall/energy/homeEnergy'
 import type { AgendaDay, AgendaRow } from '@/lib/wall/wallAgenda'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
+import { schoolAhead } from '@/lib/wall/school/schoolAhead'
 import type { JobPicture, WallJob } from '@/lib/wall/jobs/wallJobs'
 
 // The kept school digests: today's (two sources) and yesterday's.
@@ -303,7 +304,14 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   ]
   // ?party=1: a day with nothing on the clock but a birthday dinner out.
   const party = new URLSearchParams(window.location.search).get('party') === '1'
-  const rows = party ? [] : v1Screen === 'weekend' ? weekendRows : [
+  // ?busy=1: a crowded day with long names (the wall on 2026-12-08).
+  const busy = new URLSearchParams(window.location.search).get('busy') === '1'
+  const rows = party ? [] : busy ? [
+    row('gym', 9, 0, 'Gym', ['sk'], null, 9, 20), row('call', 9, 30, 'Call the plumber', ['sk'], null, 10, 30),
+    row('uke', 10, 35, 'Liam — Ukulele Club at school', ['li'], 'Hampden Elementary', 11, 50),
+    row('snacks', 11, 25, 'Get snacks for the kids for ice skating', ['sk', 'ir'], 'Hampden Elementary School', 11, 40, 'task'),
+    row('pickup', 12, 0, 'Pick up kids at school → ice skating', ['sk'], null, 12, 10), row('skate', 12, 40, 'Skating', [], null, 13, 0), row('home', 13, 30, 'Home', [], null, 14, 0),
+  ] : v1Screen === 'weekend' ? weekendRows : [
     row('school', 7, 55, 'School', ['li', 'mi'], 'Hampden Elementary', 14, 30),
     row('dentist', 15, 30, 'Dentist', ['li'], 'Iris drives', 16, 30),
     row('swim', 16, 0, 'Swim', ['mi'], 'Scott picks up 5:00', 17),
@@ -326,7 +334,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
       ? { title: 'Bedtime', rows: [kr(`b1${i}`, 'Bath or shower', true), kr(`b2${i}`, 'Pajamas', i === 0), kr(`b3${i}`, 'Teeth'), kr(`b4${i}`, 'Pack tomorrow’s bag'), kr(`b5${i}`, 'Reading')] }
       : { title: 'Morning routine', rows: [kr(`m1${i}`, 'Dressed', true), kr(`m2${i}`, 'Breakfast', i === 0), kr(`m3${i}`, 'Teeth'), kr(`m4${i}`, 'Shoes')] },
   }))
-  const dinner = party ? { ...DINNER(now), key: null, source: null, title: 'Out for Mia’s birthday' } : DINNER(now)
+  const dinner = party ? { ...DINNER(now), key: null, source: null, title: 'Out for Mia’s birthday' } : busy ? { ...DINNER(now), title: 'Butternut Squash Soup with Grilled Cheese and Apple Slaw' } : DINNER(now)
   const save = async (lines: GroceryLine[]) => lines.map((l) => ({ key: l.key, ok: true }))
   const noop = () => {}
   const tools: KioskTools = {
@@ -394,6 +402,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
           { id: 'w4', title: 'FFG tuition', from: { name: 'Iris', member: MEMBERS[1] }, to: { name: 'FFG' }, when: 'Due tomorrow', late: false },
         ],
       },
+      school: schoolAhead(DIGESTS, now),
       news: { label: 'Fri, Nov 6', items: [
         { title: 'Holiday Festival & Craft Fair', sub: 'Thu Dec 10 – Fri Dec 11 · PTO wants planning help' },
         { title: 'Recess supplies for Ms. Jones', sub: 'Optional · indoor and outdoor' },

@@ -9,6 +9,7 @@ import type { Task } from '@/types/task'
 import type { FamilyMember } from '@/types/family'
 import { assigneesOf } from '@/lib/planning/v2/planV2'
 import { dayLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
+import type { SchoolAhead } from '@/lib/wall/school/schoolAhead'
 import { localYmd } from '@/lib/cadence/config'
 import type { V1Kid } from '@/components/wall-v2/activity/KioskHomeV1'
 import type { KioskScreenPick } from './kioskScreen'
@@ -106,6 +107,8 @@ export function boardAssignments(kids: V1Kid[]): Assignment[] {
 export interface WallBoardData {
   waits: { theirs: BoardWait[]; ours: BoardWait[] }
   news: BoardNews | null
+  /** What two weeks of digests still ask of us, soonest first. */
+  school?: SchoolAhead[]
 }
 
 // ─── The calm wall (Scott, 2026-11-10; today first 2026-11-17) ───────────
