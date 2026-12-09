@@ -41,4 +41,10 @@ describe('wallYesterdayRows', () => {
     const rows = wallYesterdayRows([t('Trader Joe’s', 6), t('Older', 5), t('Step', 6, { isSubtask: true })], [iris], at(9))
     expect(rows.map((r) => r.title)).toEqual(['Trader Joe’s'])
   })
+
+  it('drops yesterday’s meal: it’s over with its day (2026-12-09)', () => {
+    const t = (title: string) => ({ id: title, type: 'task', title, startTime: new Date(2026, 11, 6, 18), completed: false }) as unknown as TimelineItem
+    const rows = wallYesterdayRows([t('Make dinner: butternut squash soup + grilled cheese'), t('Cook dinner'), t('Dinner party RSVP')], [iris], at(9))
+    expect(rows.map((r) => r.title)).toEqual(['Dinner party RSVP'])
+  })
 })

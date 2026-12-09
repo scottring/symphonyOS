@@ -6,21 +6,24 @@
 // screen?").
 //
 // The canvas draws the sky: the date, the clock, the print and the sun's
-// path (times only). This is the paper sheet below it, as on Today:
+// path (times only). Below it the paper sheet holds four blocks that never
+// move (Scott, 2026-12-09: "the kitchen wall is a fucking mess"):
 //
-//   The day   what's still to come, left to right like the path. The next
-//             one leads: wide, in large type, with how long until it. Dinner
-//             keeps the right edge, its whole name showing; a birthday or an evening out is
-//             marked and never dropped (2026-12-07). Out the door is a card
-//             of its own in the morning. After bedtime: tomorrow.
-//   To do     a kids' job whose time has come, what's late today, the untimed things, then what yesterday
-//             left (after bedtime: what's left from today)
+//   Today     the next thing, large, with how long until it; then what's
+//             after it. Out the door leads in the morning. After bedtime:
+//             tomorrow.
+//   Dinner    tonight's dinner with its picture, all day, whole name showing.
+//             It never takes over the sheet; when it's next, it's marked.
+//             (After bedtime: what's left from today.)
 //   School    the kids' specials and bags, late work, then homework and what
-//             the school digests ask, by date (2026-12-08)
-//   Tomorrow  from the day: tomorrow's first few things
+//             the school digests ask, by date
+//   To do     a kids' job whose time has come, what's late today, the
+//             untimed things, then what yesterday left (after bedtime: who
+//             waits on us)
 //
-// Nothing scrolls: each part shows a fixed few and says how many more. Every
-// card, row and badge opens something. Presentation only.
+// Nothing scrolls and nothing is cut mid-word on one line: each block shows a
+// fixed few and says how many more. Every row opens something.
+// Presentation only.
 import { createElement, type ReactNode } from 'react'
 import { BookOpen, Cake, Clock, DoorOpen, GraduationCap, Megaphone, Utensils } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
@@ -36,12 +39,10 @@ import { JobArt } from '../jobs/JobArt'
 import type { KioskHomeV1Props } from './KioskHomeV1'
 import { Photo } from './KioskStages'
 
-/** Cards across the sheet, the wide one included: four read from across the kitchen. */
-const CARDS = 4
-/** Rows in each of the lower columns. */
+/** Rows in each lower block. */
 const ROWS = 3
-/** School's lines: closer set, because it's the list people come to read. */
-const SCHOOL_ROWS = 4
+/** What follows the next thing in Today, when its name fits one line. */
+const AFTER = 2
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 /** "4:15 PM" → "4:15", "4p" → "4:00". */
@@ -77,33 +78,12 @@ interface Card {
   owners: string[]
   special?: boolean
   photo?: string | null
+  /** When it starts, for what's still ahead. */
+  at?: number | null
   /** "in 40 min", "now", "first thing": the one that leads says when. */
   lead?: string
   icon?: ReactNode
   onTap?: () => void
-}
-
-function DayCard({ c, members }: { c: Card; members: FamilyMember[] }) {
-  // A long name gets smaller type and another line, before a place does.
-  const long = c.title.length > (c.lead ? (c.photo ? 13 : 22) : c.kind === 'dinner' ? 26 : 20)
-  const body = (
-    <>
-      {c.photo && <span className="kq-card-photo"><Photo url={c.photo} /></span>}
-      <span className="kq-card-time">{c.icon}{c.kind === 'dinner' && !c.lead ? `Dinner · ${c.time}` : c.time}{c.lead && <em className="kq-card-lead"> · {c.lead}</em>}</span>
-      <span className="kq-card-title">{c.title}</span>
-      {c.kind === 'dinner' && !c.lead ? null : c.lead
-        ? <span className="kq-card-foot"><People ids={c.owners} members={members} />{c.line && <span className="kq-card-line">{c.line}</span>}</span>
-        : <>{c.line && !long && <span className="kq-card-line">{c.line}</span>}<People ids={c.owners} members={members} /></>}
-    </>
-  )
-  const cls = `kq-card is-${c.kind}${c.special ? ' is-special' : ''}${c.lead ? ' is-lead' : ''}${c.photo ? ' has-photo' : ''}${long ? ' is-long' : ''}`
-  return (
-    <li className={c.lead ? 'is-lead' : c.kind === 'dinner' ? 'is-dinner' : c.special ? 'is-special' : undefined}>
-      {c.onTap
-        ? <button type="button" className={cls} onClick={c.onTap} aria-label={`${c.lead ? `Next, ${c.lead}: ` : ''}${c.title}, ${c.time}`}>{body}</button>
-        : <div className={cls}>{body}</div>}
-    </li>
-  )
 }
 
 const rowIcon = (r: WallDayRow) => createElement(celebrates(r.title) ? Cake : r.dinner ? Utensils : itemIcon(r.title) ?? Clock, { 'aria-hidden': true, strokeWidth: 1.8 })
@@ -111,7 +91,7 @@ const rowIcon = (r: WallDayRow) => createElement(celebrates(r.title) ? Cake : r.
 function rowCard(r: WallDayRow, p: KioskHomeV1Props): Card {
   return {
     id: r.id, kind: r.dinner ? 'dinner' : r.kind, time: r.end ? `${clock(r.time)} – ${clock(r.end)}` : clock(r.time), title: r.title, line: r.sub,
-    owners: r.owners, special: r.special, icon: rowIcon(r),
+    owners: r.owners, special: r.special, icon: rowIcon(r), at: r.startsAt,
     photo: r.dinner ? p.dinner?.imageUrl : null,
     onTap: r.id === DINNER_ROW ? openDinner(p) : () => p.onTapRow(r.id),
   }
@@ -119,18 +99,10 @@ function rowCard(r: WallDayRow, p: KioskHomeV1Props): Card {
 
 const openDinner = (p: KioskHomeV1Props) => p.onOpenDinner ?? (p.dinner?.hasRecipe ? p.onOpenRecipe : p.onStartCooking)
 
-/** The first few, but a marked evening always keeps a place. */
-function fit(all: Card[], room = CARDS): { cards: Card[]; more: number } {
-  const keep = new Set(all.filter((c) => c.lead).slice(0, 1))
-  for (const c of all) if (keep.size < room && c.special) keep.add(c)
-  for (const c of all) if (keep.size < room) keep.add(c)
-  return { cards: all.filter((c) => keep.has(c)), more: all.length - keep.size }
-}
-
-/** The day's cards: what's still to come, the next one leading. Out the
- *  door joins in the morning, ahead of school. What has passed is on the
+/** The day: the next thing, what follows it, and dinner on its own. Out
+ *  the door leads in the morning, ahead of school. What has passed is on the
  *  path; a task whose time passed waits in To do. */
-function dayCards(p: KioskHomeV1Props, night: boolean): { cards: Card[]; more: number; dinner: Card | null } {
+function dayCards(p: KioskHomeV1Props, night: boolean): { lead: Card | null; rest: Card[]; dinner: Card | null } {
   const now = p.now
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const kidsIds = p.kids.map((k) => k.member.id)
@@ -143,8 +115,7 @@ function dayCards(p: KioskHomeV1Props, night: boolean): { cards: Card[]; more: n
     const rows = wallDayRows(p.weekend.tomorrow, { now: start, members: p.members, dinnerMin: p.anchors.dinner })
     const bags = p.kids.filter((k) => (k.tomorrowBag ?? []).length).map((k) => `${first(k.member)}: ${(k.tomorrowBag ?? []).join(', ')}`)
     const all = [...(p.tomorrow.outTheDoor ? [doorCard(p.tomorrow.outTheDoor, bags)] : []), ...rows.map((r) => rowCard(r, p))]
-    if (all[0]) all[0] = { ...all[0], lead: 'first thing' }
-    return { ...fit(all), dinner: null }
+    return { lead: all[0] ? { ...all[0], lead: `${p.weekend.tomorrowLabel || 'tomorrow'}, first thing` } : null, rest: all.slice(1), dinner: null }
   }
   const rows = wallDayRows(p.weekend.rows, { now, members: p.members, dinner: p.dinner, dinnerMin: p.anchors.dinner })
   const left = rows.filter((r) => !r.past)
@@ -165,17 +136,75 @@ function dayCards(p: KioskHomeV1Props, night: boolean): { cards: Card[]; more: n
     if (r.id !== nextId) return c
     return { ...c, lead: r.startsAt == null ? 'next' : inTime(now, r.startsAt) }
   })]
-  // Dinner has its own place at the right edge, whole name showing, until
-  // it's eaten (Scott, 2026-12-08). When it's next, it leads instead.
-  const supper = all.find((c) => c.kind === 'dinner')
-  if (supper?.lead) return { ...fit(all), dinner: null }
-  const over = nowMin >= p.anchors.dinner + 60
-  const none: Card = {
+  // Dinner keeps its own block all day, eaten or not (Scott, 2026-12-08:
+  // "easily see what the dinner is"); when it's next, it's marked there.
+  const eaten = rows.find((r) => r.dinner)
+  const dinner = all.find((c) => c.kind === 'dinner') ?? (eaten ? rowCard(eaten, p) : {
     id: 'no-dinner', kind: 'dinner', time: hhmm(p.anchors.dinner), title: 'Nothing planned yet', owners: [],
     icon: <Utensils aria-hidden="true" strokeWidth={1.8} />, onTap: p.onOpenDinner,
+  })
+  const others = all.filter((c) => c.kind !== 'dinner')
+  const lead = others.find((c) => c.lead) ?? null
+  // After the next thing: what's still to start, not what's under way.
+  return { lead, rest: others.filter((c) => c !== lead && (c.at == null || c.at > t0)), dinner }
+}
+
+/** A card's place on the sheet: a button when it opens something. */
+function Tap({ c, className, children, label }: { c: Card; className: string; children: ReactNode; label: string }) {
+  return c.onTap
+    ? <button type="button" className={className} onClick={c.onTap} aria-label={label}>{children}</button>
+    : <div className={className}>{children}</div>
+}
+
+/** Today's block: the next thing in large type, then what follows it. */
+function Now({ lead, rest, members, night, onMore }: { lead: Card | null; rest: Card[]; members: FamilyMember[]; night: boolean; onMore?: () => void }) {
+  const big = lead ?? rest[0] ?? null
+  const after = rest.filter((c) => c !== big)
+  const long = !!big && big.title.length > 40
+  const shown = long ? [] : after.slice(0, AFTER)
+  const more = after.length - shown.length
+  if (!big) {
+    return <div className="kq-now is-quiet"><p>{night ? 'Nothing on the clock tomorrow.' : 'Nothing else on the calendar today.'}</p></div>
   }
-  const planned = !!p.dinner || rows.some((r) => r.dinner)
-  return { ...fit(all.filter((c) => c !== supper), CARDS - 1), dinner: supper ?? (planned || over ? null : none) }
+  return (
+    <div className={`kq-now${big.special ? ' is-special' : ''}`}>
+      <Tap c={big} className={`kq-next${long ? ' is-long' : ''}`} label={`${big.lead ? `Next, ${big.lead}: ` : ''}${big.title}, ${big.time}`}>
+        <span className="kq-next-time">{big.icon}{big.time}{big.lead && <em> · {big.lead}</em>}</span>
+        <span className="kq-next-title">{big.title}</span>
+        {(big.owners.length > 0 || big.line) && <span className="kq-next-foot"><People ids={big.owners} members={members} />{big.line && <span className="kq-next-line">{big.line}</span>}</span>}
+      </Tap>
+      {(shown.length > 0 || more > 0) && (
+        <ul className="kq-after">
+          {shown.map((c) => (
+            <li key={c.id}><Tap c={c} className="kq-after-row" label={`${c.title}, ${c.time}`}>
+              <span className="kq-when">{c.time}</span><span className="kq-after-t">{c.title}</span><People ids={c.owners} members={members} />
+            </Tap></li>
+          ))}
+          {more > 0 && <li><button type="button" className="kq-more" onClick={onMore} disabled={!onMore}>+{more} more {night ? 'tomorrow' : 'today'}</button></li>}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Dinner's block: its picture, its time, its whole name. */
+function Dinner({ c }: { c: Card }) {
+  const none = c.id === 'no-dinner'
+  const body = (
+    <>
+      <span className="kq-dinner-words">
+        <span className="kq-next-time">{c.icon}{`Dinner · ${c.time}`}{c.lead && <em> · {c.lead}</em>}</span>
+        <span className={`kq-dinner-title${c.title.length > 40 ? ' is-long' : ''}`}>{c.title}</span>
+      </span>
+      {c.photo && <span className="kq-dinner-photo"><Photo url={c.photo} /></span>}
+    </>
+  )
+  // Marked when it's close; hours off, "tonight" says enough.
+  const soon = !!c.lead && c.lead !== 'tonight' && c.lead !== 'next'
+  const cls = `kq-dinner${soon ? ' is-lead' : ''}${c.special ? ' is-special' : ''}${none ? ' is-none' : ''}${c.photo ? ' has-photo' : ''}`
+  return c.onTap
+    ? <button type="button" className={cls} onClick={c.onTap} aria-label={`${c.lead ? `Next, ${c.lead}: ` : ''}Dinner, ${c.title}, ${c.time}`}>{body}</button>
+    : <div className={cls}>{body}</div>
 }
 
 /** Each job once, though it's on both kids' lists. */
@@ -217,7 +246,7 @@ function schoolRows(p: KioskHomeV1Props, night: boolean): { rows: SchoolRow[]; h
   return {
     rows: [
       ...(kidDay.length ? [{ key: 'kids', icon: schoolIcon(GraduationCap), when: next ? 'Tomorrow' : 'Today', title: kidDay.join(' · '), onTap: p.onOpenSchool ?? (() => p.onOpenKid(p.kids[0].member)) }] : []),
-      ...(late.length ? [{ key: 'late', icon: schoolIcon(BookOpen), when: late.length > 1 ? `${late.length} late` : 'Late', title: late.map((a) => a.title).join(' · '), late: true, onTap: late.length > 1 ? p.onOpenSchool : open(late[0].taskId) }] : []),
+      ...(late.length ? [{ key: 'late', icon: schoolIcon(BookOpen), when: late.length > 1 ? `${late.length} late` : 'Late', title: late.length > 1 ? `${late[0].title} and ${late.length - 1} more` : late[0].title, late: true, onTap: late.length > 1 ? p.onOpenSchool : open(late[0].taskId) }] : []),
       ...ahead,
     ],
     homework: new Set(work.map((a) => a.title.trim().toLowerCase())),
@@ -245,7 +274,7 @@ function Head({ title, more, onMore }: { title: string; more?: number; onMore?: 
 }
 
 export function WallPicture({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
-  const { cards, more, dinner } = dayCards(p, night)
+  const { lead, rest, dinner } = dayCards(p, night)
   const school = schoolRows(p, night)
   const day = p.weekend.tomorrowLabel || 'Tomorrow'
 
@@ -256,61 +285,54 @@ export function WallPicture({ p, night }: { p: KioskHomeV1Props; night: boolean 
     ...p.weekend.anytime.map((a) => ({ key: `any-${a.title}`, title: a.title, owners: a.owners, onTap: p.onOpenDay })),
     ...(p.weekend.yesterday ?? []).map((y) => ({ key: y.id, title: y.title, note: 'From yesterday', owners: y.owners, onTap: () => p.onTapRow(y.id) })),
   ].filter((t) => !school.homework.has(t.title.trim().toLowerCase())) // Homework is School's, said once.
-  // The third column: tomorrow by day; after bedtime, who waits on us.
-  const later = night
-    ? (p.board?.waits.ours ?? []).map((w) => ({ key: w.id, when: w.when ?? '', title: w.title, late: !!w.late, onTap: p.onOpenWork ? () => p.onOpenWork!(w.id) : undefined }))
-    : [
-        ...(p.tomorrow.outTheDoor ? [{ key: 'door', when: p.tomorrow.outTheDoor, title: 'Out the door', late: false, onTap: p.onOpenDay }] : []),
-        ...p.weekend.tomorrow.map((r) => ({ key: r.id, when: clock(r.time), title: r.title, late: false, onTap: () => p.onTapRow(r.id) })),
-      ]
+  const waits = (p.board?.waits.ours ?? []).map((w) => ({ key: w.id, when: w.when ?? '', title: w.title, late: !!w.late, onTap: p.onOpenWork ? () => p.onOpenWork!(w.id) : undefined }))
+
+  const todoBlock = (title: string) => (
+    <section aria-label={title} className="kq-block">
+      <Head title={title} more={Math.max(0, todo.length - ROWS)} onMore={p.onOpenDay} />
+      {todo.length
+        ? <ul className="kq-list">{todo.slice(0, ROWS).map((t) => (
+            <li key={t.key}><button type="button" className="kq-row" onClick={t.onTap} disabled={!t.onTap}>
+              {t.art ? <span className="kq-disc is-job">{t.art}</span> : <span className="kq-ring" aria-hidden="true" />}<span className="kq-row-words"><span className="kq-row-t">{t.title}</span>{t.note && <span className="kq-row-note">{t.note}</span>}</span><People ids={t.owners} members={p.members} />
+            </button></li>
+          ))}</ul>
+        : <p className="kq-quiet">Nothing on the list.</p>}
+    </section>
+  )
 
   return (
     <div className="kh-home is-picture kq" data-home={night ? 'night' : 'day'}>
-      <section className="kq-day" aria-label={night ? `Tomorrow · ${day}` : 'The day'}>
-        {/* By day the next thing is the heading; after bedtime the day needs its name. */}
-        {night && <Head title={`Tomorrow · ${day}`} more={more} />}
-        {cards.length || dinner
-          ? <ol className={`kq-cards is-${cards.length + (dinner ? 1 : 0)}`}>{!cards.length && <li className="is-lead"><p className="kq-quiet is-day">Nothing else on the clock today.</p></li>}{cards.map((c) => <DayCard key={c.id} c={c} members={p.members} />)}
-              {!night && more > 0 && <li className="is-more"><button type="button" className="kq-card is-more" onClick={p.onOpenDay} disabled={!p.onOpenDay} aria-label={`${more} more`}><b>+{more}</b>more</button></li>}
-              {dinner && <DayCard c={dinner} members={p.members} />}
-            </ol>
-          : <p className="kq-quiet is-day">{night ? `Nothing on the clock ${day === 'Tomorrow' ? 'tomorrow' : `on ${day}`}.` : 'Nothing else on the clock today.'}</p>}
+      <section className="kq-block is-day" aria-label={night ? `Tomorrow · ${day}` : 'Today'}>
+        <Now lead={lead} rest={rest} members={p.members} night={night} onMore={p.onOpenDay} />
       </section>
 
-      <div className="kq-lower">
-        <section aria-label={night ? 'Left from today' : 'To do'}>
-          <Head title={night ? 'Left from today' : 'To do'} more={Math.max(0, todo.length - ROWS)} onMore={p.onOpenDay} />
-          {todo.length
-            ? <ul className="kq-list">{todo.slice(0, ROWS).map((t) => (
-                <li key={t.key}><button type="button" className="kq-row" onClick={t.onTap} disabled={!t.onTap}>
-                  {t.art ? <span className="kq-disc is-job">{t.art}</span> : <span className="kq-ring" aria-hidden="true" />}<span className="kq-row-words"><span className="kq-row-t">{t.title}</span>{t.note && <span className="kq-row-note">{t.note}</span>}</span><People ids={t.owners} members={p.members} />
-                </button></li>
-              ))}</ul>
-            : <p className="kq-quiet">Nothing on the list.</p>}
-        </section>
+      {night
+        ? todoBlock('Left from today')
+        : <section className="kq-block is-dinner" aria-label="Dinner">{dinner && <Dinner c={dinner} />}</section>}
 
-        <section aria-label="School">
-          <Head title="School" more={Math.max(0, school.rows.length - SCHOOL_ROWS)} onMore={p.onOpenSchool} />
-          {school.rows.length
-            ? <ul className="kq-school">{school.rows.slice(0, SCHOOL_ROWS).map((r) => (
-                <li key={r.key}><button type="button" onClick={r.onTap} disabled={!r.onTap}>
-                  {r.icon}<span className={`kq-when${r.late ? ' is-late' : ''}`}>{r.when}</span><span className="kq-school-t">{r.title}</span>
-                </button></li>
-              ))}</ul>
-            : <p className="kq-quiet">Nothing from school.</p>}
-        </section>
+      <section aria-label="School" className="kq-block">
+        <Head title={night ? 'School tomorrow' : 'School'} more={Math.max(0, school.rows.length - ROWS)} onMore={p.onOpenSchool} />
+        {school.rows.length
+          ? <ul className="kq-school">{school.rows.slice(0, ROWS).map((r) => (
+              <li key={r.key}><button type="button" onClick={r.onTap} disabled={!r.onTap}>
+                {r.icon}<span className={`kq-when${r.late ? ' is-late' : ''}`}>{r.when}</span><span className="kq-school-t">{r.title}</span>
+              </button></li>
+            ))}</ul>
+          : <p className="kq-quiet">Nothing from school.</p>}
+      </section>
 
-        <section aria-label={night ? 'Waiting on us' : `Tomorrow · ${day}`}>
-          <Head title={night ? 'Waiting on us' : `Tomorrow · ${day}`} more={Math.max(0, later.length - ROWS)} />
-          {later.length
-            ? <ul className="kq-list">{later.slice(0, ROWS).map((l) => (
-                <li key={l.key}><button type="button" className="kq-row" onClick={l.onTap} disabled={!l.onTap}>
-                  <span className={`kq-when${l.late ? ' is-late' : ''}`}>{l.when}</span><span className="kq-row-t">{l.title}</span>
-                </button></li>
-              ))}</ul>
-            : <p className="kq-quiet">{night ? 'Nobody’s waiting on us.' : 'Nothing on the clock yet.'}</p>}
-        </section>
-      </div>
+      {night
+        ? <section aria-label="Waiting on us" className="kq-block">
+            <Head title="Waiting on us" more={Math.max(0, waits.length - ROWS)} />
+            {waits.length
+              ? <ul className="kq-list">{waits.slice(0, ROWS).map((l) => (
+                  <li key={l.key}><button type="button" className="kq-row" onClick={l.onTap} disabled={!l.onTap}>
+                    <span className="kq-row-words"><span className="kq-row-t">{l.title}</span>{l.when && <span className={`kq-row-note${l.late ? '' : ' is-quiet'}`}>{l.when}</span>}</span>
+                  </button></li>
+                ))}</ul>
+              : <p className="kq-quiet">Nobody’s waiting on us.</p>}
+          </section>
+        : todoBlock('To do')}
     </div>
   )
 }

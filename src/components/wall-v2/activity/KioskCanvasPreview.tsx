@@ -306,7 +306,9 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   const party = new URLSearchParams(window.location.search).get('party') === '1'
   // ?busy=1: a crowded day with long names (the wall on 2026-12-08).
   const busy = new URLSearchParams(window.location.search).get('busy') === '1'
-  const rows = party ? [] : busy ? [
+  // ?quiet=1: nothing on the clock today but dinner (the wall on 2026-12-09).
+  const quiet = new URLSearchParams(window.location.search).get('quiet') === '1'
+  const rows = party || quiet ? [] : busy ? [
     row('gym', 9, 0, 'Gym', ['sk'], null, 9, 20), row('call', 9, 30, 'Call the plumber', ['sk'], null, 10, 30),
     row('uke', 10, 35, 'Liam — Ukulele Club at school', ['li'], 'Hampden Elementary', 11, 50),
     row('snacks', 11, 25, 'Get snacks for the kids for ice skating', ['sk', 'ir'], 'Hampden Elementary School', 11, 40, 'task'),
@@ -334,7 +336,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
       ? { title: 'Bedtime', rows: [kr(`b1${i}`, 'Bath or shower', true), kr(`b2${i}`, 'Pajamas', i === 0), kr(`b3${i}`, 'Teeth'), kr(`b4${i}`, 'Pack tomorrow’s bag'), kr(`b5${i}`, 'Reading')] }
       : { title: 'Morning routine', rows: [kr(`m1${i}`, 'Dressed', true), kr(`m2${i}`, 'Breakfast', i === 0), kr(`m3${i}`, 'Teeth'), kr(`m4${i}`, 'Shoes')] },
   }))
-  const dinner = party ? { ...DINNER(now), key: null, source: null, title: 'Out for Mia’s birthday' } : busy ? { ...DINNER(now), title: 'Butternut Squash Soup with Grilled Cheese and Apple Slaw' } : DINNER(now)
+  const dinner = party ? { ...DINNER(now), key: null, source: null, title: 'Out for Mia’s birthday' } : busy ? { ...DINNER(now), title: 'Butternut Squash Soup with Grilled Cheese and Apple Slaw' } : quiet ? { ...DINNER(now), title: 'Sheet Pan Salmon + Broccoli + Sweet Potatoes' } : DINNER(now)
   const save = async (lines: GroceryLine[]) => lines.map((l) => ({ key: l.key, ok: true }))
   const noop = () => {}
   const tools: KioskTools = {

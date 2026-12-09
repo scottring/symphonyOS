@@ -123,12 +123,18 @@ export function wallAnytimeRows(items: Record<string, TimelineItem[]>, members: 
   return out
 }
 
+/** Yesterday's dinner was made or it wasn't; either way it's over
+ *  ("Make dinner: butternut squash soup" on the wall the next morning,
+ *  2026-12-09). */
+const pastMeal = (title: string) => /^(make|cook|prep(are)?|start)\s+(the\s+)?(dinner|supper|lunch|breakfast)\b/i.test(title.trim())
+
 /** What yesterday left undone (the phone's "From yesterday"). Older ones are
- *  the week's to sort out, not the wall's; a step rides with its task. */
+ *  the week's to sort out, not the wall's; a step rides with its task, and a
+ *  meal is over with its day. */
 export function wallYesterdayRows(overdue: TimelineItem[], members: FamilyMember[], now: Date): { id: string; title: string; owners: string[] }[] {
   const key = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))
   return overdue
-    .filter((it) => !it.completed && !it.isSubtask && it.startTime && ymd(new Date(it.startTime)) === key)
+    .filter((it) => !it.completed && !it.isSubtask && it.startTime && ymd(new Date(it.startTime)) === key && !pastMeal(it.title))
     .map((it) => ({ id: it.id, title: it.title, owners: boardOwnersOf(it, members).filter((id) => id !== HOUSEHOLD_ID) }))
 }
 
