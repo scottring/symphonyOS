@@ -16,10 +16,14 @@
 // layout shows that routine as one checklist instead: a picture, the step and
 // a big check per row, tap again to undo.
 //
+// Made for kids (2026-12-10): bright in the kid's own colour, readable from
+// across a bedroom, the step to do now front and centre with its picture, and
+// a burst of confetti and a cheer each time something is ticked off.
+//
 // Presentational: the route passes the day, the clock and the handlers; the
 // preview passes fixed ones.
 
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { createElement, useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowUp, Backpack, Bed, BookOpen, Calculator, Droplets, Footprints, GlassWater, Hand, HandPlatter, Moon, Music, PawPrint, Pencil, Pill,
   Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Toilet, ToyBrick, Trash2, Utensils, Wind,
@@ -55,9 +59,19 @@ export interface KidPanelViewProps {
   exit?: { note: string; onExit: () => void | Promise<void> }
 }
 
-const KID_COLORS: Record<string, string> = {
-  blue: '#476d9a', purple: '#7a5a9a', green: '#3b7650', orange: '#bd5c3b', pink: '#b5527a', teal: '#1b6a64',
+/** Each kid's colour, worked out here rather than with color-mix(), which
+ *  the Fire tablets' older browsers don't have. `deep` carries white text. */
+interface KidPalette { bright: string; deep: string; tint: string; wash: string; shadow: string }
+const KID_PALETTES: Record<string, KidPalette> = {
+  blue: { bright: '#3d8bff', deep: '#1f5fd1', tint: '#dbe9ff', wash: '#eef4ff', shadow: '#173f8f' },
+  purple: { bright: '#9b6bff', deep: '#6d3fd6', tint: '#ebe1ff', wash: '#f5f0ff', shadow: '#4a2896' },
+  green: { bright: '#2fc46b', deep: '#198a46', tint: '#d6f5e2', wash: '#eefbf3', shadow: '#0f5c2e' },
+  orange: { bright: '#ff8a3d', deep: '#d4570f', tint: '#ffe3cf', wash: '#fff4ea', shadow: '#8f3a08' },
+  pink: { bright: '#ff5fa8', deep: '#cf2f7b', tint: '#ffdcec', wash: '#fff1f7', shadow: '#8a1d51' },
+  teal: { bright: '#1fc7b4', deep: '#0d8a7c', tint: '#d2f4ef', wash: '#ecfbf8', shadow: '#075c52' },
 }
+const CHEERS = ['Nice!', 'You did it!', 'Way to go!', 'Awesome!', 'Yes!', 'Boom!']
+const CONFETTI = 14
 const TIMER_CHOICES = [5, 10, 15, 20, 30, 45]
 const HOLD_MS = 2000
 /** The real clock, for a tap (the `now` prop is the screen's clock). */
@@ -87,6 +101,23 @@ function partOfDay(now: Date): string {
   return `${now.toLocaleDateString('en-US', { weekday: 'long' })} ${part}`
 }
 
+const iconFor = (title: string): LucideIcon => STEP_ICONS[stepIcon(title)]
+
+/** A burst of confetti and a cheer when something is ticked off. Shown for a
+ *  moment, never in the way: it takes no taps. */
+function Cheer({ word }: { word: string }) {
+  return (
+    <div className="kk-cheer" aria-hidden="true">
+      {Array.from({ length: CONFETTI }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
+      <span className="kk-cheer-word">{word}</span>
+    </div>
+  )
+}
+
+function Star() {
+  return <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.8 5.8 6.3.9-4.6 4.4 1.1 6.3L12 17.2l-5.6 3 1.1-6.3-4.6-4.4 6.3-.9z" fill="currentColor" /></svg>
+}
+
 function Check({ done }: { done: boolean }) {
   return done
     ? <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -111,7 +142,11 @@ function Dial({ timer, nowMs }: { timer: KidTimer; nowMs: number }) {
 }
 
 export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, onSaveThought, canListen = false, initialSheet = null, exit }: KidPanelViewProps) {
-  const color = KID_COLORS[member.color] ?? KID_COLORS.teal
+  const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
+  const palette = {
+    ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
+    ['--kid-wash' as string]: pal.wash, ['--kid-shadow' as string]: pal.shadow,
+  }
   const nowMs = now.getTime()
 
   // ── The timer: one at a time, kept across reloads ────────────────────
@@ -143,9 +178,20 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
   const startHold = () => { endHold(); hold.current = setTimeout(() => setSheet('grownups'), HOLD_MS) }
   useEffect(() => endHold, [])
 
+  // The cheer: a new one each tick, gone again in under two seconds.
+  const [cheer, setCheer] = useState<{ n: number; word: string } | null>(null)
+  const cheers = useRef(0)
+  useEffect(() => {
+    if (!cheer) return
+    const t = setTimeout(() => setCheer(null), 1800)
+    return () => clearTimeout(t)
+  }, [cheer])
+
   const done = (stop: KidStop) => {
     if (timer?.stopKey === stop.key) setTimer(null)
     onToggle(stop, true)
+    const n = cheers.current++
+    setCheer({ n, word: CHEERS[n % CHEERS.length] })
   }
 
   const weekday = now.toLocaleDateString('en-US', { weekday: 'long' })
@@ -174,7 +220,7 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
   }
 
   return (
-    <div className={`kid-kiosk ${routine ? 'is-routine' : `is-${layout}`}`} style={{ ['--kid' as string]: color }}>
+    <div className={`kid-kiosk ${routine ? 'is-routine' : `is-${layout}`}`} style={palette}>
       <header className="kk-head">
         <span className="kk-face" aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
         <div className="kk-head-words">
@@ -206,15 +252,18 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
               <section className="kk-trail" aria-label="Today’s trail">
                 <div className="kk-lab-row">
                   <span className="kk-lab">{panel.isWeekend ? 'TODAY’S TRAIL' : 'THIS AFTERNOON’S TRAIL'}</span>
-                  <span className="kk-count">{panel.doneCount} of {panel.stops.length} stops</span>
+                  <span className="kk-count"><Star />{panel.doneCount} of {panel.stops.length} stops</span>
                 </div>
                 <ol>
-                  {panel.stops.map((s) => (
-                    <li key={s.key} className={s.done ? 'is-done' : s === panel.now ? 'is-now' : s.missed ? 'is-missed' : ''}>
-                      <span className="kk-dot"><Check done={s.done} /></span>
-                      <span className="kk-stop">{s.short}</span>
-                    </li>
-                  ))}
+                  {panel.stops.map((s) => {
+                    const Icon = iconFor(s.title)
+                    return (
+                      <li key={s.key} className={s.done ? 'is-done' : s === panel.now ? 'is-now' : s.missed ? 'is-missed' : ''}>
+                        <span className="kk-dot">{s.done ? <Check done /> : <Icon aria-hidden="true" />}</span>
+                        <span className="kk-stop">{s.short}</span>
+                      </li>
+                    )
+                  })}
                 </ol>
               </section>
             )}
@@ -226,16 +275,20 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
                   <span>{panel.now.group ?? 'One thing at a time'}{panel.now.time ? ` · ${clockLabel(panel.now.time)}` : ''}</span>
                 </div>
                 <div className="kk-now-body">
-                  <div>
-                    <h2>{panel.now.short}</h2>
-                    {restOf(panel.now) && <p className="kk-now-sub">{restOf(panel.now)}</p>}
+                  <div className="kk-now-main">
+                    <Pic className="kk-now-icon" title={panel.now.title} />
+                    <div>
+                      <h2>{panel.now.short}</h2>
+                      {restOf(panel.now) && <p className="kk-now-sub">{restOf(panel.now)}</p>}
+                    </div>
                   </div>
                   {timerControls(panel.now, true)}
-                  <button type="button" className="kk-done" onClick={() => done(panel.now!)}>I did it</button>
+                  <button type="button" className="kk-done kk-did-it" onClick={() => done(panel.now!)}><Check done />I did it</button>
                 </div>
               </section>
             ) : (
               <section className="kk-now is-clear" aria-label="Now">
+                {panel.stops.length > 0 && <span className="kk-trophy"><Star /></span>}
                 <h2>{panel.stops.length ? 'Trail done!' : 'Nothing on the trail'}</h2>
                 <p className="kk-now-sub">{panel.stops.length ? 'Every stop is checked off. Nice work.' : 'A grown-up can add your routines in Symphony.'}</p>
               </section>
@@ -244,6 +297,7 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
             {panel.next && (
               <section className="kk-next" aria-label="Next">
                 <span className="kk-lab">NEXT</span>
+                <Pic className="kk-next-icon" title={panel.next.title} />
                 <span className="kk-next-title">{panel.next.short}</span>
                 {panel.next.time && <span className="kk-next-time">{clockLabel(panel.next.time)}</span>}
               </section>
@@ -263,8 +317,9 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
             <section className="kk-list" aria-label="Now">
               <div className="kk-lab-row">
                 <span className="kk-lab">NOW · ANY ORDER YOU LIKE</span>
-                <span className="kk-count">{panel.listNow.filter((s) => s.done).length} of {panel.listNow.length} done</span>
+                <span className="kk-count"><Star />{panel.listNow.filter((s) => s.done).length} of {panel.listNow.length} done</span>
               </div>
+              {panel.listNow.length > 0 && <Progress done={panel.listNow.filter((s) => s.done).length} total={panel.listNow.length} />}
               {panel.listNow.length === 0 && <p className="kk-empty">Nothing right now. {panel.listLater.length ? 'Later is below.' : 'Enjoy it.'}</p>}
               {panel.listNow.map((s) => (
                 <div key={s.key} className={`kk-row${s.done ? ' is-done' : ''}${timerFor(s) ? ' is-timing' : ''}`}>
@@ -272,6 +327,7 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
                     onClick={() => (s.done ? onToggle(s, false) : done(s))}>
                     <Check done={s.done} />
                   </button>
+                  <Pic className="kk-row-icon" title={s.title} />
                   <div className="kk-row-words">
                     <span className="kk-row-title">{s.short}</span>
                     {(restOf(s) || s.group) && <span className="kk-row-sub">{restOf(s) ?? s.group}</span>}
@@ -305,6 +361,8 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
           {timer && !timer.stopKey ? <>{timer.label} · {leftLabel(timer, nowMs)}</> : 'Timer'}
         </button>
       </footer>
+
+      {cheer && <Cheer key={cheer.n} word={cheer.word} />}
 
       {rang && timer && (
         <div className="kk-overlay" role="alertdialog" aria-label="Time’s up">
@@ -402,17 +460,20 @@ function RoutineChecklist({ routine, onToggle, timerControls }: {
 }) {
   const total = routine.steps.length
   const allDone = routine.doneCount === total
+  // The one to do now stands out: the first step not yet ticked.
+  const upNext = routine.steps.find((s) => !s.done) ?? null
   const stepRow = (s: KidStop, time: string | null) => {
-    const Icon = STEP_ICONS[stepIcon(s.title)]
+    const Icon = iconFor(s.title)
     // The whole step, wrapped: the checklist has room the trail doesn't.
     const head = headTitle(s.title)
     const rest = s.title.slice(head.length).replace(/^[\s,:—–(-]+/, '').replace(/\)$/, '').trim() || null
     const sub = [clockLabel(time), rest].filter(Boolean).join(' · ') || null
     return (
-      <li key={s.key} className={`kk-step${s.done ? ' is-done' : ''}`}>
+      <li key={s.key} className={`kk-step${s.done ? ' is-done' : s === upNext ? ' is-next' : ''}`}>
         <button type="button" aria-pressed={s.done} aria-label={s.done ? `Mark ${head} not done` : `Mark ${head} done`} onClick={() => onToggle(s)}>
           <span className="kk-step-icon"><Icon aria-hidden="true" /></span>
           <span className="kk-step-words">
+            {s === upNext && <span className="kk-step-flag">Do this one</span>}
             <span className="kk-step-title">{head}</span>
             {sub && <span className="kk-step-sub">{sub}</span>}
           </span>
@@ -426,23 +487,37 @@ function RoutineChecklist({ routine, onToggle, timerControls }: {
     <section className="kk-routine" aria-label={routine.title}>
       <div className="kk-routine-head">
         <h2>{routine.title}</h2>
-        <span className="kk-count">{routine.doneCount} of {total}</span>
+        <span className="kk-count"><Star />{routine.doneCount} of {total}</span>
       </div>
-      <div className="kk-routine-dots" aria-hidden="true">
-        {routine.steps.map((s) => <i key={s.key} className={s.done ? 'is-done' : ''} />)}
-      </div>
+      <Progress done={routine.doneCount} total={total} />
       <ul className="kk-steps">
         {/* A loose routine slotted in says its time: it is not one of this routine's steps. */}
         {routine.steps.map((s) => stepRow(s, routine.also.includes(s) ? s.time : null))}
       </ul>
       {allDone && (
-        <p className="kk-routine-done" role="status"><Check done />All done</p>
+        <p className="kk-routine-done" role="status"><span className="kk-trophy"><Star /></span>All done</p>
       )}
       {routine.next && (
         <p className="kk-routine-next">Next: <b>{routine.next.title}</b> · {clockLabel(routine.next.time)}</p>
       )}
     </section>
   )
+}
+
+/** How far along: a fat bar that fills in the kid's colour, a star at the end. */
+function Progress({ done, total }: { done: number; total: number }) {
+  const pct = total ? Math.round((done / total) * 100) : 0
+  return (
+    <div className={`kk-progress${done === total && total > 0 ? ' is-full' : ''}`} aria-hidden="true">
+      <span className="kk-progress-fill" style={{ width: `${pct}%` }} />
+      <span className="kk-progress-star"><Star /></span>
+    </div>
+  )
+}
+
+/** The step's picture in a tile. */
+function Pic({ title, className }: { title: string; className: string }) {
+  return <span className={className}>{createElement(iconFor(title), { 'aria-hidden': true })}</span>
 }
 
 /** Took one back by mistake: the last few done, each one tap to undo. */

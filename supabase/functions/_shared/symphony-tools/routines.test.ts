@@ -145,3 +145,98 @@ describe('toClock', () => {
     expect(toClock(input)).toBe(want)
   })
 })
+
+describe('routine steps (checklists)', () => {
+  const ELLA = { id: 'm-ella', user_id: 'u-1', auth_user_id: null }
+  const members = () => [{ ...SCOTT, auth_user_id: 'u-1' }, KALEB, ELLA]
+
+  it('makes a checklist with its steps in order, each following the checklist unless it names days', async () => {
+    const { db, tables } = fakeDb({ family_members: members(), routines: [] })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_create_routine', {
+      name: 'Evening',
+      repeat: { frequency: 'daily' },
+      time: '7:30 PM',
+      context: 'family',
+      assigned_to_all: ['m-kaleb', 'm-ella'],
+      steps: [
+        { name: 'Brush teeth' },
+        { name: 'Shower', days: ['Tuesday', 'thu', 'sat'] },
+        { name: 'In bed', time: '8:15 PM' },
+        { name: 'Feed the dog', assigned_to_all: ['m-ella'] },
+      ],
+    })
+    const rows = tables.routines as Record<string, unknown>[]
+    expect(rows).toHaveLength(5)
+    const steps = rows.slice(1)
+    expect(steps.map((r) => [r.name, r.step_order, r.parent_routine_id])).toEqual([
+      ['Brush teeth', 0, 'row-1'], ['Shower', 1, 'row-1'], ['In bed', 2, 'row-1'], ['Feed the dog', 3, 'row-1'],
+    ])
+    expect(steps[0]).toMatchObject({ recurrence_pattern: { type: 'daily' }, visibility: 'active', context: 'family', scope: 'compound', assigned_to_all: ['m-kaleb', 'm-ella'] })
+    expect(steps[1].recurrence_pattern).toEqual({ type: 'weekly', days: ['tue', 'thu', 'sat'] })
+    expect(steps[2].time_of_day).toBe('20:15:00')
+    expect(steps[3]).toMatchObject({ assigned_to: 'm-ella', assigned_to_all: ['m-ella'] })
+    expect(out.steps.map((s: { name: string }) => s.name)).toEqual(['Brush teeth', 'Shower', 'In bed', 'Feed the dog'])
+    expect(out.steps[1].only_on).toEqual(['tue', 'thu', 'sat'])
+  })
+
+  it('a step can be one person\'s own, on their tablet only', async () => {
+    const { db, tables } = fakeDb({ family_members: members(), routines: [] })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_create_routine', {
+      name: 'Evening', repeat: { frequency: 'daily' }, context: 'family', assigned_to_all: ['m-kaleb', 'm-ella'],
+      steps: [{ name: 'Brush teeth' }, { name: 'His own step', assigned_to_all: ['m-kaleb'], own_tablet_only: true }],
+    })
+    const [, shared, own] = tables.routines as Record<string, unknown>[]
+    expect(shared.own_tablet_only).toBeUndefined()
+    expect(own).toMatchObject({ own_tablet_only: true, assigned_to_all: ['m-kaleb'] })
+    expect(out.steps[1].own_tablet_only).toBe(true)
+  })
+
+  it('a bad step writes nothing, not even the checklist', async () => {
+    const { db, tables } = fakeDb({ family_members: members(), routines: [] })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_create_routine', {
+      name: 'Evening', repeat: { frequency: 'daily' }, steps: [{ name: 'Shower', days: ['someday'] }],
+    })
+    expect(out.isError).toBe(true)
+    expect(tables.routines).toEqual([])
+  })
+
+  it('takes the checklist back out when its steps fail to save', async () => {
+    const { db, chains } = fakeDb({ family_members: members(), routines: [] }, { failWrite: 'routines' })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_create_routine', { name: 'Evening', repeat: { frequency: 'daily' }, steps: [{ name: 'Brush teeth' }] })
+    expect(out.isError).toBe(true)
+    expect(chains.some((c) => c.table === 'routines' && c.calls.some(([m]) => m === 'delete'))).toBe(true)
+  })
+
+  it('adds steps after the ones a checklist already has', async () => {
+    const { db, tables } = fakeDb({
+      family_members: members(),
+      routines: [
+        { id: 'r-eve', name: 'Evening', context: 'family', assigned_to: 'm-kaleb', assigned_to_all: ['m-kaleb'], recurrence_pattern: { type: 'daily' } },
+        { id: 's-1', name: 'Brush teeth', parent_routine_id: 'r-eve', step_order: 0 },
+        { id: 's-2', name: 'Pajamas', parent_routine_id: 'r-eve', step_order: 1 },
+      ],
+    })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_add_routine_steps', { routine_id: 'r-eve', steps: [{ name: 'Lights out', time: '20:30' }] })
+    const added = (tables.routines as Record<string, unknown>[]).at(-1)!
+    expect(added).toMatchObject({ name: 'Lights out', step_order: 2, time_of_day: '20:30:00', assigned_to_all: ['m-kaleb'] })
+    expect(out.added[0].name).toBe('Lights out')
+  })
+
+  it('lists one checklist\'s steps', async () => {
+    const { db } = fakeDb({
+      routines: [
+        { id: 's-1', name: 'Brush teeth', parent_routine_id: 'r-eve', step_order: 0, recurrence_pattern: { type: 'daily' } },
+        { id: 's-2', name: 'Shower', parent_routine_id: 'r-eve', step_order: 1, recurrence_pattern: { type: 'weekly', days: ['tue'] } },
+      ],
+    })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_list_routines', { steps_of: 'r-eve' })
+    expect(out.steps.map((s: { name: string }) => s.name)).toEqual(['Brush teeth', 'Shower'])
+    expect(out.steps[1].only_on).toEqual(['tue'])
+  })
+})

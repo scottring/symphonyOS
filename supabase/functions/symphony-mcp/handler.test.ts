@@ -30,6 +30,6 @@ describe('makeHandler', () => {
     const res = await withClaims(async () => ({ data: { claims: { sub: 'u-1' } }, error: null }))(post('good'))
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.result.tools).toHaveLength(35)
+    expect(body.result.tools).toHaveLength(36)
   })
 })

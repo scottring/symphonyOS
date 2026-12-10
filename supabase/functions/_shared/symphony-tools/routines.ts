@@ -11,12 +11,13 @@
 // read and write.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
-import { describePattern, isYmd, nextOccurrences, occursOn, toPattern, type RepeatInput, type StoredPattern } from '../repeatRule.ts'
+import { dayKey, describePattern, isYmd, nextOccurrences, occursOn, toPattern, type RepeatInput, type StoredPattern } from '../repeatRule.ts'
 import { localToday } from '../schedule.ts'
 import type { ToolContext } from './register.ts'
 
 export const ROUTINE_TOOL_NAMES = [
   'symphony_create_routine',
+  'symphony_add_routine_steps',
   'symphony_list_routines',
   'symphony_update_routine',
   'symphony_mark_routine_day',
@@ -25,7 +26,7 @@ export const ROUTINE_TOOL_NAMES = [
 const ok = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] })
 const fail = (message: string) => ({ content: [{ type: 'text' as const, text: `Error: ${message}` }], isError: true })
 
-const ROUTINE_COLUMNS = 'id, name, description, context, recurrence_pattern, time_of_day, assigned_to, assigned_to_all, location, visibility, paused_until, show_on_timeline, show_on_week, show_on_kiosk, own_tablet_only, keep_until_done, parent_routine_id'
+const ROUTINE_COLUMNS = 'id, name, description, context, recurrence_pattern, time_of_day, assigned_to, assigned_to_all, location, visibility, paused_until, show_on_timeline, show_on_week, show_on_kiosk, own_tablet_only, keep_until_done, parent_routine_id, step_order'
 
 export type RoutineRow = {
   id: string
@@ -45,6 +46,7 @@ export type RoutineRow = {
   own_tablet_only?: boolean | null
   keep_until_done?: boolean | null
   parent_routine_id?: string | null
+  step_order?: number | null
 }
 
 const repeatSchema = z.object({
@@ -70,6 +72,66 @@ export function toClock(s: string): string | null {
   if (m[3] === 'pm' && h !== 12) h += 12
   if (m[3] === 'am' && h === 12) h = 0
   return `${String(h).padStart(2, '0')}:${m[2] ?? '00'}`
+}
+
+// A routine with steps is a checklist (the app calls it a collection): the
+// kids' tablets show it as one list while it is on, from half an hour before
+// its time. Steps (2026-12-10) are routines whose parent_routine_id is the
+// checklist, ordered by step_order, the same rows the app's "Add a step"
+// writes. A step comes up whenever its checklist does, or only on `days`.
+const stepSchema = z.object({
+  name: z.string().min(1).describe('The step, e.g. "Brush teeth"'),
+  time: z.string().optional().describe('Its own time, HH:MM or "7:10 AM". Leave out to follow the checklist\'s time.'),
+  days: z.array(z.string()).optional().describe('Only on these weekdays, e.g. ["tue","thu","sat"] for a shower-night step. Leave out for every day the checklist comes up.'),
+  assigned_to_all: z.array(z.string()).optional().describe('Who does this step, when not everyone on the checklist (e.g. one kid\'s own step). Default: the checklist\'s people.'),
+  own_tablet_only: z.boolean().optional().describe('true: only on the tablets of this step\'s own people, never the kitchen kiosk or anyone else\'s tablet. For one person\'s private step.'),
+  notes: z.string().optional(),
+})
+export type StepInput = z.infer<typeof stepSchema>
+
+/** The step rows to insert under `parent`, or the first thing wrong with them. */
+export function stepRows(
+  parent: Pick<RoutineRow, 'id' | 'context' | 'assigned_to' | 'assigned_to_all'>,
+  steps: StepInput[],
+  firstOrder: number,
+  userId: string,
+  self: string | null,
+): { rows: Record<string, unknown>[] } | { error: string } {
+  const rows: Record<string, unknown>[] = []
+  for (const [i, st] of steps.entries()) {
+    const row: Record<string, unknown> = {
+      user_id: userId,
+      name: st.name.trim(),
+      parent_routine_id: parent.id,
+      step_order: firstOrder + i,
+      visibility: 'active',
+      // The app's own default for a step: no days of its own, so it follows
+      // the checklist (src/lib/today/stepSchedule.ts).
+      recurrence_pattern: { type: 'daily' },
+    }
+    if (st.days?.length) {
+      const keys = new Set<string>()
+      for (const d of st.days) {
+        const k = dayKey(d)
+        if (!k) return { error: `step "${st.name}": "${d}" is not a day of the week` }
+        keys.add(k)
+      }
+      row.recurrence_pattern = { type: 'weekly', days: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'].filter((k) => keys.has(k)) }
+    }
+    if (st.time) {
+      const t = toClock(st.time)
+      if (!t) return { error: `step "${st.name}": time must be HH:MM (24-hour) or like "7:10 AM"` }
+      row.time_of_day = `${t}:00`
+    }
+    if (st.notes) row.description = st.notes
+    if (st.own_tablet_only) row.own_tablet_only = true
+    if (parent.context) row.context = parent.context
+    const all = st.assigned_to_all?.length ? st.assigned_to_all : parent.assigned_to_all ?? (parent.assigned_to ? [parent.assigned_to] : null)
+    if (all?.length) { row.assigned_to = all[0]; row.assigned_to_all = all }
+    row.scope = scopeFor(parent.context, all ?? [], self)
+    rows.push(row)
+  }
+  return { rows }
 }
 
 // Mirror of src/lib/scope.ts (scopeForDomain + memberForAuthUser): scope is
@@ -103,9 +165,23 @@ function shape(r: RoutineRow, today: string) {
     assigned_to_all: r.assigned_to_all ?? (r.assigned_to ? [r.assigned_to] : []),
     ...(r.location ? { location: r.location } : {}),
     ...(r.description ? { notes: r.description } : {}),
-    ...(r.parent_routine_id ? { step_of: r.parent_routine_id } : {}),
+    ...(r.parent_routine_id ? { step_of: r.parent_routine_id, ...(r.step_order != null ? { step_order: r.step_order } : {}) } : {}),
     ...(r.own_tablet_only ? { own_tablet_only: true } : {}),
     rule: p,
+  }
+}
+
+/** A step as the person would say it: its name, order, own time and days. */
+function stepShape(r: RoutineRow) {
+  const p = r.recurrence_pattern
+  return {
+    id: r.id,
+    name: r.name,
+    ...(r.step_order != null ? { step_order: r.step_order } : {}),
+    ...(r.time_of_day ? { time: r.time_of_day.slice(0, 5) } : {}),
+    ...(p?.type === 'weekly' && Array.isArray(p.days) && p.days.length < 7 ? { only_on: p.days } : {}),
+    assigned_to_all: r.assigned_to_all ?? (r.assigned_to ? [r.assigned_to] : []),
+    ...(r.own_tablet_only ? { own_tablet_only: true } : {}),
   }
 }
 
@@ -163,6 +239,8 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
     - Skating every Tuesday 4:30, five sessions from Dec 1: repeat {frequency:"weekly", days:["tue"], starts_on:"2026-12-01", times:5}, time "16:30"
     - Trash out every weekday: repeat {frequency:"weekdays"}
     - Pay the water bill on the 15th: repeat {frequency:"monthly", day_of_month:15}, keep_until_done true
+    - A kid's school-day morning as one checklist: repeat {frequency:"weekdays"}, time "6:45", context "family", assigned_to_all [kid], steps [{name:"Get dressed"}, {name:"Breakfast", time:"7:00"}, ...]
+    - A step only on some nights: {name:"Shower", days:["tue","thu","sat"]}
   Check symphony_list_routines first so you don't make a second copy. Say the returned "repeats" line back to the person.`,
     {
       name: z.string().min(1).describe('What it is, e.g. "Ice skating"'),
@@ -177,6 +255,7 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       show_on_kiosk: z.boolean().optional().describe('false keeps it off the kitchen kiosk and kids\' tablets (default on)'),
       own_tablet_only: z.boolean().optional().describe('true keeps it off the kitchen kiosk and shows it only on the tablets of the people it is assigned to. For one person\'s private things (default false).'),
       keep_until_done: z.boolean().optional().describe('A missed day stays on Today until ticked off or skipped. For infrequent, important things like a monthly bill.'),
+      steps: z.array(stepSchema).max(30).optional().describe('Make it a checklist: its steps, in order. The kids\' tablets show a checklist as one list while it is on.'),
     },
     async (params) => {
       const today = localToday(now())
@@ -214,9 +293,51 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       if (all) row.assigned_to_all = all
       row.scope = scopeFor(params.context, [one, ...(all ?? [])], self)
 
+      // Steps are checked before anything is written.
+      if (params.steps?.length) {
+        const check = stepRows({ id: 'check', context: params.context ?? null, assigned_to: one, assigned_to_all: all }, params.steps, 0, userId, self)
+        if ('error' in check) return fail(check.error)
+      }
+
       const { data, error } = await db.from('routines').insert(row).select(ROUTINE_COLUMNS).single()
       if (error) return fail(error.message)
-      return ok(shape(data as RoutineRow, today))
+      const made = data as RoutineRow
+      if (!params.steps?.length) return ok(shape(made, today))
+
+      const built2 = stepRows(made, params.steps, 0, userId, self)
+      if ('error' in built2) return fail(built2.error)
+      const { data: steps, error: serr } = await db.from('routines').insert(built2.rows).select(ROUTINE_COLUMNS)
+      if (serr) {
+        // No half-made checklist: take the parent back out.
+        await db.from('routines').delete().eq('id', made.id)
+        return fail(`steps not saved, so the checklist was not made: ${serr.message}`)
+      }
+      return ok({ ...shape(made, today), steps: ((steps ?? []) as RoutineRow[]).map(stepShape) })
+    },
+  )
+
+  server.tool(
+    'symphony_add_routine_steps',
+    `Add steps to the end of an existing checklist routine (or turn a plain routine into a checklist). Use symphony_list_routines with steps_of to see the steps it already has, so you don't add one twice.`,
+    {
+      routine_id: z.string().describe('The checklist routine\'s UUID (symphony_list_routines)'),
+      steps: z.array(stepSchema).min(1).max(30),
+    },
+    async (params) => {
+      const { data: p, error: perr } = await db.from('routines').select(ROUTINE_COLUMNS).eq('id', params.routine_id).single()
+      if (perr || !p) return fail(perr?.message ?? 'routine not found')
+      const parent = p as RoutineRow
+      if (parent.parent_routine_id) return fail(`${parent.name} is itself a step; add steps to its checklist instead`)
+      const { data: existing, error: eerr } = await db.from('routines').select('id, parent_routine_id, step_order').eq('parent_routine_id', parent.id)
+      if (eerr) return fail(eerr.message)
+      const orders = ((existing ?? []) as { parent_routine_id: string | null; step_order: number | null }[])
+        .filter((r) => r.parent_routine_id === parent.id).map((r) => r.step_order ?? -1)
+      const first = orders.length ? Math.max(...orders, orders.length - 1) + 1 : 0
+      const built = stepRows(parent, params.steps, first, userId, await selfMemberId())
+      if ('error' in built) return fail(built.error)
+      const { data, error } = await db.from('routines').insert(built.rows).select(ROUTINE_COLUMNS)
+      if (error) return fail(error.message)
+      return ok({ id: parent.id, name: parent.name, added: ((data ?? []) as RoutineRow[]).map(stepShape) })
     },
   )
 
@@ -231,10 +352,17 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       context: z.enum(['work', 'family', 'personal']).optional(),
       on_date: z.string().optional().describe('YYYY-MM-DD: only what comes up that day, with its status'),
       include_ended: z.boolean().default(false).describe('Include series whose end date has passed'),
+      steps_of: z.string().optional().describe('A checklist routine\'s UUID: list just its steps, in order'),
     },
     async (params) => {
       if (params.on_date !== undefined && !isYmd(params.on_date)) return fail('on_date must be YYYY-MM-DD')
       const today = localToday(now())
+      if (params.steps_of) {
+        const { data, error } = await db.from('routines').select(ROUTINE_COLUMNS).eq('parent_routine_id', params.steps_of).order('step_order')
+        if (error) return fail(error.message)
+        const rows = ((data ?? []) as RoutineRow[]).filter((r) => r.parent_routine_id === params.steps_of)
+        return ok({ routine_id: params.steps_of, count: rows.length, steps: rows.map(stepShape) })
+      }
       let q = db.from('routines').select(ROUTINE_COLUMNS).order('name')
       if (params.search) q = q.ilike('name', `%${params.search}%`)
       if (params.context) q = q.eq('context', params.context)
