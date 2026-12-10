@@ -298,3 +298,24 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-saved-text { flex: 1; min-width: 0; font-size: calc(21 * var(--p)); font-weight: 600; }
 .kk-pill { padding: calc(4 * var(--p)) calc(12 * var(--p)); border-radius: 999px; background: #e8eee9; font-size: calc(15 * var(--p)); font-weight: 600; white-space: nowrap; }
 .kk-back { margin-top: auto; flex: none; }
+
+/* My lights (Scott, 2026-12-10): the kid's own room lights. Big targets, no
+   slider; the swatches are the colours themselves. */
+.kk-lights-btn { flex: 1; min-height: calc(88 * var(--p)); display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--p)); }
+.kk-lights-btn svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.kk-lights .kk-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kk-lights-quiet { font-size: calc(20 * var(--p)); font-weight: 700; color: var(--kk-ink-soft, #6b5a4a); }
+.kk-light { display: flex; flex-direction: column; gap: calc(14 * var(--p)); padding-bottom: calc(18 * var(--p)); border-bottom: calc(3 * var(--p)) solid var(--kk-line); }
+.kk-light:last-of-type { border-bottom: 0; }
+.kk-light-switch { --bulb: #ffd35a; min-height: calc(96 * var(--p)); display: flex; align-items: center; gap: calc(18 * var(--p)); padding: 0 calc(24 * var(--p)); border-radius: calc(24 * var(--p)); border: calc(3 * var(--p)) solid var(--kk-line); background: #fff; text-align: left; box-shadow: 0 calc(6 * var(--p)) 0 var(--kk-line); }
+.kk-light-switch svg { width: calc(48 * var(--p)); height: calc(48 * var(--p)); flex: none; }
+.kk-light-switch span { display: flex; flex-direction: column; }
+.kk-light-switch b { font: 600 calc(30 * var(--p)) var(--kk-round); }
+.kk-light-switch small { font-size: calc(18 * var(--p)); font-weight: 700; opacity: .75; }
+.kk-light.is-on .kk-light-switch { border-color: var(--bulb); box-shadow: 0 0 calc(24 * var(--p)) var(--bulb), 0 calc(6 * var(--p)) 0 var(--kid-tint, #ffe3cf); }
+.kk-light.is-on .kk-light-switch svg { color: var(--bulb); fill: var(--bulb); }
+.kid-kiosk .kk-light-switch:active { transform: translateY(calc(4 * var(--p))); }
+.kk-swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: calc(12 * var(--p)); }
+.kk-swatch { height: calc(76 * var(--p)); border-radius: 999px; border: calc(5 * var(--p)) solid #fff; box-shadow: 0 0 0 calc(3 * var(--p)) var(--kk-line); }
+.kk-swatch[aria-pressed="true"] { box-shadow: 0 0 0 calc(6 * var(--p)) var(--kid, #333); transform: scale(1.06); }
+.kid-kiosk button:disabled.kk-swatch, .kid-kiosk .kk-light button:disabled { opacity: .45; }

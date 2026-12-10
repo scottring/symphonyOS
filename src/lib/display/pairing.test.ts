@@ -46,7 +46,7 @@ describe('a kid’s tablet', () => {
   })
   it('reads its own display: the kid and the layout', async () => {
     mocks.rpc.mockResolvedValue({ data: { id: 'd1', name: 'Kaleb’s tablet', household_id: 'h1', family_member_id: 'kaleb', layout: 'trail' }, error: null })
-    expect(await myDisplay()).toEqual({ id: 'd1', name: 'Kaleb’s tablet', householdId: 'h1', familyMemberId: 'kaleb', layout: 'trail' })
+    expect(await myDisplay()).toEqual({ id: 'd1', name: 'Kaleb’s tablet', householdId: 'h1', familyMemberId: 'kaleb', layout: 'trail', lightEntityIds: [] })
     expect(mocks.rpc).toHaveBeenCalledWith('my_display')
   })
   it('is null for a person, or a server without the function', async () => {
@@ -129,7 +129,7 @@ describe('displays', () => {
     mocks.from.mockReturnValue({ select: () => ({ order }) })
     const rows = await listDisplays()
     expect(order).toHaveBeenCalledWith('paired_at', { ascending: false })
-    expect(rows).toEqual([{ id: 'd1', name: 'Kitchen wall', pairedAt: new Date('2026-10-15T10:00:00Z'), lastSeenAt: null, revokedAt: null, familyMemberId: null, layout: null }])
+    expect(rows).toEqual([{ id: 'd1', name: 'Kitchen wall', pairedAt: new Date('2026-10-15T10:00:00Z'), lastSeenAt: null, revokedAt: null, familyMemberId: null, layout: null, lightEntityIds: [] }])
   })
   it('revokeDisplay calls the RPC and reports a refusal', async () => {
     mocks.rpc.mockResolvedValueOnce({ data: { revoked: true }, error: null })

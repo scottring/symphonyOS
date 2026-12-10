@@ -13,6 +13,7 @@ function home(over: Partial<HomeLights> = {}): HomeLights {
     ],
     scenes: [{ id: 'scene.bedtime', name: 'Bedtime' }],
     connect: vi.fn(), toggle: vi.fn(async () => {}), runScene: vi.fn(async () => {}), allOff: vi.fn(async () => {}),
+    room: [], callService: vi.fn(async () => {}),
     ...over,
   }
 }

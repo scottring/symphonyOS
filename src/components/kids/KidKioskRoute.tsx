@@ -24,6 +24,7 @@ import { buildKidPanel, type KidStop } from '@/lib/kids/kidPanelModel'
 import { listOpenThoughts, saveThought, type KidThought, type ThoughtKind } from '@/lib/kids/kidThoughts'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
+import { useKidRoomLights } from '@/hooks/useKidRoomLights'
 import { KidPanelView } from './KidPanelView'
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Instrument+Sans:wght@400;500;600;700&display=swap'
@@ -177,6 +178,11 @@ function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId:
     return saved != null
   }, [hh, memberId])
 
+  // The kid's own room lights, when a grown-up has given this tablet some.
+  const [lightsOpen, setLightsOpen] = useState(false)
+  const room = useKidRoomLights(memberId, viaDisplay, lightsOpen)
+  const lights = useMemo(() => (room ? { room, onOpenChange: setLightsOpen } : null), [room])
+
   const canListen = typeof window !== 'undefined' && !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition)
 
   if (!member || !panel) {
@@ -193,6 +199,7 @@ function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId:
       onSaveThought={onSaveThought}
       canListen={canListen}
       exit={exit}
+      lights={lights}
     />
   )
 }

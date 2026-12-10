@@ -86,6 +86,7 @@ import { useDiscussionInbox } from '@/hooks/useDiscussionInbox';
 import { useKidMath } from '@/hooks/useKidMath';
 import { fetchEnergyPeriod, useHomeEnergy } from '@/hooks/useHomeEnergy';
 import { useHomeLights } from '@/hooks/useHomeLights';
+import { useKidLightRelay } from '@/hooks/useKidLightRelay';
 import { useSchoolDigests } from '@/hooks/useSchoolDigests';
 import { schoolAhead } from '@/lib/wall/school/schoolAhead';
 import { boardNews, boardWaits } from '@/lib/wall/activity/wallBoard';
@@ -728,6 +729,8 @@ export function WallV2Shell() {
   const homeEnergy = useHomeEnergy();
   // The house's lights, through Home Assistant on the wall Pi (absent elsewhere).
   const homeLights = useHomeLights();
+  // The kids' tablets ask for their own room's lights; the wall carries it out.
+  useKidLightRelay(homeLights);
   // The kept 5pm school digests, for More → School digest.
   const schoolDigests = useSchoolDigests();
   const todayItems = useMemo(() => todayData?.items ?? emptySections<TimelineItem>(), [todayData]);

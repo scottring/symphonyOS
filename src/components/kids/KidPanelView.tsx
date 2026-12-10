@@ -37,6 +37,8 @@ import {
 import { TIMER_SOUNDS, asTimerSound, playTimerSound, unlockAudio, type TimerSound } from '@/lib/kids/timerSounds'
 import { THOUGHT_KINDS, kindLabel, type KidThought, type ThoughtKind } from '@/lib/kids/kidThoughts'
 import type { KidLayout } from '@/lib/display/pairing'
+import type { KidRoomLights } from '@/hooks/useKidRoomLights'
+import { KidLightsSheet } from './KidLightsSheet'
 
 export interface KidPanelMember { id: string; name: string; color: string }
 
@@ -53,10 +55,14 @@ export interface KidPanelViewProps {
   /** The browser can listen (Web Speech). Fire tablets usually cannot. */
   canListen?: boolean
   /** The preview opens a sheet for its screenshot. */
-  initialSheet?: 'timer' | 'thoughts' | 'grownups' | null
+  initialSheet?: 'timer' | 'thoughts' | 'grownups' | 'lights' | null
   /** Leaving kid mode: a grown-up holds the clock and answers a question.
    *  `note` says what leaving does here. Absent: no way out from the screen. */
   exit?: { note: string; onExit: () => void | Promise<void> }
+  /** The kid's own room lights (Scott, 2026-12-10). Absent or null: no
+   *  lights button (none given to this tablet). `onOpenChange` lets the
+   *  route read the lights more often while the sheet is up. */
+  lights?: { room: KidRoomLights; onOpenChange?: (open: boolean) => void } | null
 }
 
 /** Each kid's colour, worked out here rather than with color-mix(), which
@@ -141,7 +147,7 @@ function Dial({ timer, nowMs }: { timer: KidTimer; nowMs: number }) {
   )
 }
 
-export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, onSaveThought, canListen = false, initialSheet = null, exit }: KidPanelViewProps) {
+export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, onSaveThought, canListen = false, initialSheet = null, exit, lights = null }: KidPanelViewProps) {
   const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
   const palette = {
     ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
@@ -171,7 +177,9 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
   const start = (label: string, minutes: number, stopKey: string | null = null) => { unlockAudio(); setTimer(startTimer(label, minutes, tapMs(), stopKey)) }
   const timerFor = (stop: KidStop) => (timer && timer.stopKey === stop.key ? timer : null)
 
-  const [sheet, setSheet] = useState<'timer' | 'thoughts' | 'grownups' | null>(initialSheet)
+  const [sheet, setSheet] = useState<'timer' | 'thoughts' | 'grownups' | 'lights' | null>(initialSheet)
+  const onLightsOpen = lights?.onOpenChange
+  useEffect(() => { onLightsOpen?.(sheet === 'lights') }, [sheet, onLightsOpen])
   // The way out is hidden from kids: hold the clock for two seconds.
   const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
   const endHold = () => { if (hold.current) clearTimeout(hold.current); hold.current = null }
@@ -357,6 +365,12 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
             <span><b>Got a thought?</b><small>Save it for later{thoughts.length ? ` · ${thoughts.length} saved` : ''}</small></span>
           </button>
         )}
+        {lights && (
+          <button type="button" className="kk-btn kk-lights-btn" onClick={() => setSheet('lights')} aria-label="My lights">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 00-3 9v2h6v-2a5 5 0 00-3-9zM8 16h4M8.5 18h3" /></svg>
+            Lights
+          </button>
+        )}
         <button type="button" className="kk-btn kk-timer-btn" onClick={() => setSheet('timer')}>
           {timer && !timer.stopKey ? <>{timer.label} · {leftLabel(timer, nowMs)}</> : 'Timer'}
         </button>
@@ -399,6 +413,8 @@ export function KidPanelView({ member, layout, panel, now, onToggle, thoughts, o
           </div>
         </div>
       )}
+
+      {sheet === 'lights' && lights && <KidLightsSheet room={lights.room} onClose={() => setSheet(null)} />}
 
       {sheet === 'grownups' && exit && <GrownUpExit note={exit.note} onExit={exit.onExit} onClose={() => setSheet(null)} />}
 
