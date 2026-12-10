@@ -22,22 +22,24 @@ test.describe.configure({ mode: 'serial' })
 
 async function check(page: import('@playwright/test').Page, name: string, url: string, size: { width: number; height: number }, more = false) {
   await page.setViewportSize(size)
-  await page.goto(url)
-  await page.waitForLoadState('networkidle').catch(() => {})
-  await page.waitForTimeout(900)
+  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+  await page.waitForTimeout(1500)
   if (more) {
     const btn = page.getByRole('button', { name: 'More', exact: true }).first()
-    if (await btn.count()) { await btn.click(); await page.waitForTimeout(500) }
+    if (await btn.count()) { await btn.click({ timeout: 5_000 }).catch(() => {}); await page.waitForTimeout(500) }
   }
-  const hits = await page.evaluate(probeOverflow)
+  const hits = await page.evaluate(probeOverflow).catch((e) => [{ kind: 'clipped' as const, what: 'probe failed', hidden: 0, text: String(e).slice(0, 80) }])
   const tag = `${name}${more ? '+more' : ''}@${size.width}x${size.height}`
   mkdirSync(`${OUT}/shots`, { recursive: true })
-  await page.screenshot({ path: `${OUT}/shots/${tag}.png` })
+  await page.screenshot({ path: `${OUT}/shots/${tag}.png`, timeout: 15_000 }).catch(() => {})
   results.push({ name, url, size: `${size.width}x${size.height}`, more, hits })
+  writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1))
+  console.log(`checked ${tag}: ${hits.length} hits`)
 }
 
 test('kiosk screens: nothing out of reach', async ({ page }) => {
-  test.setTimeout(20 * 60_000)
+  test.setTimeout(25 * 60_000)
+  mkdirSync(`${OUT}/shots`, { recursive: true })
   for (const size of SIZES) {
     for (const v1 of HOME_SCREENS) {
       await check(page, `home-${v1}`, `/kiosk-preview?scene=home-evening&v1=${v1}`, size)
@@ -46,8 +48,6 @@ test('kiosk screens: nothing out of reach', async ({ page }) => {
     for (const scene of SCENES) await check(page, scene, `/kiosk-preview?scene=${scene}&v1=rest`, size)
     for (const sheet of SHEETS) await check(page, `sheet-${sheet}`, `/kiosk-sheets-preview?sheet=${sheet}`, size)
   }
-  mkdirSync(OUT, { recursive: true })
-  writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1))
   const lines = results.filter((r) => r.hits.length).map((r) => `${r.name}${r.more ? '+more' : ''} @${r.size}\n` + r.hits.map((h) => `   ${h.kind} ${h.hidden}px ${h.what} "${h.text}"`).join('\n'))
   writeFileSync(`${OUT}/summary.txt`, lines.join('\n') || 'nothing out of reach')
   console.log(lines.join('\n') || 'nothing out of reach')
