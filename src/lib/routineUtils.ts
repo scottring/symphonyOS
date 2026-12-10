@@ -406,6 +406,20 @@ export interface RoutineResolution {
  * columns stay as they are, and this is the single place that knows the order
  * of preference.
  */
+/**
+ * "Only on their own tablet" (2026-12-10): a routine, or a Step of a
+ * collection, that stays off the kitchen kiosk and shows only on the tablets
+ * of the people it is for. A Step of such a collection is too.
+ */
+export function isOwnTabletOnly(
+  routine: Pick<Routine, 'own_tablet_only' | 'parent_routine_id'>,
+  byId?: ReadonlyMap<string, Pick<Routine, 'own_tablet_only'>>,
+): boolean {
+  if (routine.own_tablet_only) return true
+  const parent = routine.parent_routine_id ? byId?.get(routine.parent_routine_id) : undefined
+  return !!parent?.own_tablet_only
+}
+
 export function routineOwners(routine: Routine): string[] {
   if (routine.assigned_to_all && routine.assigned_to_all.length > 0) {
     return [...routine.assigned_to_all]

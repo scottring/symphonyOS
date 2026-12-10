@@ -166,6 +166,9 @@ type Query = any
 
 /** The family filter for one table's read, or null when the table is closed. */
 export function familyFilter(table: string, q: Query, fence: WallFence): Query | null {
+  // "Only on their own tablet" routines (one kid's own business) never reach
+  // the kitchen wall's voice, as they never reach its screen.
+  if (table === 'routines') return q.eq('context', 'family').eq('own_tablet_only', false)
   if (LAYERED_TABLES.has(table)) return q.eq('context', 'family')
   if (table === 'calendar_events') return q.in('calendar_id', nonEmpty(fence.familyCalendarIds))
   if (table === 'lists') return q.eq('visibility', 'family')

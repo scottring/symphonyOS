@@ -292,3 +292,26 @@ describe('useWallData — resolveRoutine adoption (Task 8b)', () => {
     expect(names.sort()).toEqual(['Brush Teeth', 'Read Book', 'Take Out Trash'])
   })
 })
+
+describe('useWallData — "Only on their own tablet"', () => {
+  it('leaves those routines and their Steps off the kitchen wall, and keeps them for a kid\'s own tablet', async () => {
+    const parent = createMockRoutine({ name: 'Night checklist', context: 'family', visibility: 'reference', own_tablet_only: true })
+    ROUTINES = [
+      createMockRoutine({ name: 'Own Tablet Routine', context: 'family', own_tablet_only: true }),
+      parent,
+      createMockRoutine({ name: 'Night step', context: 'family', parent_routine_id: parent.id }),
+      createMockRoutine({ name: 'Kitchen Control', context: 'family' }),
+    ]
+    const kitchen = renderHook(() => useWallData())
+    await waitFor(() => expect(kitchen.result.current.loading).toBe(false))
+    const names = routineNamesOnWall(kitchen.result.current.days)
+    expect(names).not.toContain('Own Tablet Routine')
+    expect(names).not.toContain('Night step')
+    expect(names).toContain('Kitchen Control')
+    expect(kitchen.result.current.routines.map((r) => r.name)).toEqual(['Kitchen Control'])
+
+    const tablet = renderHook(() => useWallData({ ownTablet: true }))
+    await waitFor(() => expect(tablet.result.current.loading).toBe(false))
+    expect(tablet.result.current.routines.map((r) => r.name).sort()).toEqual(['Kitchen Control', 'Night checklist', 'Night step', 'Own Tablet Routine'])
+  })
+})

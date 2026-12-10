@@ -249,6 +249,26 @@ describe('TapRoutinePanel', () => {
     await waitFor(() => expect(onShowOnKioskChange).toHaveBeenCalledWith(false))
   })
 
+  it('"Only on their own tablet" is a switch beside Kiosk, and only while it is on the kiosk', async () => {
+    const onOwnTabletOnlyChange = vi.fn()
+    const { unmount } = render(
+      <TapRoutinePanel routine={routine} onClose={vi.fn()} onNotesChange={vi.fn()} onContextChange={vi.fn()}
+        onVisibilityChange={vi.fn()} onShowOnTodayChange={vi.fn()} onShowOnKioskChange={vi.fn()}
+        onOwnTabletOnlyChange={onOwnTabletOnlyChange} viewedDate={TUE} />,
+    )
+    const sw = screen.getByRole('switch', { name: 'Only on their own tablet' })
+    expect(sw).toHaveAttribute('aria-checked', 'false')
+    fireEvent.click(sw)
+    await waitFor(() => expect(onOwnTabletOnlyChange).toHaveBeenCalledWith(true))
+    unmount()
+    render(
+      <TapRoutinePanel routine={{ ...routine, show_on_kiosk: false }} onClose={vi.fn()} onNotesChange={vi.fn()}
+        onContextChange={vi.fn()} onVisibilityChange={vi.fn()} onShowOnKioskChange={vi.fn()}
+        onOwnTabletOnlyChange={vi.fn()} viewedDate={TUE} />,
+    )
+    expect(screen.queryByRole('switch', { name: 'Only on their own tablet' })).toBeNull()
+  })
+
   it('says what a routine off the kiosk still does', () => {
     render(
       <TapRoutinePanel routine={{ ...routine, show_on_kiosk: false }} onClose={vi.fn()} onNotesChange={vi.fn()}

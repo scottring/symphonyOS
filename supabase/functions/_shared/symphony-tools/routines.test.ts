@@ -180,6 +180,19 @@ describe('routine steps (checklists)', () => {
     expect(out.steps[1].only_on).toEqual(['tue', 'thu', 'sat'])
   })
 
+  it('a step can be one person\'s own, on their tablet only', async () => {
+    const { db, tables } = fakeDb({ family_members: members(), routines: [] })
+    const client = await connect({ db, userId: 'u-1', now: NOW })
+    const out = await call(client, 'symphony_create_routine', {
+      name: 'Evening', repeat: { frequency: 'daily' }, context: 'family', assigned_to_all: ['m-kaleb', 'm-ella'],
+      steps: [{ name: 'Brush teeth' }, { name: 'His own step', assigned_to_all: ['m-kaleb'], own_tablet_only: true }],
+    })
+    const [, shared, own] = tables.routines as Record<string, unknown>[]
+    expect(shared.own_tablet_only).toBeUndefined()
+    expect(own).toMatchObject({ own_tablet_only: true, assigned_to_all: ['m-kaleb'] })
+    expect(out.steps[1].own_tablet_only).toBe(true)
+  })
+
   it('a bad step writes nothing, not even the checklist', async () => {
     const { db, tables } = fakeDb({ family_members: members(), routines: [] })
     const client = await connect({ db, userId: 'u-1', now: NOW })

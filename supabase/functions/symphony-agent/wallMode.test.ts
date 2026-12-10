@@ -109,11 +109,16 @@ describe('wall tools', () => {
 
 describe('fenceDb', () => {
   it('narrows tasks, routines and projects to the Family life area', () => {
-    for (const table of ['tasks', 'routines', 'projects']) {
+    for (const table of ['tasks', 'projects']) {
       const { db, calls } = recorder()
       fenceDb(db, fence).from(table).select('*').order('x')
       expect(calls).toEqual([['from', table], ['select', '*'], ['eq', 'context', 'family'], ['order', 'x']])
     }
+  })
+  it('narrows routines to the Family life area, without the "Only on their own tablet" ones', () => {
+    const { db, calls } = recorder()
+    fenceDb(db, fence).from('routines').select('*').order('x')
+    expect(calls).toEqual([['from', 'routines'], ['select', '*'], ['eq', 'context', 'family'], ['eq', 'own_tablet_only', false], ['order', 'x']])
   })
   it('narrows events to family calendars, lists to family lists and their items', () => {
     let r = recorder()

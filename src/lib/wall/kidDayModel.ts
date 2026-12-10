@@ -323,7 +323,11 @@ export function buildMemberDayModel(input: {
     if (c.show_on_kiosk === false || c.background) continue
     if (isRestingOn(c, date)) continue
     if (!matchesRecurrenceForDate(c, date, null)) continue
-    const applicableSteps = c.steps.filter((s) => s.visibility === 'active' && stepAppliesOnDate(s, date))
+    const applicableSteps = c.steps.filter((s) =>
+      s.visibility === 'active' && stepAppliesOnDate(s, date) &&
+      // "Only on their own tablet": a Step for someone else stays off this
+      // person's page, even inside a collection they share.
+      (!(s.own_tablet_only || c.own_tablet_only) || stepFor(s, c).includes(member.id)))
     if (applicableSteps.length === 0) continue
     collections.push({
       id: c.id,
@@ -494,4 +498,10 @@ function buildSchoolDay(
 
   if (!special && !pickup && !tomorrowSpecial) return null
   return { special, hint, tomorrowSpecial, pickup }
+}
+
+/** Who a Step is for: its own people, else its collection's. */
+function stepFor(step: Routine, collection: Routine): string[] {
+  const own = routineOwners(step)
+  return own.length ? own : routineOwners(collection)
 }

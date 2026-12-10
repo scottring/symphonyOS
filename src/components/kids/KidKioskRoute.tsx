@@ -108,7 +108,9 @@ export default function KidKioskRoute() {
 }
 
 function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId: string; layout: KidLayout; householdId: string | null; viaDisplay: boolean }) {
-  const wall = useWallData()
+  // A kid's own tablet: the "Only on their own tablet" routines too (the
+  // day model shows them only to the people they are for).
+  const wall = useWallData({ ownTablet: true })
   const { history } = useMemberInstanceHistory()
   const { markDone, undoDone } = useActionableInstances()
   const now = useNow()
