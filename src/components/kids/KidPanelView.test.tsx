@@ -33,6 +33,18 @@ describe('KidPanelView', () => {
     expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:read' }), true)
   })
 
+  it('cheers for a tick, then gets out of the way', () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
+      expect(container.querySelector('.kk-cheer')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'I did it' }))
+      expect(container.querySelector('.kk-cheer')).toHaveTextContent('Nice!')
+      act(() => { vi.advanceTimersByTime(2000) })
+      expect(container.querySelector('.kk-cheer')).toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
   it('a stop with minutes starts its own timer, which rings with the chosen sound', () => {
     const { rerender } = render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
     const realNow = vi.spyOn(Date, 'now').mockReturnValue(NOW.getTime())
