@@ -9,7 +9,9 @@
 //     screen with a big "I did it", which moves on to the next step, so a kid
 //     who does best one thing at a time can go through the whole routine there.
 //   * The routine for the time of day shows first (wake-up before noon); the
-//     tabs at the bottom switch to the other one.
+//     tabs at the bottom switch to the other one, and to the kid's checklist
+//     when they have one: during the day, then at night, its night steps the
+//     same steps as in go-to-sleep (ticking one ticks both).
 //   * Lights opens this tablet's own room lights.
 //   * The way out for grown-ups is hidden in the clock: hold it, then answer a
 //     sum.
@@ -20,10 +22,10 @@
 import { createElement, useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
-  Lightbulb, Moon, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
+  Lightbulb, ListChecks, Moon, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
   Trash2, Utensils, Wind, type LucideIcon,
 } from 'lucide-react'
-import { clockLabel, type KidRoutine, type KidRoutineKind, type KidRoutines, type KidStep } from '@/lib/kids/kidPanelModel'
+import { clockLabel, type KidCheckSection, type KidRoutine, type KidRoutineKind, type KidRoutines, type KidStep } from '@/lib/kids/kidPanelModel'
 import { stepIcon, type StepIcon } from '@/lib/kids/stepIcon'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
 import { KidLightsSheet } from './KidLightsSheet'
@@ -38,6 +40,8 @@ export interface KidPanelViewProps {
   /** The preview opens a sheet or a close-up for its screenshot. */
   initialSheet?: 'grownups' | 'lights' | null
   initialCloseUp?: string | null
+  /** The preview opens on a list other than the time of day's. */
+  initialPick?: KidRoutineKind | null
   /** Leaving kid mode: a grown-up holds the clock and answers a question.
    *  `note` says what leaving does here. Absent: no way out from the screen. */
   exit?: { note: string; onExit: () => void | Promise<void> }
@@ -79,8 +83,11 @@ const STEP_COLOURS: Record<StepIcon, [string, string]> = {
   tidy: ['#fff2c2', '#a86a00'], puzzle: ['#ebe1ff', '#6d3fd6'], step: ['#fff2c2', '#a86a00'],
 }
 
-const ROUTINE_NAMES: Record<KidRoutineKind, string> = { wake: 'Wake up', sleep: 'Going to sleep' }
-const ROUTINE_ICONS: Record<KidRoutineKind, LucideIcon> = { wake: Sunrise, sleep: Moon }
+const ROUTINE_NAMES: Record<KidRoutineKind, string> = { wake: 'Wake up', sleep: 'Going to sleep', check: 'Checklist' }
+const ROUTINE_ICONS: Record<KidRoutineKind, LucideIcon> = { wake: Sunrise, sleep: Moon, check: ListChecks }
+const KINDS: KidRoutineKind[] = ['wake', 'sleep', 'check']
+const SECTION_NAMES: Record<KidCheckSection, string> = { day: 'During the day', night: 'At night' }
+const ALL_DONE: Record<KidRoutineKind, string> = { wake: 'All done. Have a great day!', sleep: 'All done. Sleep tight!', check: 'All done. Great job!' }
 const CHEERS = ['Nice!', 'You did it!', 'Way to go!', 'Awesome!', 'Yes!', 'Boom!']
 const CONFETTI = 14
 const HOLD_MS = 2000
@@ -129,7 +136,7 @@ function Check() {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
 }
 
-export function KidPanelView({ member, routines, now, onToggle, initialSheet = null, initialCloseUp = null, exit, lights = null }: KidPanelViewProps) {
+export function KidPanelView({ member, routines, now, onToggle, initialSheet = null, initialCloseUp = null, initialPick = null, exit, lights = null }: KidPanelViewProps) {
   const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
   const palette = {
     ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
@@ -138,8 +145,13 @@ export function KidPanelView({ member, routines, now, onToggle, initialSheet = n
 
   // The routine on screen: the one for the time of day until the kid picks
   // the other; back to the time of day's one when that changes (noon).
-  const [picked, setPicked] = useState<KidRoutineKind | null>(null)
-  useEffect(() => { setPicked(null) }, [routines.showing])
+  const [picked, setPicked] = useState<KidRoutineKind | null>(initialPick)
+  const showing = useRef(routines.showing)
+  useEffect(() => {
+    if (showing.current === routines.showing) return
+    showing.current = routines.showing
+    setPicked(null)
+  }, [routines.showing])
   const kind = picked && routines[picked] ? picked : routines.showing
   const routine = kind ? routines[kind] : null
 
@@ -172,10 +184,11 @@ export function KidPanelView({ member, routines, now, onToggle, initialSheet = n
 
   const clock = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')
   const closeStep = routine && closeUp ? routine.steps.find((s) => s.key === closeUp) ?? null : null
-  const both = routines.wake && routines.sleep
+  const tabs = KINDS.filter((k) => routines[k])
+  const tabbed = tabs.length > 1
 
   return (
-    <div className={`kid-kiosk${both ? ' has-tabs' : ''}`} style={palette}>
+    <div className={`kid-kiosk${tabbed ? ' has-tabs' : ''}`} style={palette}>
       <header className="kk-head">
         <span className="kk-face" aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
         <div className="kk-head-words">
@@ -216,9 +229,9 @@ export function KidPanelView({ member, routines, now, onToggle, initialSheet = n
         )}
       </main>
 
-      {both && (
-        <nav className="kk-tabs" aria-label="My routines">
-          {(['wake', 'sleep'] as const).map((k) => {
+      {tabbed && (
+        <nav className={`kk-tabs${tabs.length > 2 ? ' is-three' : ''}`} aria-label="My routines">
+          {tabs.map((k) => {
             const r = routines[k]!
             const Icon = ROUTINE_ICONS[k]
             const all = r.doneCount === r.steps.length
@@ -259,14 +272,18 @@ export function KidPanelView({ member, routines, now, onToggle, initialSheet = n
   )
 }
 
-/** The routine: its name and how far along, then every step in order. */
+/** The routine: its name and how far along, then every step in order. A
+ *  checklist with things for both day and night shows them under two
+ *  headings (side by side on a tablet on its side). */
 function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick: (s: KidStep) => void; onOpen: (s: KidStep) => void }) {
   const total = routine.steps.length
   const allDone = routine.doneCount === total
   const upNext = routine.steps.find((s) => !s.done) ?? null
   const Icon = ROUTINE_ICONS[routine.kind]
-  // Two columns on a tablet on its side: first half down the left, the rest down the right.
-  const rows = Math.ceil(total / 2)
+  const sections = checkSections(routine)
+  // Two columns on a tablet on its side: first half down the left, the rest
+  // down the right. A checklist in sections: day on the left, night on the right.
+  const rows = sections ? 1 + Math.max(sections.day.length, sections.night.length) : Math.ceil(total / 2)
   // Keep the step to do next in sight as the done ones pile up above it.
   const list = useRef<HTMLOListElement | null>(null)
   const nextKey = upNext?.key ?? null
@@ -274,6 +291,28 @@ function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick:
     const el = nextKey ? list.current?.querySelector<HTMLElement>('.kk-step.is-next') : null
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [nextKey, routine.kind])
+  const step = (s: KidStep) => {
+    const i = routine.steps.indexOf(s)
+    return (
+      <li key={s.key} className={`kk-step${s.done ? ' is-done' : s === upNext ? ' is-next' : ''}`}>
+        <button type="button" className="kk-step-open" onClick={() => onOpen(s)} aria-label={`${s.head}: see it big`}>
+          <span className="kk-step-num" aria-hidden="true">{i + 1}</span>
+          <Tile step={s} className="kk-step-icon" />
+          <span className="kk-step-words">
+            <span className="kk-step-title">{s.head}</span>
+            {s.time && <span className="kk-step-time">{clockLabel(s.time)}</span>}
+          </span>
+        </button>
+        <button type="button" className="kk-step-check" aria-pressed={s.done} aria-label={s.done ? `Mark ${s.head} not done` : `Mark ${s.head} done`} onClick={() => onTick(s)}>
+          {s.done && <Check />}
+        </button>
+      </li>
+    )
+  }
+  const heading = (section: KidCheckSection) => (
+    <li key={`section-${section}`} className={`kk-section is-${section}`}><h3>{SECTION_NAMES[section]}</h3></li>
+  )
+  const subtitle = allDone ? 'All done!' : routine.time ? `Starts ${clockLabel(routine.time)}` : 'Tap each one when it’s done'
   return (
     <section className={`kk-routine is-${routine.kind}`} aria-label={ROUTINE_NAMES[routine.kind]}>
       <div className="kk-routine-top">
@@ -281,34 +320,36 @@ function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick:
           <span className="kk-routine-icon"><Icon aria-hidden="true" /></span>
           <div className="kk-routine-words">
             <h2>{ROUTINE_NAMES[routine.kind]}</h2>
-            <p>{allDone ? 'All done!' : `Starts ${clockLabel(routine.time)}`}</p>
+            <p>{subtitle}</p>
           </div>
           <span className="kk-count"><Star />{routine.doneCount} of {total}</span>
         </div>
         <Progress done={routine.doneCount} total={total} />
         {allDone && (
-          <p className="kk-routine-done" role="status"><Star />{routine.kind === 'sleep' ? 'All done. Sleep tight!' : 'All done. Have a great day!'}</p>
+          <p className="kk-routine-done" role="status"><Star />{ALL_DONE[routine.kind]}</p>
         )}
       </div>
-      <ol ref={list} className="kk-steps" style={{ ['--rows' as string]: rows }}>
-        {routine.steps.map((s, i) => (
-          <li key={s.key} className={`kk-step${s.done ? ' is-done' : s === upNext ? ' is-next' : ''}`}>
-            <button type="button" className="kk-step-open" onClick={() => onOpen(s)} aria-label={`${s.head}: see it big`}>
-              <span className="kk-step-num" aria-hidden="true">{i + 1}</span>
-              <Tile step={s} className="kk-step-icon" />
-              <span className="kk-step-words">
-                <span className="kk-step-title">{s.head}</span>
-                {s.time && <span className="kk-step-time">{clockLabel(s.time)}</span>}
-              </span>
-            </button>
-            <button type="button" className="kk-step-check" aria-pressed={s.done} aria-label={s.done ? `Mark ${s.head} not done` : `Mark ${s.head} done`} onClick={() => onTick(s)}>
-              {s.done && <Check />}
-            </button>
-          </li>
-        ))}
+      <ol ref={list} className={`kk-steps${sections ? ' has-sections' : ''}`} style={{ ['--rows' as string]: rows }}>
+        {sections ? [
+          heading('day'),
+          ...sections.day.map(step),
+          // Fillers keep "At night" at the top of the right-hand column on a
+          // tablet on its side; upright they take no room.
+          ...Array.from({ length: rows - 1 - sections.day.length }, (_, i) => <li key={`fill-${i}`} className="kk-fill" aria-hidden="true" />),
+          heading('night'),
+          ...sections.night.map(step),
+        ] : routine.steps.map(step)}
       </ol>
     </section>
   )
+}
+
+/** A checklist's day and night steps, when it has both; else null (one plain list). */
+function checkSections(routine: KidRoutine): Record<KidCheckSection, KidStep[]> | null {
+  if (routine.kind !== 'check') return null
+  const day = routine.steps.filter((s) => s.section !== 'night')
+  const night = routine.steps.filter((s) => s.section === 'night')
+  return day.length && night.length ? { day, night } : null
 }
 
 /** One step, filling the screen: its picture, its words and a big "I did it". */

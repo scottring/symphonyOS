@@ -105,6 +105,45 @@ describe('KidPanelView', () => {
   })
 })
 
+describe('a checklist on the tablet', () => {
+  const withList: MemberDayModel = {
+    ...model,
+    collections: [
+      ...model.collections,
+      { id: 'list', title: 'Dry-night checklist', timeOfDay: null, rows: [
+        r('water', 'Drink water', null, false, K), r('soda', 'No soda or fizzy drinks', null, false, K),
+        r('c-pee', 'Pee', null, false, K), r('c-alarm', 'Pee alarm on', null, false, K),
+      ] },
+    ],
+  }
+  const routines = () => buildKidRoutines(withList, 'kaleb', NIGHT)
+
+  it('is a third tab, with what to do during the day and at night', () => {
+    render(<KidPanelView member={member} routines={routines()} now={NIGHT} onToggle={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: /Checklist/ }))
+    const list = screen.getByRole('region', { name: 'Checklist' })
+    expect(within(list).getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['During the day', 'At night'])
+    expect(list).toHaveTextContent('Tap each one when it’s done')
+    expect(screen.getByText('0 of 4')).toBeInTheDocument()
+  })
+
+  it('ticking a night thing passes its go-to-sleep twin along, so both lists get it', () => {
+    const onToggle = vi.fn()
+    render(<KidPanelView member={member} routines={routines()} now={NIGHT} onToggle={onToggle} />)
+    fireEvent.click(screen.getByRole('button', { name: /Checklist/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Pee alarm on done' }))
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:c-alarm', twins: [expect.objectContaining({ id: 'alarm' })] }), true)
+  })
+
+  it('a tick from either list shows in both', () => {
+    const ticked = withTicks(withList, new Map([['routine:alarm', true], ['routine:c-alarm', true]]))
+    render(<KidPanelView member={member} routines={buildKidRoutines(ticked, 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Mark Pee alarm on not done' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: /Checklist/ }))
+    expect(screen.getByRole('button', { name: 'Mark Pee alarm on not done' })).toBeInTheDocument()
+  })
+})
+
 describe('leaving kid mode', () => {
   it('opens only when a grown-up holds the clock for two seconds', () => {
     vi.useFakeTimers()

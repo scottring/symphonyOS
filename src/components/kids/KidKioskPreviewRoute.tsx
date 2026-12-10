@@ -3,7 +3,9 @@
 // kaleb-night (Thursday, a shower night, 7:52pm), kaleb-morning (Friday
 // 7:04am), ella-night, ella-morning (Feed Jax joins her list at 7:00),
 // closeup (one step big), done (every step ticked), kaleb-sat (a weekend:
-// no school morning), lights, exit (the grown-ups' way out).
+// no school morning), kaleb-checklist (his checklist: day things, then the
+// night ones, which are the same steps as in going to sleep), lights, exit
+// (the grown-ups' way out).
 //
 // The steps are Scott's (2026-12-10): shower nights Tuesday, Thursday and
 // Saturday; Kaleb pees and checks the bed padding before reading, and after
@@ -34,16 +36,27 @@ function day(opts: { school: boolean; done: { wake: number; sleep: number } }): 
   const night = [
     r('teeth-pm', 'Upstairs, brush teeth', null), r('undress', 'Clothes off, into your hamper', null),
     r('shower', 'Shower: walk there in your towel or robe', null), r('dry', 'Dry off', null), r('pjs', 'Pajamas on', null),
-    r('towel', 'Hang your towel on the hook in your room', null), r('pee1', 'Pee', null, false, k), r('pad', 'Check the bed padding', null, false, k),
-    r('read', 'In bed for reading', '20:15'), r('pee2', 'Pee again', null, false, k), r('alarm', 'Pee alarm on', null, false, k),
+    r('towel', 'Hang your towel on the hook in your room', null), r('pee1', 'Pee before reading', null, false, k), r('pad', 'Check the bed padding', null, false, k),
+    r('read', 'In bed for reading', '20:15'), r('pee2', 'Pee again after reading', null, false, k), r('alarm', 'Pee alarm on', null, false, k),
     r('out', 'Lights out', '20:30'),
+  ]
+  // Kaleb's checklist; its night steps share their names (and ticks) with go-to-sleep.
+  const nightDone = tick(night, opts.done.sleep)
+  const done = new Set(nightDone.filter((x) => x.done).map((x) => x.title))
+  const list = [
+    r('c-water', 'Drink water: most in the morning and at lunch, less after dinner', null, true, k),
+    r('c-home', 'Pee every time you get home, and don’t hold it at school', null, true, k),
+    r('c-soda', 'No soda or fizzy drinks', null, false, k), r('c-poop', 'Poop every day', null, false, k),
+    ...['Pee before reading', 'Pee again after reading', 'Check the bed padding', 'Pee alarm on']
+      .map((t, i) => r(`c-night${i}`, t, null, done.has(t), k)),
   ]
   return {
     ...empty,
     collections: [
       ...(opts.school ? [{ id: 'morning', title: 'School morning', timeOfDay: '06:45', rows: tick(morning, opts.done.wake) }] : []),
       { id: 'home', title: 'Home from school', timeOfDay: '17:45', rows: [r('folder', 'Empty take-home folder', null)] },
-      { id: 'bedtime', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: tick(night, opts.done.sleep) },
+      { id: 'bedtime', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: nightDone },
+      { id: 'checklist', title: 'Dry-night checklist', timeOfDay: null, rows: list },
     ],
     bands: { morning: [r('jax', 'Jax’s breakfast', '07:00', false, [ELLA.id])], afternoon: [], evening: [], anytime: [] },
   }
@@ -68,6 +81,7 @@ export default function KidKioskPreviewRoute() {
     if (scene === 'ella-morning') return { member: ELLA, model: day({ school: true, done: { wake: 5, sleep: 0 } }), now: friMorning }
     if (scene === 'ella-night') return { member: ELLA, model: day({ school: true, done: { wake: 10, sleep: 3 } }), now: thuNight }
     if (scene === 'done') return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 12 } }), now: new Date(2026, 11, 10, 20, 31) }
+    if (scene === 'kaleb-checklist') return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 7 } }), now: new Date(2026, 11, 10, 20, 5) }
     if (scene === 'kaleb-sat') return { member: KALEB, model: day({ school: false, done: { wake: 0, sleep: 0 } }), now: new Date(2026, 11, 12, 9, 30) }
     return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 6 } }), now: thuNight }
   }, [scene])
@@ -82,6 +96,7 @@ export default function KidKioskPreviewRoute() {
       onToggle={() => undefined}
       initialSheet={scene === 'exit' ? 'grownups' : scene === 'lights' ? 'lights' : null}
       initialCloseUp={closeUp}
+      initialPick={scene === 'kaleb-checklist' ? 'check' : null}
       exit={{ note: 'This unpairs the tablet and goes to the sign-in screen. Pair it again any time in Settings → Displays.', onExit: () => undefined }}
       lights={{ room: previewLights }}
     />

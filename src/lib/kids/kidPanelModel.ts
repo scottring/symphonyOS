@@ -15,10 +15,23 @@
 // a kid sees only their own and the routine's shared steps. The kid's own
 // loose routines timed inside a routine (Ella feeds Jax at 7:00 during School
 // morning) join its list at their time, so nothing of theirs is out of sight.
+//
+// A checklist (Scott, 2026-12-10): a kid's untimed routine with steps whose
+// name says "checklist" is a third list on their tablet, beside wake-up and
+// go-to-sleep. Its things to do during the day come first, then the ones at
+// night. A checklist step with the same name as a step in the go-to-sleep
+// routine (else in the wake-up one) is the same step: it shows done when
+// either is, and ticking it in one list ticks it in the other (the route
+// writes both). Same name means the same words, ignoring capitals and
+// punctuation. Wake-up and go-to-sleep steps are never paired with each other
+// ("Brush teeth" morning and night are two things).
 
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 
-export type KidRoutineKind = 'wake' | 'sleep'
+export type KidRoutineKind = 'wake' | 'sleep' | 'check'
+
+/** Where a checklist step sits: things during the day, or at night. */
+export type KidCheckSection = 'day' | 'night'
 
 export interface KidStep {
   /** `${entityType}:${id}`, unique across the day. */
@@ -33,14 +46,19 @@ export interface KidStep {
   /** 'HH:MM' when the step has a time of its own (Lights out 8:30). */
   time: string | null
   done: boolean
+  /** The same step in another list (a checklist step and its go-to-sleep
+   *  twin). Ticking this step ticks these too. */
+  twins: KidRow[]
+  /** Checklist steps only: during the day or at night. */
+  section?: KidCheckSection
 }
 
 export interface KidRoutine {
   kind: KidRoutineKind
   id: string
   title: string
-  /** 'HH:MM' it starts. */
-  time: string
+  /** 'HH:MM' it starts; null for a checklist, which has no start. */
+  time: string | null
   steps: KidStep[]
   doneCount: number
 }
@@ -48,13 +66,16 @@ export interface KidRoutine {
 export interface KidRoutines {
   wake: KidRoutine | null
   sleep: KidRoutine | null
-  /** The one the screen opens on, or null when the kid has neither today. */
+  /** The kid's checklist, when they have one today. */
+  check: KidRoutine | null
+  /** The one the screen opens on, or null when the kid has none today. */
   showing: KidRoutineKind | null
 }
 
 const NOON = 12 * 60
 const EVENING = 17 * 60
 const SLEEPY = /\b(bed|bedtime|sleep|night|nighttime)\b/i
+const CHECKLIST = /\bcheck\s?-?lists?\b/i
 
 const toMin = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5))
 const hhmm = (t: string | null) => (t ? t.slice(0, 5) : null)
@@ -87,7 +108,13 @@ function stepFor(row: KidRow, routineTime: string): KidStep {
     // The routine's own start time on every step says nothing; a step's own time does.
     time: own && own !== routineTime ? own : null,
     done: row.done,
+    twins: [],
   }
+}
+
+/** The words of a step's name, for "same step": no capitals, no punctuation. */
+export function sameStepName(title: string): string {
+  return title.toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 }
 
 export function buildKidRoutines(model: MemberDayModel, memberId: string, now: Date): KidRoutines {
@@ -111,11 +138,43 @@ export function buildKidRoutines(model: MemberDayModel, memberId: string, now: D
   }
   const wake = routine('wake', wakeSrc)
   const sleep = routine('sleep', sleepSrc)
+  const check = checklist(model, memberId, wake, sleep)
 
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const prefer: KidRoutineKind = nowMin < NOON ? 'wake' : 'sleep'
-  const showing = (prefer === 'wake' ? wake ?? sleep : sleep ?? wake)?.kind ?? null
-  return { wake, sleep, showing }
+  const showing = (prefer === 'wake' ? wake ?? sleep : sleep ?? wake)?.kind ?? check?.kind ?? null
+  return { wake, sleep, check, showing }
+}
+
+/** The kid's checklist: their first untimed routine named a checklist, its
+ *  steps paired with the same steps in go-to-sleep (else wake-up), which then
+ *  read done when either is. Pairs `wake` and `sleep` in place. */
+function checklist(model: MemberDayModel, memberId: string, wake: KidRoutine | null, sleep: KidRoutine | null): KidRoutine | null {
+  const src = model.collections.find((c) => c.timeOfDay == null && CHECKLIST.test(c.title) && c.rows.some((r) => isMine(r, memberId)))
+  if (!src) return null
+  const steps = src.rows.filter((r) => isMine(r, memberId)).map((r) => stepFor(r, ''))
+  const taken = new Set<KidStep>()
+  const twinIn = (routine: KidRoutine | null, name: string) =>
+    routine?.steps.find((s) => !taken.has(s) && sameStepName(s.title) === name) ?? null
+  for (const step of steps) {
+    const name = sameStepName(step.title)
+    const inSleep = twinIn(sleep, name)
+    const twin = inSleep ?? twinIn(wake, name)
+    if (twin) {
+      taken.add(twin)
+      step.twins.push(twin.row)
+      twin.twins.push(step.row)
+      const done = step.done || twin.done
+      step.done = done
+      twin.done = done
+    }
+    step.section = inSleep || (step.time && toMin(step.time) >= EVENING) ? 'night' : 'day'
+  }
+  // Recount the two routines: a step may now read done through its twin.
+  for (const r of [wake, sleep]) if (r) r.doneCount = r.steps.filter((s) => s.done).length
+  // During the day first, then at night, each in the checklist's own order.
+  const ordered = [...steps.filter((s) => s.section === 'day'), ...steps.filter((s) => s.section === 'night')]
+  return { kind: 'check', id: src.id, title: src.title, time: null, steps: ordered, doneCount: ordered.filter((s) => s.done).length }
 }
 
 /** The kid's own loose routines timed inside the routine (from its start to
