@@ -1,127 +1,115 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('@/lib/kids/timerSounds', async (orig) => ({ ...(await orig<typeof import('@/lib/kids/timerSounds')>()), playTimerSound: vi.fn(), unlockAudio: vi.fn() }))
-
-import { KidPanelView, gateQuestion } from './KidPanelView'
-import { buildKidPanel } from '@/lib/kids/kidPanelModel'
-import { playTimerSound } from '@/lib/kids/timerSounds'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { KidPanelView, gateQuestion, stepKind } from './KidPanelView'
+import { buildKidRoutines } from '@/lib/kids/kidPanelModel'
 import { withTicks } from './KidKioskRoute'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
+import type { KidRoomLights } from '@/hooks/useKidRoomLights'
 
-const r = (id: string, title: string, time: string | null, done = false): KidRow => ({ entityType: 'routine', id, title, done, timeOfDay: time, target: null })
+const K = ['kaleb']
+const r = (id: string, title: string, time: string | null, done = false, by?: string[]): KidRow => ({ entityType: 'routine', id, title, done, timeOfDay: time, target: null, ...(by ? { by } : {}) })
 const model: MemberDayModel = {
   needed: [], reading: null, school: null, homework: [], papers: [], notices: [], isEmpty: false,
-  // The collection is untimed (its steps carry the time), so it is never "the
-  // routine on now": these tests are the trail and the list.
-  collections: [{ id: 'home', title: 'Home from school', timeOfDay: null, rows: [r('folder', 'Empty take-home folder', '17:45', true), r('read', 'Reading, 20 minutes — a real book', '17:45')] }],
-  bands: { morning: [], afternoon: [], evening: [r('jax', 'Feed Jax dinner', '18:00')], anytime: [] },
+  collections: [
+    { id: 'm', title: 'School morning', timeOfDay: '06:45', rows: [r('dress', 'Get dressed', null, true), r('teeth', 'Brush teeth', null)] },
+    { id: 'bed', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: [
+      r('up', 'Upstairs, brush teeth', null, true), r('pjs', 'Pajamas on', null), r('pee', 'Pee', null, false, K),
+      r('read', 'In bed for reading', '20:15'), r('alarm', 'Pee alarm on', null, false, K), r('out', 'Lights out', '20:30'),
+    ] },
+  ],
+  bands: { morning: [], afternoon: [], evening: [], anytime: [] },
 }
-const NOW = new Date(2026, 9, 20, 17, 52)
+const NIGHT = new Date(2026, 11, 10, 19, 52)
 const member = { id: 'kaleb', name: 'Kaleb', color: 'orange' }
-
-beforeEach(() => { localStorage.clear(); vi.mocked(playTimerSound).mockClear() })
+const view = (extra: Partial<Parameters<typeof KidPanelView>[0]> = {}) => (
+  <KidPanelView member={member} routines={buildKidRoutines(model, 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} {...extra} />
+)
 
 describe('KidPanelView', () => {
-  it('the trail: NOW large, one tap to say it is done', () => {
-    const onToggle = vi.fn()
-    render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={onToggle} thoughts={[]} />)
-    expect(screen.getByRole('heading', { name: 'Kaleb’s trail' })).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Reading' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Next' })).toHaveTextContent('Feed Jax dinner6:00')
-    fireEvent.click(screen.getByRole('button', { name: 'I did it' }))
-    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:read' }), true)
+  it('shows the routine for the time of day as a list of steps, Kaleb’s own included', () => {
+    render(view())
+    expect(screen.getByRole('heading', { name: 'Going to sleep' })).toBeInTheDocument()
+    const list = screen.getByRole('region', { name: 'Going to sleep' })
+    expect(within(list).getAllByRole('listitem').map((li) => li.querySelector('.kk-step-title')!.textContent))
+      .toEqual(['Upstairs', 'Pajamas on', 'Pee', 'In bed for reading', 'Pee alarm on', 'Lights out'])
+    expect(list).toHaveTextContent('8:15')
+    expect(screen.getByText('1 of 6')).toBeInTheDocument()
   })
 
-  it('cheers for a tick, then gets out of the way', () => {
+  it('has none of the old screen: no trail, next, later, timer or thought catcher', () => {
+    render(view())
+    for (const gone of [/trail/i, /^NEXT$/, /LATER/, /Timer/, /Got a thought/]) expect(screen.queryByText(gone)).toBeNull()
+  })
+
+  it('the circle checks a step off with a cheer, and a second tap undoes it', () => {
     vi.useFakeTimers()
     try {
-      const { container } = render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
-      expect(container.querySelector('.kk-cheer')).toBeNull()
-      fireEvent.click(screen.getByRole('button', { name: 'I did it' }))
+      const onToggle = vi.fn()
+      const { container } = render(view({ onToggle }))
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Pajamas on done' }))
+      expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:pjs' }), true)
       expect(container.querySelector('.kk-cheer')).toHaveTextContent('Nice!')
       act(() => { vi.advanceTimersByTime(2000) })
       expect(container.querySelector('.kk-cheer')).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Upstairs not done' }))
+      expect(onToggle).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:up' }), false)
     } finally { vi.useRealTimers() }
   })
 
-  it('a stop with minutes starts its own timer, which rings with the chosen sound', () => {
-    const { rerender } = render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
-    const realNow = vi.spyOn(Date, 'now').mockReturnValue(NOW.getTime())
-    fireEvent.click(screen.getByRole('button', { name: 'Start 20-minute timer' }))
-    expect(screen.getByText('20:00')).toBeInTheDocument()
-    const later = new Date(NOW.getTime() + 20 * 60_000)
-    rerender(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', later)} now={later} onToggle={vi.fn()} thoughts={[]} />)
-    expect(screen.getByRole('alertdialog', { name: 'Time’s up' })).toBeInTheDocument()
-    expect(playTimerSound).toHaveBeenCalledWith('chimes')
-    fireEvent.click(screen.getByRole('button', { name: 'OK' }))
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
-    realNow.mockRestore()
-  })
-
-  it('the list: any order, a check per thing, undo by tapping again', () => {
+  it('the picture or the words open the close-up; "I did it" moves on to the next step', () => {
     const onToggle = vi.fn()
-    render(<KidPanelView member={{ ...member, name: 'Ella' }} layout="list" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={onToggle} thoughts={[]} />)
-    expect(screen.getByRole('heading', { name: 'Ella’s afternoon' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Feed Jax dinner done' }))
-    expect(onToggle).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:jax' }), true)
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Empty take-home folder not done' }))
-    expect(onToggle).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:folder' }), false)
+    render(view({ onToggle }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pee: see it big' }))
+    const big = screen.getByRole('dialog', { name: 'Pee' })
+    expect(big).toHaveTextContent('Step 3 of 6')
+    fireEvent.click(within(big).getByRole('button', { name: 'I did it' }))
+    expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:pee' }), true)
+    expect(screen.getByRole('dialog', { name: 'In bed for reading' })).toHaveTextContent('at 8:15')
+    fireEvent.click(screen.getByRole('button', { name: 'My list' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('catches a thought and says it is saved', async () => {
-    const onSave = vi.fn().mockResolvedValue(true)
-    render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} onSaveThought={onSave} />)
-    fireEvent.click(screen.getByRole('button', { name: /Got a thought/ }))
-    fireEvent.change(screen.getByPlaceholderText('I’m thinking about…'), { target: { value: 'Build the Lego crane' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Do later' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Save it for later' }))
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith('Build the Lego crane', 'later'))
-    expect(await screen.findByRole('status')).toHaveTextContent('Saved')
+  it('the tabs switch between wake-up and go-to-sleep', () => {
+    render(view())
+    fireEvent.click(screen.getByRole('button', { name: /Wake up/ }))
+    expect(screen.getByRole('heading', { name: 'Wake up' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Wake up' })).toHaveTextContent('Brush teeth')
   })
 
-  it('no thought catcher where there is nowhere to save one', () => {
-    render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(model, 'kaleb', NOW)} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
-    expect(screen.queryByRole('button', { name: /Got a thought/ })).not.toBeInTheDocument()
-  })
-})
-
-describe('the routine on now', () => {
-  const bedtime: MemberDayModel = {
-    ...model,
-    collections: [{ id: 'bed', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: [
-      r('shower', 'Shower', null, true), r('towel', 'Hang up your wet towel', null), r('read', 'Wait quietly for Mommy to read', null),
-    ] }],
-  }
-  const TUE_NIGHT = new Date(2026, 9, 20, 19, 32)
-
-  it('replaces the trail with the routine’s checklist, a tap each way', () => {
-    const onToggle = vi.fn()
-    render(<KidPanelView member={member} layout="trail" panel={buildKidPanel(bedtime, 'kaleb', TUE_NIGHT)} now={TUE_NIGHT} onToggle={onToggle} thoughts={[]} />)
-    expect(screen.getByRole('heading', { name: 'Kaleb' })).toBeInTheDocument()
-    expect(screen.getByText('Tuesday night')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Kids Bedtime routine' })).toBeInTheDocument()
-    expect(screen.getByText('1 of 3')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'I did it' })).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Hang up your wet towel done' }))
-    expect(onToggle).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:towel' }), true)
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Shower not done' }))
-    expect(onToggle).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:shower' }), false)
+  it('no tabs on a day with only one routine', () => {
+    const weekend = { ...model, collections: model.collections.filter((c) => c.id !== 'm') }
+    render(<KidPanelView member={member} routines={buildKidRoutines(weekend, 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} />)
+    expect(screen.queryByRole('navigation', { name: 'My routines' })).toBeNull()
   })
 
   it('says when it is all done', () => {
-    const done = withTicks(bedtime, new Map([['routine:towel', true], ['routine:read', true]]))
-    render(<KidPanelView member={member} layout="list" panel={buildKidPanel(done, 'kaleb', TUE_NIGHT)} now={TUE_NIGHT} onToggle={vi.fn()} thoughts={[]} />)
-    expect(screen.getByRole('status')).toHaveTextContent('All done')
+    const all = withTicks(model, new Map(['pjs', 'pee', 'read', 'alarm', 'out'].map((id) => [`routine:${id}`, true])))
+    render(<KidPanelView member={member} routines={buildKidRoutines(all, 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} />)
+    expect(screen.getByRole('status')).toHaveTextContent('Sleep tight')
+  })
+
+  it('Lights opens this tablet’s lights, and only when it has some', () => {
+    const room: KidRoomLights = { quiet: false, change: vi.fn(), lights: [{ id: 'light.k1', name: 'Kaleb 1', on: false, unavailable: false, brightness: null, rgb: null, dims: true, colors: false, whites: false, reportedAt: new Date() }] }
+    const { unmount } = render(view())
+    expect(screen.queryByRole('button', { name: 'Lights' })).toBeNull()
+    unmount()
+    render(view({ lights: { room } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lights' }))
+    expect(screen.getByRole('dialog', { name: 'My lights' })).toHaveTextContent('Kaleb 1')
+  })
+
+  it('the picture comes from the words a kid reads', () => {
+    expect(stepKind({ head: 'Shower', title: 'Shower: walk there in your towel or robe' })).toBe('shower')
+    expect(stepKind({ head: 'Upstairs', title: 'Upstairs, brush teeth' })).toBe('teeth')
+    expect(stepKind({ head: 'Pee alarm on', title: 'Pee alarm on' })).toBe('alarm')
   })
 })
 
 describe('leaving kid mode', () => {
-  const panel = () => buildKidPanel(model, 'kaleb', NOW)
   it('opens only when a grown-up holds the clock for two seconds', () => {
     vi.useFakeTimers()
     try {
-      render(<KidPanelView member={member} layout="trail" panel={panel()} now={NOW} onToggle={vi.fn()} thoughts={[]} exit={{ note: 'Unpairs the tablet.', onExit: vi.fn() }} />)
+      render(view({ exit: { note: 'Unpairs the tablet.', onExit: vi.fn() } }))
       const clock = screen.getByRole('button', { name: /press and hold/ })
       fireEvent.pointerDown(clock); act(() => { vi.advanceTimersByTime(1000) }); fireEvent.pointerUp(clock)
       act(() => { vi.advanceTimersByTime(3000) })
@@ -132,7 +120,7 @@ describe('leaving kid mode', () => {
   })
   it('leaves only on the right answer; a wrong one asks a new question', async () => {
     const onExit = vi.fn()
-    render(<KidPanelView member={member} layout="trail" panel={panel()} now={NOW} onToggle={vi.fn()} thoughts={[]} initialSheet="grownups" exit={{ note: 'x', onExit }} />)
+    render(view({ initialSheet: 'grownups', exit: { note: 'x', onExit } }))
     const ask = () => screen.getByText(/What is \d+ × \d+\?/).textContent!.match(/(\d+) × (\d+)/)!.slice(1).map(Number)
     const [a, b] = ask()
     fireEvent.change(screen.getByRole('textbox'), { target: { value: String(a * b + 1) } })
@@ -145,7 +133,7 @@ describe('leaving kid mode', () => {
     await waitFor(() => expect(onExit).toHaveBeenCalledTimes(1))
   })
   it('has no way out without an exit (the clock is just a clock)', () => {
-    render(<KidPanelView member={member} layout="trail" panel={panel()} now={NOW} onToggle={vi.fn()} thoughts={[]} />)
+    render(view())
     expect(screen.queryByRole('button', { name: /press and hold/ })).toBeNull()
   })
   it('asks a question with a two-digit answer or more', () => {
@@ -154,12 +142,5 @@ describe('leaving kid mode', () => {
       expect(a).toBeGreaterThanOrEqual(3); expect(a).toBeLessThanOrEqual(9)
       expect(b).toBeGreaterThanOrEqual(11); expect(b).toBeLessThanOrEqual(19)
     }
-  })
-})
-
-describe('withTicks', () => {
-  it('a tap reads at once: NOW moves on before the server answers', () => {
-    const ticked = withTicks(model, new Map([['routine:read', true]]))
-    expect(buildKidPanel(ticked, 'kaleb', NOW).now?.key).toBe('routine:jax')
   })
 })

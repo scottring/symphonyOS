@@ -1,15 +1,16 @@
 @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800&display=swap');
 
 /* ===== A kid's tablet ========================================================
-   2026-10-21: the first draft, the kitchen wall's paper and ink at a tablet's
-   size. 2026-12-10: made for kids. Bright in the kid's own colour (--kid,
-   --kid-bright, --kid-tint, --kid-wash, --kid-shadow, set by KidPanelView),
-   big rounded type readable from across a bedroom, the step to do now front
-   and centre with its picture, chunky buttons that press in, and confetti
-   with a cheer for each tick. Drawn at 800×1280 upright (--p is one design
-   pixel) and at 1280×800 on its side. Kiosk rules: touch targets ≥ 64 design
-   px, nothing under 16, every control answers a press, and no motion for
-   anyone who has asked the device for less. */
+   Rebuilt 2026-12-10 (Scott): the kid's wake-up and go-to-sleep routines as a
+   colourful list of pictures, a close-up for any step, and their room lights.
+   Bright in the kid's own colour (--kid, --kid-bright, --kid-tint,
+   --kid-wash, --kid-shadow, set by KidPanelView); every step's picture has a
+   colour of its own. Big rounded type readable from across a bedroom, chunky
+   buttons that press in, confetti with a cheer for each tick. Drawn at
+   800×1280 upright (--p is one design pixel) and at 1280×800 on its side.
+   Kiosk rules: touch targets ≥ 64 design px, nothing under 16, every control
+   answers a press, and no motion for anyone who has asked the device for
+   less. */
 .kid-kiosk {
   --p: min(calc(100vw / 800), calc(100vh / 1280));
   --kk-paper: var(--kid-wash, #fff6ec);
@@ -19,205 +20,202 @@
   --kk-line-strong: #b9ad9c;
   --kk-ink: #1d2433;
   --kk-muted: #5b6272;
-  --kk-now: var(--kid, #d4570f);
-  --kk-now-tint: var(--kid-tint, #ffe3cf);
   --kk-done: #1f9d55;
   --kk-done-deep: #12733b;
   --kk-done-tint: #dcf7e6;
   --kk-gold: #ffc12e;
-  --kk-sym: var(--kid, #0d8a7c);
-  --kk-sym-tint: var(--kid-tint, #d2f4ef);
   --kk-round: "Fredoka", "Nunito", "Varela Round", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
-  --kk-serif: var(--kk-round);
   --kk-sans: "Nunito", "Varela Round", ui-rounded, system-ui, sans-serif;
-  --kk-radius: calc(26 * var(--p));
   --kk-lift: 0 calc(6 * var(--p)) 0 rgba(29, 36, 51, .08), 0 calc(14 * var(--p)) calc(30 * var(--p)) rgba(29, 36, 51, .08);
 
   position: fixed; inset: 0;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: calc(22 * var(--p));
-  padding: calc(32 * var(--p)) calc(36 * var(--p)) calc(28 * var(--p));
+  gap: calc(20 * var(--p));
+  padding: calc(30 * var(--p)) calc(34 * var(--p)) calc(28 * var(--p));
   background:
-    radial-gradient(circle at 88% 6%, var(--kid-tint, #ffe3cf) 0 calc(150 * var(--p)), transparent calc(151 * var(--p))),
-    radial-gradient(circle at 4% 96%, var(--kid-tint, #ffe3cf) 0 calc(110 * var(--p)), transparent calc(111 * var(--p))),
+    radial-gradient(circle at 92% 4%, var(--kid-tint, #ffe3cf) 0 calc(150 * var(--p)), transparent calc(151 * var(--p))),
+    radial-gradient(circle at 2% 98%, var(--kid-tint, #ffe3cf) 0 calc(120 * var(--p)), transparent calc(121 * var(--p))),
     var(--kk-paper);
   color: var(--kk-ink);
   font-family: var(--kk-sans); font-weight: 700; font-variant-numeric: tabular-nums;
   overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
 }
 @media (orientation: landscape) {
-  .kid-kiosk { --p: min(calc(100vw / 1280), calc(100vh / 800)); }
-  .kid-kiosk .kk-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); grid-auto-flow: dense; align-content: start; column-gap: calc(28 * var(--p)); }
-  .kid-kiosk.is-trail .kk-trail { grid-column: 2; }
-  .kid-kiosk.is-trail .kk-now { grid-column: 1; grid-row: 1 / span 5; align-self: start; }
-  .kid-kiosk.is-trail .kk-main { row-gap: calc(16 * var(--p)); }
-  .kid-kiosk .kk-now-body { gap: calc(18 * var(--p)); padding: calc(20 * var(--p)) calc(26 * var(--p)) calc(26 * var(--p)); }
-  .kid-kiosk .kk-now h2 { font-size: calc(58 * var(--p)); }
-  .kid-kiosk .kk-now-icon { width: calc(120 * var(--p)); height: calc(120 * var(--p)); }
-  .kid-kiosk .kk-dial { width: calc(130 * var(--p)); height: calc(130 * var(--p)); }
-  .kid-kiosk .kk-did-it { min-height: calc(104 * var(--p)); }
-  .kid-kiosk.is-trail .kk-next, .kid-kiosk.is-trail .kk-later, .kid-kiosk.is-trail .kk-link, .kid-kiosk.is-trail .kk-undo { grid-column: 2; }
-  .kid-kiosk.is-trail .kk-trail ol { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: calc(16 * var(--p)); }
-  .kid-kiosk.is-trail .kk-trail li + li::before { display: none; }
-  .kid-kiosk.is-list .kk-list { grid-column: 1; }
-  .kid-kiosk.is-list .kk-tonight { grid-column: 2; grid-row: 1; }
+  .kid-kiosk { --p: min(calc(100vw / 1280), calc(100vh / 800)); gap: calc(16 * var(--p)); padding: calc(22 * var(--p)) calc(30 * var(--p)) calc(22 * var(--p)); }
 }
 .kid-kiosk button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; transition: transform .12s ease, box-shadow .12s ease, background-color .2s ease; }
 .kid-kiosk button:active { transform: scale(.96); }
 .kid-kiosk :focus-visible { outline: calc(4 * var(--p)) solid var(--kid-bright, #ff8a3d); outline-offset: calc(3 * var(--p)); }
 .kid-kiosk h1, .kid-kiosk h2, .kid-kiosk p { margin: 0; }
 .kid-kiosk svg { flex: none; }
+.kk-muted { font-size: calc(18 * var(--p)); font-weight: 700; color: var(--kk-muted); }
+.kk-empty { font-size: calc(24 * var(--p)); color: var(--kk-muted); padding: calc(12 * var(--p)) 0; }
 
-/* The head: the kid's own badge, whose screen it is, and a clock you can read
-   from bed. */
+/* The head: the kid's own badge, Lights, and a clock you can read from bed. */
 .kk-head { display: flex; align-items: center; gap: calc(18 * var(--p)); }
 .kk-face { width: calc(78 * var(--p)); height: calc(78 * var(--p)); flex: none; border-radius: 999px; background: var(--kid-bright); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 calc(42 * var(--p)) var(--kk-round); box-shadow: 0 calc(5 * var(--p)) 0 var(--kid-shadow); border: calc(4 * var(--p)) solid #fff; }
 .kk-head-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
-.kk-head h1 { font: 700 calc(40 * var(--p)) / 1.05 var(--kk-round); color: var(--kk-ink); }
-.kk-head p { font-size: calc(21 * var(--p)); font-weight: 700; color: var(--kk-muted); }
-.kk-clock { font: 600 calc(76 * var(--p)) / 1 var(--kk-round); color: var(--kid); letter-spacing: -.01em; }
+.kk-head h1 { font: 700 calc(42 * var(--p)) / 1.05 var(--kk-round); }
+.kk-head p { font-size: calc(21 * var(--p)); color: var(--kk-muted); }
+.kk-clock { font: 600 calc(64 * var(--p)) / 1 var(--kk-round); color: var(--kid); letter-spacing: -.01em; }
 /* The clock is also the hidden way out (press and hold): it must not look or
    act like a button, select its text or open a long-press menu. */
 button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-.kid-kiosk button.kk-clock { color: var(--kid); }
+.kid-kiosk button.kk-clock { color: var(--kid); font: 600 calc(64 * var(--p)) / 1 var(--kk-round); }
 .kid-kiosk button.kk-clock:active { transform: none; }
 
-.kk-main { min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: calc(20 * var(--p)); padding: calc(4 * var(--p)) calc(4 * var(--p)) calc(16 * var(--p)); }
-.kk-lab { font-size: calc(17 * var(--p)); font-weight: 800; letter-spacing: .08em; color: var(--kk-muted); }
-.kk-lab-row { display: flex; justify-content: space-between; align-items: center; gap: calc(12 * var(--p)); }
-.kk-count, .kk-muted { font-size: calc(18 * var(--p)); font-weight: 700; color: var(--kk-muted); }
-.kk-count { display: inline-flex; align-items: center; gap: calc(6 * var(--p)); padding: calc(6 * var(--p)) calc(14 * var(--p)); border-radius: 999px; background: #fff; color: var(--kk-ink); box-shadow: var(--kk-lift); white-space: nowrap; }
-.kk-count svg { width: calc(22 * var(--p)); height: calc(22 * var(--p)); color: var(--kk-gold); }
+/* Lights: a big yellow button, always in the same place. */
+.kid-kiosk .kk-lights-btn { min-height: calc(80 * var(--p)); display: inline-flex; align-items: center; gap: calc(10 * var(--p)); padding: 0 calc(26 * var(--p)) 0 calc(18 * var(--p)); border-radius: 999px; border: calc(4 * var(--p)) solid #fff; background: #ffd35a; color: #5c3b00; font: 700 calc(28 * var(--p)) var(--kk-round); box-shadow: 0 calc(6 * var(--p)) 0 #c99a1c, 0 0 calc(30 * var(--p)) rgba(255, 211, 90, .55); }
+.kk-lights-btn svg { width: calc(40 * var(--p)); height: calc(40 * var(--p)); stroke-width: 2.4; }
+.kid-kiosk .kk-lights-btn:active { transform: translateY(calc(4 * var(--p))); box-shadow: 0 calc(2 * var(--p)) 0 #c99a1c; }
+
+/* Only the steps scroll: the routine's name and how far along stay put. */
+.kk-main { min-height: 0; display: flex; flex-direction: column; }
+.kk-routine { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(16 * var(--p)); }
+.kk-routine-top { display: flex; flex-direction: column; gap: calc(16 * var(--p)); flex: none; }
+.kid-kiosk .kk-steps { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-content: start; padding: calc(10 * var(--p)) calc(8 * var(--p)) calc(16 * var(--p)); margin: 0 calc(-8 * var(--p)); }
+
+/* The routine: its name with a sun or a moon, how far along, then the steps. */
+.kk-routine-head { display: flex; align-items: center; gap: calc(16 * var(--p)); }
+.kk-routine-icon { width: calc(72 * var(--p)); height: calc(72 * var(--p)); flex: none; border-radius: calc(22 * var(--p)); display: flex; align-items: center; justify-content: center; }
+.kk-routine-icon svg { width: 62%; height: 62%; stroke-width: 2.2; }
+.kk-routine.is-wake .kk-routine-icon { background: #ffd35a; color: #8f4b00; }
+.kk-routine.is-sleep .kk-routine-icon { background: #3d47b8; color: #fff6c9; }
+.kk-routine-words { flex: 1; min-width: 0; }
+.kk-routine-words h2 { font: 700 calc(50 * var(--p)) / 1.02 var(--kk-round); }
+.kk-routine-words p { font-size: calc(21 * var(--p)); color: var(--kk-muted); }
+.kk-count { display: inline-flex; align-items: center; gap: calc(6 * var(--p)); padding: calc(8 * var(--p)) calc(16 * var(--p)); border-radius: 999px; background: #fff; color: var(--kk-ink); box-shadow: var(--kk-lift); white-space: nowrap; font-size: calc(26 * var(--p)); }
+.kk-count svg { width: calc(28 * var(--p)); height: calc(28 * var(--p)); color: var(--kk-gold); }
 
 /* How far along: a fat bar that fills in the kid's colour. */
-.kk-progress { position: relative; height: calc(30 * var(--p)); border-radius: 999px; background: #fff; box-shadow: inset 0 calc(3 * var(--p)) 0 rgba(29, 36, 51, .08); margin-right: calc(22 * var(--p)); }
-.kk-progress-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: repeating-linear-gradient(-45deg, var(--kid-bright) 0 calc(18 * var(--p)), var(--kid) calc(18 * var(--p)) calc(36 * var(--p))); transition: width .5s cubic-bezier(.3, 1.4, .5, 1); min-width: calc(30 * var(--p)); }
+.kk-progress { position: relative; height: calc(28 * var(--p)); border-radius: 999px; background: #fff; box-shadow: inset 0 calc(3 * var(--p)) 0 rgba(29, 36, 51, .08); margin-right: calc(22 * var(--p)); flex: none; }
+.kk-progress-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: repeating-linear-gradient(-45deg, var(--kid-bright) 0 calc(18 * var(--p)), var(--kid) calc(18 * var(--p)) calc(36 * var(--p))); transition: width .5s cubic-bezier(.3, 1.4, .5, 1); min-width: calc(28 * var(--p)); }
 .kk-progress-star { position: absolute; right: calc(-24 * var(--p)); top: 50%; width: calc(52 * var(--p)); height: calc(52 * var(--p)); transform: translateY(-50%); color: #e3ddd2; display: flex; }
 .kk-progress-star svg { width: 100%; height: 100%; filter: drop-shadow(0 calc(3 * var(--p)) 0 rgba(29, 36, 51, .12)); }
 .kk-progress.is-full .kk-progress-star { color: var(--kk-gold); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 
-/* The trail: a path of picture stops, the one to do now big and glowing. */
-.kk-trail { display: flex; flex-direction: column; gap: calc(14 * var(--p)); padding: calc(20 * var(--p)) calc(22 * var(--p)) calc(22 * var(--p)); background: #fff; border-radius: var(--kk-radius); box-shadow: var(--kk-lift); }
-.kk-trail ol { list-style: none; margin: 0; padding: calc(8 * var(--p)) 0 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(calc(92 * var(--p)), 1fr); gap: calc(6 * var(--p)); overflow-x: auto; position: relative; }
-.kk-trail li { display: flex; flex-direction: column; align-items: center; gap: calc(8 * var(--p)); text-align: center; position: relative; }
-.kk-trail li + li::before { content: ""; position: absolute; top: calc(30 * var(--p)); right: calc(50% + 32 * var(--p)); width: calc(100% - 58 * var(--p)); border-top: calc(5 * var(--p)) dotted var(--kk-line-strong); }
-.kk-trail li.is-done + li::before { border-top-style: solid; border-color: var(--kk-done); }
-.kk-dot { width: calc(60 * var(--p)); height: calc(60 * var(--p)); box-sizing: border-box; border-radius: 999px; border: calc(4 * var(--p)) solid var(--kk-line); background: var(--kk-sunken); display: flex; align-items: center; justify-content: center; color: var(--kk-muted); }
-.kk-dot svg { width: 55%; height: 55%; stroke-width: 2.4; }
-.kk-trail li.is-done .kk-dot { background: var(--kk-done); border-color: var(--kk-done); color: #fff; animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-.kk-trail li.is-done .kk-dot svg { width: 62%; height: 62%; }
-.kk-trail li.is-now .kk-dot { background: var(--kid-bright); border-color: #fff; color: #fff; box-shadow: 0 0 0 calc(5 * var(--p)) var(--kid-bright); transform: scale(1.15); animation: kk-glow 1.8s ease-in-out infinite; }
-.kk-trail li.is-missed .kk-dot { border-style: dashed; opacity: .55; }
-.kk-stop { font-size: calc(17 * var(--p)); line-height: 1.2; color: var(--kk-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.kk-trail li.is-now .kk-stop { font-weight: 800; color: var(--kid); }
-.kk-trail li.is-done .kk-stop { color: var(--kk-done-deep); }
+/* The steps: a picture tile in its own colour, the words, a big circle.
+   Upright: one column, done ones shrinking so the rest stay in sight. */
+.kk-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(12 * var(--p)); }
+.kk-step { position: relative; display: flex; align-items: center; gap: calc(8 * var(--p)); padding-right: calc(16 * var(--p)); background: #fff; border-radius: calc(26 * var(--p)); box-shadow: var(--kk-lift); border: calc(4 * var(--p)) solid transparent; transition: background-color .25s ease, border-color .25s ease; }
+.kid-kiosk .kk-step-open { flex: 1; min-width: 0; min-height: calc(92 * var(--p)); display: flex; align-items: center; gap: calc(18 * var(--p)); padding: calc(10 * var(--p)) calc(8 * var(--p)) calc(10 * var(--p)) calc(12 * var(--p)); background: none; border: 0; text-align: left; }
+.kid-kiosk .kk-step-open:active { transform: scale(.98); }
+.kk-step-num { position: absolute; left: calc(-8 * var(--p)); top: calc(-8 * var(--p)); z-index: 1; min-width: calc(32 * var(--p)); height: calc(32 * var(--p)); border-radius: 999px; background: var(--kk-ink); color: #fff; font: 700 calc(18 * var(--p)) / calc(32 * var(--p)) var(--kk-round); text-align: center; border: calc(3 * var(--p)) solid #fff; box-sizing: content-box; }
+.kk-step-icon { width: calc(72 * var(--p)); height: calc(72 * var(--p)); flex: none; border-radius: calc(20 * var(--p)); display: flex; align-items: center; justify-content: center; }
+.kk-step-icon svg { width: 62%; height: 62%; stroke-width: 2.3; }
+.kk-step-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
+.kk-step-title { font: 600 calc(32 * var(--p)) / 1.1 var(--kk-round); }
+.kk-step-time { align-self: flex-start; padding: calc(2 * var(--p)) calc(12 * var(--p)); border-radius: 999px; background: var(--kid-tint); color: var(--kid); font-size: calc(19 * var(--p)); font-weight: 800; }
+.kid-kiosk .kk-step-check { width: calc(72 * var(--p)); height: calc(72 * var(--p)); flex: none; box-sizing: border-box; border-radius: 999px; border: calc(5 * var(--p)) solid var(--kk-line-strong); background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-line); }
+.kk-step-check svg { width: 60%; height: 60%; }
+.kid-kiosk .kk-step-check:active { transform: translateY(calc(3 * var(--p))); box-shadow: none; }
 
-/* NOW: the one thing, huge, with its picture and a button that begs to be
-   pressed. */
-.kk-now { display: flex; flex-direction: column; background: #fff; border: calc(6 * var(--p)) solid var(--kid-bright); border-radius: calc(32 * var(--p)); overflow: hidden; flex: none; box-shadow: 0 calc(10 * var(--p)) 0 var(--kid-tint), var(--kk-lift); }
-.kk-now.is-clear { border-color: var(--kk-done); padding: calc(32 * var(--p)); gap: calc(10 * var(--p)); background: var(--kk-done-tint); align-items: center; text-align: center; box-shadow: 0 calc(10 * var(--p)) 0 #bfeccf; }
-.kk-now.is-clear h2 { color: var(--kk-done-deep); }
-.kk-now-band { display: flex; align-items: center; gap: calc(14 * var(--p)); padding: calc(14 * var(--p)) calc(26 * var(--p)); background: var(--kid-bright); color: #fff; font-size: calc(21 * var(--p)); font-weight: 800; }
-.kk-badge { padding: calc(5 * var(--p)) calc(16 * var(--p)); border-radius: 999px; background: #fff; color: var(--kid); font: 700 calc(20 * var(--p)) var(--kk-round); letter-spacing: .06em; }
-.kk-now-body { display: flex; flex-direction: column; gap: calc(24 * var(--p)); padding: calc(26 * var(--p)) calc(28 * var(--p)) calc(30 * var(--p)); }
-.kk-now-main { display: flex; align-items: center; gap: calc(24 * var(--p)); }
-.kk-now-icon { width: calc(150 * var(--p)); height: calc(150 * var(--p)); flex: none; border-radius: calc(36 * var(--p)); background: var(--kid-tint); color: var(--kid); display: flex; align-items: center; justify-content: center; animation: kk-bob 3s ease-in-out infinite; }
-.kk-now-icon svg { width: 62%; height: 62%; stroke-width: 2.2; }
-.kk-now h2 { font: 600 calc(72 * var(--p)) / 1.02 var(--kk-round); color: var(--kk-ink); text-wrap: balance; }
-.kk-now-sub { font-size: calc(24 * var(--p)); line-height: 1.3; color: var(--kk-muted); margin-top: calc(8 * var(--p)) !important; }
-.kk-trophy { width: calc(110 * var(--p)); height: calc(110 * var(--p)); display: flex; color: var(--kk-gold); animation: kk-pop .7s cubic-bezier(.3, 1.6, .5, 1) both; }
-.kk-trophy svg { width: 100%; height: 100%; filter: drop-shadow(0 calc(5 * var(--p)) 0 rgba(29, 36, 51, .12)); }
+/* The one to do next: framed in the kid's colour, its picture bobbing. */
+.kk-step.is-next { border-color: var(--kid-bright); box-shadow: 0 calc(8 * var(--p)) 0 var(--kid-tint), var(--kk-lift); }
+.kk-step.is-next .kk-step-num { background: var(--kid-bright); }
+.kk-step.is-next .kk-step-icon { animation: kk-bob 3s ease-in-out infinite; }
+.kid-kiosk .kk-step.is-next .kk-step-check { border-color: var(--kid-bright); }
+
+/* Done: green, ticked, smaller, the picture quiet. */
+.kk-step.is-done { background: var(--kk-done-tint); box-shadow: none; }
+.kk-step.is-done .kk-step-num { background: var(--kk-done); }
+.kk-step.is-done .kk-step-title { color: var(--kk-done-deep); text-decoration: line-through; text-decoration-thickness: calc(3 * var(--p)); }
+.kk-step.is-done .kk-step-icon { opacity: .5; filter: grayscale(.6); }
+.kid-kiosk .kk-step.is-done .kk-step-open { min-height: calc(62 * var(--p)); padding-top: calc(6 * var(--p)); padding-bottom: calc(6 * var(--p)); }
+.kk-step.is-done .kk-step-icon { width: calc(50 * var(--p)); height: calc(50 * var(--p)); border-radius: calc(14 * var(--p)); }
+.kk-step.is-done .kk-step-title { font-size: calc(26 * var(--p)); }
+.kid-kiosk .kk-step.is-done .kk-step-check { width: calc(54 * var(--p)); height: calc(54 * var(--p)); }
+.kid-kiosk .kk-step.is-done .kk-step-check { background: var(--kk-done); border-color: var(--kk-done); box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+
+.kk-routine-done { display: flex; align-items: center; justify-content: center; gap: calc(16 * var(--p)); min-height: calc(96 * var(--p)); padding: calc(10 * var(--p)) calc(24 * var(--p)); border-radius: calc(28 * var(--p)); background: var(--kk-done); color: #fff; font: 700 calc(40 * var(--p)) var(--kk-round); box-shadow: 0 calc(8 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
+.kk-routine-done svg { width: calc(56 * var(--p)); height: calc(56 * var(--p)); color: var(--kk-gold); }
+
+.kk-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(14 * var(--p)); text-align: center; min-height: 100%; }
+.kk-none-icon { width: calc(120 * var(--p)); height: calc(120 * var(--p)); border-radius: calc(34 * var(--p)); background: #3d47b8; color: #fff6c9; display: flex; align-items: center; justify-content: center; }
+.kk-none-icon svg { width: 60%; height: 60%; }
+.kk-none h2 { font: 700 calc(46 * var(--p)) var(--kk-round); }
+.kk-none p { font-size: calc(24 * var(--p)); color: var(--kk-muted); max-width: calc(560 * var(--p)); }
+
+/* The two routines, at the bottom: a sunny one and a night one. */
+.kk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--p)); }
+.kid-kiosk .kk-tab { min-width: 0; overflow: hidden; min-height: calc(92 * var(--p)); display: flex; align-items: center; gap: calc(12 * var(--p)); padding: 0 calc(22 * var(--p)); border-radius: calc(26 * var(--p)); border: calc(4 * var(--p)) solid #fff; background: #fff; text-align: left; box-shadow: 0 calc(6 * var(--p)) 0 var(--kk-line); }
+.kk-tab > svg { width: calc(44 * var(--p)); height: calc(44 * var(--p)); stroke-width: 2.2; }
+.kk-tab-name { flex: 1; min-width: 0; font: 700 calc(28 * var(--p)) / 1.05 var(--kk-round); white-space: nowrap; }
+.kk-tab-count { display: inline-flex; align-items: center; gap: calc(4 * var(--p)); font-size: calc(22 * var(--p)); color: var(--kk-muted); }
+.kk-tab-count svg { width: calc(24 * var(--p)); height: calc(24 * var(--p)); color: var(--kk-gold); }
+.kk-tab.is-wake > svg { color: #d98a00; }
+.kk-tab.is-sleep > svg { color: #3d47b8; }
+.kid-kiosk .kk-tab.is-wake[aria-pressed="true"] { background: #ffd35a; color: #5c3b00; box-shadow: 0 calc(6 * var(--p)) 0 #c99a1c; }
+.kid-kiosk .kk-tab.is-sleep[aria-pressed="true"] { background: #3d47b8; color: #fff; box-shadow: 0 calc(6 * var(--p)) 0 #232a7a; }
+.kk-tab[aria-pressed="true"] > svg, .kk-tab[aria-pressed="true"] .kk-tab-count { color: inherit; }
+.kid-kiosk .kk-tab:active { transform: translateY(calc(4 * var(--p))); box-shadow: none; }
+
+/* On its side: the routine's name, progress and the two routines down the
+   left; the steps in two columns on the right, read down then across, each
+   column a row per step, all on one screen. */
+@media (orientation: landscape) {
+  .kid-kiosk { grid-template-columns: calc(350 * var(--p)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: calc(26 * var(--p)); }
+  .kid-kiosk > .kk-head { grid-column: 1 / -1; }
+  .kid-kiosk > .kk-main, .kid-kiosk .kk-routine { display: contents; }
+  .kid-kiosk .kk-routine-top { grid-column: 1; grid-row: 2; align-self: start; }
+  .kid-kiosk .kk-routine-head { flex-wrap: wrap; }
+  .kid-kiosk .kk-routine-words { flex-basis: calc(200 * var(--p)); }
+  .kid-kiosk .kk-routine-words h2 { font-size: calc(44 * var(--p)); }
+  .kid-kiosk .kk-routine-top .kk-count { order: 3; }
+  .kid-kiosk .kk-routine-done { font-size: calc(30 * var(--p)); min-height: calc(80 * var(--p)); }
+  .kid-kiosk .kk-steps { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(calc(72 * var(--p)), 1fr)); grid-auto-flow: column; column-gap: calc(18 * var(--p)); row-gap: calc(12 * var(--p)); }
+  .kid-kiosk .kk-step-open, .kid-kiosk .kk-step.is-done .kk-step-open { min-height: 0; }
+  .kid-kiosk .kk-step-title { font-size: calc(28 * var(--p)); }
+  .kid-kiosk.has-tabs .kk-tabs { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: calc(12 * var(--p)); }
+  .kid-kiosk .kk-tab { min-height: calc(80 * var(--p)); padding: 0 calc(16 * var(--p)); gap: calc(8 * var(--p)); }
+  .kid-kiosk .kk-tab > svg { width: calc(40 * var(--p)); height: calc(40 * var(--p)); }
+  .kid-kiosk .kk-tab-name { font-size: calc(25 * var(--p)); }
+  .kid-kiosk .kk-tab-count { font-size: calc(20 * var(--p)); }
+  .kid-kiosk .kk-tab-count svg { width: calc(20 * var(--p)); height: calc(20 * var(--p)); }
+  .kid-kiosk > .kk-main .kk-none { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* The close-up: one step filling the screen. */
+.kk-overlay.kk-closeup-wrap { background: var(--kk-paper); }
+.kk-closeup { flex: 1; display: flex; flex-direction: column; gap: calc(22 * var(--p)); padding: calc(30 * var(--p)) calc(34 * var(--p)); }
+.kk-closeup-top { display: flex; align-items: center; justify-content: space-between; gap: calc(14 * var(--p)); }
+.kk-closeup-count { font: 700 calc(26 * var(--p)) var(--kk-round); color: var(--kk-muted); }
+.kk-closeup-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(18 * var(--p)); text-align: center; }
+.kk-closeup-icon { width: calc(300 * var(--p)); height: calc(300 * var(--p)); border-radius: calc(72 * var(--p)); display: flex; align-items: center; justify-content: center; box-shadow: 0 calc(12 * var(--p)) 0 rgba(29, 36, 51, .08); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.kk-closeup-icon svg { width: 60%; height: 60%; stroke-width: 2; }
+.kk-closeup h2 { font: 700 calc(72 * var(--p)) / 1.05 var(--kk-round); text-wrap: balance; }
+.kk-closeup-detail { font-size: calc(30 * var(--p)); color: var(--kk-muted); max-width: calc(640 * var(--p)); line-height: 1.3; }
+.kk-closeup-time { padding: calc(6 * var(--p)) calc(20 * var(--p)); border-radius: 999px; background: var(--kid-tint); color: var(--kid); font: 700 calc(30 * var(--p)) var(--kk-round); }
+.kk-closeup.is-done .kk-closeup-icon { opacity: .55; filter: grayscale(.5); }
+.kk-closeup-done { display: grid; grid-template-columns: 2fr 1fr; gap: calc(14 * var(--p)); }
+.kk-closeup-badge { min-height: calc(120 * var(--p)); display: flex; align-items: center; justify-content: center; gap: calc(14 * var(--p)); border-radius: calc(26 * var(--p)); background: var(--kk-done-tint); color: var(--kk-done-deep); font: 700 calc(44 * var(--p)) var(--kk-round); }
+.kk-closeup-badge svg { width: calc(48 * var(--p)); height: calc(48 * var(--p)); }
+.kk-closeup-done .kk-btn { min-height: calc(120 * var(--p)); }
+.kk-closeup-nav { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--p)); }
+.kk-closeup .kk-btn { display: inline-flex; align-items: center; justify-content: center; gap: calc(6 * var(--p)); }
+.kk-closeup .kk-btn svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); }
+.kid-kiosk .kk-btn:disabled { opacity: .35; }
+@media (orientation: landscape) {
+  .kk-closeup { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: calc(30 * var(--p)); padding: calc(24 * var(--p)) calc(32 * var(--p)); }
+  .kk-closeup-top { grid-column: 1 / -1; }
+  .kk-closeup-body { grid-column: 1; grid-row: 2 / span 2; }
+  .kk-closeup-icon { width: calc(260 * var(--p)); height: calc(260 * var(--p)); }
+  .kk-closeup h2 { font-size: calc(60 * var(--p)); }
+  .kk-closeup > .kk-did-it, .kk-closeup-done { grid-column: 2; grid-row: 2; align-self: end; }
+  .kk-closeup-done { grid-template-columns: 1fr; }
+  .kk-closeup > .kk-did-it { min-height: calc(200 * var(--p)); }
+  .kk-closeup-nav { grid-column: 2; grid-row: 3; }
+}
 
 /* Buttons: chunky, and they press in. */
-.kk-btn { min-height: calc(68 * var(--p)); padding: 0 calc(22 * var(--p)); border-radius: calc(18 * var(--p)); border: calc(3 * var(--p)) solid var(--kk-line); background: #fff; font-size: calc(22 * var(--p)) !important; font-weight: 800 !important; box-shadow: 0 calc(5 * var(--p)) 0 var(--kk-line); }
+.kk-btn { min-height: calc(68 * var(--p)); padding: 0 calc(22 * var(--p)); border-radius: calc(18 * var(--p)); border: calc(3 * var(--p)) solid var(--kk-line); background: #fff; font-size: calc(24 * var(--p)) !important; font-weight: 800 !important; box-shadow: 0 calc(5 * var(--p)) 0 var(--kk-line); }
 .kid-kiosk .kk-btn:active { transform: translateY(calc(4 * var(--p))); box-shadow: 0 calc(1 * var(--p)) 0 var(--kk-line); }
 .kk-btn[aria-pressed="true"] { border-color: var(--kid); background: var(--kid-tint); color: var(--kid); box-shadow: 0 calc(5 * var(--p)) 0 var(--kid); }
 .kk-done { min-height: calc(84 * var(--p)); display: flex; align-items: center; justify-content: center; gap: calc(14 * var(--p)); border-radius: calc(22 * var(--p)); border: 0; background: var(--kk-done); color: #fff !important; font: 700 calc(30 * var(--p)) var(--kk-round) !important; box-shadow: 0 calc(8 * var(--p)) 0 var(--kk-done-deep); }
 .kid-kiosk .kk-done:active { transform: translateY(calc(6 * var(--p))); box-shadow: 0 calc(2 * var(--p)) 0 var(--kk-done-deep); }
 .kk-done:disabled { opacity: .45; }
-.kk-did-it { min-height: calc(120 * var(--p)); font-size: calc(44 * var(--p)) !important; letter-spacing: .01em; }
-.kk-did-it svg { width: calc(48 * var(--p)); height: calc(48 * var(--p)); padding: calc(6 * var(--p)); border-radius: 999px; background: rgba(255, 255, 255, .25); }
-.kk-link { align-self: flex-start; background: none; border: 0; padding: calc(8 * var(--p)) 0; min-height: calc(48 * var(--p)); font-size: calc(18 * var(--p)) !important; color: var(--kk-muted) !important; text-decoration: underline; }
-.kk-undo { display: flex; flex-wrap: wrap; gap: calc(10 * var(--p)); align-items: center; }
-
-.kk-timer { display: flex; align-items: center; gap: calc(14 * var(--p)); flex-wrap: wrap; }
-.kk-timer.is-big { gap: calc(24 * var(--p)); }
-.kk-timer-left { font: 600 calc(40 * var(--p)) var(--kk-round); color: var(--kid); }
-.kk-timer-left small { font-size: .6em; font-weight: 600; color: var(--kk-muted); }
-.kk-dial { width: calc(170 * var(--p)); height: calc(170 * var(--p)); flex: none; }
-.kk-dial-face { fill: #fff; stroke: var(--kid-tint); stroke-width: 8; }
-.kk-dial-wedge { fill: var(--kid-bright); }
-.kk-dial-hub { fill: var(--kid); }
-
-.kk-next { display: flex; align-items: center; gap: calc(16 * var(--p)); padding: calc(16 * var(--p)) calc(22 * var(--p)); background: #fff; border-radius: calc(22 * var(--p)); box-shadow: var(--kk-lift); }
-.kk-next .kk-lab { width: calc(60 * var(--p)); }
-.kk-next-icon { width: calc(60 * var(--p)); height: calc(60 * var(--p)); flex: none; border-radius: calc(16 * var(--p)); background: var(--kk-sunken); color: var(--kk-muted); display: flex; align-items: center; justify-content: center; }
-.kk-next-icon svg { width: 58%; height: 58%; stroke-width: 2.2; }
-.kk-next-title { flex: 1; min-width: 0; font: 600 calc(30 * var(--p)) var(--kk-round); }
-.kk-next-time { font-size: calc(22 * var(--p)); font-weight: 800; color: var(--kk-muted); }
-.kk-later { display: flex; flex-direction: column; gap: calc(8 * var(--p)); padding: 0 calc(6 * var(--p)); }
-.kk-later p { font-size: calc(21 * var(--p)); line-height: 1.5; color: var(--kk-muted); }
-
-/* The list layout: any order, a fat card and a big check for each. */
-.kk-list { display: flex; flex-direction: column; gap: calc(14 * var(--p)); }
-.kk-row { display: flex; align-items: center; gap: calc(18 * var(--p)); flex-wrap: wrap; padding: calc(16 * var(--p)) calc(22 * var(--p)); background: #fff; border-radius: calc(24 * var(--p)); box-shadow: var(--kk-lift); border: calc(4 * var(--p)) solid transparent; }
-.kk-row.is-timing { border-color: var(--kid-bright); }
-.kk-row.is-done { background: var(--kk-done-tint); box-shadow: none; }
-.kid-kiosk .kk-check { width: calc(76 * var(--p)); height: calc(76 * var(--p)); flex: none; border-radius: 999px; border: calc(5 * var(--p)) solid var(--kk-line-strong); background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-line); }
-.kk-check svg { width: 58%; height: 58%; }
-.kid-kiosk .kk-row.is-done .kk-check { background: var(--kk-done); border-color: var(--kk-done); box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-.kk-row-icon { width: calc(68 * var(--p)); height: calc(68 * var(--p)); flex: none; border-radius: calc(18 * var(--p)); background: var(--kid-tint); color: var(--kid); display: flex; align-items: center; justify-content: center; }
-.kk-row-icon svg { width: 60%; height: 60%; stroke-width: 2.2; }
-.kk-row.is-done .kk-row-icon { background: transparent; color: var(--kk-done-deep); }
-.kk-row-words { flex: 1; min-width: calc(200 * var(--p)); display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
-.kk-row-title { font: 600 calc(34 * var(--p)) / 1.1 var(--kk-round); }
-.kk-row.is-done .kk-row-title { text-decoration: line-through; text-decoration-thickness: calc(3 * var(--p)); color: var(--kk-done-deep); }
-.kk-row-sub { font-size: calc(19 * var(--p)); color: var(--kk-muted); }
-.kk-row .kk-timer { margin-left: auto; }
-.kk-row .kk-timer-left { font-size: calc(28 * var(--p)); }
-.kk-empty { font-size: calc(24 * var(--p)); color: var(--kk-muted); padding: calc(12 * var(--p)) 0; }
-.kk-tonight { display: flex; flex-direction: column; gap: calc(10 * var(--p)); padding: calc(18 * var(--p)) calc(22 * var(--p)); background: rgba(255, 255, 255, .7); border-radius: var(--kk-radius); }
-.kk-tonight ul { list-style: none; margin: 0; padding: 0; }
-.kk-tonight li { display: flex; gap: calc(16 * var(--p)); padding: calc(12 * var(--p)) calc(4 * var(--p)); border-bottom: calc(2 * var(--p)) dashed var(--kk-line); font-size: calc(23 * var(--p)); }
-.kk-tonight li:last-child { border-bottom: 0; }
-.kk-t { width: calc(72 * var(--p)); flex: none; color: var(--kid); font-weight: 800; }
-
-/* The routine that is on now (the door panel, 2026-10-22): one checklist,
-   a picture per step, the next one to do standing out. */
-.kk-routine { display: flex; flex-direction: column; gap: calc(16 * var(--p)); }
-.kk-routine-head { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--p)); }
-.kk-routine-head h2 { font: 600 calc(56 * var(--p)) / 1.02 var(--kk-round); text-wrap: balance; }
-.kk-routine-head .kk-count { font-size: calc(26 * var(--p)); }
-.kk-routine-head .kk-count svg { width: calc(28 * var(--p)); height: calc(28 * var(--p)); }
-.kk-steps { list-style: none; margin: calc(8 * var(--p)) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(14 * var(--p)); }
-.kk-step { display: flex; flex-direction: column; gap: calc(10 * var(--p)); background: #fff; border-radius: calc(26 * var(--p)); box-shadow: var(--kk-lift); border: calc(4 * var(--p)) solid transparent; transition: background-color .25s ease, border-color .25s ease; }
-.kk-step > button { min-height: calc(104 * var(--p)); display: flex; align-items: center; gap: calc(20 * var(--p)); padding: calc(14 * var(--p)) calc(20 * var(--p)); background: none; border: 0; text-align: left; }
-.kk-step > .kk-btn, .kk-step > .kk-timer { margin: 0 calc(22 * var(--p)) calc(18 * var(--p)); align-self: flex-start; }
-.kk-step-icon { width: calc(76 * var(--p)); height: calc(76 * var(--p)); flex: none; border-radius: calc(20 * var(--p)); background: var(--kk-sunken); display: flex; align-items: center; justify-content: center; color: var(--kk-muted); }
-.kk-step-icon svg { width: 60%; height: 60%; stroke-width: 2.2; }
-.kk-step-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(4 * var(--p)); }
-.kk-step-flag { align-self: flex-start; padding: calc(3 * var(--p)) calc(12 * var(--p)); border-radius: 999px; background: var(--kid-bright); color: #fff; font-size: calc(16 * var(--p)); font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
-.kk-step-title { font: 600 calc(34 * var(--p)) / 1.1 var(--kk-round); }
-.kk-step-sub { font-size: calc(19 * var(--p)); color: var(--kk-muted); line-height: 1.3; }
-.kk-step-check { width: calc(76 * var(--p)); height: calc(76 * var(--p)); flex: none; box-sizing: border-box; border-radius: 999px; border: calc(5 * var(--p)) solid var(--kk-line-strong); background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-line); }
-.kk-step-check svg { width: 58%; height: 58%; }
-.kk-step.is-next { border-color: var(--kid-bright); box-shadow: 0 calc(8 * var(--p)) 0 var(--kid-tint), var(--kk-lift); }
-.kk-step.is-next > button { min-height: calc(130 * var(--p)); }
-.kk-step.is-next .kk-step-icon { width: calc(96 * var(--p)); height: calc(96 * var(--p)); background: var(--kid-tint); color: var(--kid); animation: kk-bob 3s ease-in-out infinite; }
-.kk-step.is-next .kk-step-title { font-size: calc(42 * var(--p)); }
-.kk-step.is-next .kk-step-check { width: calc(88 * var(--p)); height: calc(88 * var(--p)); border-color: var(--kid-bright); }
-.kk-step.is-done { background: var(--kk-done-tint); box-shadow: none; }
-.kk-step.is-done .kk-step-title { color: var(--kk-done-deep); text-decoration: line-through; text-decoration-thickness: calc(3 * var(--p)); }
-.kk-step.is-done .kk-step-icon { background: transparent; color: var(--kk-done-deep); }
-.kk-step.is-done .kk-step-check { background: var(--kk-done); border-color: var(--kk-done); box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
-.kk-routine-done { display: flex; align-items: center; justify-content: center; gap: calc(18 * var(--p)); min-height: calc(130 * var(--p)); padding: calc(12 * var(--p)) calc(24 * var(--p)); border-radius: calc(30 * var(--p)); background: var(--kk-done); color: #fff; font: 700 calc(52 * var(--p)) var(--kk-round); box-shadow: 0 calc(8 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
-.kk-routine-done .kk-trophy { width: calc(80 * var(--p)); height: calc(80 * var(--p)); }
-.kk-routine-next { font-size: calc(22 * var(--p)); color: var(--kk-muted); padding: calc(4 * var(--p)) calc(4 * var(--p)) 0; }
-.kk-routine-next b { color: var(--kk-ink); }
-@media (orientation: landscape) {
-  .kid-kiosk.is-routine .kk-main { display: flex; }
-  .kid-kiosk.is-routine .kk-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-}
+.kk-did-it { min-height: calc(130 * var(--p)); font-size: calc(48 * var(--p)) !important; letter-spacing: .01em; }
+.kk-did-it svg { width: calc(52 * var(--p)); height: calc(52 * var(--p)); padding: calc(6 * var(--p)); border-radius: 999px; background: rgba(255, 255, 255, .25); }
 
 /* The cheer: confetti from the middle of the screen and one big word. Takes
    no taps, gone in under two seconds. */
@@ -244,7 +242,6 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 }
 @keyframes kk-pop { 0% { transform: scale(.6); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @keyframes kk-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(calc(-6 * var(--p))) rotate(-3deg); } }
-@keyframes kk-glow { 0%, 100% { box-shadow: 0 0 0 calc(5 * var(--p)) var(--kid-bright); } 50% { box-shadow: 0 0 0 calc(12 * var(--p)) var(--kid-tint); } }
 
 @media (prefers-reduced-motion: reduce) {
   .kid-kiosk *, .kid-kiosk *::before, .kid-kiosk *::after { animation: none !important; transition: none !important; }
@@ -253,16 +250,6 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 }
 @keyframes kk-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 
-/* The foot. */
-.kk-foot { display: flex; gap: calc(14 * var(--p)); }
-.kk-thought-btn { flex: 2; min-height: calc(88 * var(--p)); display: flex; align-items: center; gap: calc(16 * var(--p)); padding: 0 calc(24 * var(--p)); border-radius: calc(22 * var(--p)); border: 0; background: var(--kid); color: #fff !important; text-align: left; box-shadow: 0 calc(7 * var(--p)) 0 var(--kid-shadow); }
-.kid-kiosk .kk-thought-btn:active { transform: translateY(calc(5 * var(--p))); box-shadow: 0 calc(2 * var(--p)) 0 var(--kid-shadow); }
-.kk-thought-btn svg { width: calc(34 * var(--p)); height: calc(34 * var(--p)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; flex: none; }
-.kk-thought-btn span { display: flex; flex-direction: column; }
-.kk-thought-btn b { font: 600 calc(28 * var(--p)) var(--kk-round); }
-.kk-thought-btn small { font-size: calc(17 * var(--p)); opacity: .9; }
-.kk-timer-btn { flex: 1; min-height: calc(88 * var(--p)); }
-
 /* Sheets. */
 .kk-overlay { position: fixed; inset: 0; z-index: 10; background: rgba(30, 38, 40, .42); display: flex; align-items: center; justify-content: center; padding: calc(32 * var(--p)); }
 .kk-overlay.is-full { background: var(--kk-paper); padding: 0; align-items: stretch; }
@@ -270,39 +257,17 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-card h2 { font: 600 calc(44 * var(--p)) var(--kk-round); }
 .kk-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(10 * var(--p)); }
 .kk-close { align-self: flex-end; min-width: calc(160 * var(--p)); }
-.kk-ring { align-items: center; text-align: center; border: calc(6 * var(--p)) solid var(--kid-bright); }
-.kk-ring h2 { font-size: calc(72 * var(--p)) !important; color: var(--kid); }
-.kk-ring p { font-size: calc(26 * var(--p)); color: var(--kk-muted); }
-.kk-ring .kk-done { min-width: calc(240 * var(--p)); }
 
-.kk-thoughts { width: 100%; box-sizing: border-box; overflow-y: auto; display: flex; flex-direction: column; gap: calc(22 * var(--p)); padding: calc(36 * var(--p)) calc(40 * var(--p)) calc(28 * var(--p)); }
-.kk-thoughts-top { display: flex; align-items: center; justify-content: space-between; gap: calc(12 * var(--p)); }
-.kk-thoughts h2 { font: 600 calc(52 * var(--p)) / 1.1 var(--kk-round); }
-.kk-thoughts > .kk-muted { font-size: calc(21 * var(--p)); line-height: 1.4; }
-.kk-catch { display: flex; flex-direction: column; gap: calc(14 * var(--p)); padding: calc(28 * var(--p)) calc(24 * var(--p)); background: var(--kk-surface); border: 1px solid var(--kk-line); border-radius: calc(26 * var(--p)); }
-.kk-mic { align-self: center; width: calc(170 * var(--p)); height: calc(170 * var(--p)); border-radius: 999px; border: 0; background: var(--kid); box-shadow: 0 calc(7 * var(--p)) 0 var(--kid-shadow); color: #fff !important; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(6 * var(--p)); font-size: calc(18 * var(--p)) !important; font-weight: 600 !important; touch-action: none; }
-.kk-mic.is-on { background: var(--kid-bright); }
-.kk-mic svg { width: calc(64 * var(--p)); height: calc(64 * var(--p)); fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .kk-field { display: flex; flex-direction: column; gap: calc(6 * var(--p)); }
 .kk-field span { font-size: calc(16 * var(--p)); font-weight: 600; color: var(--kk-muted); }
-.kk-field textarea { min-height: calc(96 * var(--p)); box-sizing: border-box; border-radius: calc(8 * var(--p)); border: calc(2 * var(--p)) solid var(--kk-line-strong); padding: calc(14 * var(--p)) calc(18 * var(--p)); font: 500 calc(22 * var(--p)) var(--kk-sans); color: var(--kk-ink); background: #fff; resize: none; -webkit-user-select: text; user-select: text; }
-.kk-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(10 * var(--p)); }
 .kk-error { font-size: calc(20 * var(--p)); color: #c0262d; }
 .kk-field .kk-gate-q { font-size: calc(24 * var(--p)); color: var(--kk-ink); }
 .kk-gate-note { font-size: calc(20 * var(--p)); line-height: 1.4; }
 .kk-gate-input { box-sizing: border-box; width: 100%; min-height: calc(72 * var(--p)); border-radius: calc(8 * var(--p)); border: calc(2 * var(--p)) solid var(--kk-line-strong); padding: 0 calc(18 * var(--p)); font: 600 calc(32 * var(--p)) var(--kk-sans); color: var(--kk-ink); background: #fff; -webkit-user-select: text; user-select: text; }
 .kk-gate-actions { display: grid; grid-template-columns: 1fr 2fr; gap: calc(10 * var(--p)); }
-.kk-saved { font-size: calc(19 * var(--p)); color: var(--kk-done); font-weight: 600; }
-.kk-saved-list { list-style: none; margin: calc(10 * var(--p)) 0 0; padding: 0; display: flex; flex-direction: column; gap: calc(8 * var(--p)); }
-.kk-saved-list li { display: flex; align-items: center; gap: calc(16 * var(--p)); padding: calc(16 * var(--p)) calc(20 * var(--p)); background: var(--kk-surface); border: 1px solid var(--kk-line); border-radius: calc(8 * var(--p)); }
-.kk-saved-text { flex: 1; min-width: 0; font-size: calc(21 * var(--p)); font-weight: 600; }
-.kk-pill { padding: calc(4 * var(--p)) calc(12 * var(--p)); border-radius: 999px; background: #e8eee9; font-size: calc(15 * var(--p)); font-weight: 600; white-space: nowrap; }
-.kk-back { margin-top: auto; flex: none; }
 
 /* My lights (Scott, 2026-12-10): the kid's own room lights. Big targets, no
    slider; the swatches are the colours themselves. */
-.kk-lights-btn { flex: 1; min-height: calc(88 * var(--p)); display: flex; align-items: center; justify-content: center; gap: calc(10 * var(--p)); }
-.kk-lights-btn svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .kk-lights .kk-chips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kk-lights-quiet { font-size: calc(20 * var(--p)); font-weight: 700; color: var(--kk-ink-soft, #6b5a4a); }
 .kk-light { display: flex; flex-direction: column; gap: calc(14 * var(--p)); padding-bottom: calc(18 * var(--p)); border-bottom: calc(3 * var(--p)) solid var(--kk-line); }

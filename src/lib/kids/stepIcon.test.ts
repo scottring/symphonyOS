@@ -21,4 +21,8 @@ describe('stepIcon', () => {
     expect(stepIcon('Pack for vacation')).toBe('bag')
     expect(stepIcon('Repeat after me')).toBe('step')
   })
+
+  it('Kaleb’s bedtime: the pee alarm, the pee, the bed padding', () => {
+    expect(['Pee alarm on', 'Pee again', 'Check the bed padding is in place'].map(stepIcon)).toEqual(['alarm', 'toilet', 'bed'])
+  })
 })

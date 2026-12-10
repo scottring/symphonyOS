@@ -3,13 +3,14 @@
 // A tablet paired FOR a kid in Settings → Displays opens here and shows that
 // kid's day, always: there is no way to switch to another kid from the
 // tablet. A grown-up signed in on their own account can open /kid/<member
-// id>?layout=trail|list to see what a kid's tablet shows.
+// id> to see what a kid's tablet shows: since 2026-12-10, the kid's wake-up
+// and go-to-sleep routines and their room lights (KidPanelView).
 //
 // Check-offs from a tablet go through the server (displayWrites.ts), which
 // allows only that kid's own items.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { useWallData } from '@/hooks/useWallData'
 import { useActionableInstances } from '@/hooks/useActionableInstances'
@@ -17,11 +18,10 @@ import { useMemberInstanceHistory } from '@/components/wall-v2/useMemberInstance
 import { PairDisplayScreen } from '@/components/auth/PairDisplayScreen'
 import { AuthForm } from '@/components/AuthForm'
 import { useDisplayHeartbeat } from '@/lib/display/useDisplayHeartbeat'
-import { leaveDisplay, myDisplay, usePairing, type KidLayout, type MyDisplay } from '@/lib/display/pairing'
+import { leaveDisplay, myDisplay, usePairing, type MyDisplay } from '@/lib/display/pairing'
 import { displaySetTaskDone, isDisplayUser } from '@/lib/display/displayWrites'
 import { buildMemberDayModel, type MemberDayModel } from '@/lib/wall/kidDayModel'
-import { buildKidPanel, type KidStop } from '@/lib/kids/kidPanelModel'
-import { listOpenThoughts, saveThought, type KidThought, type ThoughtKind } from '@/lib/kids/kidThoughts'
+import { buildKidRoutines, type KidStep } from '@/lib/kids/kidPanelModel'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
 import { useKidRoomLights } from '@/hooks/useKidRoomLights'
@@ -39,11 +39,11 @@ function useKidFonts() {
   }, [])
 }
 
-/** The clock, to the second while a timer runs and to the half-minute otherwise. */
+/** The clock, every few seconds. */
 function useNow(): Date {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const t = setInterval(() => setNow(new Date()), 1000)
+    const t = setInterval(() => setNow(new Date()), 5000)
     return () => clearInterval(t)
   }, [])
   return now
@@ -75,7 +75,6 @@ export default function KidKioskRoute() {
   useKidFonts()
   const { user, loading } = useAuth()
   const params = useParams<{ memberId?: string }>()
-  const [search] = useSearchParams()
   const [display, setDisplay] = useState<MyDisplay | null | undefined>(undefined)
   const [wantsPersonSignIn, setWantsPersonSignIn] = useState(false)
   const isDisplay = isDisplayUser(user)
@@ -100,14 +99,13 @@ export default function KidKioskRoute() {
   if (isDisplay) {
     if (!display) return <div className="kid-kiosk"><p className="kk-empty">This tablet is not paired any more. A grown-up can pair it again in Settings → Displays.</p></div>
     if (!display.familyMemberId) return <Navigate to="/wall-v2" replace />
-    return <KidKioskLive memberId={display.familyMemberId} layout={display.layout ?? 'trail'} householdId={display.householdId} viaDisplay />
+    return <KidKioskLive memberId={display.familyMemberId} viaDisplay />
   }
-  const layout: KidLayout = search.get('layout') === 'list' ? 'list' : 'trail'
   if (!params.memberId) return <Navigate to="/settings" replace />
-  return <KidKioskLive memberId={params.memberId} layout={layout} householdId={null} viaDisplay={false} />
+  return <KidKioskLive memberId={params.memberId} viaDisplay={false} />
 }
 
-function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId: string; layout: KidLayout; householdId: string | null; viaDisplay: boolean }) {
+function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: boolean }) {
   // A kid's own tablet: the "Only on their own tablet" routines too (the
   // day model shows them only to the people they are for).
   const wall = useWallData({ ownTablet: true })
@@ -136,9 +134,9 @@ function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId:
       members: wall.familyMembers, neededTasks: wall.neededTasks, homeworkTasks: wall.homeworkTasks, history,
     })
   }, [member, minute, wall.days, wall.routines, wall.familyMembers, wall.neededTasks, wall.homeworkTasks, history])
-  const panel = useMemo(() => (model && member ? buildKidPanel(withTicks(model, ticks), member.id, new Date(minute * 60_000)) : null), [model, member, ticks, minute])
+  const routines = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000)) : null), [model, member, ticks, minute])
 
-  const onToggle = useCallback((stop: KidStop, done: boolean) => {
+  const onToggle = useCallback((stop: KidStep, done: boolean) => {
     setTicks((m) => new Map(m).set(stop.key, done))
     void (async () => {
       const today = new Date()
@@ -154,52 +152,20 @@ function KidKioskLive({ memberId, layout, householdId, viaDisplay }: { memberId:
     })()
   }, [markDone, undoDone, viaDisplay, wall])
 
-  // Thoughts: this kid's, not yet gone over.
-  const [thoughts, setThoughts] = useState<KidThought[]>([])
-  const [hh, setHh] = useState<string | null>(householdId)
-  useEffect(() => {
-    if (hh) return
-    void supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return
-      const { data } = await supabase.from('household_members').select('household_id').eq('user_id', user.id).eq('status', 'active').limit(1).maybeSingle()
-      if (data?.household_id) setHh(data.household_id as string)
-    })
-  }, [hh])
-  const refreshThoughts = useCallback(async () => {
-    try { setThoughts(await listOpenThoughts(memberId)) } catch { /* not yet migrated, or offline: no list */ }
-  }, [memberId])
-  useEffect(() => {
-    void refreshThoughts()
-    const t = setInterval(() => void refreshThoughts(), 5 * 60_000)
-    return () => clearInterval(t)
-  }, [refreshThoughts])
-  const onSaveThought = useCallback(async (text: string, kind: ThoughtKind | null) => {
-    if (!hh) return false
-    const saved = await saveThought({ householdId: hh, memberId, text, kind })
-    if (saved) setThoughts((list) => [...list, saved])
-    return saved != null
-  }, [hh, memberId])
-
   // The kid's own room lights, when a grown-up has given this tablet some.
   const [lightsOpen, setLightsOpen] = useState(false)
   const room = useKidRoomLights(memberId, viaDisplay, lightsOpen)
   const lights = useMemo(() => (room ? { room, onOpenChange: setLightsOpen } : null), [room])
 
-  const canListen = typeof window !== 'undefined' && !!((window as unknown as { SpeechRecognition?: unknown }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition)
-
-  if (!member || !panel) {
+  if (!member || !routines) {
     return <div className="kid-kiosk"><p className="kk-empty">{wall.loading ? 'Getting the day ready…' : 'This kid isn’t in the household’s people. A grown-up can check Settings → Displays.'}</p></div>
   }
   return (
     <KidPanelView
       member={{ id: member.id, name: member.name, color: member.color }}
-      layout={layout}
-      panel={panel}
+      routines={routines}
       now={now}
       onToggle={onToggle}
-      thoughts={thoughts}
-      onSaveThought={onSaveThought}
-      canListen={canListen}
       exit={exit}
       lights={lights}
     />

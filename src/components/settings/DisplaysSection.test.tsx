@@ -22,13 +22,13 @@ const kaleb = { id: 'kaleb', name: 'Kaleb', role_label: 'child', is_full_user: f
 const scott = { id: 'scott', name: 'Scott', role_label: 'parent', is_full_user: true, member_type: 'core' } as unknown as FamilyMember
 
 describe('a kid’s tablet in Settings', () => {
-  it('pairs a tablet for one kid, with how it shows the day', async () => {
+  it('pairs a tablet for one kid (no layout to choose any more)', async () => {
     mocks.create.mockResolvedValue({ ok: true, code: { code: 'KAL234', expiresAt: new Date(Date.now() + 10 * 60_000) } })
     render(<DisplaysSection members={[scott, kaleb]} />)
     const forSelect = screen.getByLabelText('For')
     expect(Array.from((forSelect as HTMLSelectElement).options).map((o) => o.text)).toEqual(['The kitchen wall', 'Kaleb’s tablet'])
     fireEvent.change(forSelect, { target: { value: 'kaleb' } })
-    fireEvent.click(screen.getByLabelText('A list, in any order'))
+    expect(screen.queryByText('How it shows the day')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Pair a display' }))
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith('Kaleb’s tablet', { familyMemberId: 'kaleb', layout: 'list' }))
   })
@@ -61,8 +61,8 @@ describe('a kid’s tablet in Settings', () => {
   it('names the kid a paired tablet is for', async () => {
     mocks.list.mockResolvedValue([{ id: 'd1', name: 'Kaleb’s tablet', pairedAt: new Date(), lastSeenAt: null, revokedAt: null, familyMemberId: 'kaleb', layout: 'trail', lightEntityIds: [] }])
     render(<DisplaysSection members={[scott, kaleb]} />)
-    expect(await screen.findByText(/Shows Kaleb’s day, one thing at a time/)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'See it' })).toHaveAttribute('href', '/kid/kaleb?layout=trail')
+    expect(await screen.findByText(/Shows Kaleb’s wake-up and go-to-sleep routines/)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'See it' })).toHaveAttribute('href', '/kid/kaleb')
   })
   it('a grown-up marks a saved thought gone over', async () => {
     thoughtMocks.list.mockResolvedValue([{ id: 't1', familyMemberId: 'kaleb', text: 'Library on Saturday?', kind: 'ask', createdAt: new Date(2026, 9, 21, 16, 58), reviewedAt: null }])

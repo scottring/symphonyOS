@@ -60,16 +60,14 @@ function TabletLights({ display, lights, onSaved }: { display: HouseholdDisplay;
   )
 }
 
-const LAYOUTS: { id: KidLayout; label: string }[] = [
-  { id: 'trail', label: 'One thing at a time (a trail)' },
-  { id: 'list', label: 'A list, in any order' },
-]
-const layoutLabel = (l: KidLayout | null) => (l === 'list' ? 'a list, in any order' : 'one thing at a time')
+// A kid's tablet shows their wake-up and go-to-sleep routines (2026-12-10);
+// the old trail-or-list choice is gone. Pairing still sends a layout, which
+// the tablet no longer reads.
+const KID_LAYOUT: KidLayout = 'list'
 
 export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) {
   const kids = members.filter((m) => m.member_type !== 'guest' && memberShape(m) === 'kid')
   const [forId, setForId] = useState('')
-  const [layout, setLayout] = useState<KidLayout>('trail')
   const [thoughts, setThoughts] = useState<KidThought[]>([])
   const [displays, setDisplays] = useState<HouseholdDisplay[]>([])
   const [code, setCode] = useState<PairingCode | null>(null)
@@ -96,7 +94,7 @@ export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) 
     setBusy(true)
     try {
       const kid = kids.find((k) => k.id === forId)
-      const r = kid ? await createPairingCode(`${kid.name}’s tablet`, { familyMemberId: kid.id, layout }) : await createPairingCode('Kitchen wall')
+      const r = kid ? await createPairingCode(`${kid.name}’s tablet`, { familyMemberId: kid.id, layout: KID_LAYOUT }) : await createPairingCode('Kitchen wall')
       if (!r.ok) { setError(r.error); return }
       setCode(r.code);setNow(Date.now())
     } catch {setError('Could not make a pairing code. Try again.')} finally {setBusy(false)}
@@ -143,17 +141,6 @@ export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) 
               {kids.map((k) => <option key={k.id} value={k.id}>{k.name}’s tablet</option>)}
             </select>
           </label>
-          {forId && (
-            <fieldset className="text-[13px] text-neutral-600">
-              <legend className="mb-1">How it shows the day</legend>
-              {LAYOUTS.map((l) => (
-                <label key={l.id} className="flex items-center gap-2 py-1">
-                  <input type="radio" name="kid-layout" checked={layout === l.id} onChange={() => setLayout(l.id)} />
-                  {l.label}
-                </label>
-              ))}
-            </fieldset>
-          )}
         </div>
       )}
       {code && secondsLeft > 0 ? (
@@ -180,8 +167,8 @@ export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) 
                 <p className="text-[16px] text-neutral-900 truncate">{d.name}</p>
                 {d.familyMemberId && (
                   <p className="mt-0.5 text-[12px] text-neutral-500">
-                    Shows {members.find((m) => m.id === d.familyMemberId)?.name ?? 'one kid'}’s day, {layoutLabel(d.layout)} ·{' '}
-                    <a className="underline" href={`/kid/${d.familyMemberId}?layout=${d.layout ?? 'trail'}`}>See it</a>
+                    Shows {members.find((m) => m.id === d.familyMemberId)?.name ?? 'one kid'}’s wake-up and go-to-sleep routines ·{' '}
+                    <a className="underline" href={`/kid/${d.familyMemberId}`}>See it</a>
                   </p>
                 )}
                 {d.familyMemberId && <TabletLights display={d} lights={lights} onSaved={() => void refresh()} />}
