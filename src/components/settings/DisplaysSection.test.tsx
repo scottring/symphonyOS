@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ create: vi.fn(), cancel: vi.fn(), list: vi.fn(), revoke: vi.fn() }))
 vi.mock('@/lib/display/pairing', () => ({ createPairingCode: mocks.create, cancelPairingCode: mocks.cancel, listDisplays: mocks.list, revokeDisplay: mocks.revoke }))
 const thoughtMocks = vi.hoisted(() => ({ list: vi.fn(), reviewed: vi.fn() }))
+const lightMocks = vi.hoisted(() => ({ list: vi.fn(), set: vi.fn() }))
+vi.mock('@/lib/wall/lights/kidLightsApi', () => ({ listRoomLights: lightMocks.list, setDisplayLights: lightMocks.set }))
 vi.mock('@/lib/kids/kidThoughts', () => ({ listOpenThoughts: thoughtMocks.list, markThoughtReviewed: thoughtMocks.reviewed, kindLabel: (k: string | null) => (k === 'ask' ? 'Ask a grown-up' : null) }))
 
 import { DisplaysSection } from './DisplaysSection'
@@ -13,6 +15,7 @@ beforeEach(() => {
   mocks.create.mockReset(); mocks.cancel.mockReset().mockResolvedValue({ ok: true }); mocks.list.mockReset(); mocks.revoke.mockReset()
   mocks.list.mockResolvedValue([])
   thoughtMocks.list.mockReset().mockResolvedValue([]); thoughtMocks.reviewed.mockReset().mockResolvedValue(true)
+  lightMocks.list.mockReset().mockResolvedValue([]); lightMocks.set.mockReset().mockResolvedValue({ ok: true })
 })
 
 const kaleb = { id: 'kaleb', name: 'Kaleb', role_label: 'child', is_full_user: false, member_type: 'core' } as unknown as FamilyMember
@@ -56,7 +59,7 @@ describe('a kid’s tablet in Settings', () => {
     expect(screen.getByLabelText('Pairing code')).toHaveTextContent('KAL234')
   })
   it('names the kid a paired tablet is for', async () => {
-    mocks.list.mockResolvedValue([{ id: 'd1', name: 'Kaleb’s tablet', pairedAt: new Date(), lastSeenAt: null, revokedAt: null, familyMemberId: 'kaleb', layout: 'trail' }])
+    mocks.list.mockResolvedValue([{ id: 'd1', name: 'Kaleb’s tablet', pairedAt: new Date(), lastSeenAt: null, revokedAt: null, familyMemberId: 'kaleb', layout: 'trail', lightEntityIds: [] }])
     render(<DisplaysSection members={[scott, kaleb]} />)
     expect(await screen.findByText(/Shows Kaleb’s day, one thing at a time/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'See it' })).toHaveAttribute('href', '/kid/kaleb?layout=trail')
@@ -114,5 +117,24 @@ describe('DisplaysSection', () => {
     fireEvent.click(screen.getByRole('button', { name: /revoke/i }))
     await waitFor(() => expect(mocks.revoke).toHaveBeenCalledWith('d1'))
     await waitFor(() => expect(screen.queryByText('Kitchen wall')).toBeNull())
+  })
+})
+
+describe('a kid’s room lights in Settings', () => {
+  const light = (id: string, name: string) => ({ id, name, on: false, unavailable: false, brightness: null, rgb: null, dims: true, colors: true, whites: true, reportedAt: new Date() })
+  it('gives a kid’s tablet the lights ticked, from the lights the wall reports', async () => {
+    mocks.list.mockResolvedValue([{ id: 'd1', name: 'Kaleb’s tablet', pairedAt: new Date(), lastSeenAt: null, revokedAt: null, familyMemberId: 'kaleb', layout: 'trail', lightEntityIds: [] }])
+    lightMocks.list.mockResolvedValue([light('light.ella_room', 'Ella room'), light('light.kaleb_room', 'Kaleb room')])
+    render(<DisplaysSection members={[scott, kaleb]} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose lights' }))
+    fireEvent.click(await screen.findByLabelText('Kaleb room'))
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(lightMocks.set).toHaveBeenCalledWith('d1', ['light.kaleb_room']))
+  })
+  it('says where the lights come from when the wall has reported none', async () => {
+    mocks.list.mockResolvedValue([{ id: 'd1', name: 'Kaleb’s tablet', pairedAt: new Date(), lastSeenAt: null, revokedAt: null, familyMemberId: 'kaleb', layout: 'trail', lightEntityIds: [] }])
+    render(<DisplaysSection members={[scott, kaleb]} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Choose lights' }))
+    expect(screen.getByText(/Open Lights on the kitchen screen once/)).toBeInTheDocument()
   })
 })

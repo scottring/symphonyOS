@@ -13,11 +13,13 @@ export interface PairingCode { code: string; expiresAt: Date }
 /** How a kid's tablet lays out the day (migration 20261021180000_kid_displays):
  *  'trail' is one thing at a time; 'list' is everything for now, any order. */
 export type KidLayout = 'trail' | 'list'
-export interface HouseholdDisplay { id: string; name: string; pairedAt: Date; lastSeenAt: Date | null; revokedAt: Date | null; familyMemberId: string | null; layout: KidLayout | null }
+export interface HouseholdDisplay { id: string; name: string; pairedAt: Date; lastSeenAt: Date | null; revokedAt: Date | null; familyMemberId: string | null; layout: KidLayout | null; lightEntityIds: string[] }
 /** The signed-in display: a kitchen wall (no member) or one kid's tablet. */
-export interface MyDisplay { id: string; name: string; householdId: string; familyMemberId: string | null; layout: KidLayout | null }
+export interface MyDisplay { id: string; name: string; householdId: string; familyMemberId: string | null; layout: KidLayout | null; lightEntityIds: string[] }
 
 const asLayout = (v: unknown): KidLayout | null => (v === 'trail' || v === 'list' ? v : null)
+/** The lights a kid's tablet may change (migration 20261210190000_kid_room_lights). */
+const asIds = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
 
 const message = (e: unknown, fallback: string) => (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') ? (e as { message: string }).message : fallback
 
@@ -93,7 +95,7 @@ export async function isDisplaySession(): Promise<boolean | null> {
 export async function myDisplay(): Promise<MyDisplay | null> {
   const { data, error } = await supabase.rpc('my_display')
   if (error || !data || typeof data !== 'object') return null
-  const d = data as { id?: unknown; name?: unknown; household_id?: unknown; family_member_id?: unknown; layout?: unknown }
+  const d = data as { id?: unknown; name?: unknown; household_id?: unknown; family_member_id?: unknown; layout?: unknown; light_entity_ids?: unknown }
   if (typeof d.id !== 'string' || typeof d.household_id !== 'string') return null
   return {
     id: d.id,
@@ -101,14 +103,21 @@ export async function myDisplay(): Promise<MyDisplay | null> {
     householdId: d.household_id,
     familyMemberId: typeof d.family_member_id === 'string' ? d.family_member_id : null,
     layout: asLayout(d.layout),
+    lightEntityIds: asIds(d.light_entity_ids),
   }
 }
 
 export async function listDisplays(): Promise<HouseholdDisplay[]> {
-  const { data, error } = await supabase.from('household_displays').select('id, name, paired_at, last_seen_at, revoked_at, family_member_id, layout').order('paired_at', { ascending: false })
+  const cols = 'id, name, paired_at, last_seen_at, revoked_at, family_member_id, layout'
+  const read = (withLights: boolean): Promise<{ data: unknown[] | null; error: unknown }> =>
+    Promise.resolve(supabase.from('household_displays').select(withLights ? `${cols}, light_entity_ids` : cols).order('paired_at', { ascending: false }))
+      .then((r) => ({ data: r.data as unknown[] | null, error: r.error }))
+  let { data, error } = await read(true)
+  // A server without the lights migration yet: the displays all the same.
+  if (error) ({ data, error } = await read(false))
   if (error || !data) throw new Error('Could not check paired displays.')
-  return (data as { id: string; name: string; paired_at: string; last_seen_at: string | null; revoked_at: string | null; family_member_id?: string | null; layout?: string | null }[])
-    .map((d) => ({ id: d.id, name: d.name, pairedAt: new Date(d.paired_at), lastSeenAt: d.last_seen_at ? new Date(d.last_seen_at) : null, revokedAt: d.revoked_at ? new Date(d.revoked_at) : null, familyMemberId: d.family_member_id ?? null, layout: asLayout(d.layout) }))
+  return (data as { id: string; name: string; paired_at: string; last_seen_at: string | null; revoked_at: string | null; family_member_id?: string | null; layout?: string | null; light_entity_ids?: unknown }[])
+    .map((d) => ({ id: d.id, name: d.name, pairedAt: new Date(d.paired_at), lastSeenAt: d.last_seen_at ? new Date(d.last_seen_at) : null, revokedAt: d.revoked_at ? new Date(d.revoked_at) : null, familyMemberId: d.family_member_id ?? null, layout: asLayout(d.layout), lightEntityIds: asIds(d.light_entity_ids) }))
 }
 
 /** The display itself: unpair (as a revoke from Settings would) and sign

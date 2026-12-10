@@ -5,7 +5,9 @@
 // comes back); see which displays are paired, and revoke one. A display
 // has its own restricted sign-in (src/lib/display/pairing.ts); revoking
 // fails it closed at once. A kid's tablet keeps the thoughts that kid saved
-// for later; a grown-up marks them gone over here.
+// for later; a grown-up marks them gone over here. A kid's tablet can also
+// have that kid's room lights (Scott, 2026-12-10): pick them here from the
+// lights the kitchen wall reports from Home Assistant.
 
 import { useCallback, useEffect, useState } from 'react'
 import { SectionHeading } from '@/components/layout/SectionHeading'
@@ -13,6 +15,50 @@ import { cancelPairingCode, createPairingCode, listDisplays, revokeDisplay, type
 import { listOpenThoughts, markThoughtReviewed, kindLabel, type KidThought } from '@/lib/kids/kidThoughts'
 import { memberShape } from '@/lib/wall/memberPageModel'
 import type { FamilyMember } from '@/types/family'
+import { listRoomLights, setDisplayLights, type ReportedLight } from '@/lib/wall/lights/kidLightsApi'
+
+/** Which lights a kid's tablet may change: a tick per light the wall reports. */
+function TabletLights({ display, lights, onSaved }: { display: HouseholdDisplay; lights: ReportedLight[]; onSaved: () => void }) {
+  const [open, setOpen] = useState(false)
+  const [chosen, setChosen] = useState<string[]>(display.lightEntityIds)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => { setChosen(display.lightEntityIds) }, [display.lightEntityIds])
+  const names = display.lightEntityIds.map((id) => lights.find((l) => l.id === id)?.name ?? id)
+  const save = async () => {
+    setBusy(true); setError(null)
+    const r = await setDisplayLights(display.id, chosen)
+    setBusy(false)
+    if (!r.ok) { setError(r.error); return }
+    setOpen(false); onSaved()
+  }
+  if (!open) {
+    return (
+      <p className="mt-0.5 text-[12px] text-neutral-500">
+        {names.length ? `Room lights: ${names.join(', ')}` : 'No room lights yet'} ·{' '}
+        <button type="button" className="underline" onClick={() => setOpen(true)}>{names.length ? 'Change' : 'Choose lights'}</button>
+      </p>
+    )
+  }
+  return (
+    <div className="mt-1.5" data-testid="tablet-lights">
+      {lights.length === 0
+        ? <p className="text-[12px] text-neutral-500">No lights yet. Open Lights on the kitchen screen once, and the lights it finds in Home Assistant show up here.</p>
+        : lights.map((l) => (
+          <label key={l.id} className="flex items-center gap-2 py-0.5 text-[13px] text-neutral-800">
+            <input type="checkbox" checked={chosen.includes(l.id)}
+              onChange={(e) => setChosen((c) => (e.target.checked ? [...c, l.id] : c.filter((x) => x !== l.id)))} />
+            {l.name}
+          </label>
+        ))}
+      {error && <p role="alert" className="text-xs text-red-600 mt-1">{error}</p>}
+      <div className="mt-1 flex gap-3">
+        <button type="button" disabled={busy} className="text-xs font-medium text-primary-600" onClick={() => void save()}>{busy ? 'Saving…' : 'Save'}</button>
+        <button type="button" disabled={busy} className="text-xs text-neutral-500" onClick={() => { setChosen(display.lightEntityIds); setOpen(false) }}>Cancel</button>
+      </div>
+    </div>
+  )
+}
 
 const LAYOUTS: { id: KidLayout; label: string }[] = [
   { id: 'trail', label: 'One thing at a time (a trail)' },
@@ -31,6 +77,8 @@ export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) 
   const [busy, setBusy] = useState(false)
   const [checked, setChecked] = useState(false)
   const [now, setNow] = useState(() => Date.now())
+  const [lights, setLights] = useState<ReportedLight[]>([])
+  useEffect(() => { void listRoomLights().then(setLights, () => setLights([])) }, [])
 
   const refresh = useCallback(async () => { try { setDisplays(await listDisplays());setError(null);setChecked(true) } catch {setChecked(false);setError('Could not check paired displays. Try again.')} }, [])
   const refreshThoughts = useCallback(async () => { try { setThoughts(await listOpenThoughts(null)) } catch { setThoughts([]) } }, [])
@@ -136,6 +184,7 @@ export function DisplaysSection({ members = [] }: { members?: FamilyMember[] }) 
                     <a className="underline" href={`/kid/${d.familyMemberId}?layout=${d.layout ?? 'trail'}`}>See it</a>
                   </p>
                 )}
+                {d.familyMemberId && <TabletLights display={d} lights={lights} onSaved={() => void refresh()} />}
                 <p className="mt-0.5 text-[12px] text-neutral-500">Paired {d.pairedAt.toLocaleDateString()}</p>
                 <p className="mt-0.5 text-[12px] text-neutral-500">{d.lastSeenAt?`Last connected ${d.lastSeenAt.toLocaleString()}`:'Waiting for its first connection'}</p>
               </div>

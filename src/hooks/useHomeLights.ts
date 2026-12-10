@@ -11,6 +11,7 @@ import {
   HA_REFRESH_KEY, HA_URL, authCodeFrom, authorizeUrl, readTokens, tokenBody, wallLights, withTapped,
   type HaState, type HaTokens, type Tapped, type WallLight, type WallScene,
 } from '@/lib/wall/lights/homeAssistant'
+import { roomLights, type RoomLight } from '@/lib/wall/lights/kidLights'
 
 const POLL_MS = 15_000
 /** No Home Assistant here: look again now and then, quietly. */
@@ -31,6 +32,11 @@ export interface HomeLights {
   toggle: (id: string) => Promise<void>
   runScene: (id: string) => Promise<void>
   allOff: () => Promise<void>
+  /** Every light with its colour support, for the kids' tablets (the wall
+   *  reports these to Symphony; see useKidLightRelay). */
+  room: RoomLight[]
+  /** Call a Home Assistant service, then read the lights again soon. */
+  callService: (domain: string, name: string, data: Record<string, unknown>) => Promise<void>
 }
 
 const readRefresh = () => { try { return localStorage.getItem(HA_REFRESH_KEY) } catch { return null } }
@@ -48,6 +54,7 @@ export function useHomeLights(): HomeLights {
   const [status, setStatus] = useState<HomeLightsStatus>('absent')
   const [lights, setLights] = useState<WallLight[]>([])
   const [scenes, setScenes] = useState<WallScene[]>([])
+  const [room, setRoom] = useState<RoomLight[]>([])
   const tokens = useRef<HaTokens | null>(null)
   const kick = useRef<(ms: number) => void>(() => {})
   const tapped = useRef(new Map<string, Tapped>())
@@ -100,8 +107,9 @@ export function useHomeLights(): HomeLights {
         if (!res) return later(POLL_MS)
         if (res.status === 401) { tokens.current = null; writeRefresh(null); if (!stopped) setStatus('signed-out'); return later(POLL_MS) }
         if (!res.ok) throw new Error(String(res.status))
-        const next = wallLights((await res.json()) as HaState[])
-        if (!stopped) { setLights(withTapped(next.lights, tapped.current, Date.now())); setScenes(next.scenes); setStatus('ready') }
+        const states = (await res.json()) as HaState[]
+        const next = wallLights(states)
+        if (!stopped) { setLights(withTapped(next.lights, tapped.current, Date.now())); setScenes(next.scenes); setRoom(roomLights(states)); setStatus('ready') }
         later(POLL_MS)
       } catch {
         // Unreachable: not the wall Pi, or Home Assistant is restarting.
@@ -145,5 +153,5 @@ export function useHomeLights(): HomeLights {
 
   const connect = useCallback(() => { window.location.assign(authorizeUrl(window.location.origin)) }, [])
 
-  return { status, lights, scenes, connect, toggle, runScene, allOff }
+  return { status, lights, scenes, connect, toggle, runScene, allOff, room, callService: service }
 }
