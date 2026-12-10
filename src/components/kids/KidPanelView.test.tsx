@@ -144,3 +144,27 @@ describe('leaving kid mode', () => {
     }
   })
 })
+
+// Scott, 2026-12-10: on Kaleb's tablet, on its side, "Hang your towel on the
+// hook in your room" ran out of its row, because every row was held to an
+// equal share of the screen. jsdom lays nothing out and reads no media
+// queries, so the rules are read from the stylesheet.
+describe('long step names on the tablet', () => {
+  const css = async () => (await import('node:fs')).readFileSync('src/styles/kid-kiosk.css', 'utf8')
+  const landscape = (s: string) => [...s.matchAll(/@media \(orientation: landscape\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n')
+  it('wrap, long words included', async () => {
+    const rule = /\.kk-step-title \{([^}]*)\}/.exec(await css())
+    expect(rule?.[1]).toMatch(/overflow-wrap: break-word/)
+    expect(rule?.[1]).not.toMatch(/white-space: nowrap|text-overflow|overflow: hidden/)
+  })
+  it('make their row grow on a tablet on its side: no row is held to a share smaller than its words', async () => {
+    const rows = /\.kk-steps \{[^}]*grid-template-rows: ([^;]+);/.exec(landscape(await css()))
+    expect(rows).not.toBeNull()
+    expect(rows![1]).toMatch(/minmax\(min-content, 1fr\)/)
+  })
+  it('keep the circle a big enough target on its side', async () => {
+    const check = /\.kid-kiosk \.kk-step-check \{ width: calc\((\d+) \* var\(--p\)\); height: calc\((\d+) \* var\(--p\)\);/.exec(landscape(await css()))
+    expect(Number(check?.[1])).toBeGreaterThanOrEqual(64)
+    expect(Number(check?.[2])).toBeGreaterThanOrEqual(64)
+  })
+})

@@ -166,9 +166,15 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
   .kid-kiosk .kk-routine-words h2 { font-size: calc(44 * var(--p)); }
   .kid-kiosk .kk-routine-top .kk-count { order: 3; }
   .kid-kiosk .kk-routine-done { font-size: calc(30 * var(--p)); min-height: calc(80 * var(--p)); }
-  .kid-kiosk .kk-steps { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); grid-auto-flow: column; column-gap: calc(18 * var(--p)); row-gap: calc(12 * var(--p)); }
-  .kid-kiosk .kk-step-open, .kid-kiosk .kk-step.is-done .kk-step-open { min-height: calc(72 * var(--p)); }
-  .kid-kiosk .kk-step-title { font-size: calc(28 * var(--p)); }
+  .kid-kiosk .kk-steps { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); grid-auto-flow: column; column-gap: calc(18 * var(--p)); row-gap: calc(10 * var(--p)); }
+  /* A little tighter than upright, so seven rows of Kaleb's night still fit
+     with a three-line step among them: smaller picture and circle (still a
+     64 design px target), less padding, the words a touch smaller. */
+  .kk-step { padding-right: calc(12 * var(--p)); }
+  .kid-kiosk .kk-step-open, .kid-kiosk .kk-step.is-done .kk-step-open { min-height: 0; padding: calc(4 * var(--p)) calc(6 * var(--p)) calc(4 * var(--p)) calc(10 * var(--p)); gap: calc(14 * var(--p)); }
+  .kid-kiosk .kk-step-icon { width: calc(64 * var(--p)); height: calc(64 * var(--p)); border-radius: calc(18 * var(--p)); }
+  .kid-kiosk .kk-step-check { width: calc(64 * var(--p)); height: calc(64 * var(--p)); }
+  .kid-kiosk .kk-step-title { font-size: calc(26 * var(--p)); line-height: 1.08; }
   .kid-kiosk.has-tabs .kk-tabs { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: calc(12 * var(--p)); }
   .kid-kiosk .kk-tab { min-height: calc(80 * var(--p)); padding: 0 calc(16 * var(--p)); gap: calc(8 * var(--p)); }
   .kid-kiosk .kk-tab > svg { width: calc(40 * var(--p)); height: calc(40 * var(--p)); }

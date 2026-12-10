@@ -34,7 +34,7 @@ function day(opts: { school: boolean; done: { wake: number; sleep: number } }): 
   const night = [
     r('teeth-pm', 'Upstairs, brush teeth', null), r('undress', 'Clothes off, into your hamper', null),
     r('shower', 'Shower: walk there in your towel or robe', null), r('dry', 'Dry off', null), r('pjs', 'Pajamas on', null),
-    r('towel', 'Hang up your towel', null), r('pee1', 'Pee', null, false, k), r('pad', 'Check the bed padding', null, false, k),
+    r('towel', 'Hang your towel on the hook in your room', null), r('pee1', 'Pee', null, false, k), r('pad', 'Check the bed padding', null, false, k),
     r('read', 'In bed for reading', '20:15'), r('pee2', 'Pee again', null, false, k), r('alarm', 'Pee alarm on', null, false, k),
     r('out', 'Lights out', '20:30'),
   ]
