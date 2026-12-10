@@ -104,7 +104,7 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-step-icon { width: calc(72 * var(--p)); height: calc(72 * var(--p)); flex: none; border-radius: calc(20 * var(--p)); display: flex; align-items: center; justify-content: center; }
 .kk-step-icon svg { width: 62%; height: 62%; stroke-width: 2.3; }
 .kk-step-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
-.kk-step-title { font: 600 calc(32 * var(--p)) / 1.1 var(--kk-round); }
+.kk-step-title { font: 600 calc(32 * var(--p)) / 1.1 var(--kk-round); overflow-wrap: break-word; word-break: break-word; text-wrap: pretty; }
 .kk-step-time { align-self: flex-start; padding: calc(2 * var(--p)) calc(12 * var(--p)); border-radius: 999px; background: var(--kid-tint); color: var(--kid); font-size: calc(19 * var(--p)); font-weight: 800; }
 .kid-kiosk .kk-step-check { width: calc(72 * var(--p)); height: calc(72 * var(--p)); flex: none; box-sizing: border-box; border-radius: 999px; border: calc(5 * var(--p)) solid var(--kk-line-strong); background: #fff; display: flex; align-items: center; justify-content: center; color: #fff; padding: 0; box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-line); }
 .kk-step-check svg { width: 60%; height: 60%; }
@@ -152,7 +152,10 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 
 /* On its side: the routine's name, progress and the two routines down the
    left; the steps in two columns on the right, read down then across, each
-   column a row per step, all on one screen. */
+   column a row per step. Every row is at least as tall as its words: a long
+   step ("Hang your towel on the hook in your room") wraps and its row grows,
+   and the list scrolls if the rows no longer fit (Scott, 2026-12-10: the words
+   ran out of their rows when every row was held to an equal share). */
 @media (orientation: landscape) {
   .kid-kiosk { grid-template-columns: calc(350 * var(--p)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: calc(26 * var(--p)); }
   .kid-kiosk > .kk-head { grid-column: 1 / -1; }
@@ -163,8 +166,8 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
   .kid-kiosk .kk-routine-words h2 { font-size: calc(44 * var(--p)); }
   .kid-kiosk .kk-routine-top .kk-count { order: 3; }
   .kid-kiosk .kk-routine-done { font-size: calc(30 * var(--p)); min-height: calc(80 * var(--p)); }
-  .kid-kiosk .kk-steps { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(calc(72 * var(--p)), 1fr)); grid-auto-flow: column; column-gap: calc(18 * var(--p)); row-gap: calc(12 * var(--p)); }
-  .kid-kiosk .kk-step-open, .kid-kiosk .kk-step.is-done .kk-step-open { min-height: 0; }
+  .kid-kiosk .kk-steps { grid-column: 2; grid-row: 2 / span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 6), minmax(min-content, 1fr)); grid-auto-flow: column; column-gap: calc(18 * var(--p)); row-gap: calc(12 * var(--p)); }
+  .kid-kiosk .kk-step-open, .kid-kiosk .kk-step.is-done .kk-step-open { min-height: calc(72 * var(--p)); }
   .kid-kiosk .kk-step-title { font-size: calc(28 * var(--p)); }
   .kid-kiosk.has-tabs .kk-tabs { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: calc(12 * var(--p)); }
   .kid-kiosk .kk-tab { min-height: calc(80 * var(--p)); padding: 0 calc(16 * var(--p)); gap: calc(8 * var(--p)); }
@@ -183,7 +186,7 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-closeup-body { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(18 * var(--p)); text-align: center; }
 .kk-closeup-icon { width: calc(300 * var(--p)); height: calc(300 * var(--p)); border-radius: calc(72 * var(--p)); display: flex; align-items: center; justify-content: center; box-shadow: 0 calc(12 * var(--p)) 0 rgba(29, 36, 51, .08); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 .kk-closeup-icon svg { width: 60%; height: 60%; stroke-width: 2; }
-.kk-closeup h2 { font: 700 calc(72 * var(--p)) / 1.05 var(--kk-round); text-wrap: balance; }
+.kk-closeup h2 { font: 700 calc(72 * var(--p)) / 1.05 var(--kk-round); text-wrap: balance; overflow-wrap: break-word; word-break: break-word; max-width: 100%; }
 .kk-closeup-detail { font-size: calc(30 * var(--p)); color: var(--kk-muted); max-width: calc(640 * var(--p)); line-height: 1.3; }
 .kk-closeup-time { padding: calc(6 * var(--p)) calc(20 * var(--p)); border-radius: 999px; background: var(--kid-tint); color: var(--kid); font: 700 calc(30 * var(--p)) var(--kk-round); }
 .kk-closeup.is-done .kk-closeup-icon { opacity: .55; filter: grayscale(.5); }
