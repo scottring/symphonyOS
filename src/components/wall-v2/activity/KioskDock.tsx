@@ -20,7 +20,7 @@
 // More is not a sheet: it takes the stage's side column (KioskMorePanel).
 // Presentation only: what a sentence does lives in useTellSymphony.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Home, LayoutGrid, Mic, MicOff, Square, Undo2, ArrowLeft, Send, Calculator, ListChecks, StickyNote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { DockCopy } from '@/lib/wall/activity/dockCopy'
@@ -234,15 +234,55 @@ export function KioskDock(p: KioskDockProps) {
 
 export interface MoreTile { id: string; label: string; sub?: string; icon: LucideIcon; onSelect: () => void }
 
+/** Steps the More tiles take to fit: full, tight (a ninth tile), dense, packed (no subs). */
+const MORE_FIT = ['', 'is-tight', 'is-dense', 'is-packed'] as const
+
 /** More, in place: the side column's 2×4 tiles (More.dc.html). */
 export function KioskMorePanel({ tiles, onDone }: { tiles: MoreTile[]; onDone: () => void }) {
+  // Every tile on the screen (Scott, 2026-12-10: the last ones were cut off
+  // with no way to reach them). Past eight tiles start tight; if they still
+  // run past the column, step down to dense, then packed. Whatever is left
+  // over scrolls. Measured again when the tiles, the screen or the fonts change.
+  const panel = useRef<HTMLElement | null>(null)
+  const grid = useRef<HTMLDivElement | null>(null)
+  const [remeasure, setRemeasure] = useState(0)
+  useEffect(() => {
+    const again = () => setRemeasure((n) => n + 1)
+    window.addEventListener('resize', again)
+    let live = true
+    document.fonts?.ready.then(() => { if (live) again() }).catch(() => {})
+    // The column itself can change height (the talk band, an activity).
+    // Watch the panel, which fills the column, not the grid, whose own
+    // height follows the tiles and would loop.
+    let last = -1
+    const ro = typeof ResizeObserver === 'function' && panel.current
+      ? new ResizeObserver((entries) => {
+          const e = entries[0]
+          if (!e) return
+          const h = Math.round(e.contentRect.height)
+          if (last >= 0 && h !== last) again()
+          last = h
+        })
+      : null
+    if (ro && panel.current) ro.observe(panel.current)
+    return () => { live = false; window.removeEventListener('resize', again); ro?.disconnect() }
+  }, [])
+  const start = tiles.length > 8 ? 1 : 0
+  const fitKey = `${tiles.map((t) => t.id).join(',')}|${remeasure}`
+  const [fit, setFit] = useState({ key: fitKey, level: start })
+  const level = fit.key === fitKey ? Math.max(fit.level, start) : start
+  useLayoutEffect(() => {
+    const el = grid.current
+    if (!el || level >= MORE_FIT.length - 1) return
+    if (el.scrollHeight > el.clientHeight + 1) setFit({ key: fitKey, level: level + 1 })
+  }, [fitKey, level])
   return (
-    <section className="kw-more" aria-label="More">
+    <section className="kw-more" aria-label="More" ref={panel}>
       <div className="kw-more-head">
         <h2>More</h2>
         <button type="button" className="kw-btn is-quiet" onClick={onDone}>Done</button>
       </div>
-      <div className={`kw-tiles ${tiles.length > 8 ? 'is-tight' : ''}`}>
+      <div ref={grid} className={`kw-tiles ${MORE_FIT[level] ?? ''}`.trim()}>
         {tiles.map(({ id, label, sub, icon: Icon, onSelect }) => (
           <button key={id} type="button" className="kw-tile" onClick={onSelect}>
             <Icon aria-hidden="true" /><span><b>{label}</b>{sub && <small>{sub}</small>}</span>
