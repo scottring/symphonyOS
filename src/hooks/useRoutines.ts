@@ -167,6 +167,7 @@ export interface CreateRoutineInput {
   step_order?: number | null
   pin_to_timeline?: boolean // always show on Today, even when "hide daily" is on
   show_on_kiosk?: boolean
+  own_tablet_only?: boolean // only on the tablets of the people it is for, off the kitchen kiosk
   show_on_week?: boolean
   show_on_day_grid?: boolean
   background?: boolean
@@ -193,6 +194,7 @@ export interface UpdateRoutineInput {
   raw_input?: string | null
   show_on_timeline?: boolean
   show_on_kiosk?: boolean // the Kiosk switch: off the kitchen kiosk and the kids' tablets
+  own_tablet_only?: boolean // "Only on their own tablet": off the kitchen kiosk, on the tablets of the people it is for
   show_on_week?: boolean // "Show on the week": on the Week's grid (default off)
   show_on_day_grid?: boolean // pinned to Today's grid (default off: on the checklist)
   background?: boolean // no row on Today or the kiosk; its time still counts
@@ -389,6 +391,7 @@ export function useRoutines(supabase = defaultSupabase) {
           visibility: input.visibility || 'active',
           ...(input.show_on_timeline !== undefined ? { show_on_timeline: input.show_on_timeline } : {}),
           ...(input.show_on_kiosk !== undefined ? { show_on_kiosk: input.show_on_kiosk } : {}),
+          ...(input.own_tablet_only !== undefined ? { own_tablet_only: input.own_tablet_only } : {}),
           ...(input.show_on_week !== undefined ? { show_on_week: input.show_on_week } : {}),
           ...(input.show_on_day_grid !== undefined ? { show_on_day_grid: input.show_on_day_grid } : {}),
           ...(input.background !== undefined ? { background: input.background } : {}),
@@ -484,6 +487,7 @@ export function useRoutines(supabase = defaultSupabase) {
       if (input.raw_input !== undefined) updates.raw_input = input.raw_input
       if (input.show_on_timeline !== undefined) updates.show_on_timeline = input.show_on_timeline
       if (input.show_on_kiosk !== undefined) updates.show_on_kiosk = input.show_on_kiosk
+      if (input.own_tablet_only !== undefined) updates.own_tablet_only = input.own_tablet_only
       if (input.show_on_week !== undefined) updates.show_on_week = input.show_on_week
       if (input.show_on_day_grid !== undefined) updates.show_on_day_grid = input.show_on_day_grid
       if (input.background !== undefined) updates.background = input.background

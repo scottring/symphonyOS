@@ -107,6 +107,9 @@ export interface Routine {
   show_on_timeline: boolean // Whether to display on Today view (default true)
   /** The Kiosk switch: false keeps it off the kitchen kiosk and the kids' tablets. Default true. */
   show_on_kiosk?: boolean
+  /** "Only on their own tablet" (2026-12-10): off the kitchen kiosk (and its
+   *  voice); shown only on the tablets of the people it is for. Default false. */
+  own_tablet_only?: boolean
   /** "Show on the week": on the Week's grid of days. Default false — a
    *  routine is Today's, on its days (Scott, 2026-11-08); one given a day
    *  this week shows there regardless. */

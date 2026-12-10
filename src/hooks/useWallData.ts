@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { withDayKeys } from '@/lib/recurrenceDays'
 import { supabase } from '@/lib/supabase'
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { useAuth } from '@/hooks/useAuth'
-import { resolveRoutine, effectiveTimeOfDay, type LastCompletionMap } from '@/lib/routineUtils'
+import { resolveRoutine, effectiveTimeOfDay, isOwnTabletOnly, type LastCompletionMap } from '@/lib/routineUtils'
 import { noSchoolReason, schoolRoutinesOff } from '@/lib/today/noSchool'
 import type { Layer } from '@/lib/domains'
 import {
@@ -218,7 +218,16 @@ export async function fetchSharedEvents(notes: WallEventNote[], have: CalendarEv
   }
 }
 
-export function useWallData(): UseWallDataReturn {
+export interface UseWallDataOptions {
+  /** A kid's own tablet (/kid): keep the routines marked "Only on their own
+   *  tablet". Everywhere else (the kitchen kiosk) they are left out here, at
+   *  the source, so no wall view, count or checklist can show them. The kid
+   *  page's own model then shows them only to the people they are for. */
+  ownTablet?: boolean
+}
+
+export function useWallData(options: UseWallDataOptions = {}): UseWallDataReturn {
+  const ownTablet = options.ownTablet === true
   const { user } = useAuth()
   const { isConnected, fetchEvents } = useGoogleCalendar()
 
@@ -556,6 +565,8 @@ export function useWallData(): UseWallDataReturn {
         const dayRoutines = routines.filter(
           (r) =>
             r.show_on_kiosk !== false &&
+            // "Only on their own tablet": never a row on the wall's day lists.
+            !isOwnTabletOnly(r, routinesById) &&
             !backgroundIds.has(r.id) &&
             !(r.parent_routine_id && backgroundIds.has(r.parent_routine_id)) &&
             !offIds?.has(r.id) &&
@@ -726,5 +737,12 @@ export function useWallData(): UseWallDataReturn {
     }
   }, [fetchAllData])
 
-  return { days, familyMembers, calendarEvents: calendarEventsState, calendarUnavailable, screenTimeSummaries, overdueTasks, tasks: allTasks, neededTasks, homeworkTasks, notices, paperTasks, weekendTasks, routineInstances, routines: rawRoutines, loading, error, lastRefresh, refetch: fetchAllData }
+  // The kitchen kiosk never gets the "Only on their own tablet" routines.
+  const shownRoutines = useMemo(() => {
+    if (ownTablet) return rawRoutines
+    const byId = new Map(rawRoutines.map((r) => [r.id, r]))
+    return rawRoutines.filter((r) => !isOwnTabletOnly(r, byId))
+  }, [rawRoutines, ownTablet])
+
+  return { days, familyMembers, calendarEvents: calendarEventsState, calendarUnavailable, screenTimeSummaries, overdueTasks, tasks: allTasks, neededTasks, homeworkTasks, notices, paperTasks, weekendTasks, routineInstances, routines: shownRoutines, loading, error, lastRefresh, refetch: fetchAllData }
 }

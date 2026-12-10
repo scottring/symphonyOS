@@ -107,6 +107,33 @@ describe('buildMemberDayModel', () => {
     expect(model.isEmpty).toBe(true)
   })
 
+  it('"Only on their own tablet": shows its Steps only to the person they are for', () => {
+    const sister = { id: 'kid-2', name: 'Ella' } as FamilyMember
+    const shared = routine({ name: 'Bedtime', visibility: 'reference', time_of_day: '19:45', assigned_to: null, assigned_to_all: [KID.id, sister.id] })
+    const teeth = routine({ name: 'Brush teeth', parent_routine_id: shared.id, assigned_to: null })
+    const his = routine({ name: 'His own step', parent_routine_id: shared.id, own_tablet_only: true, assigned_to: KID.id })
+    const all = [shared, teeth, his]
+    const forHim = build(all)
+    expect(forHim.collections[0].rows.map((r) => r.title)).toEqual(['Brush teeth', 'His own step'])
+    const forHer = buildMemberDayModel({
+      member: sister, date: TODAY, now: TODAY, routines: all, history: [],
+      todayItems: emptySections<TimelineItem>(), neededTasks: [], homeworkTasks: [], notices: [],
+    })
+    expect(forHer.collections[0].rows.map((r) => r.title)).toEqual(['Brush teeth'])
+  })
+
+  it('"Only on their own tablet": a collection of his own stays his', () => {
+    const sister = { id: 'kid-2', name: 'Ella' } as FamilyMember
+    const own = routine({ name: 'Night checklist', visibility: 'reference', time_of_day: '20:00', own_tablet_only: true })
+    const step = routine({ name: 'Night step', parent_routine_id: own.id, assigned_to: null, own_tablet_only: true })
+    expect(build([own, step]).collections.map((c) => c.title)).toEqual(['Night checklist'])
+    const forHer = buildMemberDayModel({
+      member: sister, date: TODAY, now: TODAY, routines: [own, step], history: [],
+      todayItems: emptySections<TimelineItem>(), neededTasks: [], homeworkTasks: [], notices: [],
+    })
+    expect(forHer.isEmpty).toBe(true)
+  })
+
   it('hides a Background routine, and a Background collection', () => {
     const bg = routine({ background: true })
     const parent = routine({ name: 'Morning Steps', visibility: 'reference', background: true })

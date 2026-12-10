@@ -25,7 +25,7 @@ export const ROUTINE_TOOL_NAMES = [
 const ok = (data: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] })
 const fail = (message: string) => ({ content: [{ type: 'text' as const, text: `Error: ${message}` }], isError: true })
 
-const ROUTINE_COLUMNS = 'id, name, description, context, recurrence_pattern, time_of_day, assigned_to, assigned_to_all, location, visibility, paused_until, show_on_timeline, show_on_week, show_on_kiosk, keep_until_done, parent_routine_id'
+const ROUTINE_COLUMNS = 'id, name, description, context, recurrence_pattern, time_of_day, assigned_to, assigned_to_all, location, visibility, paused_until, show_on_timeline, show_on_week, show_on_kiosk, own_tablet_only, keep_until_done, parent_routine_id'
 
 export type RoutineRow = {
   id: string
@@ -42,6 +42,7 @@ export type RoutineRow = {
   show_on_timeline?: boolean | null
   show_on_week?: boolean | null
   show_on_kiosk?: boolean | null
+  own_tablet_only?: boolean | null
   keep_until_done?: boolean | null
   parent_routine_id?: string | null
 }
@@ -103,6 +104,7 @@ function shape(r: RoutineRow, today: string) {
     ...(r.location ? { location: r.location } : {}),
     ...(r.description ? { notes: r.description } : {}),
     ...(r.parent_routine_id ? { step_of: r.parent_routine_id } : {}),
+    ...(r.own_tablet_only ? { own_tablet_only: true } : {}),
     rule: p,
   }
 }
@@ -173,6 +175,7 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       location: z.string().optional().describe('Where it happens'),
       show_on_week: z.boolean().optional().describe('Also show it on the Week page\'s grid of days (the app\'s default is off)'),
       show_on_kiosk: z.boolean().optional().describe('false keeps it off the kitchen kiosk and kids\' tablets (default on)'),
+      own_tablet_only: z.boolean().optional().describe('true keeps it off the kitchen kiosk and shows it only on the tablets of the people it is assigned to. For one person\'s private things (default false).'),
       keep_until_done: z.boolean().optional().describe('A missed day stays on Today until ticked off or skipped. For infrequent, important things like a monthly bill.'),
     },
     async (params) => {
@@ -197,6 +200,7 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       if (params.location) row.location = params.location
       if (params.show_on_week !== undefined) row.show_on_week = params.show_on_week
       if (params.show_on_kiosk !== undefined) row.show_on_kiosk = params.show_on_kiosk
+      if (params.own_tablet_only !== undefined) row.own_tablet_only = params.own_tablet_only
       if (params.keep_until_done !== undefined) row.keep_until_done = params.keep_until_done
 
       // Same assignment rules as the in-app assistant: one assignee is also
@@ -273,6 +277,7 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       location: z.string().nullable().optional(),
       show_on_week: z.boolean().optional(),
       show_on_kiosk: z.boolean().optional(),
+      own_tablet_only: z.boolean().optional(),
       keep_until_done: z.boolean().optional(),
     },
     async (params) => {
@@ -309,6 +314,7 @@ export function registerRoutineTools(server: McpServer, ctx: ToolContext): void 
       if (params.location !== undefined) updates.location = params.location
       if (params.show_on_week !== undefined) updates.show_on_week = params.show_on_week
       if (params.show_on_kiosk !== undefined) updates.show_on_kiosk = params.show_on_kiosk
+      if (params.own_tablet_only !== undefined) updates.own_tablet_only = params.own_tablet_only
       if (params.keep_until_done !== undefined) updates.keep_until_done = params.keep_until_done
       if (params.context !== undefined) updates.context = params.context
       if (params.assigned_to !== undefined) {

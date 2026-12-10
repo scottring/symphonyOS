@@ -70,6 +70,10 @@ interface TapRoutinePanelProps {
    *  tablets without stopping it (writes show_on_kiosk). Rendered only when
    *  provided, and only while the routine is Active. */
   onShowOnKioskChange?: (next: boolean) => unknown
+  /** "Only on their own tablet" (2026-12-10): off the kitchen kiosk, shown
+   *  only on the tablets of the people it is for (writes own_tablet_only).
+   *  Rendered only when provided, and only while it is on the kiosk. */
+  onOwnTabletOnlyChange?: (next: boolean) => unknown
   /** "Show on the week" (Scott, 2026-11-08): a routine is Today's, on its
    *  days; on, it shows on the Week's grid too (writes show_on_week). */
   onShowOnWeekChange?: (next: boolean) => unknown
@@ -230,6 +234,7 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
     await run(label, () => write(() => fn(next)), { ids: [routine.id], undo: () => write(() => fn(!next)) })
   }
 
+  const ownTabletOnly = !!routine.own_tablet_only
   const keepUntilDone = !!routine.keep_until_done
   // How it shows on Today, as one choice (2026-11-11). Hidden is Off
   // (show_on_timeline false: still runs, still on the kiosk); Background has
@@ -471,7 +476,7 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
           </section>
         )}
 
-        {onTimeline && (props.onShowOnWeekChange || (props.onShowOnKioskChange && !background) || props.onKeepUntilDoneChange) && (
+        {onTimeline && (props.onShowOnWeekChange || (props.onShowOnKioskChange && !background) || (props.onOwnTabletOnlyChange && !background && !kioskOff) || props.onKeepUntilDoneChange) && (
           <section aria-label="Also" className="routine-params">
             {props.onShowOnWeekChange && (
               <ParamSwitch label="Show on the week" on={onWeek}
@@ -482,6 +487,11 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
               <ParamSwitch label="Kiosk" on={!kioskOff}
                 hint={kioskOff ? 'Off the kitchen kiosk and the kids’ tablets.' : 'On the kitchen kiosk and the kids’ tablets when due.'}
                 onToggle={() => { void setKioskOff(!kioskOff) }} />
+            )}
+            {props.onOwnTabletOnlyChange && !background && !kioskOff && (
+              <ParamSwitch label="Only on their own tablet" on={ownTabletOnly}
+                hint={ownTabletOnly ? 'Off the kitchen kiosk. Only the tablets of the people it’s for show it.' : 'On the kitchen kiosk too.'}
+                onToggle={() => { void setSwitch(props.onOwnTabletOnlyChange, !ownTabletOnly, ownTabletOnly ? `Show “${routine.name}” on the kitchen kiosk too` : `Show “${routine.name}” only on their own tablet`) }} />
             )}
             {props.onKeepUntilDoneChange && namesDueDays(routine.recurrence_pattern) && (
               <ParamSwitch label="Keep it until it’s done" on={keepUntilDone}

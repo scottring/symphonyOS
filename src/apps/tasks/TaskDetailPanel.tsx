@@ -550,7 +550,7 @@ function RoutinePanelBody({ id, date }: { id: string; date?: string }) {
             steps,
             onSelectStep: (s: Routine) => setSelection({ kind: 'routine', id: s.id }),
             onAddStep: (name: string) =>
-              addRoutine({ name, parent_routine_id: routine.id, step_order: nextStepOrder(steps) }),
+              addRoutine({ name, parent_routine_id: routine.id, step_order: nextStepOrder(steps), ...(routine.own_tablet_only ? { own_tablet_only: true } : {}) }),
             onReorderSteps: (writes: { id: string; step_order: number }[]) => {
               for (const w of writes) updateRoutine(w.id, { step_order: w.step_order });
             },
@@ -562,6 +562,11 @@ function RoutinePanelBody({ id, date }: { id: string; date?: string }) {
       onVisibilityChange={(v) => updateRoutine(routine.id, { visibility: v })}
       onShowOnTodayChange={(next) => updateRoutine(routine.id, { show_on_timeline: next })}
       onShowOnKioskChange={(next) => updateRoutine(routine.id, { show_on_kiosk: next })}
+      onOwnTabletOnlyChange={(next) => {
+        // A collection's Steps follow it, so every screen can read the one column.
+        updateRoutine(routine.id, { own_tablet_only: next });
+        for (const s of steps) updateRoutine(s.id, { own_tablet_only: next });
+      }}
       onShowOnWeekChange={(next) => updateRoutine(routine.id, { show_on_week: next })}
       onShowOnDayGridChange={(next) => updateRoutine(routine.id, { show_on_day_grid: next })}
       onBackgroundChange={(next) => updateRoutine(routine.id, { background: next })}
