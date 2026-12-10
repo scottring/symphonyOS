@@ -81,6 +81,7 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-routine-icon svg { width: 62%; height: 62%; stroke-width: 2.2; }
 .kk-routine.is-wake .kk-routine-icon { background: #ffd35a; color: #8f4b00; }
 .kk-routine.is-sleep .kk-routine-icon { background: #3d47b8; color: #fff6c9; }
+.kk-routine.is-check .kk-routine-icon { background: var(--kid-bright); color: #fff; }
 .kk-routine-words { flex: 1; min-width: 0; }
 .kk-routine-words h2 { font: 700 calc(50 * var(--p)) / 1.02 var(--kk-round); }
 .kk-routine-words p { font-size: calc(21 * var(--p)); color: var(--kk-muted); }
@@ -130,6 +131,14 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-routine-done { display: flex; align-items: center; justify-content: center; gap: calc(16 * var(--p)); min-height: calc(96 * var(--p)); padding: calc(10 * var(--p)) calc(24 * var(--p)); border-radius: calc(28 * var(--p)); background: var(--kk-done); color: #fff; font: 700 calc(40 * var(--p)) var(--kk-round); box-shadow: 0 calc(8 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 .kk-routine-done svg { width: calc(56 * var(--p)); height: calc(56 * var(--p)); color: var(--kk-gold); }
 
+/* A checklist's two parts: "During the day", then "At night". Fillers only
+   matter on a tablet on its side, where they hold "At night" at the top of
+   the right-hand column. */
+.kk-section { display: flex; align-items: flex-end; padding: calc(6 * var(--p)) calc(8 * var(--p)) 0; }
+.kk-section h3 { margin: 0; font: 700 calc(30 * var(--p)) / 1.1 var(--kk-round); color: var(--kid); }
+.kk-section.is-night h3 { color: #3d47b8; }
+.kk-fill { display: none; }
+
 .kk-none { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(14 * var(--p)); text-align: center; min-height: 100%; }
 .kk-none-icon { width: calc(120 * var(--p)); height: calc(120 * var(--p)); border-radius: calc(34 * var(--p)); background: #3d47b8; color: #fff6c9; display: flex; align-items: center; justify-content: center; }
 .kk-none-icon svg { width: 60%; height: 60%; }
@@ -138,6 +147,12 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 
 /* The two routines, at the bottom: a sunny one and a night one. */
 .kk-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--p)); }
+/* Three lists upright (wake-up, go-to-sleep, a checklist): picture over words. */
+.kk-tabs.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kid-kiosk .kk-tabs.is-three .kk-tab { flex-direction: column; justify-content: center; gap: calc(4 * var(--p)); padding: calc(10 * var(--p)) calc(8 * var(--p)); text-align: center; }
+.kk-tabs.is-three .kk-tab-name { flex: none; font-size: calc(24 * var(--p)); }
+.kk-tab.is-check > svg { color: var(--kid-bright); }
+.kid-kiosk .kk-tab.is-check[aria-pressed="true"] { background: var(--kid-bright); color: #fff; box-shadow: 0 calc(6 * var(--p)) 0 var(--kid-shadow); }
 .kid-kiosk .kk-tab { min-width: 0; overflow: hidden; min-height: calc(92 * var(--p)); display: flex; align-items: center; gap: calc(12 * var(--p)); padding: 0 calc(22 * var(--p)); border-radius: calc(26 * var(--p)); border: calc(4 * var(--p)) solid #fff; background: #fff; text-align: left; box-shadow: 0 calc(6 * var(--p)) 0 var(--kk-line); }
 .kk-tab > svg { width: calc(44 * var(--p)); height: calc(44 * var(--p)); stroke-width: 2.2; }
 .kk-tab-name { flex: 1; min-width: 0; font: 700 calc(28 * var(--p)) / 1.05 var(--kk-round); white-space: nowrap; }
@@ -175,7 +190,11 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
   .kid-kiosk .kk-step-icon { width: calc(64 * var(--p)); height: calc(64 * var(--p)); border-radius: calc(18 * var(--p)); }
   .kid-kiosk .kk-step-check { width: calc(64 * var(--p)); height: calc(64 * var(--p)); }
   .kid-kiosk .kk-step-title { font-size: calc(26 * var(--p)); line-height: 1.08; }
+  .kid-kiosk .kk-fill { display: block; }
+  .kid-kiosk .kk-section h3 { font-size: calc(28 * var(--p)); }
   .kid-kiosk.has-tabs .kk-tabs { grid-column: 1; grid-row: 3; grid-template-columns: 1fr; gap: calc(12 * var(--p)); }
+  .kid-kiosk .kk-tabs.is-three .kk-tab { flex-direction: row; justify-content: flex-start; text-align: left; min-height: calc(72 * var(--p)); padding: 0 calc(16 * var(--p)); gap: calc(8 * var(--p)); }
+  .kid-kiosk .kk-tabs.is-three .kk-tab-name { flex: 1; }
   .kid-kiosk .kk-tab { min-height: calc(80 * var(--p)); padding: 0 calc(16 * var(--p)); gap: calc(8 * var(--p)); }
   .kid-kiosk .kk-tab > svg { width: calc(40 * var(--p)); height: calc(40 * var(--p)); }
   .kid-kiosk .kk-tab-name { font-size: calc(25 * var(--p)); }
