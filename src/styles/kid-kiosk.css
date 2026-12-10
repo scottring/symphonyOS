@@ -180,8 +180,9 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
    left; the steps in two columns on the right, read down then across, each
    column a row per step. Every row is at least as tall as its words: a long
    step ("Hang your towel on the hook in your room") wraps and its row grows,
-   and the list scrolls if the rows no longer fit (Scott, 2026-12-10: the words
-   ran out of their rows when every row was held to an equal share). */
+   and the page steps down to snug or tight if the rows no longer fit (Scott,
+   2026-12-10: the words ran out of their rows when every row was held to an
+   equal share; then "Make it fit one screen"). */
 @media (orientation: landscape) {
   .kid-kiosk { grid-template-columns: calc(350 * var(--p)) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; column-gap: calc(26 * var(--p)); }
   .kid-kiosk > .kk-head { grid-column: 1 / -1; }
