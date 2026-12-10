@@ -39,7 +39,7 @@ describe('registerSymphonyTools', () => {
     const { db } = recordingDb()
     const client = await connect({ db, userId: 'u-1' })
     const { tools } = await client.listTools()
-    expect(SYMPHONY_TOOL_NAMES).toHaveLength(35)
+    expect(SYMPHONY_TOOL_NAMES).toHaveLength(36)
     expect(tools.map((t) => t.name)).toEqual([...SYMPHONY_TOOL_NAMES])
   })
 
