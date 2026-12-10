@@ -10,7 +10,7 @@ export interface AppRoutine {
   description: string | null
   visibility: string
   paused_until: string | null
-  recurrence_pattern: { type?: string; days?: string[]; interval?: number } | null
+  recurrence_pattern: { type?: string; days?: string[]; interval?: number; start_date?: string; end_date?: string } | null
 }
 
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
@@ -30,6 +30,9 @@ export function dueOn(r: AppRoutine, date: string): boolean {
   if (r.paused_until && r.paused_until.slice(0, 10) > date) return false
   const p = r.recurrence_pattern
   if (!p || (p.interval && p.interval > 1)) return false
+  // Outside the series' first and last day (src/lib/routineUtils withinSeries).
+  if (p.start_date && date < p.start_date.slice(0, 10)) return false
+  if (p.end_date && date > p.end_date.slice(0, 10)) return false
   if (p.type === 'daily') return true
   if (p.type !== 'weekly') return false
   const [y, m, d] = date.split('-').map(Number)

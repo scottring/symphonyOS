@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Routine, RecurrencePattern } from '@/types/actionable'
-import { matchesRecurrenceForDate, getRoutinesForDatePure, isEverydayRoutine, weekdayKeyForDate, scheduleRoutineOnDate, effectiveTimeOfDay } from './routineUtils'
+import { matchesRecurrenceForDate, withinSeries, getRoutinesForDatePure, isEverydayRoutine, weekdayKeyForDate, scheduleRoutineOnDate, effectiveTimeOfDay } from './routineUtils'
 
 function makeRoutine(pattern: RecurrencePattern, overrides: Partial<Routine> = {}): Routine {
   return {
@@ -260,5 +260,41 @@ describe('matchesRecurrenceForDate — weekend, every other weekend', () => {
   })
   it('not before it starts', () => {
     expect(matchesRecurrenceForDate(routine, new Date(2026, 7, 22), null)).toBe(false)
+  })
+})
+
+describe('matchesRecurrenceForDate — a series with a start and an end', () => {
+  // Skating: five Tuesdays from Dec 1, so Dec 1 through Dec 29 (Scott, 2026-12-10).
+  const skating = makeRoutine({ type: 'weekly', days: ['tue'], start_date: '2026-12-01', end_date: '2026-12-29' })
+
+  it('occurs on each of its days inside the series', () => {
+    for (const d of [1, 8, 15, 22, 29]) {
+      expect(matchesRecurrenceForDate(skating, new Date(2026, 11, d))).toBe(true)
+    }
+  })
+
+  it('does not occur before the start or after the end', () => {
+    expect(matchesRecurrenceForDate(skating, new Date(2026, 10, 24))).toBe(false)
+    expect(matchesRecurrenceForDate(skating, new Date(2027, 0, 5))).toBe(false)
+  })
+
+  it('keeps ignoring days that are not its weekday', () => {
+    expect(matchesRecurrenceForDate(skating, new Date(2026, 11, 9))).toBe(false)
+  })
+
+  it('without dates it repeats with no end, as before', () => {
+    const open = makeRoutine({ type: 'weekly', days: ['tue'] })
+    expect(matchesRecurrenceForDate(open, new Date(2030, 0, 1))).toBe(true)
+  })
+
+  it('ends a daily series on its last day', () => {
+    const r = makeRoutine({ type: 'daily', end_date: '2026-12-31' })
+    expect(matchesRecurrenceForDate(r, new Date(2026, 11, 31))).toBe(true)
+    expect(matchesRecurrenceForDate(r, new Date(2027, 0, 1))).toBe(false)
+  })
+
+  it('withinSeries ignores a start date on an after-completion routine', () => {
+    expect(withinSeries({ type: 'since_last', interval: 1, unit: 'weeks', start_date: '2027-01-01' }, '2026-12-10')).toBe(true)
+    expect(withinSeries({ type: 'since_last', interval: 1, unit: 'weeks', end_date: '2026-12-01' }, '2026-12-10')).toBe(false)
   })
 })

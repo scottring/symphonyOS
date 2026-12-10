@@ -106,8 +106,19 @@ export function nextOccurrenceLabel(p: RecurrencePattern, timeOfDay: string | nu
   return null
 }
 
-/** One line: the rule, then the next day it comes up. */
+/** "until Tue, Dec 29" / "ended Tue, Dec 29", or '' when the series has no end. */
+export function endLabel(p: RecurrencePattern, now: Date = new Date()): string {
+  const end = p.end_date?.slice(0, 10)
+  if (!end || !/^\d{4}-\d{2}-\d{2}$/.test(end)) return ''
+  const [y, m, d] = end.split('-').map(Number)
+  const day = new Date(y, m - 1, d)
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  return `${day < today ? 'ended' : 'until'} ${dayLabel(day, now)}`
+}
+
+/** One line: the rule, then the next day it comes up, then its last day. */
 export function scheduleReadback(p: RecurrencePattern, timeOfDay: string | null | undefined, now: Date = new Date()): string {
   const next = nextOccurrenceLabel(p, timeOfDay, now)
-  return next ? `${ruleSentence(p)} · next: ${next}` : ruleSentence(p)
+  const end = endLabel(p, now)
+  return [ruleSentence(p), next ? `next: ${next}` : '', end].filter(Boolean).join(' · ')
 }

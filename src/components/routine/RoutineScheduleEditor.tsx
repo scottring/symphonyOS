@@ -56,6 +56,8 @@ export interface RoutineScheduleEditorProps {
  */
 function patternForType(type: RecurrenceType, prev: RecurrencePattern): RecurrencePattern {
   const next: RecurrencePattern = { type }
+  // The series' last day belongs to the routine, not to one rule shape.
+  if (prev.end_date) next.end_date = prev.end_date
   if (type === 'weekly') {
     next.days = prev.days ?? []
     if (prev.interval && prev.interval > 1) {
@@ -85,11 +87,13 @@ export function RoutineScheduleEditor({
   size = 'lg',
 }: RoutineScheduleEditorProps) {
   const timeId = useId()
+  const endId = useId()
   const p = recurrencePattern
   const type = p.type
   const selectedDays = p.days ?? []
   const weeklyInterval = p.interval ?? 1
   const startDate = p.start_date ?? ''
+  const endDate = p.end_date ?? ''
   const dayOfMonth = p.day_of_month ?? 1
   const byPosition = hasMonthlyPosition(p)
   const weekOfMonth: MonthWeek = byPosition ? p.week_of_month : 1
@@ -116,6 +120,13 @@ export function RoutineScheduleEditor({
   }
 
   const setType = (t: RecurrenceType) => emit(patternForType(t, p))
+
+  const setEndDate = (value: string) => {
+    const next: RecurrencePattern = { ...p }
+    if (value) next.end_date = value
+    else delete next.end_date
+    emit(next)
+  }
 
   const toggleDay = (day: string) => {
     const days = selectedDays.includes(day)
@@ -399,6 +410,30 @@ export function RoutineScheduleEditor({
             className="mt-2 text-sm text-neutral-500 hover:text-neutral-700"
           >
             Clear time
+          </button>
+        )}
+      </div>
+
+      {/* Last day: a season of lessons ends; most routines never do. */}
+      <div>
+        <label className={label} htmlFor={endId}>
+          Ends on <span className="text-neutral-400 font-normal">(optional)</span>
+        </label>
+        <input
+          id={endId}
+          type="date"
+          value={endDate}
+          min={startDate || undefined}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="px-3 py-2 rounded-lg border border-neutral-200 bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+        />
+        {endDate && (
+          <button
+            type="button"
+            onClick={() => setEndDate('')}
+            className="ml-3 text-sm text-neutral-500 hover:text-neutral-700"
+          >
+            Keep repeating
           </button>
         )}
       </div>

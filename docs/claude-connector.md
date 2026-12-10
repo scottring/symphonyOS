@@ -25,3 +25,14 @@ Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dyn
 ## Dates
 
 Edge functions run on UTC. The tools use the household's clock (`APP_TZ`, America/New_York) from `supabase/functions/_shared/schedule.ts`: date-only days are stored at Eastern midnight, times without an offset are read as Eastern, and "today" is the Eastern date.
+
+## Repeating items
+
+Anything that repeats is a routine, not a task (Scott, 2026-12-10: weekly skating entered one task per Tuesday slipped). `supabase/functions/_shared/symphony-tools/routines.ts` gives Claude four tools:
+
+- `symphony_create_routine`: a plain `repeat` (daily, weekdays, weekly on chosen days, monthly on a date, every N days or weeks, optional `starts_on`, `ends_on` or a count `times`), turned into the app's rule by `supabase/functions/_shared/repeatRule.ts`. Scope is derived from context and assignees, as in the app.
+- `symphony_list_routines`: with `on_date`, what comes up that day and its status.
+- `symphony_update_routine`: change the rule, or `ends_on` alone to stop a series.
+- `symphony_mark_routine_day`: complete, skip or reset one day's occurrence; the series is untouched.
+
+A series' last day is `recurrence_pattern.end_date` (inclusive). A count is stored as the date of its last occurrence. `src/lib/routineUtils.ts` (`withinSeries`) keeps every day outside `start_date`..`end_date` off Today, the Week and the wall; the routine editor shows it as "Ends on". `repeatRule.occursOn` mirrors the app's matcher for the shapes the connector writes (a test holds them side by side) and answers null for shapes it doesn't work out. `symphony_daily_summary` also lists today's routines.

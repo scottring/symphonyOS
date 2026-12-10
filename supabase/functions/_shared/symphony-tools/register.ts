@@ -14,6 +14,8 @@ import { z } from 'zod'
 import { placesRow, reviveIfPlaced } from '../letGoRow.ts'
 import { APP_TZ, localDayBounds, localToday, toAppTime } from '../schedule.ts'
 import { registerSchoolTools, SCHOOL_TOOL_NAMES } from './school.ts'
+import { registerRoutineTools, routinesDueOn, ROUTINE_TOOL_NAMES } from './routines.ts'
+import { describePattern } from '../repeatRule.ts'
 
 /** Every tool, in registration order. */
 export const SYMPHONY_TOOL_NAMES = [
@@ -43,6 +45,7 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_get_note_by_title',
   'symphony_upsert_note',
   ...SCHOOL_TOOL_NAMES,
+  ...ROUTINE_TOOL_NAMES,
 ] as const
 
 export type ToolContext = { db: SupabaseClient; userId: string; now?: () => Date }
@@ -111,7 +114,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
   server.tool(
     'symphony_create_task',
-    `Create a task in Symphony OS.
+    `Create a one-time task in Symphony OS. For anything that repeats (every Tuesday, each weekday, monthly), use symphony_create_routine instead of one task per date.
 
   Buckets:
     - "inbox" (default): unscheduled, needs triage
@@ -593,13 +596,13 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
   server.tool(
     'symphony_daily_summary',
-    'Get a summary of today\'s tasks, inbox count, and waiting items. Great for morning briefings.',
+    'Get a summary of today\'s tasks, repeating items (routines) due today, inbox count, and waiting items. Great for morning briefings.',
     {},
     async () => {
       const today = localToday(now())
       const { start: todayStart, end: todayEnd } = localDayBounds(today)
 
-      const [todayTasks, inboxTasks, waitingTasks, overdueTasks] = await Promise.all([
+      const [todayTasks, inboxTasks, waitingTasks, overdueTasks, routinesToday] = await Promise.all([
         supabase.from('tasks').select('id, title, completed, scheduled_for, context, category, is_all_day, project_id, is_waiting')
           .eq('bucket', 'timed').gte('scheduled_for', todayStart).lt('scheduled_for', todayEnd)
           .order('scheduled_for'),
@@ -611,6 +614,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
         supabase.from('tasks').select('id, title, scheduled_for, context')
           .eq('bucket', 'timed').eq('completed', false).lt('scheduled_for', todayStart)
           .order('scheduled_for'),
+        routinesDueOn(supabase, today),
       ])
 
       const summary = {
@@ -621,6 +625,17 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
           remaining: todayTasks.data?.filter(t => !t.completed).length ?? 0,
           tasks: todayTasks.data ?? [],
         },
+        // Repeating items live apart from tasks; without these a morning
+        // brief from Claude never sees Tuesday's skating.
+        routines: 'error' in routinesToday
+          ? { error: routinesToday.error }
+          : {
+              count: routinesToday.due.length,
+              items: routinesToday.due.map((r) => ({
+                id: r.id, name: r.name, status: r.status, repeats: describePattern(r.recurrence_pattern),
+                ...(r.time_of_day ? { time: r.time_of_day.slice(0, 5) } : {}),
+              })),
+            },
         inbox: {
           count: inboxTasks.data?.length ?? 0,
           tasks: inboxTasks.data ?? [],
@@ -1189,4 +1204,5 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
   // The school digest's tools (school.ts), registered last.
   registerSchoolTools(server, ctx)
+  registerRoutineTools(server, ctx)
 }

@@ -360,7 +360,7 @@ const TOOLS = [
       properties: {
         name: { type: 'string' },
         description: { type: 'string', description: 'instructions shown when expanded' },
-        recurrence_pattern: { type: 'object', description: 'defaults to {"type":"daily"}. Weekly on set days: {"type":"weekly","days":["tue"]} — days are three-letter keys sun mon tue wed thu fri sat.' },
+        recurrence_pattern: { type: 'object', description: 'defaults to {"type":"daily"}. Weekly on set days: {"type":"weekly","days":["tue"]} — days are three-letter keys sun mon tue wed thu fri sat. A series that stops: add "start_date" and "end_date" (YYYY-MM-DD, inclusive), e.g. five Tuesdays from Dec 1 = {"type":"weekly","days":["tue"],"start_date":"2026-12-01","end_date":"2026-12-29"}.' },
         times_per_day: { type: 'array', items: { type: 'string' }, description: 'HH:MM list, e.g. ["09:00","18:00"]' },
         time_of_day: { type: 'string', description: 'HH:MM for a once-a-day routine' },
         context: { type: 'string', enum: CONTEXT_ENUM },
