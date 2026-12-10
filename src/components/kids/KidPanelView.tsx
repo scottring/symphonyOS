@@ -19,7 +19,7 @@
 // Presentational: the route passes the routines, the clock and the handlers;
 // the preview passes fixed ones.
 
-import { createElement, useEffect, useRef, useState, type FormEvent } from 'react'
+import { createElement, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
   Lightbulb, ListChecks, Moon, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
@@ -272,6 +272,9 @@ export function KidPanelView({ member, routines, now, onToggle, initialSheet = n
   )
 }
 
+/** Upright, a plain list longer than this goes into two columns. */
+const LONG_LIST = 7
+
 /** The routine: its name and how far along, then every step in order. A
  *  checklist with things for both day and night shows them under two
  *  headings (side by side on a tablet on its side). */
@@ -284,6 +287,8 @@ function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick:
   // Two columns on a tablet on its side: first half down the left, the rest
   // down the right. A checklist in sections: day on the left, night on the right.
   const rows = sections ? 1 + Math.max(sections.day.length, sections.night.length) : Math.ceil(total / 2)
+  // Upright, a plain list past seven steps also goes into two columns.
+  const long = !sections && total > LONG_LIST
   // Keep the step to do next in sight as the done ones pile up above it.
   const list = useRef<HTMLOListElement | null>(null)
   const nextKey = upNext?.key ?? null
@@ -291,6 +296,26 @@ function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick:
     const el = nextKey ? list.current?.querySelector<HTMLElement>('.kk-step.is-next') : null
     if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [nextKey, routine.kind])
+  // The whole list on one screen (Scott, 2026-12-10): if it still runs past
+  // the screen, step down to snug, then tight. Measured again whenever the
+  // list, the ticks, the screen or the fonts change.
+  const [remeasure, setRemeasure] = useState(0)
+  useEffect(() => {
+    const again = () => setRemeasure((n) => n + 1)
+    window.addEventListener('resize', again)
+    let live = true
+    document.fonts?.ready.then(() => { if (live) again() }).catch(() => {})
+    return () => { live = false; window.removeEventListener('resize', again) }
+  }, [])
+  const fitKey = `${routine.kind}|${total}|${routine.doneCount}|${remeasure}`
+  const [fit, setFit] = useState({ key: fitKey, level: 0 })
+  const level = fit.key === fitKey ? fit.level : 0
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el || level >= 2) return
+    if (el.scrollHeight > el.clientHeight + 1) setFit({ key: fitKey, level: level + 1 })
+  }, [fitKey, level])
+  const listClass = `kk-steps${long ? ' is-long' : ''}${level >= 1 ? ' is-snug' : ''}${level >= 2 ? ' is-tight' : ''}`
   const step = (s: KidStep) => {
     const i = routine.steps.indexOf(s)
     return (
@@ -329,7 +354,7 @@ function RoutineList({ routine, onTick, onOpen }: { routine: KidRoutine; onTick:
           <p className="kk-routine-done" role="status"><Star />{ALL_DONE[routine.kind]}</p>
         )}
       </div>
-      <ol ref={list} className={`kk-steps${sections ? ' has-sections' : ''}`} style={{ ['--rows' as string]: rows }}>
+      <ol ref={list} className={`${listClass}${sections ? ' has-sections' : ''}`} style={{ ['--rows' as string]: rows }}>
         {sections ? [
           heading('day'),
           ...sections.day.map(step),

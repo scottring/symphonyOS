@@ -207,3 +207,34 @@ describe('long step names on the tablet', () => {
     expect(Number(check?.[2])).toBeGreaterThanOrEqual(64)
   })
 })
+
+describe('the whole list on one screen', () => {
+  const nightOf = (n: number): MemberDayModel => ({
+    ...model,
+    collections: [model.collections[0], { id: 'bed', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: Array.from({ length: n }, (_, i) => r(`s${i}`, `Step ${i + 1}`, null)) }],
+  })
+  const list = (n: number) => {
+    const { container } = render(<KidPanelView member={member} routines={buildKidRoutines(nightOf(n), 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} />)
+    return container.querySelector('.kk-steps')!
+  }
+  it('puts a list longer than seven steps into two columns upright', () => {
+    const el = list(14) as HTMLElement
+    expect(el).toHaveClass('is-long')
+    expect(el.style.getPropertyValue('--rows')).toBe('7')
+  })
+  it('keeps a short list in one column', () => {
+    expect(list(6)).not.toHaveClass('is-long')
+  })
+  it('starts at full size when the list already fits', () => {
+    const el = list(14)
+    expect(el).not.toHaveClass('is-snug')
+    expect(el).not.toHaveClass('is-tight')
+  })
+  it('has a two-column layout upright and snug and tight steps in the stylesheet', async () => {
+    const s = (await import('node:fs')).readFileSync('src/styles/kid-kiosk.css', 'utf8')
+    const portrait = [...s.matchAll(/@media \(orientation: portrait\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n')
+    expect(portrait).toMatch(/\.kk-steps\.is-long \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)[^}]*grid-auto-flow: column/)
+    expect(s).toMatch(/\.kk-steps\.is-snug \{/)
+    expect(s).toMatch(/\.kk-steps\.is-tight \{/)
+  })
+})
