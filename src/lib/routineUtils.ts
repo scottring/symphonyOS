@@ -201,6 +201,18 @@ function startOfDay(date: Date): Date {
  */
 export type LastCompletionMap = Map<string, Date>
 
+/** Is this day (YYYY-MM-DD) inside the series' start and end dates? Both are
+ *  optional and inclusive; since_last has no start (it runs from the last
+ *  completion). */
+export function withinSeries(pattern: RecurrencePattern | null | undefined, dateStr: string): boolean {
+  if (!pattern) return true
+  const start = pattern.type === 'since_last' ? undefined : pattern.start_date?.slice(0, 10)
+  const end = pattern.end_date?.slice(0, 10)
+  if (start && dateStr < start) return false
+  if (end && dateStr > end) return false
+  return true
+}
+
 /**
  * Check if a routine's recurrence pattern matches a given date.
  * Pure function — no React dependencies.
@@ -219,6 +231,10 @@ export function matchesRecurrenceForDate(
   const month = date.getMonth() + 1 // 1-12
   const dateStr = formatDateString(date)
   const pattern = routine.recurrence_pattern
+
+  // A series has a first and a last day (Scott, 2026-12-10: skating is five
+  // Tuesdays, not forever). Dates compare as YYYY-MM-DD strings.
+  if (!withinSeries(pattern, dateStr)) return false
 
   switch (pattern.type) {
     case 'daily': {

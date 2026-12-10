@@ -36,7 +36,10 @@ export interface RecurrencePattern {
   dates?: string[] // For specific_days: ['2025-01-01', '2025-07-04']
   interval?: number // Every N days/weeks/months (e.g., 2 = every other; for since_last: N units after completion)
   unit?: RecurrenceUnit // For since_last: the unit of `interval` (days/weeks/months)
-  start_date?: string // Reference date for interval calculations (YYYY-MM-DD)
+  start_date?: string // Reference date for interval calculations (YYYY-MM-DD); no occurrence before it
+  /** Last day it can occur (YYYY-MM-DD, inclusive). Absent = repeats with no end.
+   *  "Five weekly sessions" is stored as the fifth session's date. */
+  end_date?: string
 }
 
 // Database row types

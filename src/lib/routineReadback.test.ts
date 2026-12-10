@@ -99,3 +99,17 @@ describe('quick capture — monthly by position', () => {
     expect(at.toDateString()).toBe(new Date('2026-12-05T00:00:00').toDateString())
   })
 })
+
+describe('scheduleReadback — a series with an end', () => {
+  const skating = { type: 'weekly' as const, days: ['tue'], start_date: '2026-12-01', end_date: '2026-12-29' }
+
+  it('names the last day while it is still running', () => {
+    expect(scheduleReadback(skating, '16:30', new Date('2026-12-10T09:00:00')))
+      .toBe('Every Tue · next: Tue, Dec 15 at 4:30 PM · until Tue, Dec 29')
+  })
+
+  it('says it ended, with no next day, once it is over', () => {
+    expect(scheduleReadback(skating, '16:30', new Date('2027-01-04T09:00:00')))
+      .toBe('Every Tue · ended Tue, Dec 29, 2026')
+  })
+})

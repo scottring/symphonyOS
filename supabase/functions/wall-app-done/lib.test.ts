@@ -26,6 +26,14 @@ describe('wall-app-done rules', () => {
     expect(dueOn(routine({ recurrence_pattern: { type: 'weekly', days: ['tue'], interval: 2 } }), '2026-10-27')).toBe(false)
   })
 
+  it('is not due before its series starts or after it ends', () => {
+    const series = routine({ recurrence_pattern: { type: 'weekly', days: ['tue'], start_date: '2026-10-20', end_date: '2026-10-27' } })
+    expect(dueOn(series, '2026-10-13')).toBe(false)
+    expect(dueOn(series, '2026-10-20')).toBe(true)
+    expect(dueOn(series, '2026-10-27')).toBe(true)
+    expect(dueOn(series, '2026-11-03')).toBe(false)
+  })
+
   it('takes real days from the last two weeks up to tomorrow', () => {
     expect(reachableDates(['2026-10-27', '2026-10-27', '2026-10-01', '2026-10-31', 'nope', 5], '2026-10-29')).toEqual(['2026-10-27'])
     expect(reachableDates('2026-10-27', '2026-10-29')).toEqual([])
