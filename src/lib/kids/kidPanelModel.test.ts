@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildKidRoutines, clockLabel, detailOf, headTitle } from './kidPanelModel'
+import { buildKidRoutines, clockLabel, detailOf, headTitle, sameStepName } from './kidPanelModel'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 
 const KALEB = 'kaleb'
@@ -80,7 +80,84 @@ describe('buildKidRoutines', () => {
   })
 
   it('nothing to show without routines', () => {
-    expect(buildKidRoutines(model(), KALEB, at(19, 0))).toEqual({ wake: null, sleep: null, showing: null })
+    expect(buildKidRoutines(model(), KALEB, at(19, 0))).toEqual({ wake: null, sleep: null, check: null, showing: null })
+  })
+})
+
+describe('a checklist', () => {
+  // Kaleb's checklist: four things during the day, four at night; the night
+  // ones are the same steps as in his go-to-sleep routine.
+  const bedtime = { id: 'bed', title: 'Going to sleep', timeOfDay: '19:30', rows: [
+    row('teeth-pm', 'Brush teeth', null), row('pjs', 'Pajamas on', null),
+    row('pee1', 'Pee before reading', null, false, [KALEB]), row('read', 'Read with Mommy or Daddy', null),
+    row('pee2', 'Pee again after reading', null, true, [KALEB]), row('pad', 'Check the bed padding', null, false, [KALEB]),
+    row('alarm', 'Pee alarm on', null, false, [KALEB]), row('bed2', 'Into bed', null), row('out', 'Lights out', '20:30'),
+  ] }
+  const list = { id: 'list', title: 'Dry-night checklist', timeOfDay: null, rows: [
+    row('water', 'Drink water: most in the morning and at lunch, less after dinner', null, true, [KALEB]),
+    row('home', 'Pee every time you get home', null, false, [KALEB]),
+    row('soda', 'No soda or fizzy drinks', null, false, [KALEB]),
+    row('poop', 'Poop every day', null, false, [KALEB]),
+    row('c-pee1', 'Pee before reading', null, true, [KALEB]),
+    row('c-pee2', 'Pee again after reading', null, false, [KALEB]),
+    row('c-pad', 'Check the bed padding.', null, false, [KALEB]),
+    row('c-alarm', 'pee alarm ON', null, false, [KALEB]),
+  ] }
+  const morning = { id: 'm', title: 'School morning', timeOfDay: '06:45', rows: [row('teeth-am', 'Brush teeth', null)] }
+  const day = model({ collections: [morning, bedtime, list] })
+
+  it('is a third list: day things first, then night ones', () => {
+    const r = buildKidRoutines(day, KALEB, at(16, 0))
+    expect(r.check?.title).toBe('Dry-night checklist')
+    expect(r.check?.time).toBeNull()
+    expect(r.check?.steps.map((s) => [s.head, s.section])).toEqual([
+      ['Drink water', 'day'], ['Pee every time you get home', 'day'], ['No soda or fizzy drinks', 'day'], ['Poop every day', 'day'],
+      ['Pee before reading', 'night'], ['Pee again after reading', 'night'], ['Check the bed padding.', 'night'], ['pee alarm ON', 'night'],
+    ])
+    expect(r.showing).toBe('sleep')
+  })
+
+  it('a night step is the same step as in go-to-sleep: done in either list is done in both', () => {
+    const r = buildKidRoutines(day, KALEB, at(20, 0))
+    const done = (steps: { head: string; done: boolean }[] | undefined) => steps?.filter((s) => s.done).map((s) => s.head)
+    // Ticked in the checklist (pee before reading) and in go-to-sleep (pee again).
+    expect(done(r.check?.steps)).toEqual(['Drink water', 'Pee before reading', 'Pee again after reading'])
+    expect(done(r.sleep?.steps)).toEqual(['Pee before reading', 'Pee again after reading'])
+    expect(r.sleep?.doneCount).toBe(2)
+    expect(r.check?.doneCount).toBe(3)
+  })
+
+  it('each paired step knows its twin, so a tick can write both', () => {
+    const r = buildKidRoutines(day, KALEB, at(20, 0))
+    const twinIds = (steps: { key: string; twins: KidRow[] }[] | undefined, key: string) => steps?.find((s) => s.key === key)?.twins.map((t) => t.id)
+    expect(twinIds(r.check?.steps, 'routine:c-pad')).toEqual(['pad'])
+    expect(twinIds(r.check?.steps, 'routine:c-alarm')).toEqual(['alarm'])
+    expect(twinIds(r.sleep?.steps, 'routine:pee1')).toEqual(['c-pee1'])
+    expect(twinIds(r.check?.steps, 'routine:water')).toEqual([])
+    expect(twinIds(r.sleep?.steps, 'routine:read')).toEqual([])
+  })
+
+  it('never pairs wake-up with go-to-sleep, even with the same words', () => {
+    const r = buildKidRoutines(day, KALEB, at(7, 0))
+    expect(r.wake?.steps[0].twins).toEqual([])
+    expect(r.sleep?.steps[0].twins).toEqual([])
+  })
+
+  it('only an untimed routine named a checklist, and only the kid’s own', () => {
+    const named = model({ collections: [bedtime, { ...list, title: 'Afternoon jobs' }] })
+    expect(buildKidRoutines(named, KALEB, at(16, 0)).check).toBeNull()
+    expect(buildKidRoutines(day, ELLA, at(16, 0)).check).toBeNull()
+  })
+
+  it('with no go-to-sleep today, the checklist still stands alone, every step during the day', () => {
+    const r = buildKidRoutines(model({ collections: [list] }), KALEB, at(16, 0))
+    expect(r.showing).toBe('check')
+    expect(r.check?.steps.every((s) => s.section === 'day' && s.twins.length === 0)).toBe(true)
+  })
+
+  it('same step means the same words, whatever the capitals and punctuation', () => {
+    expect(sameStepName('Check the bed padding.')).toBe(sameStepName('check the BED padding'))
+    expect(sameStepName('Pee')).not.toBe(sameStepName('Pee again'))
   })
 })
 

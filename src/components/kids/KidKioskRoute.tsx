@@ -20,7 +20,7 @@ import { AuthForm } from '@/components/AuthForm'
 import { useDisplayHeartbeat } from '@/lib/display/useDisplayHeartbeat'
 import { leaveDisplay, myDisplay, usePairing, type MyDisplay } from '@/lib/display/pairing'
 import { displaySetTaskDone, isDisplayUser } from '@/lib/display/displayWrites'
-import { buildMemberDayModel, type MemberDayModel } from '@/lib/wall/kidDayModel'
+import { buildMemberDayModel, type KidRow, type MemberDayModel } from '@/lib/wall/kidDayModel'
 import { buildKidRoutines, type KidStep } from '@/lib/kids/kidPanelModel'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
@@ -136,19 +136,30 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
   }, [member, minute, wall.days, wall.routines, wall.familyMembers, wall.neededTasks, wall.homeworkTasks, history])
   const routines = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000)) : null), [model, member, ticks, minute])
 
+  // A step and its twins (a checklist step and the same step in go-to-sleep)
+  // are ticked together, so the two lists always agree.
   const onToggle = useCallback((stop: KidStep, done: boolean) => {
-    setTicks((m) => new Map(m).set(stop.key, done))
+    const rows: KidRow[] = [stop.row, ...stop.twins]
+    setTicks((m) => {
+      const next = new Map(m)
+      for (const r of rows) next.set(`${r.entityType}:${r.id}`, done)
+      return next
+    })
     void (async () => {
       const today = new Date()
-      if (stop.row.entityType === 'routine') {
-        await (done ? markDone('routine', stop.row.id, today) : undoDone('routine', stop.row.id, today))
-      } else if (viaDisplay) {
-        await displaySetTaskDone(stop.row.id, done)
-        await wall.refetch()
-      } else {
-        await supabase.from('tasks').update({ completed: done, completed_at: done ? new Date().toISOString() : null }).eq('id', stop.row.id)
-        await wall.refetch()
+      let tasks = false
+      for (const row of rows) {
+        if (row.entityType === 'routine') {
+          await (done ? markDone('routine', row.id, today) : undoDone('routine', row.id, today))
+        } else if (viaDisplay) {
+          await displaySetTaskDone(row.id, done)
+          tasks = true
+        } else {
+          await supabase.from('tasks').update({ completed: done, completed_at: done ? new Date().toISOString() : null }).eq('id', row.id)
+          tasks = true
+        }
       }
+      if (tasks) await wall.refetch()
     })()
   }, [markDone, undoDone, viaDisplay, wall])
 
