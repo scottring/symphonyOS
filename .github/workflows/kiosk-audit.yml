@@ -1,0 +1,29 @@
+name: Kiosk screen audit
+
+on:
+  push:
+    branches: [kiosk-fit-or-scroll]
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Audit every kiosk screen
+        env:
+          KIOSK_AUDIT: '1'
+          KIOSK_SHEETS: ${{ vars.KIOSK_SHEETS }}
+          VITE_SUPABASE_URL: http://127.0.0.1:54321
+          VITE_SUPABASE_ANON_KEY: audit-placeholder
+        run: npx playwright test e2e/kiosk --project=chromium --reporter=line || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kiosk-audit
+          path: test-results/kiosk-audit
