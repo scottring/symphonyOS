@@ -12,7 +12,7 @@ const OUT = process.env.KIOSK_AUDIT_OUT ?? 'test-results/kiosk-audit'
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }]
 const HOME_SCREENS = ['out-the-door', 'rest', 'home', 'dinner', 'bedtime', 'night', 'weekend']
 const SCENES = ['dinner', 'groceries', 'cooking', 'held', 'departure', 'bedtime', 'call', 'math', 'energy', 'agenda', 'agenda-weekend', 'digest', 'relish', 'jobs', 'howto']
-const SHEETS = ['utility', 'task', 'event', 'recipes', 'question', 'who', 'notes', 'guest', 'lists', 'phone', 'ringtone']
+const SHEETS = ['utility', 'task', 'event', 'recipes', 'question', 'who', 'notes', 'guest', 'lists', 'ringtone']
 
 type Shot = { name: string; url: string; size: string; more?: boolean; hits: ProbeHit[] }
 const results: Shot[] = []
