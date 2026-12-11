@@ -106,19 +106,19 @@ export function WallV2ScratchpadSheet(p: Props) {
   return (
     <div className="fixed inset-0 z-50 flex bg-[rgba(5,9,13,0.72)] p-12 font-sans text-[#e8edf2]" onClick={p.onClose}>
       <div role="dialog" aria-label="Scratchpad" onClick={(e) => e.stopPropagation()}
-        className="relative grid min-h-0 w-full grid-cols-[560px_minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#2d3d50] bg-[#131c26]">
+        className="relative grid min-h-0 w-full grid-cols-[560px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-[28px] border border-[#2d3d50] bg-[#131c26]">
         <button type="button" onClick={p.onClose} aria-label="Close"
           className="absolute right-5 top-5 grid h-[60px] w-[60px] place-items-center rounded-2xl border border-[#33465b] bg-[#1f2b38]">
           <X className="h-7 w-7" />
         </button>
 
-        <div className="flex flex-col gap-6 border-r border-[#2d2a40] bg-[#1a1727] p-9">
+        <div className="flex min-h-0 flex-col gap-6 overflow-y-auto border-r border-[#2d2a40] bg-[#1a1727] p-9">
           <h2 className="m-0 font-display text-[2.6rem] font-medium leading-none text-[#f3f5f8]">Scratchpad</h2>
           <textarea ref={inputRef} value={draft} maxLength={500} aria-label="New note"
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void submit() } }}
             placeholder="Jot a note or something to talk about…"
-            className="min-h-[150px] w-full resize-none rounded-[18px] border-2 border-[#c9a3ff] bg-[#0f1520] px-5 py-4 text-[1.7rem] text-[#eef2f6] outline-none placeholder:text-[#5f6c7d]" />
+            className="h-[150px] min-h-[96px] w-full shrink resize-none rounded-[18px] border-2 border-[#c9a3ff] bg-[#0f1520] px-5 py-4 text-[1.7rem] text-[#eef2f6] outline-none placeholder:text-[#5f6c7d]" />
           <div>
             <div className={`${kicker} mb-2.5`}>What is it</div>
             <div className="flex gap-2.5" role="group" aria-label="What is it">
