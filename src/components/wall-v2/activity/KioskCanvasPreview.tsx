@@ -380,7 +380,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     notes: [{ id: 'n1', text: 'Plumber Thursday between 10 and 12', by: 'Iris' }, { id: 'n2', text: 'Library books back by Friday', by: 'Scott' }], talks: [{ id: 't1', text: 'Summer camp', by: null }, { id: 't2', text: 'Grandma’s visit', by: null }],
     question: 'If our family had a flag, what would be on it?',
     tomorrow: { label: 'Thursday', outTheDoor: v1Screen === 'night' ? '7:20' : null, specials: KIDS.map((k, i) => ({ member: k, text: i ? 'Library' : 'Music' })) },
-    weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'] }, { title: 'Food planning', owners: ['ir'] }, { title: 'Paper mail', owners: [] }].slice(party ? 1 : 0), yesterday: party ? [{ id: 'task-tj', title: 'Trader Joe’s + unpack', owners: [] }] : [], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
+    weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'], ids: ['task-laundry'] }, { title: 'Food planning', owners: ['ir'], ids: ['task-food'] }, { title: 'Paper mail', owners: [], ids: ['task-mail'] }].slice(party ? 1 : 0), yesterday: party ? [{ id: 'task-tj', title: 'Trader Joe’s + unpack', owners: [] }] : [], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
     // The kids' jobs (spec 2026-12-02): Liam feeds Jax in the morning, Mia at
     // dinner, a school morning's bed and the evening's jobs; a Saturday tidy.
     jobs: {
@@ -437,7 +437,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
           selectedId: scene === 'call' ? 'g' : undefined,
         }}
         personPage={null} recipePage={null} recipeTitle={null}
-        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
+        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
         v1={v1}
         math={math}
         energy={energyFixture(now)}

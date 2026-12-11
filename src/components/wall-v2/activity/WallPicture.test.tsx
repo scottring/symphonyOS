@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { FamilyMember } from '@/types/family'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
 import type { KioskScreen } from '@/lib/wall/activity/kioskScreen'
 import type { KioskHomeV1Props } from './KioskHomeV1'
-import { WallPicture } from './WallPicture'
+import { TICK_HOLD_MS, WallPicture } from './WallPicture'
 
 // The wall as the picture Today (Scott, 2026-12-04): the sheet under the sky.
 
@@ -180,5 +180,63 @@ describe('the wall as the picture Today: four blocks that never move (2026-12-09
     expect(screen.getByRole('region', { name: 'Left from today' })).toHaveTextContent('Paper mail')
     expect(screen.getByRole('region', { name: 'School' })).toHaveTextContent('TomorrowElla Music')
     expect(screen.getByRole('region', { name: 'Waiting on us' })).toHaveTextContent('FFG tuition')
+  })
+
+  // Scott, 2026-12-11: "you can't click to complete tasks on the home page, it
+  // just takes you to a much denser more difficult to interact with list".
+  describe('To do ticks off on Home', () => {
+    const tickable = () => {
+      const base = props('rest')
+      return props('rest', {
+        onCompleteRow: vi.fn(), onUndoRow: vi.fn(),
+        weekend: {
+          ...base.weekend,
+          rows: [row('task-late', 'Call the plumber', 8, [], { kind: 'task', past: true, open: true })],
+          anytime: [{ title: 'Return picture day form', owners: ['e', 'k'], ids: ['task-1', 'task-2'] }],
+          yesterday: [{ id: 'task-tj', title: 'Trader Joe’s', owners: [] }],
+        },
+      })
+    }
+
+    it('a tap ticks the task, every task behind the row, and never opens the day', () => {
+      const p = tickable()
+      render(<WallPicture p={p} night={false} />)
+      const todo = screen.getByRole('region', { name: 'To do' })
+      fireEvent.click(within(todo).getByRole('button', { name: 'Mark Return picture day form done' }))
+      expect(p.onCompleteRow).toHaveBeenCalledWith('task-1', 'Return picture day form')
+      expect(p.onCompleteRow).toHaveBeenCalledWith('task-2', undefined)
+      fireEvent.click(within(todo).getByRole('button', { name: 'Mark Call the plumber done' }))
+      expect(p.onCompleteRow).toHaveBeenCalledWith('task-late', 'Call the plumber')
+      fireEvent.click(within(todo).getByRole('button', { name: 'Mark Trader Joe’s done' }))
+      expect(p.onCompleteRow).toHaveBeenCalledWith('task-tj', 'Trader Joe’s')
+      expect(p.onOpenDay).not.toHaveBeenCalled()
+      expect(p.onTapRow).not.toHaveBeenCalled()
+    })
+
+    it('ticked, the row stays checked a moment, even once the refetch drops it; a second tap undoes it', () => {
+      vi.useFakeTimers()
+      try {
+        const p = tickable()
+        const { rerender } = render(<WallPicture p={p} night={false} />)
+        const todo = () => screen.getByRole('region', { name: 'To do' })
+        fireEvent.click(within(todo()).getByRole('button', { name: 'Mark Trader Joe’s done' }))
+        // The wall refetches: done tasks are not on its lists.
+        rerender(<WallPicture p={{ ...p, weekend: { ...p.weekend, yesterday: [] } }} night={false} />)
+        const done = within(todo()).getByRole('button', { name: 'Trader Joe’s, done. Tap to undo' })
+        expect(done).toHaveAttribute('aria-pressed', 'true')
+        fireEvent.click(done)
+        expect(p.onUndoRow).toHaveBeenCalledWith('task-tj', 'Trader Joe’s')
+        expect(within(todo()).queryByText('Trader Joe’s')).toBeNull()
+
+        // Left alone, it leaves.
+        fireEvent.click(within(todo()).getByRole('button', { name: 'Mark Call the plumber done' }))
+        expect(within(todo()).getByRole('button', { name: 'Call the plumber, done. Tap to undo' })).toBeInTheDocument()
+        rerender(<WallPicture p={{ ...p, weekend: { ...p.weekend, rows: [], yesterday: [] } }} night={false} />)
+        act(() => { vi.advanceTimersByTime(TICK_HOLD_MS) })
+        expect(within(todo()).queryByText('Call the plumber')).toBeNull()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
   })
 })

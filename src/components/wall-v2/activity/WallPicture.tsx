@@ -22,10 +22,13 @@
 //             waits on us)
 //
 // Nothing scrolls and nothing is cut mid-word on one line: each block shows a
-// fixed few and says how many more. Every row opens something.
+// fixed few and says how many more. Every row opens something; a To do row
+// ticks off where it stands (Scott, 2026-12-11: "you can't click to complete
+// tasks on the home page, it just takes you to a much denser more difficult
+// to interact with list of mixed tasks").
 // Presentation only.
-import { createElement, type ReactNode } from 'react'
-import { BookOpen, Cake, Clock, DoorOpen, GraduationCap, Megaphone, Utensils } from 'lucide-react'
+import { createElement, useEffect, useRef, useState, type ReactNode } from 'react'
+import { BookOpen, Cake, Check, Clock, DoorOpen, GraduationCap, Megaphone, Utensils } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { itemIcon } from '@/lib/today/itemIcon'
 import { stillOnToday } from '@/lib/wall/wallMomentsModel'
@@ -273,32 +276,81 @@ function Head({ title, more, onMore }: { title: string; more?: number; onMore?: 
   )
 }
 
+interface TodoItem { key: string; title: string; note?: string; owners: string[]; art?: ReactNode; ids?: string[]; onTap?: () => void }
+
+/** How long a ticked row stays, checked, before it leaves: long enough to
+ *  see it took and tap it again to undo. */
+export const TICK_HOLD_MS = 6000
+
+/** To do: a row with a task behind it is its own check. Tapped, the check
+ *  fills and the row is struck through; tapped again before it leaves, it
+ *  comes back. */
+function TodoBlock({ title, todo, p }: { title: string; todo: TodoItem[]; p: KioskHomeV1Props }) {
+  const [ticked, setTicked] = useState<ReadonlyMap<string, { item: TodoItem; index: number }>>(new Map())
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t) }, [])
+  const drop = (key: string) => {
+    clearTimeout(timers.current.get(key)); timers.current.delete(key)
+    setTicked((m) => { const n = new Map(m); n.delete(key); return n })
+  }
+  const tick = (t: TodoItem, index: number) => {
+    const ids = t.ids ?? []
+    if (ticked.has(t.key)) {
+      drop(t.key)
+      ids.forEach((id, i) => p.onUndoRow?.(id, i === 0 ? t.title : undefined))
+      return
+    }
+    setTicked((m) => new Map(m).set(t.key, { item: t, index }))
+    timers.current.set(t.key, setTimeout(() => drop(t.key), TICK_HOLD_MS))
+    ids.forEach((id, i) => p.onCompleteRow!(id, i === 0 ? t.title : undefined))
+  }
+  // A ticked row the wall's refetch has already dropped keeps its place
+  // until it leaves.
+  const rows = [...todo]
+  for (const [key, { item, index }] of ticked) if (!rows.some((t) => t.key === key)) rows.splice(Math.min(index, rows.length), 0, item)
+  const shown = rows.slice(0, ROWS)
+  const checkable = (t: TodoItem) => !!p.onCompleteRow && !!t.ids?.length
+  return (
+    <section aria-label={title} className="kq-block">
+      <Head title={title} more={Math.max(0, rows.length - ROWS)} onMore={p.onOpenDay} />
+      {shown.length
+        ? <ul className="kq-list">{shown.map((t, i) => {
+            const done = ticked.has(t.key)
+            const people = <People ids={t.owners} members={p.members} />
+            const note = done ? 'Done · tap to undo' : t.note
+            const words = <span className="kq-row-words"><span className="kq-row-t">{t.title}</span>{note && <span className={`kq-row-note${done ? ' is-quiet' : ''}`}>{note}</span>}</span>
+            return (
+              <li key={t.key}>{checkable(t)
+                ? <button type="button" className={`kq-row is-check${done ? ' is-done' : ''}`} onClick={() => tick(t, i)} aria-pressed={done} aria-label={done ? `${t.title}, done. Tap to undo` : `Mark ${t.title} done`}>
+                    <span className="kq-check" aria-hidden="true">{done && <Check strokeWidth={3} />}</span>{words}{people}
+                  </button>
+                : <button type="button" className="kq-row" onClick={t.onTap} disabled={!t.onTap}>
+                    {t.art ? <span className="kq-disc is-job">{t.art}</span> : <span className="kq-ring" aria-hidden="true" />}{words}{people}
+                  </button>}
+              </li>
+            )
+          })}</ul>
+        : <p className="kq-quiet">Nothing on the list.</p>}
+    </section>
+  )
+}
+
 export function WallPicture({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { lead, rest, dinner } = dayCards(p, night)
   const school = schoolRows(p, night)
   const day = p.weekend.tomorrowLabel || 'Tomorrow'
 
   // To do: what's late today, the untimed things, then yesterday's leftovers.
-  const todo: { key: string; title: string; note?: string; owners: string[]; art?: ReactNode; onTap?: () => void }[] = [
+  // A job is guidance, never ticked here: it opens its drawing.
+  const todo: TodoItem[] = [
     ...(night ? [] : jobsNow(p)),
-    ...p.weekend.rows.filter((r) => r.open).map((r) => ({ key: r.id, title: r.title, note: night ? undefined : `Was ${clock(r.time)}`, owners: r.owners, onTap: () => p.onTapRow(r.id) })),
-    ...p.weekend.anytime.map((a) => ({ key: `any-${a.title}`, title: a.title, owners: a.owners, onTap: p.onOpenDay })),
-    ...(p.weekend.yesterday ?? []).map((y) => ({ key: y.id, title: y.title, note: 'From yesterday', owners: y.owners, onTap: () => p.onTapRow(y.id) })),
+    ...p.weekend.rows.filter((r) => r.open).map((r) => ({ key: r.id, title: r.title, note: night ? undefined : `Was ${clock(r.time)}`, owners: r.owners, ids: [r.id], onTap: () => p.onTapRow(r.id) })),
+    ...p.weekend.anytime.map((a) => ({ key: `any-${a.title}`, title: a.title, owners: a.owners, ids: a.ids, onTap: p.onOpenDay })),
+    ...(p.weekend.yesterday ?? []).map((y) => ({ key: y.id, title: y.title, note: 'From yesterday', owners: y.owners, ids: [y.id], onTap: () => p.onTapRow(y.id) })),
   ].filter((t) => !school.homework.has(t.title.trim().toLowerCase())) // Homework is School's, said once.
   const waits = (p.board?.waits.ours ?? []).map((w) => ({ key: w.id, when: w.when ?? '', title: w.title, late: !!w.late, onTap: p.onOpenWork ? () => p.onOpenWork!(w.id) : undefined }))
 
-  const todoBlock = (title: string) => (
-    <section aria-label={title} className="kq-block">
-      <Head title={title} more={Math.max(0, todo.length - ROWS)} onMore={p.onOpenDay} />
-      {todo.length
-        ? <ul className="kq-list">{todo.slice(0, ROWS).map((t) => (
-            <li key={t.key}><button type="button" className="kq-row" onClick={t.onTap} disabled={!t.onTap}>
-              {t.art ? <span className="kq-disc is-job">{t.art}</span> : <span className="kq-ring" aria-hidden="true" />}<span className="kq-row-words"><span className="kq-row-t">{t.title}</span>{t.note && <span className="kq-row-note">{t.note}</span>}</span><People ids={t.owners} members={p.members} />
-            </button></li>
-          ))}</ul>
-        : <p className="kq-quiet">Nothing on the list.</p>}
-    </section>
-  )
+  const todoBlock = (title: string) => <TodoBlock title={title} todo={todo} p={p} />
 
   return (
     <div className="kh-home is-picture kq" data-home={night ? 'night' : 'day'}>
