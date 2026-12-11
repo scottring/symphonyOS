@@ -28,13 +28,16 @@ async function check(page: import('@playwright/test').Page, name: string, url: s
     const btn = page.getByRole('button', { name: 'More', exact: true }).first()
     if (await btn.count()) { await btn.click({ timeout: 5_000 }).catch(() => {}); await page.waitForTimeout(500) }
   }
-  const hits = await page.evaluate(probeOverflow).catch((e) => [{ kind: 'clipped' as const, what: 'probe failed', hidden: 0, text: String(e).slice(0, 80) }])
+  const hits = await Promise.race([
+    page.evaluate(probeOverflow),
+    new Promise<ProbeHit[]>((_, no) => setTimeout(() => no(new Error('probe timed out')), 45_000)),
+  ]).catch((e) => [{ kind: 'clipped' as const, what: 'probe failed', hidden: 0, text: String(e).slice(0, 80) }])
   const tag = `${name}${more ? '+more' : ''}@${size.width}x${size.height}`
   mkdirSync(`${OUT}/shots`, { recursive: true })
   await page.screenshot({ path: `${OUT}/shots/${tag}.png`, timeout: 15_000 }).catch(() => {})
   results.push({ name, url, size: `${size.width}x${size.height}`, more, hits })
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1))
-  console.log(`checked ${tag}: ${hits.length} hits`)
+  console.log(`checked ${tag}: ${hits.length} hits` + hits.map((h) => `\n   ${h.kind} ${h.hidden}px ${h.what} "${h.text}"`).join(''))
 }
 
 test('kiosk screens: nothing out of reach', async ({ page }) => {
