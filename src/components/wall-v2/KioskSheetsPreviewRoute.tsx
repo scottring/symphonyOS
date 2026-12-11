@@ -3,7 +3,8 @@
 // or calls), so every sheet can be checked at the wall's screen size.
 // sheet: utility · task · event · recipes · question · who · notes · guest ·
 //        lists · phone · ringtone
-import { useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useDragScroll } from './activity/useDragScroll'
 import { useSearchParams } from 'react-router-dom'
 import { Calendar, CloudSun } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
@@ -86,5 +87,13 @@ export default function KioskSheetsPreviewRoute() {
       default: return <p>Unknown sheet: {sheet}</p>
     }
   })()
-  return <div className="h-screen w-screen overflow-hidden" data-wall-shell>{body}</div>
+  return <DragRoot>{body}</DragRoot>
+}
+
+// Same as the wall's shell: a finger drag scrolls whatever it lands in.
+function DragRoot({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLDivElement | null>(null)
+  const ref = useMemo(() => ({ current: el }), [el])
+  useDragScroll(ref)
+  return <div ref={setEl} className="h-screen w-screen overflow-hidden" data-wall-shell>{children}</div>
 }
