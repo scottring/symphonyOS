@@ -1109,11 +1109,15 @@ export function WallV2Shell() {
 
   // A check on the day's lists (Scott, 2026-10-17): the same writer the
   // action sheet's Done uses, and the flash says it took.
-  const handleCompleteRow = useCallback((id: string) => {
+  const handleCompleteRow = useCallback((id: string, title?: string) => {
     handleToggleComplete(id, true);
-    const row = todayRows.find((r) => r.id === id);
-    if (row) showFlash(`Done · ${row.title}`);
+    const said = title ?? todayRows.find((r) => r.id === id)?.title;
+    if (said) showFlash(`Done · ${said}`);
   }, [handleToggleComplete, todayRows, showFlash]);
+  const handleUndoRow = useCallback((id: string, title?: string) => {
+    handleToggleComplete(id, false);
+    if (title) showFlash(`Not done · ${title}`);
+  }, [handleToggleComplete, showFlash]);
 
   // All of today · This weekend (Scott, 2026-10-18): every item the wall
   // holds for those days, and a check that goes both ways.
@@ -1309,6 +1313,7 @@ export function WallV2Shell() {
           onTapRow={handleTapRow}
           onOpenWork={handleOpenWork}
           onCompleteRow={handleCompleteRow}
+          onUndoRow={handleUndoRow}
           agenda={agenda}
           onSetDone={handleSetDone}
           onAddSticky={handleAddSticky}

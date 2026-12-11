@@ -217,5 +217,7 @@ describe('wallAnytimeRows', () => {
     } as Record<string, TimelineItem[]>, members)
     expect(rows.map((r) => r.title)).toEqual(['Return picture day order form', 'Water the plants'])
     expect(rows[0].owners).toEqual([members[1].id, members[2].id])
+    // One row, both tasks behind it: a tick on the wall ticks both.
+    expect(rows[0].ids).toEqual(['task-1', 'task-2'])
   })
 })

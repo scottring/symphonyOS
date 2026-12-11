@@ -104,7 +104,7 @@ export interface KioskHomeV1Props {
   question: string | null
   bedtime: BedtimeGrid
   tomorrow: { label: string; outTheDoor: string | null; specials: { member: FamilyMember; text: string }[] }
-  weekend: { rows: WallTodayRow[]; anytime: { title: string; owners: string[] }[]; /** Yesterday's unfinished family tasks. */ yesterday?: { id: string; title: string; owners: string[] }[]; tomorrow: WallTodayRow[]; tomorrowLabel: string }
+  weekend: { rows: WallTodayRow[]; anytime: { title: string; owners: string[]; ids?: string[] }[]; /** Yesterday's unfinished family tasks. */ yesterday?: { id: string; title: string; owners: string[] }[]; tomorrow: WallTodayRow[]; tomorrowLabel: string }
   onTick: (member: FamilyMember, row: KidRow) => void
   onOpenKid: (member: FamilyMember) => void
   onToggleHave: (index: number) => void
@@ -118,8 +118,11 @@ export interface KioskHomeV1Props {
    *  digest's notes, and Done (Scott, 2026-11-03: "it should be clickable on
    *  the home screen so you can see the details and check them off"). */
   onOpenWork?: (taskId: string) => void
-  /** Ticks a task or routine on the day's lists off (Scott, 2026-10-17). */
-  onCompleteRow?: (id: string) => void
+  /** Ticks a task or routine on the day's lists off (Scott, 2026-10-17).
+   *  `title` names it in the flash when it isn't one of today's rows. */
+  onCompleteRow?: (id: string, title?: string) => void
+  /** Puts a tick back (the Home's To do: tap again to undo). */
+  onUndoRow?: (id: string, title?: string) => void
   /** The scratchpad: the night's talk-abouts open it. */
   onNotes: () => void
   /** More, in place of the side column (Kitchen wall v2). */
