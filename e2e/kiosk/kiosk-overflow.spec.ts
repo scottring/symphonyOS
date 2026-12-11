@@ -44,8 +44,8 @@ async function check(browser: import('@playwright/test').Browser, name: string, 
   await page.screenshot({ path: `${OUT}/shots/${tag}.png`, timeout: 15_000 }).catch(() => {})
   results.push({ name, url, size: `${size.width}x${size.height}`, more, hits })
   writeFileSync(`${OUT}/results.json`, JSON.stringify(results, null, 1))
-  } finally { await page.close().catch(() => {}) }
   console.log(`checked ${tag}: ${hits.length} hits` + hits.map((h) => `\n   ${h.kind} ${h.hidden}px ${h.what} "${h.text}"`).join(''))
+  } finally { await page.close().catch(() => {}) }
 }
 
 test('kiosk screens: nothing out of reach', async ({ browser }) => {
