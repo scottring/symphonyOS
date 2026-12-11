@@ -8,9 +8,6 @@ import { useEffect, type RefObject } from 'react'
 
 const SLOP = 10
 
-// The wall shell and the canvas inside it both drag; one press moves one box.
-const claimed = new WeakSet<Event>()
-
 function scrollerFrom(target: EventTarget | null, root: HTMLElement): HTMLElement | null {
   for (let n = target instanceof HTMLElement ? target : null; n && root.contains(n); n = n.parentElement) {
     const s = getComputedStyle(n)
@@ -25,11 +22,8 @@ export function useDragScroll(root: RefObject<HTMLElement | null>) {
     const el = root.current
     if (!el) return
     let drag: { box: HTMLElement; x: number; y: number; top: number; left: number; moved: boolean } | null = null
-    el.dataset.dragScroll = ''
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'touch' || e.button !== 0) return
-      if (claimed.has(e)) return
-      claimed.add(e)
       const box = scrollerFrom(e.target, el)
       drag = box ? { box, x: e.clientX, y: e.clientY, top: box.scrollTop, left: box.scrollLeft, moved: false } : null
     }
@@ -54,7 +48,6 @@ export function useDragScroll(root: RefObject<HTMLElement | null>) {
     window.addEventListener('pointerup', up)
     window.addEventListener('pointercancel', up)
     return () => {
-      delete el.dataset.dragScroll
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)

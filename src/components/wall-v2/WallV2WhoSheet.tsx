@@ -8,7 +8,6 @@ import { X } from 'lucide-react';
 import { WALL, personAccent } from './wallTheme';
 import type { HandoffQuestion } from './wallQuestions';
 import type { FamilyMember } from '@/types/family';
-import { KioskPaged } from './activity/KioskPaged';
 
 interface Props {
   questions: HandoffQuestion[];
@@ -69,10 +68,8 @@ export function WallV2WhoSheet({ questions, adults, accentIndex, onPick, onClose
             <p className={`text-[1.3rem] font-semibold ${WALL.muted}`}>Nothing open. Everyone's covered.</p>
           </div>
         ) : (
-          // Two or three asks outgrow a 720-high wall: pages, like the other sheets.
-          <KioskPaged outerClassName="flex-1" className="flex flex-col gap-4" label="Questions">
-          {questions.map((q) => (
-            <div key={q.itemId} className={`${WALL.card} p-5 flex flex-col gap-4 shrink-0`}>
+          questions.map((q) => (
+            <div key={q.itemId} className={`${WALL.card} p-5 flex flex-col gap-4`}>
               <div>
                 <div className={`${WALL.label} text-[#A8600F] dark:text-[#E0A959]`}>
                   {q.when === 'today' ? 'Today' : 'Tomorrow'} · {q.time}
@@ -85,8 +82,7 @@ export function WallV2WhoSheet({ questions, adults, accentIndex, onPick, onClose
                 ))}
               </div>
             </div>
-          ))}
-          </KioskPaged>
+          ))
         )}
       </div>
     </div>

@@ -81,7 +81,6 @@ import { WallV2RecipeSheet } from './WallV2RecipeSheet';
 import { useWallRecipeIndex } from '@/hooks/useWallRecipeIndex';
 import { useRecipe } from '@/hooks/useRecipe';
 import { WallV2ScratchpadSheet } from './WallV2ScratchpadSheet';
-import { useDragScroll } from './activity/useDragScroll';
 import { useScratchpad } from '@/hooks/useScratchpad';
 import { useDiscussionInbox } from '@/hooks/useDiscussionInbox';
 import { useKidMath } from '@/hooks/useKidMath';
@@ -352,12 +351,6 @@ export function WallV2Shell() {
   const [showUtilities, setShowUtilities] = useState(false);
   const [flashMessage, setFlashMessage] = useState<string | null>(null);
   const flashTimerRef = useRef<NodeJS.Timeout | null>(null);
-  // A finger anywhere on the wall drags whatever box it is in, the sheets
-  // over the canvas too: the touch frame sends a mouse, which never pans.
-  // A callback ref, since the wall's root only mounts once someone is signed in.
-  const [touchEl, setTouchEl] = useState<HTMLDivElement | null>(null);
-  const touchRoot = useMemo(() => ({ current: touchEl }), [touchEl]);
-  useDragScroll(touchRoot);
 
   const showFlash = useCallback((msg: string) => {
     setFlashMessage(msg);
@@ -1236,7 +1229,7 @@ export function WallV2Shell() {
   }
 
   return (
-    <div ref={setTouchEl} className={`${isDark ? 'dark ' : ''}wall-touch-root relative h-screen w-screen overflow-hidden transition-colors ${WALL.root}`}>
+    <div className={`${isDark ? 'dark ' : ''}wall-touch-root relative h-screen w-screen overflow-hidden transition-colors ${WALL.root}`}>
       {/* flex column so the stale banner can claim height without the fixed grid
           clipping — the grid below simply shrinks when the banner appears. */}
       <div className="h-full w-full p-4 flex flex-col">
