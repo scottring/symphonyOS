@@ -50,6 +50,11 @@ async function check(browser: import('@playwright/test').Browser, name: string, 
 
 test('kiosk screens: nothing out of reach', async ({ browser }) => {
   test.setTimeout(25 * 60_000)
+  // Warm up the dev server so the first screen isn't checked half-loaded.
+  const warm = await browser.newPage({ baseURL: 'http://localhost:5173' })
+  await warm.goto(`/kiosk-preview?scene=home-evening&v1=${HOME_SCREENS[0]}`, { waitUntil: 'load', timeout: 120_000 }).catch(() => {})
+  await warm.waitForTimeout(5000)
+  await warm.close()
   mkdirSync(`${OUT}/shots`, { recursive: true })
   for (const size of SIZES) {
     for (const v1 of HOME_SCREENS) {
