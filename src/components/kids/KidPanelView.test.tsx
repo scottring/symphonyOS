@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KidPanelView, gateQuestion, stepKind } from './KidPanelView'
-import { buildKidRoutines } from '@/lib/kids/kidPanelModel'
+import { buildKidRoutines, type NightMark } from '@/lib/kids/kidPanelModel'
 import { withTicks } from './KidKioskRoute'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
@@ -237,4 +237,51 @@ describe('the whole list on one screen', () => {
     expect(s).toMatch(/\.kk-steps\.is-snug \{/)
     expect(s).toMatch(/\.kk-steps\.is-tight \{/)
   })
+})
+
+describe('Dry or wet', () => {
+  const MORNING = new Date(2026, 11, 11, 6, 52)
+  const withList = (): MemberDayModel => ({
+    ...model,
+    collections: [...model.collections, { id: 'list', title: 'Dry-night checklist', timeOfDay: null, rows: [
+      r('night', 'Dry or wet?', null, false, K), r('soda', 'No soda or fizzy drinks', null, false, K),
+    ] }],
+  })
+  const dryView = (m: MemberDayModel, onNight = vi.fn(), nightMark: NightMark | null = null) => (
+    <KidPanelView member={member} routines={buildKidRoutines(m, 'kaleb', MORNING, { nightMark })} now={MORNING} onToggle={vi.fn()} onNight={onNight} initialPick="check" />
+  )
+
+  it('has Dry and Wet buttons in place of the circle; either answers it, with the same cheer', () => {
+    const onNight = vi.fn()
+    const { container } = render(dryView(withList(), onNight))
+    const row = screen.getByRole('group', { name: 'Dry or wet?' })
+    expect(screen.queryByRole('button', { name: 'Mark Dry or wet? done' })).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Wet' }))
+    expect(onNight).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:night' }), 'wet')
+    expect(container.querySelector('.kk-cheer')).toHaveTextContent('Got it!')
+    fireEvent.click(within(row).getByRole('button', { name: 'Dry' }))
+    expect(onNight).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:night' }), 'dry')
+  })
+
+  it('shows today’s answer, and tapping it again takes it back', () => {
+    const onNight = vi.fn()
+    render(dryView(withList(), onNight, 'dry'))
+    const row = screen.getByRole('group', { name: 'Dry or wet?' })
+    expect(within(row).getByRole('button', { name: 'Dry' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(row).getByRole('button', { name: 'Wet' })).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(within(row).getByRole('button', { name: 'Dry' }))
+    expect(onNight).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:night' }), null)
+  })
+
+  it('the close-up asks the same with two big buttons, then moves on', () => {
+    const onNight = vi.fn()
+    render(dryView(withList(), onNight))
+    fireEvent.click(screen.getByRole('button', { name: 'Dry or wet?: see it big' }))
+    const dialog = screen.getByRole('dialog', { name: 'Dry or wet?' })
+    expect(within(dialog).queryByText('I did it')).toBeNull()
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Dry' }))
+    expect(onNight).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:night' }), 'dry')
+    expect(screen.getByRole('dialog', { name: 'No soda or fizzy drinks' })).toBeInTheDocument()
+  })
+
 })

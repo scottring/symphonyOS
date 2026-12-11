@@ -128,6 +128,29 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kid-kiosk .kk-step.is-done .kk-step-check { width: calc(54 * var(--p)); height: calc(54 * var(--p)); }
 .kid-kiosk .kk-step.is-done .kk-step-check { background: var(--kk-done); border-color: var(--kk-done); box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
 
+/* "Dry or wet?": two buttons in place of the circle, alike but for their
+   words; the answer fills in the kid's colour (never green for dry, so wet
+   reads just as fine). Answered, the row goes quiet but is not struck out. */
+.kk-night { flex: none; display: flex; gap: calc(10 * var(--p)); }
+/* In a narrow row (two columns on a tablet on its side) the buttons drop
+   below the words rather than squeezing them. */
+.kk-step.is-night { flex-wrap: wrap; }
+.kid-kiosk .kk-step.is-night .kk-step-open { min-width: calc(250 * var(--p)); }
+.kk-step.is-night .kk-night { margin-left: auto; padding: calc(4 * var(--p)) 0 calc(8 * var(--p)); }
+.kid-kiosk .kk-night-btn { min-width: calc(108 * var(--p)); min-height: calc(72 * var(--p)); padding: 0 calc(16 * var(--p)); display: inline-flex; align-items: center; justify-content: center; gap: calc(8 * var(--p)); border-radius: calc(20 * var(--p)); border: calc(4 * var(--p)) solid var(--kk-line-strong); background: #fff; color: var(--kk-ink); font: 700 calc(28 * var(--p)) var(--kk-round); box-shadow: 0 calc(4 * var(--p)) 0 var(--kk-line); }
+.kk-night-btn svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); stroke-width: 2.4; }
+.kid-kiosk .kk-night-btn:active { transform: translateY(calc(3 * var(--p))); box-shadow: none; }
+.kid-kiosk .kk-night-btn[aria-pressed="true"] { border-color: var(--kid); background: var(--kid); color: #fff; box-shadow: 0 calc(4 * var(--p)) 0 var(--kid-shadow); animation: kk-pop .45s cubic-bezier(.3, 1.6, .5, 1) both; }
+.kk-step.is-next .kk-night-btn { border-color: var(--kid-bright); }
+.kk-step.is-night.is-done { background: var(--kid-wash); }
+.kk-step.is-night.is-done .kk-step-title { color: var(--kk-ink); text-decoration: none; }
+.kk-step.is-night.is-done .kk-step-num { background: var(--kid); }
+.kid-kiosk .kk-step.is-done .kk-night-btn { min-height: calc(54 * var(--p)); min-width: calc(92 * var(--p)); font-size: calc(24 * var(--p)); }
+.kid-kiosk .kk-steps.is-snug .kk-night-btn, .kid-kiosk .kk-steps.is-tight .kk-night-btn { min-height: calc(56 * var(--p)); min-width: calc(88 * var(--p)); font-size: calc(23 * var(--p)); }
+.kk-night.is-big { display: grid; grid-template-columns: 1fr 1fr; gap: calc(14 * var(--p)); }
+.kid-kiosk .kk-night.is-big .kk-night-btn { min-height: calc(130 * var(--p)); font-size: calc(48 * var(--p)); border-radius: calc(26 * var(--p)); }
+.kk-night.is-big .kk-night-btn svg { width: calc(48 * var(--p)); height: calc(48 * var(--p)); }
+
 /* A long list, upright (more than seven steps): two columns, read down then
    across, so the whole list fits on the screen with no scrolling (Scott,
    2026-12-10: "Make it fit one screen"). Same tiles, a touch smaller. */
@@ -256,7 +279,8 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
   .kk-closeup-body { grid-column: 1; grid-row: 2 / span 2; }
   .kk-closeup-icon { width: calc(260 * var(--p)); height: calc(260 * var(--p)); }
   .kk-closeup h2 { font-size: calc(60 * var(--p)); }
-  .kk-closeup > .kk-did-it, .kk-closeup-done { grid-column: 2; grid-row: 2; align-self: end; }
+  .kk-closeup > .kk-did-it, .kk-closeup-done, .kk-closeup > .kk-night { grid-column: 2; grid-row: 2; align-self: end; }
+  .kk-closeup > .kk-night { grid-template-columns: 1fr; }
   .kk-closeup-done { grid-template-columns: 1fr; }
   .kk-closeup > .kk-did-it { min-height: calc(200 * var(--p)); }
   .kk-closeup-nav { grid-column: 2; grid-row: 3; }

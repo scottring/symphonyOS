@@ -4,16 +4,18 @@
 // 7:04am), ella-night, ella-morning (Feed Jax joins her list at 7:00),
 // closeup (one step big), done (every step ticked), kaleb-sat (a weekend:
 // no school morning), kaleb-checklist (his checklist: day things, then the
-// night ones, which are the same steps as in going to sleep), lights, exit
-// (the grown-ups' way out).
+// night ones, which are the same steps as in going to sleep), kaleb-dry
+// (Friday morning, his checklist with "Dry or wet?" not answered yet; add
+// &mark=dry or &mark=wet for an answer), dry-closeup (that step big),
+// lights, exit (the grown-ups' way out).
 //
 // The steps are Scott's (2026-12-10): shower nights Tuesday, Thursday and
 // Saturday; Kaleb pees and checks the bed padding before reading, and after
 // reading pees again and puts the pee alarm on.
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { buildKidRoutines } from '@/lib/kids/kidPanelModel'
+import { buildKidRoutines, type NightMark } from '@/lib/kids/kidPanelModel'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
 import { KidPanelView } from './KidPanelView'
@@ -44,6 +46,7 @@ function day(opts: { school: boolean; done: { wake: number; sleep: number } }): 
   const nightDone = tick(night, opts.done.sleep)
   const done = new Set(nightDone.filter((x) => x.done).map((x) => x.title))
   const list = [
+    r('c-night', 'Dry or wet?', null, false, k),
     r('c-water', 'Drink water: most in the morning and at lunch, less after dinner', null, true, k),
     r('c-home', 'Pee every time you get home, and don’t hold it at school', null, true, k),
     r('c-soda', 'No soda or fizzy drinks', null, false, k), r('c-poop', 'Poop every day', null, false, k),
@@ -74,6 +77,9 @@ const previewLights: KidRoomLights = {
 export default function KidKioskPreviewRoute() {
   const [q] = useSearchParams()
   const scene = q.get('scene') ?? 'kaleb-night'
+  const markParam = q.get('mark')
+  // Answering "Dry or wet?" works in the preview, for trying the buttons.
+  const [night, setNight] = useState<NightMark | null>(markParam === 'dry' || markParam === 'wet' ? markParam : null)
   const view = useMemo(() => {
     const thuNight = new Date(2026, 11, 10, 19, 52)
     const friMorning = new Date(2026, 11, 11, 7, 4)
@@ -82,11 +88,13 @@ export default function KidKioskPreviewRoute() {
     if (scene === 'ella-night') return { member: ELLA, model: day({ school: true, done: { wake: 10, sleep: 3 } }), now: thuNight }
     if (scene === 'done') return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 12 } }), now: new Date(2026, 11, 10, 20, 31) }
     if (scene === 'kaleb-checklist') return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 7 } }), now: new Date(2026, 11, 10, 20, 5) }
+    if (scene === 'kaleb-dry' || scene === 'dry-closeup') return { member: KALEB, model: day({ school: true, done: { wake: 2, sleep: 12 } }), now: new Date(2026, 11, 11, 6, 52) }
     if (scene === 'kaleb-sat') return { member: KALEB, model: day({ school: false, done: { wake: 0, sleep: 0 } }), now: new Date(2026, 11, 12, 9, 30) }
     return { member: KALEB, model: day({ school: true, done: { wake: 10, sleep: 6 } }), now: thuNight }
   }, [scene])
-  const routines = buildKidRoutines(view.model, view.member.id, view.now)
-  const closeUp = scene === 'closeup' ? routines.sleep?.steps.find((s) => !s.done)?.key ?? null : null
+  const routines = buildKidRoutines(view.model, view.member.id, view.now, { nightMark: night })
+  const closeUp = scene === 'closeup' ? routines.sleep?.steps.find((s) => !s.done)?.key ?? null
+    : scene === 'dry-closeup' ? routines.check?.steps.find((s) => s.night)?.key ?? null : null
   return (
     <KidPanelView
       key={scene}
@@ -94,9 +102,10 @@ export default function KidKioskPreviewRoute() {
       routines={routines}
       now={view.now}
       onToggle={() => undefined}
+      onNight={(_, mark) => setNight(mark)}
       initialSheet={scene === 'exit' ? 'grownups' : scene === 'lights' ? 'lights' : null}
       initialCloseUp={closeUp}
-      initialPick={scene === 'kaleb-checklist' ? 'check' : null}
+      initialPick={scene === 'kaleb-checklist' || scene === 'kaleb-dry' || scene === 'dry-closeup' ? 'check' : null}
       exit={{ note: 'This unpairs the tablet and goes to the sign-in screen. Pair it again any time in Settings → Displays.', onExit: () => undefined }}
       lights={{ room: previewLights }}
     />

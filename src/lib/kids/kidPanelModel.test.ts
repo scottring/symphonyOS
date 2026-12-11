@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildKidRoutines, clockLabel, detailOf, headTitle, sameStepName } from './kidPanelModel'
+import { buildKidRoutines, clockLabel, detailOf, headTitle, isNightStep, sameStepName } from './kidPanelModel'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 
 const KALEB = 'kaleb'
@@ -158,6 +158,35 @@ describe('a checklist', () => {
   it('same step means the same words, whatever the capitals and punctuation', () => {
     expect(sameStepName('Check the bed padding.')).toBe(sameStepName('check the BED padding'))
     expect(sameStepName('Pee')).not.toBe(sameStepName('Pee again'))
+  })
+})
+
+describe('dry or wet', () => {
+  const withNight = (over: Partial<KidRow>) => model({
+    collections: [{ id: 'list', title: 'Dry-night checklist', timeOfDay: null, rows: [
+      { ...row('night', 'Dry or wet?', null, false, [KALEB]), ...over }, row('soda', 'No soda or fizzy drinks', null, false, [KALEB]),
+    ] }],
+  })
+  const nightStep = (nightMark: 'dry' | 'wet' | null) => buildKidRoutines(withNight({}), KALEB, at(6, 55), { nightMark }).check!.steps.find((s) => s.title === 'Dry or wet?')!
+
+  it('a step named "Dry or wet?" (either way round) is a choice; other steps are not', () => {
+    expect(isNightStep('Dry or wet?')).toBe(true)
+    expect(isNightStep('Wet or dry this morning')).toBe(true)
+    expect(isNightStep('Dry off')).toBe(false)
+    expect(isNightStep('Wet sheets off the bed (if you peed)')).toBe(false)
+    expect(buildKidRoutines(withNight({}), KALEB, at(7)).check!.steps.find((s) => s.title.startsWith('No soda'))!.night).toBeUndefined()
+  })
+
+  it('shows this morning’s answer, and is done once answered, either way', () => {
+    expect(nightStep(null)).toMatchObject({ done: false, night: { mark: null } })
+    expect(nightStep('dry')).toMatchObject({ done: true, night: { mark: 'dry' } })
+    expect(nightStep('wet')).toMatchObject({ done: true, night: { mark: 'wet' } })
+  })
+
+  it('it is a morning thing: during the day, first, and counts as done', () => {
+    const check = buildKidRoutines(withNight({}), KALEB, at(7), { nightMark: 'wet' }).check!
+    expect(check.steps[0]).toMatchObject({ title: 'Dry or wet?', section: 'day' })
+    expect(check.doneCount).toBe(1)
   })
 })
 

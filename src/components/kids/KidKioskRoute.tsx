@@ -21,7 +21,8 @@ import { useDisplayHeartbeat } from '@/lib/display/useDisplayHeartbeat'
 import { leaveDisplay, myDisplay, usePairing, type MyDisplay } from '@/lib/display/pairing'
 import { displaySetTaskDone, isDisplayUser } from '@/lib/display/displayWrites'
 import { buildMemberDayModel, type KidRow, type MemberDayModel } from '@/lib/wall/kidDayModel'
-import { buildKidRoutines, type KidStep } from '@/lib/kids/kidPanelModel'
+import { buildKidRoutines, type KidStep, type NightMark } from '@/lib/kids/kidPanelModel'
+import { localYmd, useKidNight } from '@/lib/kids/kidNights'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
 import { useKidRoomLights } from '@/hooks/useKidRoomLights'
@@ -134,7 +135,10 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
       members: wall.familyMembers, neededTasks: wall.neededTasks, homeworkTasks: wall.homeworkTasks, history,
     })
   }, [member, minute, wall.days, wall.routines, wall.familyMembers, wall.neededTasks, wall.homeworkTasks, history])
-  const routines = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000)) : null), [model, member, ticks, minute])
+  // This morning's "Dry or wet?" answer, kept day by day in kid_nights.
+  const today = localYmd(new Date(minute * 60_000))
+  const night = useKidNight(memberId, today)
+  const routines = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000), { nightMark: night.mark }) : null), [model, member, ticks, minute, night.mark])
 
   // A step and its twins (a checklist step and the same step in go-to-sleep)
   // are ticked together, so the two lists always agree.
@@ -163,6 +167,23 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
     })()
   }, [markDone, undoDone, viaDisplay, wall])
 
+  // "Dry or wet?": the answer goes to kid_nights (the day-by-day record),
+  // and the step itself is checked off (or back on) like any other.
+  const setNight = night.set
+  const onNight = useCallback((stop: KidStep, mark: NightMark | null) => {
+    const rows = [stop.row, ...stop.twins].filter((r) => r.entityType === 'routine')
+    setTicks((m) => {
+      const next = new Map(m)
+      for (const r of rows) next.set(`routine:${r.id}`, mark != null)
+      return next
+    })
+    void (async () => {
+      await setNight(mark)
+      const day = new Date()
+      for (const row of rows) await (mark ? markDone('routine', row.id, day) : undoDone('routine', row.id, day))
+    })()
+  }, [setNight, markDone, undoDone])
+
   // The kid's own room lights, when a grown-up has given this tablet some.
   const [lightsOpen, setLightsOpen] = useState(false)
   const room = useKidRoomLights(memberId, viaDisplay, lightsOpen)
@@ -177,6 +198,7 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
       routines={routines}
       now={now}
       onToggle={onToggle}
+      onNight={onNight}
       exit={exit}
       lights={lights}
     />
