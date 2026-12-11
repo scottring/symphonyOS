@@ -156,6 +156,7 @@ const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').
 // can be opened on the Pi without a session; carries no live data.
 const WallV2LanePreview = lazy(() => import('./components/wall-v2/WallV2LanePreview').then((m) => ({ default: m.WallV2LanePreview })))
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
+const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
 const ChoiceFixture = import.meta.env.DEV ? lazy(() => import('./dev/choiceFixture')) : null
 const KidKiosk = lazy(() => import('./components/kids/KidKioskRoute'))
 const KidKioskPreview = lazy(() => import('./components/kids/KidKioskPreviewRoute'))
@@ -242,6 +243,7 @@ createRoot(document.getElementById('root')!).render(
               {/* Dev only: every approved kiosk board with fixed data — no reads,
                   writes or calls — for design review screenshots. */}
               {import.meta.env.DEV && <Route path="/kiosk-preview" element={<Suspense fallback={null}><KioskScenePreview /></Suspense>} />}
+              {import.meta.env.DEV && <Route path="/kiosk-sheets-preview" element={<Suspense fallback={null}><KioskSheetsPreview /></Suspense>} />}
               {/* A kid's tablet: paired for one kid in Settings → Displays. A
                   grown-up can open /kid/<member id>?layout=trail|list. */}
               <Route path="/kid" element={<EditionGateIfSignedIn><Suspense fallback={null}><KidKiosk /></Suspense></EditionGateIfSignedIn>} />
