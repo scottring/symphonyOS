@@ -263,6 +263,16 @@ describe('Dry or wet', () => {
     expect(onNight).toHaveBeenLastCalledWith(expect.objectContaining({ key: 'routine:night' }), 'dry')
   })
 
+  it('says when: under "When you wake up", first, about last night', () => {
+    render(dryView(withList()))
+    const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(headings).toEqual(['When you wake up', 'During the day'])
+    const row = screen.getByRole('group', { name: 'Dry or wet?' }).closest('li')!
+    expect(row).toHaveTextContent('About last night')
+    fireEvent.click(screen.getByRole('button', { name: 'Dry or wet?: see it big' }))
+    expect(within(screen.getByRole('dialog', { name: 'Dry or wet?' })).getByText('About last night')).toBeInTheDocument()
+  })
+
   it('shows today’s answer, and tapping it again takes it back', () => {
     const onNight = vi.fn()
     render(dryView(withList(), onNight, 'dry'))

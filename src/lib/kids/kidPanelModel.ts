@@ -48,7 +48,9 @@ export function isNightStep(title: string): boolean {
 
 
 /** Where a checklist step sits: things during the day, or at night. */
-export type KidCheckSection = 'day' | 'night'
+/** Checklist sections: 'wake' holds the Dry or wet step (asked when the kid
+ *  wakes up, about last night), then during the day, then at night. */
+export type KidCheckSection = 'wake' | 'day' | 'night'
 
 export interface KidStep {
   /** `${entityType}:${id}`, unique across the day. */
@@ -66,7 +68,7 @@ export interface KidStep {
   /** The same step in another list (a checklist step and its go-to-sleep
    *  twin). Ticking this step ticks these too. */
   twins: KidRow[]
-  /** Checklist steps only: during the day or at night. */
+  /** Checklist steps only: when they wake up, during the day or at night. */
   section?: KidCheckSection
   /** A "Dry or wet?" step: today's answer (null: not answered yet). Absent
    *  on every other step. */
@@ -195,12 +197,13 @@ function checklist(model: MemberDayModel, memberId: string, wake: KidRoutine | n
       step.done = done
       twin.done = done
     }
-    step.section = inSleep || (step.time && toMin(step.time) >= EVENING) ? 'night' : 'day'
+    step.section = step.night ? 'wake' : inSleep || (step.time && toMin(step.time) >= EVENING) ? 'night' : 'day'
   }
   // Recount the two routines: a step may now read done through its twin.
   for (const r of [wake, sleep]) if (r) r.doneCount = r.steps.filter((s) => s.done).length
-  // During the day first, then at night, each in the checklist's own order.
-  const ordered = [...steps.filter((s) => s.section === 'day'), ...steps.filter((s) => s.section === 'night')]
+  // When they wake up first, then during the day, then at night, each in the
+  // checklist's own order.
+  const ordered = (['wake', 'day', 'night'] as const).flatMap((sec) => steps.filter((s) => s.section === sec))
   return { kind: 'check', id: src.id, title: src.title, time: null, steps: ordered, doneCount: ordered.filter((s) => s.done).length }
 }
 

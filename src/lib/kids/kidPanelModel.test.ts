@@ -183,9 +183,9 @@ describe('dry or wet', () => {
     expect(nightStep('wet')).toMatchObject({ done: true, night: { mark: 'wet' } })
   })
 
-  it('it is a morning thing: during the day, first, and counts as done', () => {
+  it('it is a morning thing: its own "when you wake up" section, first, and counts as done', () => {
     const check = buildKidRoutines(withNight({}), KALEB, at(7), { nightMark: 'wet' }).check!
-    expect(check.steps[0]).toMatchObject({ title: 'Dry or wet?', section: 'day' })
+    expect(check.steps[0]).toMatchObject({ title: 'Dry or wet?', section: 'wake' })
     expect(check.doneCount).toBe(1)
   })
 })

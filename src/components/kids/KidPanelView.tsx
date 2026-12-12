@@ -91,7 +91,9 @@ const STEP_COLOURS: Record<StepIcon, [string, string]> = {
 const ROUTINE_NAMES: Record<KidRoutineKind, string> = { wake: 'Wake up', sleep: 'Going to sleep', check: 'Checklist' }
 const ROUTINE_ICONS: Record<KidRoutineKind, LucideIcon> = { wake: Sunrise, sleep: Moon, check: ListChecks }
 const KINDS: KidRoutineKind[] = ['wake', 'sleep', 'check']
-const SECTION_NAMES: Record<KidCheckSection, string> = { day: 'During the day', night: 'At night' }
+const SECTION_NAMES: Record<KidCheckSection, string> = { wake: 'When you wake up', day: 'During the day', night: 'At night' }
+/** Under a Dry or wet step, so it's plain which night it asks about. */
+const NIGHT_WHEN = 'About last night'
 const ALL_DONE: Record<KidRoutineKind, string> = { wake: 'All done. Have a great day!', sleep: 'All done. Sleep tight!', check: 'All done. Great job!' }
 const CHEERS = ['Nice!', 'You did it!', 'Way to go!', 'Awesome!', 'Yes!', 'Boom!']
 const CONFETTI = 14
@@ -331,8 +333,10 @@ function RoutineList({ routine, onTick, onNight, onOpen }: {
   const Icon = ROUTINE_ICONS[routine.kind]
   const sections = checkSections(routine)
   // Two columns on a tablet on its side: first half down the left, the rest
-  // down the right. A checklist in sections: day on the left, night on the right.
-  const rows = sections ? 1 + Math.max(sections.day.length, sections.night.length) : Math.ceil(total / 2)
+  // down the right. A checklist in sections: waking up and the day on the
+  // left, night on the right. Each section's heading takes a row.
+  const leftRows = sections ? (['wake', 'day'] as const).reduce((n, k) => n + (sections[k].length ? 1 + sections[k].length : 0), 0) : 0
+  const rows = sections ? Math.max(leftRows, sections.night.length ? 1 + sections.night.length : 0) : Math.ceil(total / 2)
   // Upright, a plain list past seven steps also goes into two columns.
   const long = !sections && total > LONG_LIST
   // Keep the step to do next in sight as the done ones pile up above it.
@@ -371,7 +375,7 @@ function RoutineList({ routine, onTick, onNight, onOpen }: {
           <Tile step={s} className="kk-step-icon" />
           <span className="kk-step-words">
             <span className="kk-step-title">{s.head}</span>
-            {s.time && <span className="kk-step-time">{clockLabel(s.time)}</span>}
+            {s.night ? <span className="kk-step-time">{NIGHT_WHEN}</span> : s.time && <span className="kk-step-time">{clockLabel(s.time)}</span>}
           </span>
         </button>
         {s.night ? <NightChoice step={s} onNight={onNight} /> : (
@@ -404,25 +408,27 @@ function RoutineList({ routine, onTick, onNight, onOpen }: {
       </div>
       <ol ref={list} className={`${listClass}${sections ? ' has-sections' : ''}`} style={{ ['--rows' as string]: rows }}>
         {sections ? [
-          heading('day'),
-          ...sections.day.map(step),
+          ...(['wake', 'day'] as const).flatMap((k) => (sections[k].length ? [heading(k), ...sections[k].map(step)] : [])),
           // Fillers keep "At night" at the top of the right-hand column on a
           // tablet on its side; upright they take no room.
-          ...Array.from({ length: rows - 1 - sections.day.length }, (_, i) => <li key={`fill-${i}`} className="kk-fill" aria-hidden="true" />),
-          heading('night'),
-          ...sections.night.map(step),
+          ...(sections.night.length ? [
+            ...Array.from({ length: rows - leftRows }, (_, i) => <li key={`fill-${i}`} className="kk-fill" aria-hidden="true" />),
+            heading('night'),
+            ...sections.night.map(step),
+          ] : []),
         ] : routine.steps.map(step)}
       </ol>
     </section>
   )
 }
 
-/** A checklist's day and night steps, when it has both; else null (one plain list). */
+/** A checklist's steps by section, when it has more than one; else null (one plain list). */
 function checkSections(routine: KidRoutine): Record<KidCheckSection, KidStep[]> | null {
   if (routine.kind !== 'check') return null
-  const day = routine.steps.filter((s) => s.section !== 'night')
+  const wake = routine.steps.filter((s) => s.section === 'wake')
+  const day = routine.steps.filter((s) => s.section !== 'night' && s.section !== 'wake')
   const night = routine.steps.filter((s) => s.section === 'night')
-  return day.length && night.length ? { day, night } : null
+  return [wake, day, night].filter((l) => l.length).length > 1 ? { wake, day, night } : null
 }
 
 /** One step, filling the screen: its picture, its words and a big "I did it". */
@@ -448,7 +454,7 @@ function CloseUp({ routine, step, onTick, onNight, onGo, onClose }: {
           <Tile step={step} className="kk-closeup-icon" />
           <h2>{step.head}</h2>
           {step.detail && <p className="kk-closeup-detail">{step.detail}</p>}
-          {step.time && <p className="kk-closeup-time">at {clockLabel(step.time)}</p>}
+          {step.night ? <p className="kk-closeup-time">{NIGHT_WHEN}</p> : step.time && <p className="kk-closeup-time">at {clockLabel(step.time)}</p>}
         </div>
         {step.night ? (
           <NightChoice step={step} onNight={onNight} big />
