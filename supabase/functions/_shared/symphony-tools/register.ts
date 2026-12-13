@@ -24,6 +24,9 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_update_task',
   'symphony_complete_task',
   'symphony_delete_task',
+  'symphony_list_goals',
+  'symphony_create_goal',
+  'symphony_update_goal',
   'symphony_list_projects',
   'symphony_create_project',
   'symphony_list_choices',
@@ -54,6 +57,18 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
   const supabase = ctx.db
   const userId = ctx.userId
   const now = ctx.now ?? (() => new Date())
+
+  // Who sees a row (tasks.scope, goals.scope): Family is shared with the
+  // household ('compound'); Work and Personal stay with their owner. Without
+  // this, Family items made through the connector were private (2026-12-13).
+  const SCOPES = ['individual', 'couple', 'compound'] as const
+  function scopeFor(context: unknown): string | undefined {
+    if (context === 'family') return 'compound'
+    if (context === 'work' || context === 'personal') return 'individual'
+    return undefined
+  }
+  const BUCKETS = ['inbox', 'timed', 'week', 'month', 'quarter', 'someday'] as const
+  const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
   // --- DB field mapping (camelCase ↔ snake_case) ---
 
@@ -104,6 +119,9 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       estimatedDuration: row.estimated_duration,
       location: row.location,
       deferCount: row.defer_count,
+      dueOn: row.due_on,
+      scope: row.scope,
+      letGoAt: row.dismissed_at,
       createdAt: row.created_at,
       updatedAt: row.updated_at,
     }
@@ -121,19 +139,24 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     - "timed": scheduled for a specific date (requires scheduled_for)
     - "week": deferred to this week's planning
     - "month": deferred to monthly review
-    - "quarter": deferred to quarterly review
+    - "quarter": this season's list
+    - "someday": no time yet, kept for later
 
   Context (life domain):
-    - "work": professional tasks
-    - "family": household/family tasks
-    - "personal": personal tasks
+    - "work": professional tasks (private to you)
+    - "family": household/family tasks (shared with the household)
+    - "personal": personal tasks (private to you)
     - null: untagged
+
+  due_on is a deadline (YYYY-MM-DD), separate from the day it is planned for.
 
   Category:
     - "task" (default), "chore", "errand", "event", "activity"`,
     {
       title: z.string().describe('Task title'),
-      bucket: z.enum(['inbox', 'timed', 'week', 'month', 'quarter']).default('inbox').describe('Planning bucket'),
+      bucket: z.enum(BUCKETS).default('inbox').describe('Planning bucket'),
+      due_on: z.string().regex(DATE_ONLY).optional().describe('Deadline, YYYY-MM-DD'),
+      scope: z.enum(SCOPES).optional().describe('Who sees it. Default: Family is shared with the household, Work and Personal are private'),
       scheduled_for: z.string().optional().describe('ISO date for timed tasks (YYYY-MM-DD or ISO8601)'),
       is_all_day: z.boolean().default(true).describe('All-day task (true) or specific time (false)'),
       context: z.enum(['work', 'family', 'personal']).optional().describe('Life domain'),
@@ -151,6 +174,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       const bucket = params.scheduled_for ? 'timed' : params.bucket
       const dbData = toDbTask({
         ...params,
+        scope: params.scope ?? scopeFor(params.context),
         bucket,
         user_id: userId,
         completed: false,
@@ -176,9 +200,12 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     - Today's tasks: bucket="timed", scheduled_for="2026-03-17"
     - Inbox (untriaged): bucket="inbox"
     - Incomplete work tasks: completed=false, context="work"
-    - Waiting on someone: is_waiting=true`,
+    - Waiting on someone: is_waiting=true
+
+  Let-go (archived) items are left out unless include_let_go is true or you search by title.`,
     {
-      bucket: z.enum(['inbox', 'timed', 'week', 'month', 'quarter']).optional(),
+      bucket: z.enum(BUCKETS).optional(),
+      include_let_go: z.boolean().default(false).describe('Include let-go (archived) items'),
       context: z.enum(['work', 'family', 'personal']).optional(),
       completed: z.boolean().optional().describe('Filter by completion status'),
       is_waiting: z.boolean().optional(),
@@ -197,7 +224,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       if (params.project_id) query = query.eq('project_id', params.project_id)
       if (params.search) query = query.ilike('title', `%${params.search}%`)
       // Let go is off every list; a title search still finds it.
-      else query = query.is('dismissed_at', null)
+      else if (!params.include_let_go) query = query.is('dismissed_at', null)
       if (params.scheduled_for) {
         // The household's day, not the UTC one: a 9pm task stays on its day.
         const { start, end } = localDayBounds(params.scheduled_for.slice(0, 10))
@@ -220,13 +247,18 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
   To schedule a task: set bucket="timed" and scheduled_for to the date.
   To move to inbox: set bucket="inbox" and clear scheduled_for.
-  To mark waiting: set is_waiting=true.`,
+  To mark waiting: set is_waiting=true.
+  To archive: set let_go=true. It leaves every list and screen but is kept; let_go=false, or planning it again, brings it back.
+  Changing context to "family" shares the task with the household; "work" or "personal" makes it private.`,
     {
       id: z.string().describe('Task UUID'),
       title: z.string().optional(),
       completed: z.boolean().optional(),
-      bucket: z.enum(['inbox', 'timed', 'week', 'month', 'quarter']).optional(),
+      bucket: z.enum(BUCKETS).optional(),
       scheduled_for: z.string().optional().nullable().describe('ISO date or null to clear'),
+      due_on: z.string().regex(DATE_ONLY).optional().nullable().describe('Deadline, YYYY-MM-DD, or null to clear'),
+      scope: z.enum(SCOPES).optional().describe('Who sees it'),
+      let_go: z.boolean().optional().describe('true archives the task (hidden everywhere, kept); false brings it back'),
       is_all_day: z.boolean().optional(),
       context: z.enum(['work', 'family', 'personal']).optional().nullable(),
       category: z.enum(['task', 'chore', 'errand', 'event', 'activity']).optional(),
@@ -241,9 +273,11 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       links: z.array(z.object({ url: z.string(), title: z.string().optional() })).optional().nullable(),
     },
     async (params) => {
-      const { id, ...updates } = params
-      const dbUpdates = toDbTask(updates as Record<string, unknown>)
-      dbUpdates.updated_at = new Date().toISOString()
+      const { id, let_go, ...updates } = params
+      const scope = updates.scope ?? (updates.context !== undefined ? scopeFor(updates.context) : undefined)
+      const dbUpdates = toDbTask({ ...updates, scope } as Record<string, unknown>)
+      if (let_go !== undefined) dbUpdates.dismissed_at = let_go ? now().toISOString() : null
+      dbUpdates.updated_at = now().toISOString()
       // A let-go item placed again comes back (letGoRow.ts).
       if (placesRow(dbUpdates)) {
         const { data: was } = await supabase.from('tasks').select('dismissed_at, category').eq('id', id).single()
@@ -290,6 +324,86 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       const { error } = await supabase.from('tasks').delete().eq('id', params.id)
       if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
       return { content: [{ type: 'text' as const, text: 'Task deleted.' }] }
+    }
+  )
+
+  // ── Year goals ──────────────────────────────────────────
+  // The Year page's items. Season and Month items are tasks on the
+  // "quarter" and "month" lists (symphony_create_task with that bucket).
+
+  const fromDbGoal = (row: Record<string, unknown>) => ({
+    id: row.id, name: row.name, year: row.year, status: row.status, context: row.context,
+    scope: row.scope, notes: row.notes, createdAt: row.created_at, updatedAt: row.updated_at,
+  })
+
+  server.tool(
+    'symphony_list_goals',
+    `List Year goals (the Year page). Archived goals are left out unless include_archived is true.`,
+    {
+      year: z.number().int().optional().describe('Calendar year, e.g. 2027'),
+      context: z.enum(['work', 'family', 'personal']).optional(),
+      include_archived: z.boolean().default(false),
+    },
+    async (params) => {
+      let query = supabase.from('goals').select('*')
+      if (params.year !== undefined) query = query.eq('year', params.year)
+      if (params.context) query = query.eq('context', params.context)
+      if (!params.include_archived) query = query.neq('status', 'archived')
+      query = query.order('sort_order')
+      const { data, error } = await query
+      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
+      const goals = (data || []).map(fromDbGoal)
+      return { content: [{ type: 'text' as const, text: `${goals.length} goals:\n${JSON.stringify(goals, null, 2)}` }] }
+    }
+  )
+
+  server.tool(
+    'symphony_create_goal',
+    `Add a Year goal (shown on the Year page). Family goals are shared with the household; Work and Personal stay private.`,
+    {
+      name: z.string(),
+      year: z.number().int().describe('Calendar year, e.g. 2027'),
+      context: z.enum(['work', 'family', 'personal']).optional(),
+      scope: z.enum(SCOPES).optional().describe('Who sees it; defaults from context'),
+      notes: z.string().optional(),
+    },
+    async (params) => {
+      const row: Record<string, unknown> = {
+        name: params.name, year: params.year, user_id: userId, status: 'active',
+        context: params.context ?? null, notes: params.notes ?? null,
+      }
+      const scope = params.scope ?? scopeFor(params.context)
+      if (scope) row.scope = scope
+      const { data, error } = await supabase.from('goals').insert(row).select().single()
+      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(fromDbGoal(data), null, 2) }] }
+    }
+  )
+
+  server.tool(
+    'symphony_update_goal',
+    `Change a Year goal: rename it, edit notes, mark it completed, or archive it (status "archived" hides it and keeps it; "active" brings it back).`,
+    {
+      id: z.string().describe('Goal UUID'),
+      name: z.string().optional(),
+      notes: z.string().optional().nullable(),
+      status: z.enum(['active', 'completed', 'archived']).optional(),
+      context: z.enum(['work', 'family', 'personal']).optional().nullable(),
+      scope: z.enum(SCOPES).optional(),
+      year: z.number().int().optional(),
+    },
+    async (params) => {
+      const { id, ...updates } = params
+      const row: Record<string, unknown> = {}
+      for (const [k, v] of Object.entries(updates)) if (v !== undefined) row[k] = v
+      if (row.scope === undefined && row.context !== undefined) {
+        const scope = scopeFor(row.context)
+        if (scope) row.scope = scope
+      }
+      row.updated_at = now().toISOString()
+      const { data, error } = await supabase.from('goals').update(row).eq('id', id).select().single()
+      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
+      return { content: [{ type: 'text' as const, text: JSON.stringify(fromDbGoal(data), null, 2) }] }
     }
   )
 
@@ -605,14 +719,18 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       const [todayTasks, inboxTasks, waitingTasks, overdueTasks, routinesToday] = await Promise.all([
         supabase.from('tasks').select('id, title, completed, scheduled_for, context, category, is_all_day, project_id, is_waiting')
           .eq('bucket', 'timed').gte('scheduled_for', todayStart).lt('scheduled_for', todayEnd)
+          .is('dismissed_at', null)
           .order('scheduled_for'),
         supabase.from('tasks').select('id, title, context, created_at')
           .eq('bucket', 'inbox').eq('completed', false)
+          .is('dismissed_at', null)
           .order('created_at', { ascending: false }),
         supabase.from('tasks').select('id, title, context, waiting_since')
-          .eq('is_waiting', true).eq('completed', false),
+          .eq('is_waiting', true).eq('completed', false)
+          .is('dismissed_at', null),
         supabase.from('tasks').select('id, title, scheduled_for, context')
           .eq('bucket', 'timed').eq('completed', false).lt('scheduled_for', todayStart)
+          .is('dismissed_at', null)
           .order('scheduled_for'),
         routinesDueOn(supabase, today),
       ])
