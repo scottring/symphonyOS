@@ -897,6 +897,7 @@
   --kq-lead: #a84a24;
   --kq-dinner: #f5ecd6;
   --kq-special: #f9e3d6;
+  --kq-done: #5d8a6b;
   background: linear-gradient(180deg, #8fb2cc 0, #b9d0de calc(220 * var(--p)), #dfe8ea var(--kq-sheet-top));
 }
 .kiosk-canvas.is-v1.is-picture-home.is-dark {
@@ -912,6 +913,7 @@
   --kq-lead: #f0a066;
   --kq-dinner: #33301f;
   --kq-special: #46291d;
+  --kq-done: #7fae8c;
   background: linear-gradient(180deg, #16222b 0, #22323c calc(220 * var(--p)), #2c3d45 var(--kq-sheet-top));
 }
 /* The print fills the sky's lower part and runs under the sheet's edge. */
@@ -1053,6 +1055,17 @@
 .kq-row-note.is-quiet { color: var(--kq-muted); }
 .kq-row .kq-people { margin: 0; flex: none; }
 .kq-ring { flex: none; width: calc(24 * var(--p)); height: calc(24 * var(--p)); border-radius: 999px; border: calc(2.5 * var(--p)) solid var(--kq-muted); }
+/* To do on Home: the row is its own check (2026-12-11). The ring is the size
+   of a fingertip; ticked, it fills sage and the words go quiet. */
+.kq-check {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: calc(38 * var(--p)); height: calc(38 * var(--p)); border-radius: 999px;
+  border: calc(3 * var(--p)) solid var(--kq-muted); color: #fff; transition: background-color .15s, border-color .15s;
+}
+.kq-check svg { width: calc(24 * var(--p)); height: calc(24 * var(--p)); }
+.kq-row.is-done .kq-check { background: var(--kq-done); border-color: var(--kq-done); }
+.kq-row.is-done .kq-row-t { text-decoration: line-through; color: var(--kq-muted); }
+.kq-row.is-done .kq-people { opacity: .5; }
 .kq-when { flex: none; min-width: calc(78 * var(--p)); font: 600 calc(28 * var(--p)) / 1 var(--kw-sans); color: var(--kq-ink-2); }
 .kq-when.is-late { color: var(--kq-lead); }
 .kq-disc {

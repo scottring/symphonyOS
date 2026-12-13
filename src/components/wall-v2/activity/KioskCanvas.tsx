@@ -138,7 +138,8 @@ export interface KioskCanvasProps {
   /** Opens a piece of school work (a homework or paper task) by its id. */
   onOpenWork?: (taskId: string) => void
   /** Ticks a task or routine on the day's lists off. */
-  onCompleteRow?: (id: string) => void
+  onCompleteRow?: (id: string, title?: string) => void
+  onUndoRow?: (id: string, title?: string) => void
   /** All of today · This weekend (the dock's Today), and its checks both ways. */
   agenda?: Record<AgendaView, AgendaDay[]> & { sometime?: AgendaRow[] }
   onSetDone?: (row: AgendaRow, done: boolean) => void
@@ -453,7 +454,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
         <KioskWallHome
           {...p.v1} now={p.v1.at ?? p.now} members={p.members} dinner={p.dinner} bedtime={p.bedtime}
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
-          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow}
+          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow}
           onOpenKid={(m) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId: m.id } })}
           onToggleHave={(index) => dispatch({ type: 'TOGGLE_HAVE', index })}
           onScale={(n) => { if (p.dinner) dispatch({ type: 'SET_SERVES', serves: p.dinner.baseServes * n }) }}
