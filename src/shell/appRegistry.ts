@@ -13,8 +13,8 @@ import { loginsAppDef } from '@/apps/logins';
 import { notesAppDef } from '@/apps/notes';
 import { discussionsAppDef } from '@/apps/discussions';
 import { routinesAppDef } from '@/apps/routines';
-// import { medsAppDef } from '@/apps/meds';  // withheld — see Sidebar.tsx
-// import { projectsAppDef } from '@/apps/projects';  // hidden — see Sidebar.tsx
+// import { medsAppDef } from '@/apps/meds';  // withheld — see the note below
+// import { projectsAppDef } from '@/apps/projects';  // hidden — see the note below
 import { goalsAppDef } from '@/apps/goals';
 import { monthPlanAppDef, seasonPlanAppDef, yearPlanAppDef } from '@/apps/plan';
 import { guideAppDef } from '@/apps/guide';
@@ -83,10 +83,18 @@ export const appRegistry: AppRegistry = createRegistry([
   notesAppDef,
   discussionsAppDef,
   routinesAppDef,
-  // medsAppDef — withheld, see the note in Sidebar.tsx. The app itself still
-  // builds; it just isn't mounted.
-  // projectsAppDef — hidden, see the note in Sidebar.tsx. src/apps/projects/
-  // still builds; it just isn't mounted, and /projects redirects in main.tsx.
+  // medsAppDef — Health (medications + symptoms) is WITHHELD, not deleted.
+  // The /meds route (redirected in main.tsx) and this registry entry are the
+  // seams that hide it; src/apps/meds/ and its hooks still build. Withheld
+  // because only finished work should be reachable: deletes on medications/
+  // medication_logs/symptoms/symptom_logs are silently never delivered by
+  // realtime (those tables are published but still on default REPLICA
+  // IDENTITY, so Postgres can't evaluate RLS against the old row).
+  // projectsAppDef — Projects is HIDDEN (2026-09-02): the noun read as GTD
+  // jargon and confused the household-OS pitch. The UI goes, the model stays:
+  // the projects table, useProjects, types/project.ts and src/apps/projects/
+  // are untouched. The seams that hide it are this registry entry and the
+  // /projects route (redirected in main.tsx).
   goalsAppDef,
   monthPlanAppDef,
   seasonPlanAppDef,

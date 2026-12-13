@@ -77,7 +77,7 @@ export function CompletedTasksView({
   tasks,
   contactsMap,
   // projectsMap stays on the props — HistoryApp still hands it over — but
-  // nothing here reads it any more (2026-09-02, see Sidebar.tsx).
+  // nothing here reads it any more (2026-09-02, see appRegistry.ts).
   onSelectTask,
   loading = false,
   loadFailed = false,
@@ -108,7 +108,7 @@ export function CompletedTasksView({
         if (contact?.name.toLowerCase().includes(query)) return true
       }
       // Project name was searchable here until Projects were hidden from the
-      // product (2026-09-02 — see the note in Sidebar.tsx). It had to go with
+      // product (2026-09-02 — see the note in appRegistry.ts). It had to go with
       // the row's chip: matching on a name the row never shows returns results
       // with no visible reason for matching.
       return false
@@ -265,7 +265,7 @@ function TaskHistoryRow({
       <span className={LIST_ROW_BODY}>
         <span className={LIST_ROW_TITLE}>{task.title}</span>
         {/* Metadata: contact, notes. The project chip lived between them
-            until Projects were hidden (2026-09-02 — see the note in Sidebar.tsx). */}
+            until Projects were hidden (2026-09-02 — see the note in appRegistry.ts). */}
         {(contact || notesSnippet) && (
           <span className={`${LIST_ROW_META} flex items-center gap-2`}>
             {contact && (

@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { DomainProvider } from '@/hooks/useDomain'
 import { DomainGateProvider } from '@/components/domain/DomainGate'
 import { DesktopPageControls } from '@/components/layout/DesktopNavigation'
-import { deriveActiveView, pageOwnsFilterChrome, ShellLayout } from './ShellLayout'
+import { pageOwnsFilterChrome, ShellLayout } from './ShellLayout'
 import { useEffect, useMemo } from 'react'
 import { useGuidedSessionRegistration, type GuidedSessionRegistration } from '@/contexts/GuidedSessionContext'
 import { useConversationWalk } from '@/components/canvas/conversationWalk'
@@ -27,11 +27,6 @@ vi.mock('@/lib/canvas/reviewedChange', async () => {
   return {createReviewedWriter:()=>({client:undefined}),applyReviewedChange:applyChangeSet}
 })
 
-// Regression test for the House sidebar link: it navigated to '/home' but
-// deriveActiveView had no case for that prefix, so it fell through to the
-// 'today' default — House never highlighted and its inline room list never
-// auto-expanded (Sidebar.tsx's `libraryActive`/`homeAppActive` both read
-// off `activeView`).
 describe('pageOwnsFilterChrome', () => {
   it('leaves filters to pages whose masthead renders them', () => {
     for (const p of ['/', '/today', '/week', '/month', '/season', '/year', '/inbox', '/discussions', '/task/abc']) {
@@ -42,28 +37,6 @@ describe('pageOwnsFilterChrome', () => {
     for (const p of ['/someday', '/notes', '/lists', '/history', '/documents', '/routines', '/contacts', '/weekly']) {
       expect(pageOwnsFilterChrome(p)).toBe(false)
     }
-  })
-})
-
-describe('deriveActiveView', () => {
-  it('derives home-app for /home and its sub-routes', () => {
-    expect(deriveActiveView('/home')).toBe('home-app')
-    expect(deriveActiveView('/home/space/abc123')).toBe('home-app')
-    expect(deriveActiveView('/home/asset/xyz789')).toBe('home-app')
-  })
-
-  it('still derives the other known views correctly (no regression)', () => {
-    expect(deriveActiveView('/goals')).toBe('goals')
-    // /projects is hidden (2026-09-02) — it redirects to /today, so nothing
-    // ever asks this function about it.
-    expect(deriveActiveView('/projects')).toBe('today')
-    expect(deriveActiveView('/routines')).toBe('routines')
-    expect(deriveActiveView('/contacts')).toBe('contacts')
-    expect(deriveActiveView('/contacts/abc')).toBe('contact-detail')
-    expect(deriveActiveView('/meals/plan')).toBe('meals')
-    expect(deriveActiveView('/inbox')).toBe('inbox')
-    expect(deriveActiveView('/')).toBe('today')
-    expect(deriveActiveView('/today')).toBe('today')
   })
 })
 
@@ -120,7 +93,6 @@ vi.mock('@/contexts/NotesContext', () => ({ NotesProvider: ({ children }: { chil
 vi.mock('@/contexts/ListsContext', () => ({ ListsProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 vi.mock('@/contexts/PinsContext', () => ({ PinsProvider: ({ children }: { children: ReactNode }) => <>{children}</> }))
 
-vi.mock('@/components/layout/Sidebar', () => ({ Sidebar: () => <div data-testid="sidebar" /> }))
 vi.mock('@/components/layout/MoreSheet', () => ({ MoreSheet: ({ isOpen, onAskSymphony }: { isOpen: boolean; onAskSymphony?: () => void }) => (isOpen && onAskSymphony ? <button type="button" onClick={onAskSymphony}>Ask Symphony</button> : null) }))
 vi.mock('@/components/layout/QuickCapture', () => ({ QuickCapture: ({ showFab, isOpen, rightInset }: { showFab?: boolean; isOpen?: boolean; rightInset?: number }) => <div data-testid="quick-capture" data-fab={String(showFab)} data-right-inset={rightInset} data-open={String(!!isOpen)} /> }))
 vi.mock('@/hooks/useDayPlan', () => ({ useDayPlan: () => ({ loading: false, error: false, plan: {

@@ -11,7 +11,7 @@ import { assigneesOf } from '@/lib/planning/v2/planV2'
 import { dayLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import type { SchoolAhead } from '@/lib/wall/school/schoolAhead'
 import { localYmd } from '@/lib/cadence/config'
-import type { V1Kid } from '@/components/wall-v2/activity/KioskHomeV1'
+import type { V1Kid } from '@/components/wall-v2/activity/kioskHomeTypes'
 import type { KioskScreenPick } from './kioskScreen'
 
 export interface BoardPerson { name: string; member?: FamilyMember }

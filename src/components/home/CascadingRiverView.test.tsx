@@ -256,7 +256,7 @@ describe('CascadingRiverView responds to the "hide daily routines" toggle', () =
 })
 
 // Projects are hidden from the product (2026-09-02 — see the note in
-// Sidebar.tsx). A river card used to carry a small project-name chip beside
+// appRegistry.ts). A river card used to carry a small project-name chip beside
 // its time; `projectId` still rides on the card's data, it is just never drawn.
 describe('CascadingRiverView — Projects hidden', () => {
   it('draws no project chip on a card whose task carries a project', () => {

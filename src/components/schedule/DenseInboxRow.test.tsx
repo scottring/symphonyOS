@@ -84,7 +84,7 @@ describe('DenseInboxRow', () => {
 
   // The row used to carry a ProjectControl — a chip when filed, a picker when
   // not. Projects are hidden from the product (2026-09-02 — see the note in
-  // Sidebar.tsx), so a triage row no longer files anything into one.
+  // appRegistry.ts), so a triage row no longer files anything into one.
   it('offers no project chip or picker', () => {
     render(<DenseInboxRow {...baseProps} quickActions={INBOX_ACTIONS} />)
     expect(screen.queryByRole('button', { name: /project/i })).not.toBeInTheDocument()

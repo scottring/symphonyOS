@@ -39,7 +39,7 @@ import { whenDay } from '@/lib/wall/school/schoolPage'
 import { dueJobs, type WallJob } from '@/lib/wall/jobs/wallJobs'
 import { comicFor } from '@/lib/wall/jobs/jobComics'
 import { JobArt } from '../jobs/JobArt'
-import type { KioskHomeV1Props } from './KioskHomeV1'
+import type { KioskHomeV1Props } from './kioskHomeTypes'
 import { Photo } from './KioskStages'
 
 /** Rows in each lower block. */

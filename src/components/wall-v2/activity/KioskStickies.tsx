@@ -9,7 +9,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import type { FamilyMember } from '@/types/family'
-import { Face } from './KioskHomeV1'
+import { Face } from './Face'
 
 export interface StickyNote { id: string; text: string; by: string | null }
 

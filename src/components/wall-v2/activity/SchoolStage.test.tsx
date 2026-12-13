@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import type { FamilyMember } from '@/types/family'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
-import type { V1Kid } from './KioskHomeV1'
+import type { V1Kid } from './kioskHomeTypes'
 import { SchoolStage } from './SchoolStage'
 
 const ella = { id: 'ella', name: 'Ella', initials: 'E', color: 'teal' } as FamilyMember

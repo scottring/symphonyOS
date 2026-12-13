@@ -62,7 +62,7 @@ import {
   togglePinnedList,
   onPinnedListsChange,
 } from '@/lib/wallPinnedLists';
-import type { WallDockActionId } from './WallV2FamilyStrip';
+import type { WallDockActionId } from './types';
 import { WallV2UtilitySheet } from './WallV2UtilitySheet';
 import { CallerIdTakeover } from './CallerIdTakeover';
 import { adaptTimelineSections, adaptWeather } from './wallV2Adapter';
@@ -95,7 +95,7 @@ import { noSchoolReason } from '@/lib/today/noSchool';
 import { openScratchpadRows, recentlySorted, type ScratchpadRow } from '@/lib/wall/scratchpad';
 import { useFamilyDiscussionItems, type DiscussionItem } from '@/hooks/useFamilyDiscussionItems';
 import { QuickCapture } from '@/components/layout/QuickCapture';
-import { type MomentKid } from './moments/WallMoments';
+import { type MomentKid } from './moments/momentTypes';
 import { KioskCanvas } from './activity/KioskCanvas';
 import { useKioskActivity } from './activity/useKioskActivity';
 import { supabaseGroceryIO } from './activity/groceryIO';

@@ -10,7 +10,7 @@ describe('ParsedFieldChips', () => {
     expect(container).toBeEmptyDOMElement()
   })
   // Projects are hidden from the product (2026-09-02 — see the note in
-  // Sidebar.tsx). useQuickParse still resolves `#garden` to a projectId; capture
+  // appRegistry.ts). useQuickParse still resolves `#garden` to a projectId; capture
   // just no longer says so, and a lone parsed project draws no chips at all.
   it('draws no project chip when the parse resolved one', () => {
     const { container } = render(<ParsedFieldChips parsed={{ rawText:'', title:'', projectId:'p1' }} contactName={null} {...base} />)

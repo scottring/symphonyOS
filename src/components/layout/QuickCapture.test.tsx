@@ -535,7 +535,7 @@ describe('QuickCapture', () => {
     })
 
     // Projects are hidden from the product (2026-09-02 — see the note in
-    // Sidebar.tsx). `#montreal` still parses and still rides along as a
+    // appRegistry.ts). `#montreal` still parses and still rides along as a
     // projectId on the created task; capture just doesn't advertise it.
     it('shows no project chip when #hashtag resolves to one', async () => {
       const { user } = render(

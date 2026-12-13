@@ -3,7 +3,7 @@ import { ConceptIcon } from '@/lib/conceptIcons'
 import { AppliedDomainChip } from './AppliedDomainChip'
 import { describeRecurrence } from '@/lib/quickRecurrence'
 
-// The project chip is gone (2026-09-02 — see the note in Sidebar.tsx): Projects
+// The project chip is gone (2026-09-02 — see the note in appRegistry.ts): Projects
 // are hidden from the product, so capture no longer offers to file into one.
 // useQuickParse still parses `#name` and still sets projectId — the model is
 // untouched; only the chip that advertised it is.

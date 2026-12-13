@@ -12,7 +12,7 @@ import type { FamilyMember } from '@/types/family'
 import { dayLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { pageOf } from '@/lib/wall/activity/wallBoard'
 import { schoolPage } from '@/lib/wall/school/schoolPage'
-import type { V1Kid } from './KioskHomeV1'
+import type { V1Kid } from './kioskHomeTypes'
 
 const NOTES_PER_PAGE = 3
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

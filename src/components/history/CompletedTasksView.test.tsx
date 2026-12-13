@@ -6,7 +6,7 @@ import type { Contact } from '@/types/contact'
 import type { Project } from '@/types/project'
 
 // Projects are hidden from the product (2026-09-02 — see the note in
-// Sidebar.tsx). History is a live Library page, so its rows must stop naming a
+// appRegistry.ts). History is a live Library page, so its rows must stop naming a
 // project — and its search must stop matching one, or typing "Backyards" would
 // return rows with no visible reason for matching.
 const project = { id: 'proj', name: 'Backyards' } as Project

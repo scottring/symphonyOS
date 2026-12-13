@@ -221,7 +221,7 @@ export function InboxView({
 
   // makeOnCreateProject (create a project from an inbox row and file the task
   // into it) lived here until Projects was hidden — 2026-09-02, see the note in
-  // Sidebar.tsx. onAddProject/onDeleteProject stay on the props: they are still
+  // appRegistry.ts. onAddProject/onDeleteProject stay on the props: they are still
   // wired by the container and nothing else needs to change to bring it back.
 
   // Restore a task snapshot verbatim after a destructive triage route (note

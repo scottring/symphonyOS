@@ -7,7 +7,7 @@ import type { FamilyMember } from '@/types/family'
 
 type FocusBucket = 'today' | 'week' | 'month' | 'quarter'
 
-// The project chip is gone (2026-09-02 — see the note in Sidebar.tsx): Projects
+// The project chip is gone (2026-09-02 — see the note in appRegistry.ts): Projects
 // are hidden from the product, so a triage card no longer names one.
 interface FocusInboxCardProps {
   tasks: Task[]

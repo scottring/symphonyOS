@@ -152,28 +152,13 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 const CapturePage = lazy(() => import('./desktop/CapturePage').then((m) => ({ default: m.CapturePage })))
 // Plan-from-paper phone hand-off: opened from the desktop's QR code.
 const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').then((m) => ({ default: m.PhonePaperPage })))
-// Design preview for the person-lane wall. Ungated like the kiosk routes so it
-// can be opened on the Pi without a session; carries no live data.
-const WallV2LanePreview = lazy(() => import('./components/wall-v2/WallV2LanePreview').then((m) => ({ default: m.WallV2LanePreview })))
+// Dev-only kiosk fixtures for design review and the kiosk overflow audit
+// (e2e/kiosk/kiosk-overflow.spec.ts).
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
 const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
-const ChoiceFixture = import.meta.env.DEV ? lazy(() => import('./dev/choiceFixture')) : null
 const KidKiosk = lazy(() => import('./components/kids/KidKioskRoute'))
-const KidKioskPreview = lazy(() => import('./components/kids/KidKioskPreviewRoute'))
 const OAuthConsentPage = lazy(() => import('./pages/OAuthConsentPage').then((m) => ({ default: m.OAuthConsentPage })))
 
-// P5 cutover (gated). /, /today, /inbox, /task/:id route to the new Shell-mounted
-// TasksApp when the flag is enabled, otherwise to legacy App.tsx. Both paths now
-// share the same auth gate (AuthGate): App wraps itself in it, and
-// the Shell mounts here are wrapped via `tasksElement`. This is what unblocks
-// flipping the flag default-ON — previously the Shell rendered ungated and the
-// auth-form e2e specs at `/` regressed (e2e/app.spec.ts). Flip locally for
-// parallel-path testing:
-//   localStorage.setItem('symphony.useNewTasks', '1'); location.reload()  // shell-mounted
-//   localStorage.removeItem('symphony.useNewTasks'); location.reload()    // back to legacy (default)
-//
-// /tasks-new/* always routes to Shell regardless of the flag (planned to
-// remove together with the legacy mounts once the cutover completes).
 // Cutover complete (2026-06): the Shell owns the entire app. App.tsx is retired.
 // The Shell MUST be mounted at a root-level splat
 // (`/*`), never at exact paths like `/today`. The Shell renders descendant
@@ -214,8 +199,6 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/oauth/consent" element={<AuthGate>{() => <Suspense fallback={null}><OAuthConsentPage /></Suspense>}</AuthGate>} />
               <Route path="/goals/*" element={cutoverShell} />
               <Route path="/choice/*" element={cutoverShell} />
-              {/* Dev only: the comparison page with fixed data, outside AuthGate. */}
-              {import.meta.env.DEV && <Route path="/dev/choice-fixture" element={<Suspense fallback={null}>{ChoiceFixture && <ChoiceFixture />}</Suspense>} />}
               {/* /projects retired from the UI (2026-09-02): "Projects" read as
                   GTD jargon and muddied the household-OS pitch. HIDE THE NOUN,
                   KEEP THE DATA — the table, useProjects, types/project.ts and
@@ -224,7 +207,7 @@ createRoot(document.getElementById('root')!).render(
                   /us are: stale bookmarks and the Mac shell's restored route. */}
               <Route path="/projects/*" element={<Navigate to="/today" replace />} />
               <Route path="/routines/*" element={cutoverShell} />
-              {/* /meds withheld — see the note in Sidebar.tsx. Redirected
+              {/* /meds withheld (the app is not mounted). Redirected
                   rather than simply deleted: unmounting the app alone left the
                   path falling through to the catch-all, which rendered a
                   half-drawn shell with an empty body. A stale bookmark, or the
@@ -239,26 +222,23 @@ createRoot(document.getElementById('root')!).render(
                   bookmarks to the current board instead. */}
               <Route path="/wall/*" element={<Navigate to="/wall-v2" replace />} />
               <Route path="/wall-v2/*" element={<EditionGateIfSignedIn><Shell /></EditionGateIfSignedIn>} />
-              <Route path="/wall-lanes" element={<Suspense fallback={null}><WallV2LanePreview /></Suspense>} />
               {/* Dev only: every approved kiosk board with fixed data — no reads,
                   writes or calls — for design review screenshots. */}
               {import.meta.env.DEV && <Route path="/kiosk-preview" element={<Suspense fallback={null}><KioskScenePreview /></Suspense>} />}
               {import.meta.env.DEV && <Route path="/kiosk-sheets-preview" element={<Suspense fallback={null}><KioskSheetsPreview /></Suspense>} />}
               {/* A kid's tablet: paired for one kid in Settings → Displays. A
-                  grown-up can open /kid/<member id>?layout=trail|list. */}
+                  grown-up can open /kid/<member id>. */}
               <Route path="/kid" element={<EditionGateIfSignedIn><Suspense fallback={null}><KidKiosk /></Suspense></EditionGateIfSignedIn>} />
               <Route path="/kid/:memberId" element={<EditionGateIfSignedIn><Suspense fallback={null}><KidKiosk /></Suspense></EditionGateIfSignedIn>} />
               {/* The plural is the natural thing to type on a tablet; it
                   opened an empty Today (Scott, 2026-10-27). */}
               <Route path="/kids" element={<Navigate to="/kid" replace />} />
-              {import.meta.env.DEV && <Route path="/kid-preview" element={<Suspense fallback={null}><KidKioskPreview /></Suspense>} />}
               {/* /jobs and /us retired (pare-down 2026-09-01): the job pipeline
                   moved out of Symphony (the vault owns job search) and the Us
                   surface was axed. Redirect, don't 404 — stale bookmarks and
                   the Mac shell's restored routes may still land here. */}
               <Route path="/jobs/*" element={<Navigate to="/today" replace />} />
               <Route path="/us/*" element={<Navigate to="/today" replace />} />
-              <Route path="/tasks-new/*" element={cutoverShell} />
               {/* /morning and /bedtime retired — KidDayView (opened from the
                   wall board) replaced them. Redirected rather than deleted:
                   the Pi or old bookmarks may still hit these paths, and a

@@ -891,7 +891,7 @@ export function TaskViewRedesign({
               {/* The Project section — the linked project, the search/create
                   picker, and the "Add to project" button — lived here until
                   Projects were hidden from the product (2026-09-02, see the
-                  note in Sidebar.tsx). This page is reachable at /task/:id from
+                  note in appRegistry.ts). This page is reachable at /task/:id from
                   History, Contacts and Family, so the affordance was live. The
                   props (project, projects, onSearchProjects, onOpenProject,
                   onAddProject) stay: callers still pass them and the task still

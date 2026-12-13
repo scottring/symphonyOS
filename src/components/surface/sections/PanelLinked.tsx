@@ -5,7 +5,7 @@ import { PanelSection } from './PanelSection'
 import { PanelRow } from './PanelRow'
 
 // The parent project used to be the first row here. Projects are hidden from
-// the product (2026-09-02 — see the note in Sidebar.tsx), so "Linked" is now
+// the product (2026-09-02 — see the note in appRegistry.ts), so "Linked" is now
 // the event and the sibling tasks; the task carries its own context.
 interface PanelLinkedProps {
   linkedEvent?: CalendarEvent
