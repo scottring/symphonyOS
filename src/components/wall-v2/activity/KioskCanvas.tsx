@@ -253,8 +253,14 @@ export function KioskCanvas(p: KioskCanvasProps) {
   // The day the day page has stepped to, for the title ("Wednesday, Dec 16"
   // rather than "All of today"). Tied to the stage it was set on, so a new
   // visit or the other view starts back on "All of today".
-  const [agendaDay, setAgendaDay] = useState<{ stage: KioskStage; label: string } | null>(null)
-  const agendaDayTitle = agendaDay && agendaDay.stage === stage ? agendaDay.label : null
+  const [agendaDay, setAgendaDay] = useState<{ stage: KioskStage; label: string | null } | null>(null)
+  const openedOn = stage.kind === 'agenda' && stage.view === 'today' && stage.offset ? p.agenda?.week?.[stage.offset]?.label ?? null : null
+  const agendaDayTitle = agendaDay && agendaDay.stage === stage ? agendaDay.label : openedOn
+  // Home's "Tomorrow ›" (Scott, 2026-12-13: the kitchen screen had no way to
+  // other days): opens the day page one day on, where ‹ › keep stepping.
+  const openTomorrow = p.agenda && p.onSetDone && (p.agenda.week?.length ?? 0) > 1
+    ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: 'today', offset: 1 } }) }
+    : null
 
   // ─── Commands: buttons, typing and speech all land here ───
   const startCooking = useCallback((): string => {
@@ -567,7 +573,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'agenda':
       content = p.agenda && p.onSetDone
-        ? <AgendaStage key={stage.view} view={stage.view} days={p.agenda} sometime={p.agenda.sometime} week={p.agenda.week} onDay={(label) => setAgendaDay(label ? { stage, label } : null)} members={p.members} onSetDone={p.onSetDone} onTapRow={p.onTapRow} />
+        ? <AgendaStage key={`${stage.view}-${stage.offset ?? 0}`} initialOffset={stage.offset}
+            onStepPastWeekend={(offset) => dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: 'today', offset } })}
+            view={stage.view} days={p.agenda} sometime={p.agenda.sometime} week={p.agenda.week} onDay={(label) => setAgendaDay({ stage, label })} members={p.members} onSetDone={p.onSetDone} onTapRow={p.onTapRow} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
   }
@@ -668,18 +676,20 @@ export function KioskCanvas(p: KioskCanvasProps) {
           {/* Home's masthead (2026-11-17): the day's numeral, a greeting, the
               date and the weather; the clock keeps the right edge everywhere.
               On the picture, Today's heading: the weather over the date. */}
-          {picture ? (
+          {picture ? (<>
             <span className="kq-mast">
               <span className="kq-eyebrow">{pictureNight ? 'Tonight' : 'Today'}{W ? ` · ${Math.round(W.temp)}° and ${W.condition.toLowerCase()}` : ''}</span>
               <b className="kq-title">{wallNow.toLocaleDateString('en-US', { weekday: 'long' })}, {wallNow.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</b>
             </span>
-          ) : stage.kind === 'home' ? (
+            {openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
+          </>) : stage.kind === 'home' ? (
             <span className="kw-mast">
               <span className="kw-num" aria-hidden="true">{wallNow.getDate()}</span>
               <span className="kw-mast-words">
                 <b className="kw-greet">{greeting(wallNow)}</b>
                 <span className="kw-date">{p.dateLabel}{W ? ` · ${Math.round(W.temp)}° and ${W.condition.toLowerCase()}` : ''}</span>
               </span>
+              {openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
             </span>
           ) : <span className="kw-date">{p.dateLabel}</span>}
           {p.freshness}

@@ -114,8 +114,27 @@ describe('AgendaStage', () => {
     expect(screen.getByText('Swim')).toBeInTheDocument()
   })
 
-  it('has no day arrows on the weekend view', () => {
+  it('has no day arrows on the weekend view unless it can step past it', () => {
     render(<AgendaStage view="weekend" days={{ today: [today], weekend: [sat] }} week={[today, sat]} members={members} onSetDone={vi.fn()} onTapRow={vi.fn()} />)
     expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull()
+  })
+
+  it('opens on a later day when asked (Home\'s Tomorrow ›)', () => {
+    const wed: AgendaDay = { key: 'w', date: new Date(2026, 9, 15), label: 'Thursday, Oct 15', isToday: false, allDay: [], timed: [row('event-dentist', 'event', 'Dentist')], anytime: [] }
+    render(<AgendaStage view="today" initialOffset={1} days={{ today: [today], weekend: [sat] }} week={[today, wed]} members={members} onSetDone={vi.fn()} onTapRow={vi.fn()} />)
+    expect(screen.getByText('Dentist')).toBeInTheDocument()
+    expect(screen.queryByText('Swim')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Previous day' }))
+    expect(screen.getByText('Swim')).toBeInTheDocument()
+  })
+
+  it('steps from This weekend to the first day after it', () => {
+    const sun: AgendaDay = { ...sat, key: 'u', date: new Date(2026, 9, 18), label: 'Sunday, Oct 18', isToday: true }
+    const mon: AgendaDay = { key: 'm', date: new Date(2026, 9, 19), label: 'Monday, Oct 19', isToday: false, allDay: [], timed: [], anytime: [] }
+    const onStep = vi.fn()
+    render(<AgendaStage view="weekend" days={{ today: [sun], weekend: [sat, sun] }} week={[sun, mon]} onStepPastWeekend={onStep} members={members} onSetDone={vi.fn()} onTapRow={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Previous day' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(onStep).toHaveBeenCalledWith(1)
   })
 })

@@ -30,6 +30,11 @@ export interface AgendaStageProps {
   week?: AgendaDay[]
   /** The day stepped to (its label), or null back on today. */
   onDay?: (label: string | null) => void
+  /** Day (days past today) the Today view opens on; Home's "Tomorrow ›". */
+  initialOffset?: number
+  /** From This weekend, › steps on to the first day after it (Scott,
+   *  2026-12-13: on a weekend the day page had no way to other days). */
+  onStepPastWeekend?: (offset: number) => void
   members: FamilyMember[]
   onSetDone: (row: AgendaRow, done: boolean) => void
   onTapRow: (id: string) => void
@@ -100,6 +105,8 @@ function AllDay({ titles }: { titles: string[] }) {
   return <ul className="ka-allday" aria-label="All day">{titles.map((t, i) => <li key={`${t}-${i}`}>{t}</li>)}</ul>
 }
 
+const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+
 /** ‹ Monday, Dec 14 › over the Today view: steps a day at a time through the
  *  week the wall holds; the date itself goes back to today. */
 function DayStepper({ label, onPrev, onNext, onToday }: {
@@ -119,7 +126,7 @@ export function AgendaStage(p: AgendaStageProps) {
   const [flipped, setFlipped] = useState<ReadonlyMap<string, boolean>>(new Map())
   // How many days past today the Today view is showing. The stage opens on
   // today every time (it remounts), so the wall never stays on another day.
-  const [offset, setOffset] = useState(0)
+  const [offset, setOffset] = useState(p.initialOffset ?? 0)
   const flip = (r: AgendaRow, done: boolean) => {
     setFlipped((m) => new Map(m).set(r.id, done))
     p.onSetDone(r, done)
@@ -130,6 +137,9 @@ export function AgendaStage(p: AgendaStageProps) {
   const shownOffset = stepping ? Math.min(offset, week.length - 1) : 0
   const other = shownOffset > 0 ? week[shownOffset] : null
   const go = (n: number) => { setOffset(n); p.onDay?.(n > 0 ? week[n].label : null) }
+  // This weekend's › : the first day the wall holds after the weekend.
+  const lastWeekend = p.view === 'weekend' && days.length ? days[days.length - 1].date : null
+  const afterWeekend = lastWeekend ? week.findIndex((d) => dayStart(d.date) > dayStart(lastWeekend)) : -1
   const col = (lab: string, body: ReactNode, key: string) => (
     <section key={key} className="ka-col" aria-label={lab}>
       <p className="kw-eyebrow ka-lab">{lab}</p>
@@ -192,6 +202,10 @@ export function AgendaStage(p: AgendaStageProps) {
 
   return (
     <div className="ka-stage">
+      {p.view === 'weekend' && afterWeekend > 0 && p.onStepPastWeekend && (
+        <DayStepper label="This weekend" onPrev={null} onToday={null}
+          onNext={() => p.onStepPastWeekend!(afterWeekend)} />
+      )}
       {stepping && (
         <DayStepper
           label={week[shownOffset].label}

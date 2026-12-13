@@ -43,7 +43,7 @@ export type KioskStage =
   /** Relish at the table: tonight's question and dinnertime games (the dock's Relish). */
   | { kind: 'relish' }
   /** Everything on today, or the weekend, each task and routine with its check. */
-  | { kind: 'agenda'; view: 'today' | 'weekend' }
+  | { kind: 'agenda'; view: 'today' | 'weekend'; /** Days past today to open on (Today view). */ offset?: number }
   /** The kids' jobs today as pictures (spec 2026-12-02: guidance, not tracking). */
   | { kind: 'jobs' }
   /** A job's how-to comic (Jax's breakfast or dinner). */
