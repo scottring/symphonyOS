@@ -31,6 +31,6 @@ describe('PanelLinked', () => {
   })
 
   // The parent-project row was the first thing this section drew until Projects
-  // were hidden from the product (2026-09-02 — see the note in Sidebar.tsx).
+  // were hidden from the product (2026-09-02 — see the note in appRegistry.ts).
   // "Linked" is the event and the siblings now; a task carries its own context.
 })

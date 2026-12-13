@@ -88,7 +88,6 @@ const ALLOWED = new Map<string, string>([
       '(S3-11, 2026-09-25). It asks isEverydayRoutine rather than re-deriving ' +
       'the rule, so the sentence cannot drift from what Today does.',
   ],
-  ['components/detail/DetailPanelRedesign.tsx', 'the detail panel that toggles the flags'],
   ['components/surface/TapRoutinePanel.tsx', 'the tap panel that toggles the flags'],
   [
     'apps/tasks/TaskDetailPanel.tsx',
@@ -102,7 +101,6 @@ const ALLOWED = new Map<string, string>([
       'bigger promise than the label makes). Write path only; nothing here ' +
       'reads a primitive to decide what shows.',
   ],
-  ['hooks/useSystemHealth.ts', 'diagnostics: counts unassigned ACTIVE routines'],
   [
     'components/wall-v2/wallV2Adapter.ts',
     "canHeadline + the hide-daily section sweep make a per-band visibility " +
@@ -110,8 +108,6 @@ const ALLOWED = new Map<string, string>([
       'when hide-daily is on) — safe only because the Gantt board renders ' +
       'everyday routines unconditionally, so nothing leaves the wall entirely.',
   ],
-  ['components/wall-v2/wallLanes.ts', 'lane packing reads everyday-ness for density, not visibility'],
-  ['components/wall-v2/wallGantt.ts', 'bar sizing reads everyday-ness for density, not visibility'],
   [
     'hooks/useWallData.ts',
     'Task 8b landed: useWallData now calls resolveRoutine for rungs 1, 2, ' +

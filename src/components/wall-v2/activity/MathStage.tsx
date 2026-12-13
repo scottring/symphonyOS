@@ -22,7 +22,7 @@ import { cellsThrough, workedSolution, type Worked, type WorkCell } from '@/lib/
 import { attempt, MAX_BONUS, MAX_TRIES, HINT_AFTER, type MathRow, type Verdict } from '@/lib/wall/math/mathProgress'
 import { shownWording } from '@/lib/wall/math/mathWording'
 import { MATH_TOPICS, MAX_TOPICS, toggleTopic, topicLabels } from '@/lib/wall/math/mathTopics'
-import { Face } from './KioskHomeV1'
+import { Face } from './Face'
 
 // ─── What a kid has on the go, per problem (kept while the wall is open) ───
 

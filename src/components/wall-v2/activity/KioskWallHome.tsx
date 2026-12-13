@@ -25,7 +25,7 @@ import { boardAssignments, wallHome, type BoardWait } from '@/lib/wall/activity/
 import { dueJobs, type WallJob } from '@/lib/wall/jobs/wallJobs'
 import { comicFor } from '@/lib/wall/jobs/jobComics'
 import { JobArt } from '../jobs/JobArt'
-import type { KioskHomeV1Props, V1Kid } from './KioskHomeV1'
+import type { KioskHomeV1Props, V1Kid } from './kioskHomeTypes'
 import { Photo } from './KioskStages'
 import { WallPicture } from './WallPicture'
 import { readTodayLook } from '@/lib/today/todayLook'

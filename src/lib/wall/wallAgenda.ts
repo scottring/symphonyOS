@@ -8,7 +8,7 @@ import type { FamilyMember } from '@/types/family'
 import type { Task } from '@/types/task'
 import type { WallDayData } from '@/hooks/useWallData'
 import { localYmd } from '@/lib/cadence/config'
-import { boardOwnersOf } from '@/components/wall-v2/wallGantt'
+import { boardOwnersOf } from '@/components/wall-v2/wallLanes'
 import { HOUSEHOLD_ID } from '@/components/wall-v2/wallEventAttribution'
 import { wallClock } from './wallMomentsModel'
 

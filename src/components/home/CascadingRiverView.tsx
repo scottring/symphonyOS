@@ -567,7 +567,7 @@ export function CascadingRiverView({
   contactsMap,
   // projectsMap stays on the props — callers still hand it over — but no card
   // reads it any more: Projects are hidden from the product (2026-09-02, see
-  // the note in Sidebar.tsx). `projectId` still rides on each card's data.
+  // the note in appRegistry.ts). `projectId` still rides on each card's data.
   eventNotesMap,
   layers,
   familyMembers,

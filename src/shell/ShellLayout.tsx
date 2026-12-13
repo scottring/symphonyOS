@@ -26,7 +26,6 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { Sparkles, MoreHorizontal, Plus, Sun, Map, Home as HomeIcon } from 'lucide-react';
 import { HOME_ROUTE } from '@/apps/overview/route';
 import { useTextEntryActive } from '@/hooks/useKeyboardInset';
-import { type ViewType } from '@/components/layout/Sidebar';
 import { MoreSheet } from '@/components/layout/MoreSheet';
 import { QuickCapture } from '@/components/layout/QuickCapture';
 import { NewVersionBanner } from '@/components/layout/NewVersionBanner';
@@ -127,27 +126,9 @@ function useViewportWidth() {
 }
 
 /**
- * Derive ViewType from pathname so the Sidebar's active-item highlight
- * works for both legacy and Shell-mounted routes.
- */
-export function deriveActiveView(pathname: string): ViewType {
-  if (pathname.startsWith('/goals')) return 'goals';
-  // /projects is hidden (2026-09-02) and redirects to /today in main.tsx, so
-  // it never reaches here; see the note in Sidebar.tsx.
-  if (pathname.startsWith('/routines')) return 'routines';
-  if (pathname === '/contacts') return 'contacts';
-  if (pathname.startsWith('/contacts/')) return 'contact-detail';
-  if (pathname.startsWith('/meals')) return 'meals';
-  if (pathname === '/inbox' || pathname.endsWith('/tasks-new/inbox')) return 'inbox';
-  if (pathname.startsWith('/home')) return 'home-app';
-  // /, /today, /tasks-new/today, /tasks-new and /task/:id all live under "today"
-  return 'today';
-}
-
-/**
  * Pages that render their own domain/person filters and assistant entry in
  * their masthead. Every other page gets them in the desktop nav — previously
- * any path deriveActiveView didn't know (Someday, Notes, Lists, History…)
+ * any path the old sidebar didn't know (Someday, Notes, Lists, History…)
  * fell through to 'today' and silently lost the domain switcher, even though
  * Someday filters by it.
  */

@@ -126,3 +126,6 @@ export interface WallV2ScheduleBandData {
   /** Timed commitments (events + timed tasks + dinner), sorted ascending by start time. */
   timed: WallV2TimelineEvent[];
 }
+
+/** The wall dock's actions (Add a task, Discuss, Lists, Phone, Utilities). */
+export type WallDockActionId = 'task' | 'discuss' | 'list' | 'phone' | 'utilities';

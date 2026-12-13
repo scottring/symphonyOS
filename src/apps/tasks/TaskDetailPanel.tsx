@@ -293,7 +293,7 @@ function TaskPanelBody({ id }: { id: string }) {
       siblingTaskCandidates={tasks}
       allTasks={tasks}
       // The why-chain (Task → Project → Goal) is not passed any more: Projects
-      // are hidden from the product (2026-09-02 — see the note in Sidebar.tsx)
+      // are hidden from the product (2026-09-02 — see the note in appRegistry.ts)
       // and WhyChain renders nothing without one. Component + test are parked.
       // createdByName not tracked in current data model
       onAssistMutate={refetch}

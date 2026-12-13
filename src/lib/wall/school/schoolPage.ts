@@ -5,7 +5,7 @@
 
 import type { FamilyMember } from '@/types/family'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
-import type { V1Kid } from '@/components/wall-v2/activity/KioskHomeV1'
+import type { V1Kid } from '@/components/wall-v2/activity/kioskHomeTypes'
 
 export interface SchoolPage {
   /** Which morning the bag is for: "This morning" before school, else "Thursday morning". */

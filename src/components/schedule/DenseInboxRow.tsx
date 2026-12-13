@@ -30,7 +30,7 @@ const ACTION_LABELS: Record<QuickAction['kind'], string> = {
 
 // The project chip/picker used to live between the title and the context dot.
 // Projects are hidden from the product (2026-09-02 — see the note in
-// Sidebar.tsx), so the triage row no longer files anything into one.
+// appRegistry.ts), so the triage row no longer files anything into one.
 interface DenseInboxRowProps {
   task: Task
   familyMembers: FamilyMember[]

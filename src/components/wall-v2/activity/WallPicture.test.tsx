@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import type { FamilyMember } from '@/types/family'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
 import type { KioskScreen } from '@/lib/wall/activity/kioskScreen'
-import type { KioskHomeV1Props } from './KioskHomeV1'
+import type { KioskHomeV1Props } from './kioskHomeTypes'
 import { TICK_HOLD_MS, WallPicture } from './WallPicture'
 
 // The wall as the picture Today (Scott, 2026-12-04): the sheet under the sky.

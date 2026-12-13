@@ -35,19 +35,9 @@ export const ContactsList = lazy(() =>
   import('./contact/ContactsList').then(m => ({ default: m.ContactsList }))
 )
 
-// Recipe viewer
-export const RecipeViewer = lazy(() =>
-  import('./recipe/RecipeViewer').then(m => ({ default: m.RecipeViewer }))
-)
-
 // Auth (only for logged-out state)
 export const AuthForm = lazy(() =>
   import('./AuthForm').then(m => ({ default: m.AuthForm }))
-)
-
-// Calendar connect banner
-export const CalendarConnect = lazy(() =>
-  import('./CalendarConnect').then(m => ({ default: m.CalendarConnect }))
 )
 
 // Goals views
@@ -58,21 +48,8 @@ export const GoalView = lazy(() =>
   import('./goals/GoalView').then(m => ({ default: m.GoalView }))
 )
 
-// Settings
-export const SettingsPage = lazy(() =>
-  import('./settings/SettingsPage').then(m => ({ default: m.SettingsPage }))
-)
-
-export const FocusMode = lazy(() =>
-  import('./focus/FocusMode').then(m => ({ default: m.FocusMode }))
-)
 // Guided sessions (Five Horizons) were deleted in the 2026-09-01 pare-down —
 // the wizard era stays dead (docs/vision-streamlined.md); paper owns thinking.
-
-// Detail panel (only renders when an item is selected)
-export const DetailPanelRedesign = lazy(() =>
-  import('./detail/DetailPanelRedesign').then(m => ({ default: m.DetailPanelRedesign }))
-)
 
 // Lists views
 export const ListsList = lazy(() =>
@@ -82,7 +59,3 @@ export const ListView = lazy(() =>
   import('./list/ListView').then(m => ({ default: m.ListView }))
 )
 
-// History
-export const CompletedTasksView = lazy(() =>
-  import('./history/CompletedTasksView').then(m => ({ default: m.CompletedTasksView }))
-)

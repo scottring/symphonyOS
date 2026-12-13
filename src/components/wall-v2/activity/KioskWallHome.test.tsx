@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KioskWallHome } from './KioskWallHome'
-import type { KioskHomeV1Props } from './KioskHomeV1'
+import type { KioskHomeV1Props } from './kioskHomeTypes'
 import type { FamilyMember } from '@/types/family'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
 import type { KioskScreen } from '@/lib/wall/activity/kioskScreen'

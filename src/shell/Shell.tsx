@@ -7,7 +7,6 @@ import { AssistantLaunchProvider } from '@/contexts/AssistantLaunchContext';
 import { ShellRoutes } from './ShellRoutes';
 import { useFileDropGuard } from '@/hooks/useFileDropGuard';
 import { DetailPanel } from './DetailPanel';
-import { LegacyDetailPanelHost } from './LegacyDetailPanelHost';
 import { appRegistry } from './appRegistry';
 import { ShellLayout as DefaultShellLayout } from './ShellLayout';
 
@@ -54,7 +53,6 @@ export function Shell({ registry = appRegistry, Layout = DefaultShellLayout, lay
     <>
       <ShellRoutes registry={registry} />
       <DetailPanel registry={registry} />
-      <LegacyDetailPanelHost registry={registry} />
     </>
   );
 

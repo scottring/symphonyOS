@@ -132,7 +132,7 @@ describe('TapContextPanel', () => {
   })
 
   // Projects are hidden from the product (2026-09-02 — see the note in
-  // Sidebar.tsx). The task still CARRIES its projectId and still inherits the
+  // appRegistry.ts). The task still CARRIES its projectId and still inherits the
   // project's phone (below); the panel just never names the project any more.
   it('never names the linked project', () => {
     const project = createMockProject({ id: 'p1', name: 'Liam — Health' })

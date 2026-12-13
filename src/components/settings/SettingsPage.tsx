@@ -3,23 +3,18 @@ import { PAGE_COLUMN } from '@/components/layout/pageLayout'
 import { SectionHeading, GroupLabel } from '@/components/layout/SectionHeading'
 import { useState } from 'react'
 import { showToast } from '@/hooks/useToast'
-import { useIsAppAdmin } from '@/hooks/useIsAppAdmin'
-import { useWaitlistAdmin } from '@/hooks/useWaitlistAdmin'
 import { useFamilyMembers } from '@/hooks/useFamilyMembers'
 import { useHouseholdInvitations } from '@/hooks/useHouseholdInvitations'
 import { CalendarSettings } from './CalendarSettings'
-import { WaitlistAdmin } from './WaitlistAdmin'
 import { PlacePicker } from './PlacePicker'
 import { useTextSize } from '@/hooks/useTextSize'
 import { HomeAddressSettings } from './HomeAddressSettings'
 import { PlanningRhythmSettings } from './PlanningRhythmSettings'
 import { SeasonsSettings } from './SeasonsSettings'
-import { DemoControls } from './DemoControls'
 import { SchoolMailCard } from './SchoolMailCard'
 import { SchoolFeedsCard } from './SchoolFeedsCard'
 import { DisplaysSection } from './DisplaysSection'
 import { SignOutSection } from './SignOutSection'
-import { TestAccountReset } from './TestAccountReset'
 import type { FamilyMember } from '@/types/family'
 
 interface SettingsPageProps {
@@ -27,7 +22,7 @@ interface SettingsPageProps {
   onFamilyMembersChanged?: () => void
 }
 
-type Tab = 'general' | 'calendar' | 'admin'
+type Tab = 'general' | 'calendar'
 
 interface DeleteConfirmationProps {
   memberName: string
@@ -108,12 +103,6 @@ export function SettingsPage({
   const { members, addMember, updateMember, deleteMember } = useFamilyMembers()
   const { invitations, createInvitation, deleteInvitation } = useHouseholdInvitations()
   const [activeTab, setActiveTab] = useState<Tab>(() => new URLSearchParams(window.location.search).get('tab') === 'calendar' ? 'calendar' : 'general')
-  // The Admin tab carries demo controls and the waitlist roster. It rendered
-  // for every signed-in user until the 2026-09-04 launch rehearsal; the
-  // waitlist RLS was the real hole and is fixed in a migration, but a tab
-  // whose panels would now come back empty should not be offered at all.
-  const { isAdmin: isAppAdmin } = useIsAppAdmin()
-  const { rows: waitlistAdminRows, approve: approveWaitlistRow, approveError: waitlistApproveError } = useWaitlistAdmin()
 
   // Add member state
   const [isAdding, setIsAdding] = useState(false)
@@ -261,7 +250,7 @@ export function SettingsPage({
   const mainUser = members.find(m => m.is_full_user)
   const otherMembers = members.filter(m => !m.is_full_user)
 
-  const allTabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
+  const tabs: { id: Tab; label: string; icon: React.ReactNode }[] = [
     {
       id: 'general',
       label: 'General',
@@ -280,18 +269,8 @@ export function SettingsPage({
         </svg>
       ),
     },
-    {
-      id: 'admin',
-      label: 'Admin',
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-          <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-        </svg>
-      ),
-    },
   ]
 
-  const tabs = allTabs.filter((t) => t.id !== 'admin' || isAppAdmin)
 
   return (
     <div className="h-full overflow-auto">
@@ -696,72 +675,6 @@ export function SettingsPage({
           <CalendarSettings />
         )}
 
-        {activeTab === 'admin' && isAppAdmin && (
-          <div className="space-y-8">
-            <section>
-              <SectionHeading>Demo Controls</SectionHeading>
-              <p className="text-sm text-neutral-500 mb-6">
-                Set up and reset demo data for presentations.
-              </p>
-              <DemoControls />
-            </section>
-
-            <section>
-              <SectionHeading>Founding households</SectionHeading>
-              <p className="text-sm text-neutral-500 mb-6">
-                People who asked for an invite. While signup is invite-only, approving one lets that email create an account.
-              </p>
-              {/* An approve that the database refused. Without this the row
-                  simply stayed un-approved and nothing said why — an admin
-                  would tell a founding household they were in while the signup
-                  gate kept turning them away. */}
-              {waitlistApproveError && (
-                <p role="alert" className="mb-4 rounded-lg border border-red-100 bg-red-50 px-3 py-2 text-sm text-red-700">
-                  Could not approve that signup — {waitlistApproveError}
-                </p>
-              )}
-              {waitlistAdminRows.length === 0 ? (
-                <p className="text-sm text-neutral-400">No signups yet.</p>
-              ) : (
-                <ul>
-                  {waitlistAdminRows.map((row) => (
-                    <li key={row.id} className="flex items-center justify-between gap-3 py-2.5">
-                      <div className="min-w-0">
-                        <p className="truncate text-[16px] text-neutral-900">{row.email}</p>
-                        <p className="mt-0.5 text-[12px] text-neutral-500">
-                          {row.createdAt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                        </p>
-                      </div>
-                      {row.approvedAt ? (
-                        <span className="shrink-0 rounded-full bg-green-50 px-2 py-1 text-xs font-medium text-green-700">
-                          approved
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => void approveWaitlistRow(row.id)}
-                          className="shrink-0 rounded-md bg-primary-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-700 transition-colors"
-                        >
-                          Approve
-                        </button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section>
-              <SectionHeading>Waitlist</SectionHeading>
-              <p className="text-sm text-neutral-500 mb-6">
-                Manage waitlist signups from the landing page.
-              </p>
-              <WaitlistAdmin />
-            </section>
-          </div>
-        )}
-
-        <TestAccountReset />
         <SignOutSection />
       </div>
 

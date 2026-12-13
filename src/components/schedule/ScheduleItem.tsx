@@ -54,7 +54,7 @@ interface ScheduleItemProps {
   onSkip?: () => void
   contactName?: string
   /**
-   * Projects are hidden from the product (2026-09-02, see Sidebar.tsx) so the
+   * Projects are hidden from the product (2026-09-02, see appRegistry.ts) so the
    * row no longer draws either of these. They stay on the props because the
    * data and every caller still carry them — hide the noun, keep the model.
    */
@@ -340,7 +340,7 @@ export const ScheduleItem = memo(function ScheduleItem({
     }
 
     // Small context line: category, then location. (Project was the first
-    // preference until Projects was hidden — 2026-09-02, see Sidebar.tsx.)
+    // preference until Projects was hidden — 2026-09-02, see appRegistry.ts.)
     const contextLabel = (item.category && item.category !== 'task' ? item.category : null) || item.location || null
 
     // Swipe gestures: right → complete, left → edit (open detail panel).
