@@ -72,3 +72,18 @@
 .kiosk-canvas .ka-fold { min-height: calc(56 * var(--p)); font-size: calc(22 * var(--p)); }
 .kiosk-canvas .ka-allday { gap: calc(8 * var(--p)); margin-bottom: calc(6 * var(--p)); }
 .kiosk-canvas .ka-allday li { padding: calc(6 * var(--p)) calc(16 * var(--p)); font-size: calc(22 * var(--p)); }
+
+/* ‹ Monday, Dec 14 › — step through the week the wall holds (Scott,
+   2026-12-13: the day page "only shows the current day"). Big touch targets;
+   the date goes back to today. */
+.kiosk-canvas .ka-step { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(16 * var(--p)); }
+.kiosk-canvas .ka-step button {
+  height: calc(64 * var(--p)); border-radius: 999px; border: calc(2 * var(--p)) solid var(--kw-line);
+  background: var(--kw-surface); color: var(--kw-ink); display: flex; align-items: center; justify-content: center;
+}
+.kiosk-canvas .ka-step-arrow { width: calc(88 * var(--p)); flex: none; }
+.kiosk-canvas .ka-step-arrow svg { width: calc(34 * var(--p)); height: calc(34 * var(--p)); }
+.kiosk-canvas .ka-step-day { min-width: calc(360 * var(--p)); padding: 0 calc(28 * var(--p)); font: 600 calc(26 * var(--p)) var(--kw-sans); white-space: nowrap; }
+.kiosk-canvas .ka-step button:disabled { opacity: .35; }
+.kiosk-canvas .ka-step-day:disabled { opacity: 1; border-color: transparent; background: none; }
+.kiosk-canvas .ka-step button:not(:disabled):active { transform: scale(.97); background: var(--kw-sym-tint); }

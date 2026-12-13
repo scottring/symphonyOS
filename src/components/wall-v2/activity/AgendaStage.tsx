@@ -14,7 +14,7 @@
 // Presentation only: the Shell owns the data and the writes.
 
 import { useState, type ReactNode } from 'react'
-import { Check, ChevronDown, ChevronUp } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { datesLabel, type AgendaDay, type AgendaRow, type AgendaView } from '@/lib/wall/wallAgenda'
 import { KioskPaged } from './KioskPaged'
@@ -25,6 +25,11 @@ export interface AgendaStageProps {
   /** "Sometime this weekend": the weekend's work with no day, once for both
    *  days, as the Week page has it. */
   sometime?: AgendaRow[]
+  /** Every day the wall holds, today first (Scott, 2026-12-13: the kiosk's
+   *  day page "only shows the current day"). Today's view steps through it. */
+  week?: AgendaDay[]
+  /** The day stepped to (its label), or null back on today. */
+  onDay?: (label: string | null) => void
   members: FamilyMember[]
   onSetDone: (row: AgendaRow, done: boolean) => void
   onTapRow: (id: string) => void
@@ -95,24 +100,52 @@ function AllDay({ titles }: { titles: string[] }) {
   return <ul className="ka-allday" aria-label="All day">{titles.map((t, i) => <li key={`${t}-${i}`}>{t}</li>)}</ul>
 }
 
+/** ‹ Monday, Dec 14 › over the Today view: steps a day at a time through the
+ *  week the wall holds; the date itself goes back to today. */
+function DayStepper({ label, onPrev, onNext, onToday }: {
+  label: string; onPrev: (() => void) | null; onNext: (() => void) | null; onToday: (() => void) | null
+}) {
+  return (
+    <div className="ka-step" role="group" aria-label="Day">
+      <button type="button" className="ka-step-arrow" aria-label="Previous day" onClick={onPrev ?? undefined} disabled={!onPrev}><ChevronLeft aria-hidden="true" /></button>
+      <button type="button" className="ka-step-day" onClick={onToday ?? undefined} disabled={!onToday} aria-label={onToday ? `${label}. Back to today` : label}>{label}</button>
+      <button type="button" className="ka-step-arrow" aria-label="Next day" onClick={onNext ?? undefined} disabled={!onNext}><ChevronRight aria-hidden="true" /></button>
+    </div>
+  )
+}
+
 export function AgendaStage(p: AgendaStageProps) {
   // A check fills at once; the wall's refetch then agrees.
   const [flipped, setFlipped] = useState<ReadonlyMap<string, boolean>>(new Map())
+  // How many days past today the Today view is showing. The stage opens on
+  // today every time (it remounts), so the wall never stays on another day.
+  const [offset, setOffset] = useState(0)
   const flip = (r: AgendaRow, done: boolean) => {
     setFlipped((m) => new Map(m).set(r.id, done))
     p.onSetDone(r, done)
   }
   const days = p.days[p.view]
+  const week = p.week ?? []
+  const stepping = p.view === 'today' && week.length > 1
+  const shownOffset = stepping ? Math.min(offset, week.length - 1) : 0
+  const other = shownOffset > 0 ? week[shownOffset] : null
+  const go = (n: number) => { setOffset(n); p.onDay?.(n > 0 ? week[n].label : null) }
   const col = (lab: string, body: ReactNode, key: string) => (
     <section key={key} className="ka-col" aria-label={lab}>
       <p className="kw-eyebrow ka-lab">{lab}</p>
-      <KioskPaged outerClassName="ka-list" className="ka-list-box" resetKey={p.view} label={`${lab}: pages`}>{body}</KioskPaged>
+      <KioskPaged outerClassName="ka-list" className="ka-list-box" resetKey={`${p.view}-${shownOffset}`} label={`${lab}: pages`}>{body}</KioskPaged>
     </section>
   )
   const empty = (text: string) => <p className="kw-quiet ka-empty">{text}</p>
 
   let cols: ReactNode[]
-  if (p.view === 'today') {
+  if (other) {
+    // Another day: just that day, as Today draws it, without today's extras.
+    cols = [
+      col('On the clock', <><AllDay titles={other.allDay} />{other.timed.length ? <Rows rows={other.timed} p={p} flipped={flipped} flip={flip} /> : empty('Nothing on the clock.')}</>, 'timed'),
+      col('Anytime', other.anytime.length ? <Rows rows={other.anytime} p={p} flipped={flipped} flip={flip} anytime /> : empty('Nothing else planned.'), 'anytime'),
+    ]
+  } else if (p.view === 'today') {
     const d = days[0]
     // The weekend's anytime things still to do wait under today's (Scott,
     // 2026-10-18): "see unfinished anytime this weekend items on the today view".
@@ -159,7 +192,15 @@ export function AgendaStage(p: AgendaStageProps) {
 
   return (
     <div className="ka-stage">
-      <div className="ka-cols">
+      {stepping && (
+        <DayStepper
+          label={week[shownOffset].label}
+          onPrev={shownOffset > 0 ? () => go(shownOffset - 1) : null}
+          onNext={shownOffset < week.length - 1 ? () => go(shownOffset + 1) : null}
+          onToday={shownOffset > 0 ? () => go(0) : null}
+        />
+      )}
+      <div className="ka-cols" key={shownOffset}>
         {cols.flatMap((c, i) => (i ? [<div key={`rule-${i}`} className="ka-rule" aria-hidden="true" />, c] : [c]))}
       </div>
     </div>

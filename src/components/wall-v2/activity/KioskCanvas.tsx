@@ -37,6 +37,7 @@ import { sceneryArt } from '@/components/place/panoramas'
 import {
   currentStage, heldChips, kioskPlaceWithHold, servesFactor, showsHeldColumn,
 } from '@/lib/wall/activity/kioskActivity'
+import type { KioskStage } from '@/lib/wall/activity/kioskActivity'
 import { kioskComposition, nextCommitment } from '@/lib/wall/activity/kioskCompose'
 import { buildDeparture, type BedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import { proposeGroceries, linesToAdd, linesToRetry, type GroceryLine, type GroceryLineResult } from '@/lib/wall/activity/groceryProposal'
@@ -141,7 +142,7 @@ export interface KioskCanvasProps {
   onCompleteRow?: (id: string, title?: string) => void
   onUndoRow?: (id: string, title?: string) => void
   /** All of today · This weekend (the dock's Today), and its checks both ways. */
-  agenda?: Record<AgendaView, AgendaDay[]> & { sometime?: AgendaRow[] }
+  agenda?: Record<AgendaView, AgendaDay[]> & { sometime?: AgendaRow[]; week?: AgendaDay[] }
   onSetDone?: (row: AgendaRow, done: boolean) => void
   /** Saves a sticky for Home: its words and who it's from (a member id). */
   onAddSticky?: (text: string, by: string | null) => Promise<boolean>
@@ -249,6 +250,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const showHeld = showsHeldColumn(state)
   const [moreOpen, setMoreOpen] = useState(false)
   const [stickyOpen, setStickyOpen] = useState(false)
+  // The day the day page has stepped to, for the title ("Wednesday, Dec 16"
+  // rather than "All of today"). Tied to the stage it was set on, so a new
+  // visit or the other view starts back on "All of today".
+  const [agendaDay, setAgendaDay] = useState<{ stage: KioskStage; label: string } | null>(null)
+  const agendaDayTitle = agendaDay && agendaDay.stage === stage ? agendaDay.label : null
 
   // ─── Commands: buttons, typing and speech all land here ───
   const startCooking = useCallback((): string => {
@@ -561,7 +567,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'agenda':
       content = p.agenda && p.onSetDone
-        ? <AgendaStage view={stage.view} days={p.agenda} sometime={p.agenda.sometime} members={p.members} onSetDone={p.onSetDone} onTapRow={p.onTapRow} />
+        ? <AgendaStage key={stage.view} view={stage.view} days={p.agenda} sometime={p.agenda.sometime} week={p.agenda.week} onDay={(label) => setAgendaDay(label ? { stage, label } : null)} members={p.members} onSetDone={p.onSetDone} onTapRow={p.onTapRow} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
   }
@@ -581,7 +587,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   // "Dark view" forced dark all day (Scott, 2026-10-13: "patchwork").
   const dark = v1 ? v1.pick.dark : p.isDark
   // The calm wall (2026-11-10): Home names no moment; the clock and the day say it.
-  const title = v1 && stage.kind === 'home' ? '' : place
+  const title = v1 && stage.kind === 'home' ? '' : stage.kind === 'agenda' && agendaDayTitle ? agendaDayTitle : place
   // Behind Home, the woodblock mountain overlook (Scott, 2026-11-10: "the
   // most recent woodblock style background"), whatever the app's own
   // scenery is set to; faint while More is open.

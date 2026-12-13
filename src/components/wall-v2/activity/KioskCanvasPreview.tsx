@@ -442,7 +442,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         math={math}
         energy={energyFixture(now)}
         loadEnergyPeriod={energyPeriodFixture}
-        agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME }}
+        agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         schoolDigests={DIGESTS}
         onSetDone={noop}
         onAddSticky={async () => true}

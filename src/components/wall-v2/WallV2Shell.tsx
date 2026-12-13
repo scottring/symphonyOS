@@ -1130,6 +1130,8 @@ export function WallV2Shell() {
       today: agendaDays(wallData.days, 'today', now).map((d) => agendaDay(d, wallData.familyMembers, now)),
       weekend: weekend.days,
       sometime: weekend.sometime,
+      // The days the wall holds (today and the six after), for stepping.
+      week: wallData.days.map((d) => agendaDay(d, wallData.familyMembers, now)),
     };
   }, [wallData.days, wallData.familyMembers, wallData.weekendTasks, wallData.routineInstances, now]);
   // A sticky written on the wall (Scott, 2026-10-18): a scratchpad note, so

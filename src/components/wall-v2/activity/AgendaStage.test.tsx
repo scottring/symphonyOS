@@ -93,4 +93,29 @@ describe('AgendaStage', () => {
     expect(anytime).toHaveTextContent('Clean out the garage')
     expect(anytime).not.toHaveTextContent('Done already')
   })
+
+  it('steps through the week the wall holds, and the date goes back to today', () => {
+    const mon: AgendaDay = {
+      key: 'm', date: new Date(2026, 9, 15), label: 'Thursday, Oct 15', isToday: false, allDay: [],
+      timed: [row('event-dentist', 'event', 'Dentist')], anytime: [row('task-call', 'task', 'Call plumber', { time: null, on: new Date(2026, 9, 15) })],
+    }
+    const onSetDone = vi.fn()
+    render(<AgendaStage view="today" days={{ today: [today], weekend: [sat] }} week={[today, mon]} members={members} onSetDone={onSetDone} onTapRow={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Previous day' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }))
+    expect(screen.getByText('Thursday, Oct 15')).toBeInTheDocument()
+    expect(screen.getByText('Dentist')).toBeInTheDocument()
+    expect(screen.queryByText('Swim')).toBeNull()
+    expect(screen.queryByText('Wrap the present')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Next day' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Call plumber done' }))
+    expect(onSetDone).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'task-call' }), true)
+    fireEvent.click(screen.getByRole('button', { name: /Back to today/ }))
+    expect(screen.getByText('Swim')).toBeInTheDocument()
+  })
+
+  it('has no day arrows on the weekend view', () => {
+    render(<AgendaStage view="weekend" days={{ today: [today], weekend: [sat] }} week={[today, sat]} members={members} onSetDone={vi.fn()} onTapRow={vi.fn()} />)
+    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull()
+  })
 })
