@@ -90,6 +90,7 @@ import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
 import { splitDayRoutines, quietBands } from '@/lib/today/dayRoutines'
 import { deferredInRoutineIds } from '@/lib/today/deferredRoutines'
 import { ForTodayDropZone } from './TodayDropZones'
+import { canOrderTodo, moveTodo, orderTodo } from '@/lib/today/todoOrder'
 import { resolveDrop, writeMoveAndRegisterUndo, SCALE_DROP_ID, type DropIntent } from '@/lib/today/todayDrop'
 import { useCalendarPermissions } from '@/hooks/useCalendarPermissions'
 import { selectUpNext, formatUpNextStatus } from '@/lib/today/upNext'
@@ -1427,6 +1428,7 @@ export function TodayView({
     // The kids' specials as badges; other all-day things by name.
     const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
     const otherAllDay = journal.allDayEvents.filter((ev) => !parseSpecials(ev.title)).map((ev) => ({ id: ev.id, title: ev.title }))
+    const pictureTodo = orderTodo((['allday', 'unscheduled'] as DaySection[]).flatMap((k) => focusActive[k] ?? []))
     return (
       <TodayPicture
         viewedDate={viewedDate}
@@ -1438,12 +1440,14 @@ export function TodayView({
         dinner={dinner}
         // Background routines (the quiet bands) are the day's texture, not stops.
         dayItems={agendaItems.filter((i) => !i.originalRoutine?.background)}
-        todo={(['allday', 'unscheduled'] as DaySection[]).flatMap((k) => focusActive[k] ?? [])}
+        todo={pictureTodo}
         comingUp={comingUpItems}
         loading={loading}
         peopleOf={peopleOf}
         onSelect={handleSelectItem}
         onToggleDone={toggleDayItem}
+        canMoveTodo={ctx.onReorderTasks ? canOrderTodo : undefined}
+        onMoveTodo={(activeId, overId) => { void ctx.onReorderTasks?.(moveTodo(pictureTodo, activeId, overId)) }}
         onOpenTask={(id) => handleSelectItem(`task-${id}`)}
         onDateChange={onDateChange}
         inboxCount={filterInboxTasksForLayers(tasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}

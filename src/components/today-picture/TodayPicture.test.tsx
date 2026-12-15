@@ -109,4 +109,17 @@ describe('TodayPicture', () => {
     setup({ inboxCount: 0 })
     expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/inbox')
   })
+
+  it('offers a grip on the to-dos that keep an order, and not on routines', () => {
+    const tidy = item({ id: 'routine-tidy', type: 'routine', title: 'Tidy' })
+    const milk = item({ id: 'task-milk', type: 'task', title: 'Milk' })
+    setup({ todo: [homework, milk, tidy], canMoveTodo: (i) => i.type === 'task', onMoveTodo: vi.fn() })
+    expect(screen.getByRole('button', { name: 'Move Milk' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Move Tidy' })).not.toBeInTheDocument()
+  })
+
+  it('has nothing to drag when there is one to-do', () => {
+    setup({ canMoveTodo: () => true, onMoveTodo: vi.fn() })
+    expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
+  })
 })

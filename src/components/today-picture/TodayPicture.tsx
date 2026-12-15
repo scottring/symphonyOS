@@ -19,6 +19,7 @@ import { comingUpWhen } from '@/components/schedule/TodayComingUp'
 import { overlapsOf } from '@/components/schedule/TodayAgenda'
 import { arcPath, dayFraction, placeStops, pointAt } from './sunPath'
 import { PictureSky } from './PictureSky'
+import { TodoList } from './TodoList'
 import '@/styles/today-picture.css'
 
 /**
@@ -54,6 +55,9 @@ export interface TodayPictureProps {
   peopleOf: (item: TimelineItem) => FamilyMember[]
   onSelect: (id: string) => void
   onToggleDone: (item: TimelineItem) => void
+  /** To-do rows that can be dragged into an order, and what a drop does. */
+  canMoveTodo?: (item: TimelineItem) => boolean
+  onMoveTodo?: (activeId: string, overId: string) => void
   onOpenTask: (id: string) => void
   onDateChange: (date: Date) => void
   /** Unprocessed captures waiting in the Inbox; the sky bar's Inbox button shows it. */
@@ -118,7 +122,7 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
 }
 
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, canMoveTodo, onMoveTodo, onOpenTask, onDateChange, inboxCount = 0 } = props
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
@@ -182,28 +186,7 @@ export function TodayPicture(props: TodayPictureProps) {
             {todo.length === 0
               ? <p className="tp-quiet">{loading ? 'Loading your list…' : 'Nothing on the list.'}</p>
               : (
-                <ul className="tp-todo">
-                  {todo.map((item) => {
-                    const title = displayTitle(item.title)
-                    const people = peopleOf(item)
-                    return (
-                      <li key={item.id} className={item.completed ? 'is-done' : ''}>
-                        <TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
-                          label={item.completed ? `Mark ${title} not done` : `Mark ${title} done`} />
-                        <button type="button" className="tp-todo-open" onClick={() => onSelect(item.id)}>
-                          <span className="tp-todo-title">{title}</span>
-                          {(people.length > 0 || item.goalLabel) && (
-                            <span className="tp-todo-sub">
-                              {people.map((m) => m.name.split(' ')[0]).join(' and ')}
-                              {people.length > 0 && item.goalLabel ? ' · ' : ''}
-                              {item.goalLabel}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    )
-                  })}
-                </ul>
+                <TodoList items={todo} peopleOf={peopleOf} onSelect={onSelect} onToggleDone={onToggleDone} canMove={canMoveTodo} onMove={onMoveTodo} />
               )}
           </section>
 
