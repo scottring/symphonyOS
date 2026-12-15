@@ -47,6 +47,10 @@ export type DesktopScreenshot =
   | { status: 'error'; message: string }
   | { status: 'unsupported' }
 
+let screenshots = 0
+/** True while the crosshair is up (the window asking has stepped aside). */
+export const screenshotUnderWay = () => screenshots > 0
+
 /**
  * ⌘K's Screenshot tile, Mac shell edition: the shell hides Symphony, runs
  * macOS's own region picker over whatever is behind, comes back, and hands
@@ -76,8 +80,9 @@ export async function requestDesktopScreenshot(ackTimeoutMs = 1500): Promise<Des
   ]).catch(() => null)
   if (!unlisten) return { status: 'unsupported' }
   const timer = setTimeout(() => { if (!started) resolve({ status: 'unsupported' }) }, ackTimeoutMs)
+  screenshots++
   desktopEmit('shell:screenshot')
-  const result = await done
+  const result = await done.finally(() => { screenshots-- })
   clearTimeout(timer)
   unlisten.forEach((un) => un())
   return result

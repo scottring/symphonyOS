@@ -150,6 +150,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 // Quick-capture window for the Mac shell (desktop/): a frameless Tauri window
 // loads /capture via the global hotkey. Lazy — browsers never fetch it.
 const CapturePage = lazy(() => import('./desktop/CapturePage').then((m) => ({ default: m.CapturePage })))
+const QuickAddPage = lazy(() => import('./desktop/QuickAddPage').then((m) => ({ default: m.QuickAddPage })))
 // Plan-from-paper phone hand-off: opened from the desktop's QR code.
 const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').then((m) => ({ default: m.PhonePaperPage })))
 // Dev-only kiosk fixtures for design review and the kiosk overflow audit
@@ -250,6 +251,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/settings/*" element={cutoverShell} />
               <Route path="/history/*" element={cutoverShell} />
               <Route path="/lists/*" element={cutoverShell} />
+              <Route path="/quick-add" element={<Suspense fallback={null}><QuickAddPage /></Suspense>} />
               <Route path="/capture" element={<Suspense fallback={null}><CapturePage /></Suspense>} />
               <Route path="/join/:token" element={<JoinHousehold />} />
               <Route

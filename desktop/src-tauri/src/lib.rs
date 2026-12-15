@@ -1,10 +1,10 @@
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use objc2::msg_send;
+use objc2::{class, msg_send};
 use objc2::runtime::AnyObject;
 use serde::{Deserialize, Serialize};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::time::Duration;
 use tauri::menu::{
     AboutMetadata, CheckMenuItemBuilder, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder,
@@ -216,20 +216,108 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-/// ⌃⌥Space from any app: Symphony comes forward with its own ⌘K open — the
-/// real unibox (dates, repeats, areas, search), not a second, thinner copy.
-/// The payload tells the page whether to hand focus back when it closes: only
-/// when Symphony was NOT already the window you were in.
-fn global_quick_add(app: &AppHandle) {
-    let was_front = app
-        .get_webview_window("main")
-        .map(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
-        .unwrap_or(false);
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.unminimize();
+/// The app you were in when the box opened, so closing it puts you back there.
+static CAME_FROM: AtomicI32 = AtomicI32::new(0);
+
+/// pid of the frontmost app, or 0 when that is Symphony itself.
+fn frontmost_pid() -> i32 {
+    unsafe {
+        let ws: *mut AnyObject = msg_send![class!(NSWorkspace), sharedWorkspace];
+        let front: *mut AnyObject = msg_send![ws, frontmostApplication];
+        if front.is_null() {
+            return 0;
+        }
+        let pid: i32 = msg_send![front, processIdentifier];
+        if pid == std::process::id() as i32 { 0 } else { pid }
     }
-    show_main(app);
-    let _ = app.emit_to("main", "shell:quick-add-global", !was_front);
+}
+
+fn activate_pid(pid: i32) {
+    unsafe {
+        let other: *mut AnyObject =
+            msg_send![class!(NSRunningApplication), runningApplicationWithProcessIdentifier: pid];
+        if !other.is_null() {
+            let _: bool = msg_send![other, activateWithOptions: 0usize];
+        }
+    }
+}
+
+fn app_is_hidden() -> bool {
+    unsafe {
+        let ns_app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
+        msg_send![ns_app, isHidden]
+    }
+}
+
+/// ⌃⌥Space from any app. Already in Symphony: its own ⌘K opens, in place.
+/// Anywhere else: the same box floats over what you're doing by itself, and
+/// the main window stays exactly as it was (Scott, 2026-12-15).
+fn global_quick_add(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let app = &handle;
+        let main = app.get_webview_window("main");
+        let in_symphony = main
+            .as_ref()
+            .map(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false))
+            .unwrap_or(false);
+        if in_symphony {
+            let _ = app.emit_to("main", "shell:quick-add-global", false);
+            return;
+        }
+        let Some(panel) = app.get_webview_window("quickadd") else { return };
+        if panel.is_visible().unwrap_or(false) && panel.is_focused().unwrap_or(false) {
+            return;
+        }
+        CAME_FROM.store(frontmost_pid(), Ordering::SeqCst);
+        // Un-hiding the app (⌘H) brings back every window it had; close the
+        // main one first so only the box appears. The Dock icon reopens it.
+        if app_is_hidden() {
+            if let Some(w) = &main {
+                let _ = w.hide();
+            }
+        }
+        place_on_active_screen(app, &panel);
+        let _ = panel.show();
+        let _ = panel.set_focus();
+        let _ = app.emit_to("quickadd", "quickadd:shown", ());
+    });
+}
+
+/// Centre the box on the screen the pointer is on.
+fn place_on_active_screen(app: &AppHandle, panel: &tauri::WebviewWindow) {
+    let (Ok(cursor), Ok(size)) = (app.cursor_position(), panel.outer_size()) else { return };
+    let Ok(Some(screen)) = app.monitor_from_point(cursor.x, cursor.y) else { return };
+    let (p, s) = (screen.position(), screen.size());
+    let _ = panel.set_position(tauri::PhysicalPosition::new(
+        p.x + (s.width as i32 - size.width as i32) / 2,
+        p.y + (s.height as i32 - size.height as i32) / 2,
+    ));
+}
+
+/// Put the box away and go back to the app you were in.
+fn close_quick_add(app: &AppHandle, go_back: bool) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some(panel) = handle.get_webview_window("quickadd") else { return };
+        // Clicked into another app already: it has the focus, leave it there.
+        let had_focus = panel.is_focused().unwrap_or(false);
+        let _ = panel.hide();
+        let pid = CAME_FROM.swap(0, Ordering::SeqCst);
+        if !go_back || !had_focus {
+            return;
+        }
+        let main_open = handle
+            .get_webview_window("main")
+            .map(|w| w.is_visible().unwrap_or(false))
+            .unwrap_or(false);
+        if pid != 0 {
+            activate_pid(pid);
+        } else if !main_open {
+            // Opened from Symphony with no window up: nothing left to look at.
+            let _ = handle.hide();
+        }
+    });
 }
 
 // Shape read by requestDesktopScreenshot (src/lib/desktop.ts) — keep in sync.
@@ -245,11 +333,11 @@ static SCREENSHOT_RUNNING: AtomicBool = AtomicBool::new(false);
 /// Matches AppKit's default animation, which `animator` uses.
 const FADE_MS: u64 = 250;
 
-/// Animate the main window's opacity with AppKit's own animator (smooth,
+/// Animate a window's opacity with AppKit's own animator (smooth,
 /// on the compositor). Tauri has no opacity API, so this talks to the
 /// NSWindow directly; AppKit wants it on the main thread.
-fn fade_main(app: &AppHandle, alpha: f64) {
-    let Some(win) = app.get_webview_window("main") else { return };
+fn fade(app: &AppHandle, label: &str, alpha: f64) {
+    let Some(win) = app.get_webview_window(label) else { return };
     let target = win.clone();
     let _ = win.run_on_main_thread(move || {
         let Ok(ptr) = target.ns_window() else { return };
@@ -268,13 +356,27 @@ fn fade_main(app: &AppHandle, alpha: f64) {
 /// use asks for Screen Recording permission (System Settings → Privacy &
 /// Security), and Symphony has to be reopened once it is granted; until then
 /// the shot shows only the desktop.
-fn take_screenshot(app: &AppHandle) -> ScreenshotResult {
+fn take_screenshot(app: &AppHandle, from: &str) -> ScreenshotResult {
     // Fade out rather than vanish, then hide so the app behind is the
     // frontmost one under the crosshair. The window stays transparent while
     // hidden and fades back in when the shot is done (see the listener).
-    fade_main(app, 0.0);
+    fade(app, from, 0.0);
     std::thread::sleep(Duration::from_millis(FADE_MS));
-    let _ = app.hide();
+    if from == "quickadd" {
+        // Only the box steps aside; a main window you can see may be the subject.
+        let pid = CAME_FROM.load(Ordering::SeqCst);
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(w) = handle.get_webview_window("quickadd") {
+                let _ = w.hide();
+            }
+            if pid != 0 {
+                activate_pid(pid);
+            }
+        });
+    } else {
+        let _ = app.hide();
+    }
     std::thread::sleep(Duration::from_millis(60));
     let path = std::env::temp_dir().join(format!("symphony-shot-{}.jpg", std::process::id()));
     let _ = std::fs::remove_file(&path);
@@ -484,7 +586,8 @@ fn handle_menu_event(app: &AppHandle, id: &str) {
         return;
     }
     if id == "reload" {
-        if let Some(win) = app.get_webview_window("main") {
+        // Both windows, so the floating box never runs an older version.
+        for win in app.webview_windows().values() {
             let _ = win.eval("window.location.reload()");
         }
         return;
@@ -544,20 +647,39 @@ pub fn run() {
             app.listen_any("shell:hide-app", move |_| {
                 let _ = hide_handle.hide();
             });
+            // The floating box: put away (Esc, click away), or on to Symphony.
+            let close_handle = app.handle().clone();
+            app.listen_any("quickadd:close", move |_| close_quick_add(&close_handle, true));
+            let open_handle = app.handle().clone();
+            app.listen_any("quickadd:open-main", move |_| {
+                close_quick_add(&open_handle, false);
+                if let Some(win) = open_handle.get_webview_window("main") {
+                    let _ = win.unminimize();
+                }
+                show_main(&open_handle);
+            });
             // ⌘K's Screenshot tile. Ack at once so the page knows this shell
             // can do it; the picture follows when the crosshair is done.
             let shot_handle = app.handle().clone();
             app.listen_any("shell:screenshot", move |_| {
                 let app = shot_handle.clone();
-                let _ = app.emit_to("main", "shell:screenshot-started", ());
+                // Whichever box asked is the one on screen.
+                let from = match app.get_webview_window("quickadd") {
+                    Some(w) if w.is_visible().unwrap_or(false) => "quickadd",
+                    _ => "main",
+                };
+                let _ = app.emit_to(from, "shell:screenshot-started", ());
                 if SCREENSHOT_RUNNING.swap(true, Ordering::SeqCst) {
                     return;
                 }
                 std::thread::spawn(move || {
-                    let result = take_screenshot(&app);
-                    show_main(&app);
-                    fade_main(&app, 1.0);
-                    let _ = app.emit_to("main", "shell:screenshot-result", result);
+                    let result = take_screenshot(&app, from);
+                    if let Some(win) = app.get_webview_window(from) {
+                        let _ = win.show();
+                        let _ = win.set_focus();
+                    }
+                    fade(&app, from, 1.0);
+                    let _ = app.emit_to(from, "shell:screenshot-result", result);
                     SCREENSHOT_RUNNING.store(false, Ordering::SeqCst);
                 });
             });
@@ -586,6 +708,13 @@ pub fn run() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                     let _ = window.hide();
                     api.prevent_close();
+                }
+            }
+            // ⌘W in the floating box puts it away; it stays loaded for next time.
+            if window.label() == "quickadd" {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
+                    close_quick_add(window.app_handle(), true);
                 }
             }
         })

@@ -1393,6 +1393,12 @@ html.capture-window body,
 html.capture-window #root {
   background: transparent !important;
 }
+/* Only the box shows; the rest of its window is see-through. ⌘K isn't its key. */
+html.capture-window [data-quick-overlay] { background: transparent; }
+html.capture-window [data-testid='quick-capture-sheet'] { border: 1px solid rgb(0 0 0 / .08); box-shadow: 0 18px 50px rgb(0 0 0 / .28); max-height: calc(100vh - 80px); overflow-y: auto; }
+/* Typing the next thing: the last one's "Added to…" has done its job. */
+html.capture-window [data-quick-busy] [data-testid='quick-add-said'][role='status'] { display: none; }
+html.capture-window [data-testid='quick-capture-sheet'] h2 + div > kbd { display: none; }
 
 /* ── Mac shell: native-feel polish (html.desktop-shell set in main.tsx) ──
    Mirrors the .wall-touch-root pattern: chrome is not selectable/draggable,

@@ -88,6 +88,10 @@ interface QuickCaptureProps {
     events: Array<CaptureEvent & { assignedMemberIds: string[] }>,
     context: DomainId | null,
   ) => Promise<boolean>
+  /** Words already in the box when it opens. */
+  initialText?: string
+  /** Said at the foot of the box: where the last thing went. */
+  notice?: ReactNode
 }
 
 export function QuickCapture({
@@ -111,6 +115,8 @@ export function QuickCapture({
   confirmsAfterWrite = false,
   onAddToScratchpad,
   onAddCaptureEvents,
+  initialText = '',
+  notice,
 }: QuickCaptureProps) {
   // Support both controlled and uncontrolled modes
   const [internalIsOpen, setInternalIsOpen] = useState(false)
@@ -266,7 +272,7 @@ export function QuickCapture({
   useEffect(() => {
     if (isOpen) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- resetting on modal open is valid
-      setTitle('')
+      setTitle(initialText)
       resetOverrides()
       // Mount in the offscreen state, then flip to the on-screen state on
       // the next animation frame so the CSS transition has a starting point
@@ -277,6 +283,12 @@ export function QuickCapture({
       setTimeout(() => inputRef.current?.focus(), 50)
     }
   }, [isOpen])
+
+  // Words handed over while the box is already open (the Mac app's "Find …").
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the words arrive from outside
+    if (initialText) setTitle(initialText)
+  }, [initialText])
 
   // No idle auto-close: a modal that silently dismisses itself leaks the
   // user's next keystrokes to whatever global hotkey surface is underneath
@@ -478,6 +490,9 @@ export function QuickCapture({
       {/* Modal Overlay — bottom sheet on mobile, centered modal on desktop. */}
       {isOpen && (
         <div
+          data-quick-overlay
+          // Something begun, so clicking away must not lose it (QuickAddPage).
+          data-quick-busy={title.trim() || photo.status !== 'idle' || showCamera || found ? '' : undefined}
           className={`fixed inset-0 z-50 bg-black/40 flex items-end justify-center md:items-center transition-opacity duration-200 ${
             isClosing ? 'opacity-0' : 'opacity-100'
           }`}
@@ -983,6 +998,7 @@ export function QuickCapture({
                 </p>
               )}
             </form>
+            {notice}
           </div>
         </div>
       )}

@@ -21,6 +21,25 @@
         "minHeight": 600,
         "center": true,
         "dragDropEnabled": false
+      },
+      {
+        "label": "quickadd",
+        "url": "https://app.symphony-os.com/quick-add",
+        "title": "Quick Add",
+        "width": 1060,
+        "height": 780,
+        "center": true,
+        "visible": false,
+        "focus": false,
+        "decorations": false,
+        "transparent": true,
+        "shadow": false,
+        "resizable": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "visibleOnAllWorkspaces": true,
+        "acceptFirstMouse": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {
@@ -29,7 +48,10 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
     "macOS": {
       "signingIdentity": "Apple Development: Scott Kaufman (RU5HV4QYQQ)",
       "hardenedRuntime": false

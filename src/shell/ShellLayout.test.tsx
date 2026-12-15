@@ -82,7 +82,7 @@ vi.mock('@/hooks/useWorkspaceVoice', () => ({ useWorkspaceVoice: () => ({
 vi.mock('./useShellChrome', () => ({
   useShellChrome: () => ({
     onQuickAdd: vi.fn(), onQuickAddRich: vi.fn(), onQuickAddNote: vi.fn(),
-    quickAddProjects: [], quickAddContacts: [], quickAddFamilyMembers: [],
+    quickAddProjects: [], quickAddContacts: [], quickAddFamilyMembers: [], eventCalendarName: () => null, onAddCaptureEvents: vi.fn(),
     toast: null, dismissToast: vi.fn(), confirmationToast: null, dismissConfirmationToast: vi.fn(),
   }),
 }))

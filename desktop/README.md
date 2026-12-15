@@ -62,6 +62,16 @@ JPEG). The remote origin is granted event access in
 `src-tauri/capabilities/remote.json`; the site CSP allows Tauri IPC
 (`ipc:` in connect-src, vercel.json).
 
+### The floating Quick Add (⌃⌥Space)
+
+With Symphony in front, ⌃⌥Space opens its own ⌘K. From any other app it shows a
+second, see-through window (`quickadd`, kept loaded and hidden, at
+`/quick-add`) and leaves the main window exactly as it was. The little window
+draws the same Quick Add box but holds no data: the main window does the
+saving and says where each thing went (`src/desktop/quickAddLink.ts`, events
+`quickadd:*`). If the main window doesn't answer in four seconds the words go
+to the Inbox. Closing it returns to the app you were in (`CAME_FROM`).
+
 ## Parity sweep (2026-08-05)
 
 Every web API the app uses was checked against what this shell actually passes

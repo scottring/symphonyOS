@@ -75,6 +75,8 @@ import { PlaceScenery } from '@/components/place/PlaceScenery';
 import { planV2Enabled } from '@/lib/planning/v2/planV2';
 import { onQuickAddRequest } from '@/lib/quickAddSignal';
 import { useGlobalQuickAdd } from '@/desktop/useGlobalQuickAdd';
+import type { TaskContext } from '@/types/task';
+import { useQuickAddHost, type Said } from '@/desktop/useQuickAddHost';
 import { GuideProvider } from '@/hooks/useGuidedPlan';
 import { PageGuideProvider, usePageGuide } from '@/components/explain/GuideProvider';
 import { GuideLayer } from '@/components/explain/GuideLayer';
@@ -248,6 +250,8 @@ function ShellLayoutInner({ children }: Props) {
   // Mobile/UI chrome state
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const [quickAddText, setQuickAddText] = useState('');
+  if (!quickAddOpen && quickAddText) setQuickAddText('');
   // A school paper photographed onto the wall (spec 2026-10-20): who took it.
   const [schoolPaperHolder, setSchoolPaperHolder] = useState<string | null>(null);
   // Following a capture's "Go to inbox" (or any link) left Quick Add open
@@ -320,6 +324,33 @@ function ShellLayoutInner({ children }: Props) {
     if (voice.active) voice.talk();
     else void voice.start();
   }, [voiceEnabled, voice, stayInSymphony, isMobile, setAiHidden]);
+  // The Mac app's floating Quick Add: this window, usually hidden, saves what
+  // was typed there and tells it where each thing went.
+  const { toast: addToast, confirmationToast: addConfirmation } = chrome;
+  const quickAddSaid = useMemo<Said | null>(() => {
+    if (addConfirmation) return { message: addConfirmation.message, actions: addConfirmation.actions.filter((a) => a.label !== 'View') };
+    return addToast ? { message: addToast.message, type: addToast.type, actions: addToast.action ? [addToast.action] : [] } : null;
+  }, [addToast, addConfirmation]);
+  useQuickAddHost({
+    names: {
+      projects: chrome.quickAddProjects, contacts: chrome.quickAddContacts, familyMembers: chrome.quickAddFamilyMembers,
+      calendars: Object.fromEntries([null, 'work', 'family', 'personal'].map((c) => [c ?? '', chrome.eventCalendarName(c as TaskContext | null)])),
+    },
+    save: {
+      add: chrome.onQuickAdd,
+      rich: chrome.onQuickAddRich,
+      note: chrome.onQuickAddNote,
+      scratchpad: async (text: string, kind: 'note' | 'talk') => (user ? addScratchpadNote(user.id, text, kind, await ownMemberId(user.id)) : false),
+      events: chrome.onAddCaptureEvents,
+    },
+    said: quickAddSaid,
+    onGo: (go) => {
+      if (go.what === 'ask') openAssistant({ message: go.text, autoSend: true });
+      else if (go.what === 'find') { setQuickAddText(go.text); setQuickAddOpen(true); }
+      else if (go.what === 'paper') { if (!requestPlanFromPaper()) navigate('/today'); }
+      else if (user) void ownMemberId(user.id).then((id) => setSchoolPaperHolder(id ?? ''));
+    },
+  });
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
@@ -686,6 +717,7 @@ function ShellLayoutInner({ children }: Props) {
           contacts={chrome.quickAddContacts}
           familyMembers={chrome.quickAddFamilyMembers}
           isOpen={quickAddOpen}
+          initialText={quickAddText}
           onOpen={() => setQuickAddOpen(true)}
           onClose={closeQuickAdd}
           resultsSlot={(query, close) => <OmniboxResults query={query} onNavigate={() => { stayInSymphony(); close() }} />}
