@@ -57,6 +57,29 @@ describe('buildKidRoutines', () => {
     expect(ella.sleep?.steps.map((s) => s.head)).not.toContain('Straighten up the living room')
   })
 
+  // 2026-12-13: Sunday's "Kids put clothes away 7:30" sat twelfth of
+  // thirteen, after "Into bed".
+  const bedtime = (upstairs: string, loose: KidRow[]) => buildKidRoutines(model({
+    collections: [{ id: 'bed', title: 'Kids Bedtime routine', timeOfDay: '19:30', rows: [
+      row('up', 'Upstairs', upstairs), row('teeth', 'Brush your teeth', null), row('pj', 'Pajamas on', null),
+      row('read', 'Read with Mommy or Daddy', '20:15'), row('in', 'Into bed, read until lights out', null), row('out', 'Lights out', '20:30'),
+    ] }],
+    bands: { morning: [], afternoon: [], evening: loose, anytime: [] },
+  }), KALEB, at(19, 30)).sleep?.steps.map((s) => s.head)
+
+  it('a loose chore at the routine’s start comes first, whether the first step has a later time or none', () => {
+    const rest = ['Upstairs', 'Brush your teeth', 'Pajamas on', 'Read with Mommy or Daddy', 'Into bed', 'Lights out']
+    const away = row('away', 'Kids put clothes away', '19:30')
+    expect(bedtime('19:45', [away])).toEqual(['Kids put clothes away', ...rest])
+    expect(bedtime('19:30', [away])).toEqual(['Kids put clothes away', ...rest])
+    expect(bedtime('19:45', [away, row('cat', 'Feed the cat', '19:30')])).toEqual(['Kids put clothes away', 'Feed the cat', ...rest])
+  })
+
+  it('an untimed step keeps the time of the step before it, so a loose chore never lands after a later one', () => {
+    expect(bedtime('19:45', [row('vit', 'Vitamins', '20:00')]))
+      .toEqual(['Upstairs', 'Brush your teeth', 'Pajamas on', 'Vitamins', 'Read with Mommy or Daddy', 'Into bed', 'Lights out'])
+  })
+
   it('a step shows a time only when it has its own', () => {
     const r = buildKidRoutines(thursday, KALEB, at(19, 50))
     expect(r.sleep?.steps.map((s) => s.time)).toEqual([null, null, '20:15', null, '20:30'])

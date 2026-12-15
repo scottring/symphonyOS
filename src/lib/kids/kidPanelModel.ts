@@ -208,7 +208,8 @@ function checklist(model: MemberDayModel, memberId: string, wake: KidRoutine | n
 }
 
 /** The kid's own loose routines timed inside the routine (from its start to
- *  its last timed step), each after the last step at or before its time. */
+ *  its last timed step): one at its start comes first, a later one after the
+ *  steps at or before its time. */
 function withLoose(steps: KidStep[], model: MemberDayModel, memberId: string, start: number, kind: KidRoutineKind, opts: KidRoutineOptions): KidStep[] {
   const end = Math.max(start, ...steps.map((s) => (s.time ? toMin(s.time) : start)))
   const inSteps = new Set(steps.map((s) => s.key))
@@ -219,10 +220,19 @@ function withLoose(steps: KidStep[], model: MemberDayModel, memberId: string, st
     .filter((s) => (kind === 'wake' ? toMin(s.time!) < NOON : toMin(s.time!) >= EVENING))
     .sort((a, b) => toMin(a.time!) - toMin(b.time!))
   const out = [...steps]
+  let first = 0
   for (const e of loose) {
     const t = toMin(e.time!)
-    let at = 0
-    for (let i = 0; i < out.length; i++) if ((out[i].time ? toMin(out[i].time!) : start) <= t) at = i + 1
+    // At the routine's own start: before its steps, in order.
+    if (t === start) { out.splice(first++, 0, e); continue }
+    // An untimed step keeps the time of the step before it ("Into bed" after
+    // an 8:15 read is not a 7:30 step).
+    let at = 0, running = start
+    for (let i = 0; i < out.length; i++) {
+      if (out[i].time) running = toMin(out[i].time!)
+      if (running > t) break
+      at = i + 1
+    }
     out.splice(at, 0, e)
   }
   return out
