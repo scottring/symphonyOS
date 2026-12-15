@@ -12,6 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
+import { useBuildAutoReload } from '@/hooks/useBuildAutoReload'
 import { useWallData } from '@/hooks/useWallData'
 import { useActionableInstances } from '@/hooks/useActionableInstances'
 import { useMemberInstanceHistory } from '@/components/wall-v2/useMemberInstanceHistory'
@@ -73,6 +74,9 @@ export function withTicks(model: MemberDayModel, ticks: Map<string, boolean>): M
 }
 
 export default function KidKioskRoute() {
+  // A tablet on a bedroom wall has no reload button, so without this it keeps
+  // showing the old screen until someone restarts it (same as the kitchen wall).
+  useBuildAutoReload()
   useKidFonts()
   const { user, loading } = useAuth()
   const params = useParams<{ memberId?: string }>()
