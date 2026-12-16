@@ -29,7 +29,7 @@ export const TOWN: readonly TownBuilding[] = [
     { id: 'ex', name: 'Exercise', light: [927, 446, 100, 44], inside: [128, 290, 260, 126] },
     { id: 'sleep', name: 'Sleep', light: [1029, 446, 80, 44], inside: [406, 290, 274, 126] },
   ] },
-  { id: 'bank', name: 'Bank', outline: [912, 222, 240, 150], rooms: [
+  { id: 'bank', name: 'Town Hall', outline: [912, 222, 240, 150], rooms: [
     { id: 'bills', name: 'Bills', light: [942, 268, 76, 46], inside: [203, 181, 167, 106] },
     { id: 'tax', name: 'Taxes', light: [1020, 268, 74, 46], inside: [390, 181, 170, 106] },
     { id: 'law', name: 'Legal', light: [942, 317, 76, 42], inside: [203, 300, 167, 104] },
@@ -76,7 +76,7 @@ const at = new Map(TOWN.flatMap((b) => b.rooms.map((r) => [r.id, { building: b, 
 
 export const whereIs = (place: string | null | undefined) => (place ? at.get(place) ?? null : null)
 
-/** "Kitchen", or "Bank, Bills" away from home. */
+/** "Kitchen", or "Town Hall, Bills" away from home. */
 export function placeLabel(place: string | null | undefined): string | null {
   const w = whereIs(place)
   return w && (w.building.id === 'home' ? w.room.name : `${w.building.name}, ${w.room.name}`)

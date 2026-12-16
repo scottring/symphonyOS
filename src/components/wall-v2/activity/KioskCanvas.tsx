@@ -82,7 +82,7 @@ import { JOB_COMICS } from '@/lib/wall/jobs/jobComics'
 import { RelishStage } from './RelishStage'
 import { HouseChip } from '../town/HouseChip'
 import { HouseStage } from '../town/HouseStage'
-import { townNotes, type TownTask } from '@/lib/town/townNotes'
+import { onKitchenWall, townNotes, type TownTask } from '@/lib/town/townNotes'
 import { RELISH_APP } from '@/lib/wall/activity/wallApps'
 import { dayLabel, toDoLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { WebAppStage } from './WebAppStage'
@@ -252,7 +252,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     weekendDates: datesLabel(weekendDates(p.now)),
   })
   const chips = heldChips(state, nowMs, hold)
-  const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now) : null), [p.house, p.v1?.at, p.now])
+  const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now).filter(onKitchenWall) : null), [p.house, p.v1?.at, p.now])
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
   const [moreOpen, setMoreOpen] = useState(false)

@@ -3,6 +3,7 @@
 // TownNotes.swift and the map on the Mac.
 
 import { whereIs } from './places'
+import { localYmd, parseLocalYmd, readCadenceConfig, weekOf, type WeekStart } from '@/lib/cadence/config'
 
 export type TownWhen = 'today' | 'week' | 'later' | 'none'
 const ORDER: TownWhen[] = ['today', 'week', 'later', 'none']
@@ -13,7 +14,7 @@ export interface TownTask {
   place: string | null
   scheduledFor?: Date | null
   bucket?: string | null
-  /** "2026-12-13", the Sunday of the week it was put on. */
+  /** "2026-12-12", the first day of the week it was put on. */
   weekStart?: string | null
   assignedTo?: string | null
   assignedToAll?: string[] | null
@@ -23,18 +24,21 @@ export interface TownTask {
 export interface TownNote extends TownTask { when: TownWhen; late: boolean; owners: string[] }
 
 const dayOf = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
-const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Today: due or planned by now. A slip of more than a week waits under This
  *  week, so old ones don't keep every light on. */
-export function townWhen(t: Pick<TownTask, 'scheduledFor' | 'bucket' | 'weekStart'>, now: Date): TownWhen {
+export function townWhen(t: Pick<TownTask, 'scheduledFor' | 'bucket' | 'weekStart'>, now: Date, startsOn: WeekStart = readCadenceConfig().weekStartsOn): TownWhen {
   if (t.scheduledFor) {
     const days = dayOf(t.scheduledFor) - dayOf(now)
     if (days <= 0) return days >= -7 ? 'today' : 'week'
     return days <= 7 ? 'week' : 'later'
   }
-  const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
-  return t.bucket === 'week' && t.weekStart === ymd(sunday) ? 'week' : 'none'
+  if (t.bucket !== 'week') return 'none'
+  // An old row on the week's list with no week of its own is this week's, as
+  // the Week page reads it.
+  if (!t.weekStart) return 'week'
+  const first = (d: Date) => localYmd(weekOf(d, startsOn))
+  return first(parseLocalYmd(t.weekStart)) === first(now) ? 'week' : 'none'
 }
 
 export function townNotes(tasks: TownTask[], now: Date): TownNote[] {
@@ -60,4 +64,15 @@ export const inBuilding = (notes: TownNote[], building: string) => notes.filter(
 export function hotPlaces(notes: TownNote[]): string[] {
   const names = notes.filter(isHot).map((n) => { const w = whereIs(n.place)!; return w.building.id === 'home' ? w.room.name : w.building.name })
   return [...new Set(names)]
+}
+
+/** What the kitchen wall may show: anyone walks past it, the kids and guests
+ *  included. Health (the Clinic) and money and legal things (Town Hall) never
+ *  do, even when the whole family can see them in the app; away from home,
+ *  only what is for today or this week. */
+const NEVER_ON_WALL = new Set(['clinic', 'bank'])
+export function onKitchenWall(n: TownNote): boolean {
+  const building = whereIs(n.place)?.building.id
+  if (!building || NEVER_ON_WALL.has(building)) return false
+  return building === 'home' || isHot(n)
 }

@@ -36,7 +36,7 @@ describe('the house on the kitchen wall', () => {
   })
   it('goes to another building the family has something in', () => {
     render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} />)
-    expect(screen.queryByRole('button', { name: /^Bank/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Town Hall/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Shops/ }))
     expect(screen.getByText('Winter boots')).toBeTruthy()
   })
