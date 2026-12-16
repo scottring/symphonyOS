@@ -32,7 +32,7 @@ describe('the town', () => {
     const notes = townNotes([t('far', 'yard', 30), t('lost', 'nowhere', 16), t('none', null, 16), t('boots', 'wear', 18), t('kettle', 'kitchen', 16), t('late', 'kitchen', 15)], now)
     expect(notes.map((n) => n.id)).toEqual(['kettle', 'late', 'boots', 'far'])
     expect(hotPlaces(notes)).toEqual(['Kitchen', 'Shops'])
-    expect(placeLabel('bills')).toBe('Town Hall, Bills')
+    expect(placeLabel('bills')).toBe('Administrative, Bills')
   })
   it('never puts health, money or legal things on the kitchen wall, whenever they are due', () => {
     const shown = townNotes([

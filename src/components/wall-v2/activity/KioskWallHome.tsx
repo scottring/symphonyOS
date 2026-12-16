@@ -28,6 +28,7 @@ import { JobArt } from '../jobs/JobArt'
 import type { KioskHomeV1Props, V1Kid } from './kioskHomeTypes'
 import { Photo } from './KioskStages'
 import { WallPicture } from './WallPicture'
+import { TownHome } from '../town/TownHome'
 import { readTodayLook } from '@/lib/today/todayLook'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
@@ -573,7 +574,7 @@ export function KioskWallHome(p: KioskHomeV1Props) {
   const panel = p.aside ?? p.talk
   // The wall as the picture Today (2026-12-04): the canvas draws the sky
   // and the sun's path; Home is the paper sheet below it.
-  if (readTodayLook() === 'picture' && !panel) return <WallPicture p={p} night={night} />
+  if (readTodayLook() === 'picture' && !panel) return p.town ? <TownHome p={p} night={night} /> : <WallPicture p={p} night={night} />
   return (
     <div className={`kh-home ${panel ? 'has-panel' : ''}`} data-home={which}>
       <div className={`kh-main ${p.aside ? 'is-dim' : ''}`}>

@@ -122,6 +122,8 @@ import { findToBuyList } from '@/lib/lists/toBuy';
 import { useAuth } from '@/hooks/useAuth';
 import { AuthForm } from '@/components/AuthForm';
 import { PairDisplayScreen } from '@/components/auth/PairDisplayScreen';
+import { kidTick } from '@/lib/wall/school/schoolTodo';
+import { homeworkDue, homeworkOwners } from '@/lib/wall/homeworkLabel';
 import { isDisplayUser, displaySetTaskDone } from '@/lib/display/displayWrites';
 import { supabase } from '@/lib/supabase';
 import { claimPaper, paperInBackpack, paperNotOurs } from '@/lib/wall/paperActions';
@@ -742,6 +744,10 @@ export function WallV2Shell() {
   // The kept 5pm school digests, for More → School digest.
   const schoolDigests = useSchoolDigests();
   const house = useHouseNotes(wallData.lastRefresh);
+  // The wall is never "come back to", so the 5pm digest is asked for each time
+  // the wall re-reads its day: Home says when it came, or that it didn't.
+  const refreshDigests = schoolDigests.refresh;
+  useEffect(() => { void refreshDigests(); }, [refreshDigests, wallData.lastRefresh]);
   const todayItems = useMemo(() => todayData?.items ?? emptySections<TimelineItem>(), [todayData]);
   const tomorrowData = useMemo(() => wallData.days.find((d) => !d.isToday && d.date > now) ?? wallData.days[1], [wallData.days, now]);
   const specials = useMemo(() => specialsWeek(wallData.days, kids, now), [wallData.days, kids, now]);
@@ -912,6 +918,7 @@ export function WallV2Shell() {
         ],
         // School work, today and this week: the rest of the day's screens.
         work,
+        homework: model.homework,
         };
     });
     // The day's landmarks come from the routines (the wall's day list leaves
@@ -937,8 +944,12 @@ export function WallV2Shell() {
     tomorrowStart?.setHours(0, 0, 0, 0);
     const weekdayName = tomorrowDay.toLocaleDateString('en-US', { weekday: 'long' });
     const anytime = wallAnytimeRows(todayItems, wallData.familyMembers).slice(0, 8);
+    const kidIds = new Set(kidModels.map(({ member }) => member.id));
+    const schoolLoose = [...wallData.homeworkTasks, ...wallData.paperTasks]
+      .filter((h) => !h.completed && !homeworkOwners(h, kidIds).length)
+      .map((h) => { const due = homeworkDue(h.neededOn, now); return { id: h.id, title: h.title, due: due.label, late: due.late, notes: null, dueOn: h.neededOn ?? null }; });
     return {
-      pick, scenes, anchors, kids, restLine, restSub, next,
+      pick, scenes, anchors, kids, restLine, restSub, next, schoolLoose,
       notes: scratchRows.filter((r) => r.kind === 'note').map((r) => ({ id: r.key, text: r.text, by: r.authorMemberId ? memberName(r.authorMemberId) ?? null : null })),
       talks: scratchRows.filter((r) => r.kind === 'talk').map((r) => {
         const turn = r.source === 'task' ? turnOf.get(r.id) : undefined;
@@ -962,7 +973,7 @@ export function WallV2Shell() {
       // The kids' jobs today, as pictures (spec 2026-12-02): guidance, not tracking.
       jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now, now: previewAt ?? now }),
     };
-  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.overdueTasks, wallData.routines, scratchRows, memberName, discussionPrompt, turnOf]);
+  }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.overdueTasks, wallData.routines, wallData.homeworkTasks, wallData.paperTasks, scratchRows, memberName, discussionPrompt, turnOf]);
 
   // ─── Talking with Symphony (Kitchen wall v2, stage 3) ───
   // The app's own task store (shared cache; the discussion items already
@@ -1116,6 +1127,23 @@ export function WallV2Shell() {
     const said = title ?? todayRows.find((r) => r.id === id)?.title;
     if (said) showFlash(`Done · ${said}`);
   }, [handleToggleComplete, todayRows, showFlash]);
+  // One child's letter on a school task (2026-12-16): read as it stands, so
+  // two children ticking close together each keep their own.
+  const kidWrites = useRef<Promise<void>>(Promise.resolve());
+  const handleKidDone = useCallback((taskId: string, kidId: string, done: boolean) => {
+    kidWrites.current = kidWrites.current.then(async () => {
+      const { data, error } = await supabase.from('tasks').select('completed, assigned_to, assigned_to_all').eq('id', taskId).single();
+      const next = data && kidTick({ completed: data.completed, assignedTo: data.assigned_to, assignedToAll: data.assigned_to_all }, kids.map((k) => k.id), kidId, done);
+      const { data: saved, error: failed } = error || !next ? { data: null, error: error ?? new Error('not found') } : await supabase.from('tasks').update({
+        completed: next.completed,
+        ...(next.completed !== data.completed ? { completed_at: next.completed ? new Date().toISOString() : null } : {}),
+        ...(next.assignedToAll ? { assigned_to_all: next.assignedToAll, assigned_to: next.assignedTo ?? null } : {}),
+      }).eq('id', taskId).select('id');
+      // Refused by the database's own rules, an update says nothing: no row came back.
+      if (failed || !saved?.length) { console.error('[wall-v2] a child\'s tick failed:', failed?.message ?? 'not allowed'); showFlash('Could not save. Try again'); }
+      await wallData.refetch();
+    }).catch(() => { showFlash('Could not save. Try again'); });
+  }, [kids, showFlash, wallData]);
   const handleUndoRow = useCallback((id: string, title?: string) => {
     handleToggleComplete(id, false);
     if (title) showFlash(`Not done · ${title}`);
@@ -1318,6 +1346,7 @@ export function WallV2Shell() {
           onOpenWork={handleOpenWork}
           onCompleteRow={handleCompleteRow}
           onUndoRow={handleUndoRow}
+          onKidDone={isDisplayUser(user) ? undefined : handleKidDone}
           agenda={agenda}
           onSetDone={handleSetDone}
           onAddSticky={handleAddSticky}

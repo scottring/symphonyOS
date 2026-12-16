@@ -8,6 +8,9 @@ import type { JobComic } from '@/lib/wall/jobs/jobComics'
 import type { FamilyMember } from '@/types/family'
 import type { KidRow } from '@/lib/wall/kidDayModel'
 import type { WallTodayRow, KidSchoolWork } from '@/lib/wall/wallMomentsModel'
+import type { KidHomeworkRow } from '@/lib/wall/kidDayModel'
+import type { TownNote } from '@/lib/town/townNotes'
+import type { DigestLine } from '@/lib/wall/school/schoolTodo'
 import type { BedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import type { DayAnchors, KioskScreenPick } from '@/lib/wall/activity/kioskScreen'
 import type { KioskDinner } from './KioskStages'
@@ -27,6 +30,8 @@ export interface V1Kid {
   /** School work (Scott, 2026-10-29): today's homework and practice, and
    *  homework due later this week. */
   work?: KidSchoolWork
+  /** All open homework, whatever its day: it stays until it's ticked. */
+  homework?: KidHomeworkRow[]
   /** What goes in the bag tomorrow (the calm wall's night screen). */
   tomorrowBag?: string[]
 }
@@ -71,6 +76,13 @@ export interface KioskHomeV1Props {
   onCompleteRow?: (id: string, title?: string) => void
   /** Puts a tick back (the Home's To do: tap again to undo). */
   onUndoRow?: (id: string, title?: string) => void
+  /** One child's part of a school task, done or not: the last one finishes it. */
+  onKidDone?: (taskId: string, kidId: string, done: boolean) => void
+  /** The town (2026-12-16): the family's things by place, the school digest's
+   *  own line, and the way into a building. Absent, Home is the paper sheet. */
+  /** School work nobody has put a child on: it must not go missing. */
+  schoolLoose?: KidHomeworkRow[]
+  town?: { notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void }
   /** The scratchpad: the night's talk-abouts open it. */
   onNotes: () => void
   /** More, in place of the side column (Kitchen wall v2). */

@@ -83,6 +83,7 @@ import { RelishStage } from './RelishStage'
 import { HouseChip } from '../town/HouseChip'
 import { HouseStage } from '../town/HouseStage'
 import { onKitchenWall, townNotes, type TownTask } from '@/lib/town/townNotes'
+import { digestLine } from '@/lib/wall/school/schoolTodo'
 import { RELISH_APP } from '@/lib/wall/activity/wallApps'
 import { dayLabel, toDoLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { WebAppStage } from './WebAppStage'
@@ -180,6 +181,8 @@ export interface KioskCanvasProps {
   /** The family's open things that hang in the town (useHouseNotes); absent
    *  hides the house. */
   house?: TownTask[] | null
+  /** One child's part of a school task. */
+  onKidDone?: (taskId: string, kidId: string, done: boolean) => void
   /** Re-read them (the wall never "comes back" to a tab, so it asks on open). */
   onRefreshDigests?: () => void
 }
@@ -255,6 +258,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now).filter(onKitchenWall) : null), [p.house, p.v1?.at, p.now])
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
+  // Home is the town, unless a pot on the stove has the side column.
+  const townOn = p.house !== undefined && !showHeld
   const [moreOpen, setMoreOpen] = useState(false)
   const [stickyOpen, setStickyOpen] = useState(false)
   // The day the day page has stepped to, for the title ("Wednesday, Dec 16"
@@ -473,7 +478,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
         <KioskWallHome
           {...p.v1} now={p.v1.at ?? p.now} members={p.members} dinner={p.dinner} bedtime={p.bedtime}
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
-          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow}
+          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onKidDone={p.onKidDone}
+          town={townOn ? { notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), onOpen: (building) => dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) } : undefined}
           onOpenKid={(m) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId: m.id } })}
           onToggleHave={(index) => dispatch({ type: 'TOGGLE_HAVE', index })}
           onScale={(n) => { if (p.dinner) dispatch({ type: 'SET_SERVES', serves: p.dinner.baseServes * n }) }}
@@ -571,7 +577,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'house':
       content = houseNotes && p.onCompleteRow && p.onUndoRow
-        ? <HouseStage notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} />
+        ? <HouseStage key={stage.building ?? 'home'} start={stage.building} notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
     case 'howto':
@@ -668,12 +674,13 @@ export function KioskCanvas(p: KioskCanvasProps) {
     // paper sheet sits below it. A side panel (More, the conversation)
     // brings back the classic Home.
     const picture = stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
+    const town = picture && townOn
     const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
     const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
     return (
-      <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
-        {wash && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
-        {picture && (
+      <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''} ${town ? 'is-town-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
+        {wash && !town && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
+        {picture && !town && (
           <div className="kq-sky-path">
             <WallDayPath
               rows={wallDayRows(pictureNight ? v1.weekend.tomorrow : v1.weekend.rows, {
@@ -733,7 +740,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           next={v1.next}
           replyInSide={talkInSide}
           places={shownPlaces}
-          extra={picture && houseNotes ? <HouseChip notes={houseNotes} onOpen={() => dispatch({ type: 'OPEN', stage: { kind: 'house' } })} /> : undefined}
+          extra={picture && !town && houseNotes ? <HouseChip notes={houseNotes} onOpen={() => dispatch({ type: 'OPEN', stage: { kind: 'house' } })} /> : undefined}
         />
         {stickyOpen && p.onAddSticky && <StickySheet members={p.members} onSave={p.onAddSticky} onClose={() => setStickyOpen(false)} />}
       </div>

@@ -379,6 +379,11 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         ],
         week: [{ id: 'u4', title: 'Study for Unit 4 math test (multiplying by 0, 1, 2, 5, 10)', due: 'Thu' }],
       },
+      homework: [
+        { id: 'u3', title: 'Unit 3 math retest', due: 'Tomorrow', late: false, notes: null, dueOn: new Date(2026, 9, 14) },
+        ...(i ? [{ id: 'u2', title: 'Reading log', due: 'Late', late: true, notes: null, dueOn: new Date(2026, 9, 12) }] : []),
+        { id: 'u4', title: 'Study for Unit 4 math test', due: 'Thu', late: false, notes: null, dueOn: new Date(2026, 9, 15) },
+      ],
       papers: i ? [{ id: 'pp-k', title: 'Pink health form', due: 'Thu', late: false, heldByName: null, done: false }]
         : [{ id: 'pp-e', title: 'Field trip slip + $12', due: 'Today', late: false, heldByName: 'Iris', done: false }],
       morning: v1Screen === 'out-the-door' ? otdMorning(i, k.id) : [
@@ -447,14 +452,14 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
           selectedId: scene === 'call' ? 'g' : undefined,
         }}
         personPage={null} recipePage={null} recipeTitle={null}
-        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
+        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
         v1={v1}
         math={math}
         energy={energyFixture(now)}
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         house={HOUSE}
-        schoolDigests={DIGESTS}
+        schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}
         onSetDone={noop}
         onAddSticky={async () => true}
         listenerPreview={v1Screen ? dock ?? (v1Screen === 'night' ? 'quiet' : 'idle') : undefined}

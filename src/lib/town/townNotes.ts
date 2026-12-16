@@ -67,10 +67,10 @@ export function hotPlaces(notes: TownNote[]): string[] {
 }
 
 /** What the kitchen wall may show: anyone walks past it, the kids and guests
- *  included. Health (the Clinic) and money and legal things (Town Hall) never
- *  do, even when the whole family can see them in the app; away from home,
+ *  included. Health (the Clinic) and money and legal things (Administrative), and work, never
+ *  do, though their buildings stand in its town, even when the whole family can see them in the app; away from home,
  *  only what is for today or this week. */
-const NEVER_ON_WALL = new Set(['clinic', 'bank'])
+const NEVER_ON_WALL = new Set(['clinic', 'bank', 'stacks'])
 export function onKitchenWall(n: TownNote): boolean {
   const building = whereIs(n.place)?.building.id
   if (!building || NEVER_ON_WALL.has(building)) return false

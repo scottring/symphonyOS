@@ -47,7 +47,7 @@ export type KioskStage =
   /** The kids' jobs today as pictures (spec 2026-12-02: guidance, not tracking). */
   | { kind: 'jobs' }
   /** The house, its rooms and what's to do in them (2026-12-16). */
-  | { kind: 'house' }
+  | { kind: 'house'; building?: string }
   /** A job's how-to comic (Jax's breakfast or dinner). */
   | { kind: 'howto'; comic: JobComic['id'] }
   /** A web app from a kid's routine (wallApps), full screen. `routineId` is
@@ -381,7 +381,7 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
     case 'jobs':
       return 'Jobs'
     case 'house':
-      return 'The house'
+      return 'The town'
     case 'howto':
       return `Jobs · ${JOB_COMICS[stage.comic].title}`
     case 'relish':

@@ -105,7 +105,7 @@ const openDinner = (p: KioskHomeV1Props) => p.onOpenDinner ?? (p.dinner?.hasReci
 /** The day: the next thing, what follows it, and dinner on its own. Out
  *  the door leads in the morning, ahead of school. What has passed is on the
  *  path; a task whose time passed waits in To do. */
-function dayCards(p: KioskHomeV1Props, night: boolean): { lead: Card | null; rest: Card[]; dinner: Card | null } {
+export function dayCards(p: KioskHomeV1Props, night: boolean): { lead: Card | null; rest: Card[]; dinner: Card | null } {
   const now = p.now
   const nowMin = now.getHours() * 60 + now.getMinutes()
   const kidsIds = p.kids.map((k) => k.member.id)
@@ -220,9 +220,8 @@ interface SchoolRow { key: string; icon: ReactNode; when: string; title: string;
 
 const schoolIcon = (icon: typeof BookOpen) => createElement(icon, { 'aria-hidden': true, strokeWidth: 1.8 })
 
-/** School, by date: the kids' specials and bags, late work in one line, then
- *  homework and what the digests ask, soonest first. */
-function schoolRows(p: KioskHomeV1Props, night: boolean): { rows: SchoolRow[]; homework: Set<string> } {
+/** The kids' specials and bags in one line: "Liam Music · Mia bring Library book". */
+export function kidDayLine(p: KioskHomeV1Props, night: boolean): { when: 'Today' | 'Tomorrow'; text: string } | null {
   // Once school is out, what matters is tomorrow's.
   const next = night || p.now.getHours() >= 15
   const kidDay = p.kids.flatMap((k) => {
@@ -232,6 +231,13 @@ function schoolRows(p: KioskHomeV1Props, night: boolean): { rows: SchoolRow[]; h
     const said = !!special && bag.some((b) => b.toLowerCase().includes(special.toLowerCase()))
     return special || bag.length ? [`${first(k.member)} ${[said ? null : special, bag.length ? `bring ${bag.join(', ')}` : null].filter(Boolean).join(', ')}`] : []
   })
+  return kidDay.length ? { when: next ? 'Tomorrow' : 'Today', text: kidDay.join(' · ') } : null
+}
+
+/** School, by date: the kids' specials and bags, late work in one line, then
+ *  homework and what the digests ask, soonest first. */
+function schoolRows(p: KioskHomeV1Props, night: boolean): { rows: SchoolRow[]; homework: Set<string> } {
+  const kidDay = kidDayLine(p, night)
   // Reading and practice are the kids' own lists; this is what school set.
   const work = boardAssignments(p.kids).filter((a) => a.taskId)
   const late = work.filter((a) => a.late)
@@ -248,7 +254,7 @@ function schoolRows(p: KioskHomeV1Props, night: boolean): { rows: SchoolRow[]; h
   ].sort((a, b) => schoolOrder(a) - schoolOrder(b))
   return {
     rows: [
-      ...(kidDay.length ? [{ key: 'kids', icon: schoolIcon(GraduationCap), when: next ? 'Tomorrow' : 'Today', title: kidDay.join(' · '), onTap: p.onOpenSchool ?? (() => p.onOpenKid(p.kids[0].member)) }] : []),
+      ...(kidDay ? [{ key: 'kids', icon: schoolIcon(GraduationCap), when: kidDay.when, title: kidDay.text, onTap: p.onOpenSchool ?? (() => p.onOpenKid(p.kids[0].member)) }] : []),
       ...(late.length ? [{ key: 'late', icon: schoolIcon(BookOpen), when: late.length > 1 ? `${late.length} late` : 'Late', title: late.length > 1 ? `${late[0].title} and ${late.length - 1} more` : late[0].title, late: true, onTap: late.length > 1 ? p.onOpenSchool : open(late[0].taskId) }] : []),
       ...ahead,
     ],
@@ -285,7 +291,7 @@ export const TICK_HOLD_MS = 6000
 /** To do: a row with a task behind it is its own check. Tapped, the check
  *  fills and the row is struck through; tapped again before it leaves, it
  *  comes back. */
-function TodoBlock({ title, todo, p }: { title: string; todo: TodoItem[]; p: KioskHomeV1Props }) {
+export function TodoBlock({ title, todo, p, limit = ROWS }: { title: string; todo: TodoItem[]; p: KioskHomeV1Props; limit?: number }) {
   const [ticked, setTicked] = useState<ReadonlyMap<string, { item: TodoItem; index: number }>>(new Map())
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
   useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t) }, [])
@@ -308,11 +314,11 @@ function TodoBlock({ title, todo, p }: { title: string; todo: TodoItem[]; p: Kio
   // until it leaves.
   const rows = [...todo]
   for (const [key, { item, index }] of ticked) if (!rows.some((t) => t.key === key)) rows.splice(Math.min(index, rows.length), 0, item)
-  const shown = rows.slice(0, ROWS)
+  const shown = rows.slice(0, limit)
   const checkable = (t: TodoItem) => !!p.onCompleteRow && !!t.ids?.length
   return (
     <section aria-label={title} className="kq-block">
-      <Head title={title} more={Math.max(0, rows.length - ROWS)} onMore={p.onOpenDay} />
+      <Head title={title} more={Math.max(0, rows.length - limit)} onMore={p.onOpenDay} />
       {shown.length
         ? <ul className="kq-list">{shown.map((t, i) => {
             const done = ticked.has(t.key)
@@ -335,19 +341,24 @@ function TodoBlock({ title, todo, p }: { title: string; todo: TodoItem[]; p: Kio
   )
 }
 
+/** To do: what's late today, the untimed things, then yesterday's leftovers.
+ *  A job is guidance, never ticked here: it opens its drawing. */
+export function todoItems(p: KioskHomeV1Props, night: boolean): TodoItem[] {
+  return [
+    ...(night ? [] : jobsNow(p)),
+    ...p.weekend.rows.filter((r) => r.open).map((r) => ({ key: r.id, title: r.title, note: night ? undefined : `Was ${clock(r.time)}`, owners: r.owners, ids: [r.id], onTap: () => p.onTapRow(r.id) })),
+    ...p.weekend.anytime.map((a) => ({ key: `any-${a.title}`, title: a.title, owners: a.owners, ids: a.ids, onTap: p.onOpenDay })),
+    ...(p.weekend.yesterday ?? []).map((y) => ({ key: y.id, title: y.title, note: 'From yesterday', owners: y.owners, ids: [y.id], onTap: () => p.onTapRow(y.id) })),
+  ]
+}
+
 export function WallPicture({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { lead, rest, dinner } = dayCards(p, night)
   const school = schoolRows(p, night)
   const day = p.weekend.tomorrowLabel || 'Tomorrow'
 
-  // To do: what's late today, the untimed things, then yesterday's leftovers.
-  // A job is guidance, never ticked here: it opens its drawing.
-  const todo: TodoItem[] = [
-    ...(night ? [] : jobsNow(p)),
-    ...p.weekend.rows.filter((r) => r.open).map((r) => ({ key: r.id, title: r.title, note: night ? undefined : `Was ${clock(r.time)}`, owners: r.owners, ids: [r.id], onTap: () => p.onTapRow(r.id) })),
-    ...p.weekend.anytime.map((a) => ({ key: `any-${a.title}`, title: a.title, owners: a.owners, ids: a.ids, onTap: p.onOpenDay })),
-    ...(p.weekend.yesterday ?? []).map((y) => ({ key: y.id, title: y.title, note: 'From yesterday', owners: y.owners, ids: [y.id], onTap: () => p.onTapRow(y.id) })),
-  ].filter((t) => !school.homework.has(t.title.trim().toLowerCase())) // Homework is School's, said once.
+  // Homework is School's, said once.
+  const todo = todoItems(p, night).filter((t) => !school.homework.has(t.title.trim().toLowerCase()))
   const waits = (p.board?.waits.ours ?? []).map((w) => ({ key: w.id, when: w.when ?? '', title: w.title, late: !!w.late, onTap: p.onOpenWork ? () => p.onOpenWork!(w.id) : undefined }))
 
   const todoBlock = (title: string) => <TodoBlock title={title} todo={todo} p={p} />

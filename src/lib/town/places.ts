@@ -12,7 +12,7 @@ export interface TownBuilding { id: string; name: string; outline: Box; rooms: r
 export const CLOSE_UP = { w: 760, h: 760 / 1.5 } as const
 
 export const TOWN: readonly TownBuilding[] = [
-  { id: 'station', name: 'Station and airport', outline: [38, 218, 478, 146], rooms: [
+  { id: 'station', name: 'Travel', outline: [38, 218, 478, 146], rooms: [
     { id: 'trains', name: 'Trains', light: [103, 240, 145, 120], inside: [111, 209, 218, 165] },
     { id: 'pass', name: 'Passports', light: [288, 276, 76, 42], inside: [383, 260, 99, 51] },
     { id: 'pack', name: 'Packing', light: [288, 320, 76, 38], inside: [383, 314, 99, 63] },
@@ -29,13 +29,13 @@ export const TOWN: readonly TownBuilding[] = [
     { id: 'ex', name: 'Exercise', light: [927, 446, 100, 44], inside: [128, 290, 260, 126] },
     { id: 'sleep', name: 'Sleep', light: [1029, 446, 80, 44], inside: [406, 290, 274, 126] },
   ] },
-  { id: 'bank', name: 'Town Hall', outline: [912, 222, 240, 150], rooms: [
+  { id: 'bank', name: 'Administrative', outline: [912, 222, 240, 150], rooms: [
     { id: 'bills', name: 'Bills', light: [942, 268, 76, 46], inside: [203, 181, 167, 106] },
     { id: 'tax', name: 'Taxes', light: [1020, 268, 74, 46], inside: [390, 181, 170, 106] },
     { id: 'law', name: 'Legal', light: [942, 317, 76, 42], inside: [203, 300, 167, 104] },
     { id: 'ins', name: 'Insurance', light: [1020, 317, 74, 42], inside: [390, 300, 170, 104] },
   ] },
-  { id: 'park', name: 'Park', outline: [495, 362, 352, 120], rooms: [
+  { id: 'park', name: 'Friends and outdoors', outline: [495, 362, 352, 120], rooms: [
     { id: 'music', name: 'Music', light: [500, 364, 90, 94], inside: [61, 171, 167, 209] },
     { id: 'pals', name: 'Friends', light: [608, 378, 108, 68], inside: [260, 203, 215, 158] },
     { id: 'out', name: 'Outdoors', light: [686, 428, 160, 52], inside: [443, 298, 294, 104] },
@@ -57,11 +57,11 @@ export const TOWN: readonly TownBuilding[] = [
     { id: 'prius', name: 'Prius', light: [92, 604, 60, 36], inside: [107, 358, 82, 50] },
     { id: 'yard', name: 'Yard', light: [470, 580, 114, 56], inside: [650, 320, 108, 84] },
   ] },
-  { id: 'stacks', name: 'Stacks', outline: [565, 474, 175, 152], rooms: [
-    { id: 'sappi', name: 'Sappi', light: [590, 516, 62, 38], inside: [218, 180, 167, 96] },
-    { id: 'upm', name: 'UPM', light: [654, 516, 60, 38], inside: [400, 180, 147, 96] },
-    { id: 'visy', name: 'Visy', light: [590, 556, 62, 47], inside: [218, 291, 167, 111] },
-    { id: 'paper', name: 'Front desk', light: [654, 556, 60, 47], inside: [400, 291, 147, 111] },
+  { id: 'stacks', name: 'Work', outline: [565, 474, 175, 152], rooms: [
+    { id: 'clients', name: 'Clients', light: [590, 516, 62, 38], inside: [218, 180, 167, 96] },
+    { id: 'fin', name: 'Financial', light: [654, 516, 60, 38], inside: [400, 180, 147, 96] },
+    { id: 'blaw', name: 'Legal', light: [590, 556, 62, 47], inside: [218, 291, 167, 111] },
+    { id: 'paper', name: 'Office', light: [654, 556, 60, 47], inside: [400, 291, 147, 111] },
   ] },
   { id: 'shops', name: 'Shops', outline: [765, 505, 378, 124], rooms: [
     { id: 'food', name: 'Food', light: [800, 550, 56, 68], inside: [48, 214, 122, 188] },
@@ -74,9 +74,12 @@ export const TOWN: readonly TownBuilding[] = [
 
 const at = new Map(TOWN.flatMap((b) => b.rooms.map((r) => [r.id, { building: b, room: r }] as const)))
 
-export const whereIs = (place: string | null | undefined) => (place ? at.get(place) ?? null : null)
+/** Each client had a room once; what still hangs there is in Clients. */
+const MOVED: Record<string, string> = { sappi: 'clients', upm: 'clients', visy: 'clients' }
 
-/** "Kitchen", or "Town Hall, Bills" away from home. */
+export const whereIs = (place: string | null | undefined) => (place ? at.get(MOVED[place] ?? place) ?? null : null)
+
+/** "Kitchen", or "Administrative, Bills" away from home. */
 export function placeLabel(place: string | null | undefined): string | null {
   const w = whereIs(place)
   return w && (w.building.id === 'home' ? w.room.name : `${w.building.name}, ${w.room.name}`)

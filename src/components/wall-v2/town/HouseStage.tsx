@@ -9,6 +9,8 @@ import { CLOSE_UP, TOWN, boxStyle, placeLabel, whereIs } from '@/lib/town/places
 import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
 
 export interface HouseStageProps {
+  /** The building it opens on; Home unless the town was tapped elsewhere. */
+  start?: string
   notes: TownNote[]
   members: FamilyMember[]
   onDone: (id: string, title: string) => void
@@ -16,6 +18,8 @@ export interface HouseStageProps {
 }
 
 const PICTURE = [0, 0, CLOSE_UP.w, CLOSE_UP.h] as const
+/** These stand in the town, but what's in them is never shown on the wall. */
+const PRIVATE: Record<string, string> = { clinic: 'Health things stay on phones and computers, not here.', bank: 'Bills and papers stay on phones and computers, not here.', stacks: 'Work stays on phones and computers, not here.' }
 const GROUPS = [{ id: 'today', name: 'Today' }, { id: 'week', name: 'This week' }, { id: 'later', name: 'Later' }] as const
 const groupOf = (n: TownNote) => (n.when === 'none' ? 'later' : n.when)
 
@@ -24,8 +28,8 @@ const when = (n: TownNote) =>
     ? `${n.late ? 'from ' : ''}${n.scheduledFor.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
     : null
 
-export function HouseStage({ notes, members, onDone, onUndo }: HouseStageProps) {
-  const [buildingId, setBuilding] = useState('home')
+export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: HouseStageProps) {
+  const [buildingId, setBuilding] = useState(start)
   const [roomId, setRoom] = useState<string | null>(null)
   // Ticked here: the row stays, struck through, until the house is left, so
   // it can be taken back even after the wall has re-read its list.
@@ -98,7 +102,7 @@ export function HouseStage({ notes, members, onDone, onUndo }: HouseStageProps) 
               </div>
             )
           })}
-          {!here.length && <p>{room ? 'Nothing here.' : `Nothing to do at ${building.id === 'home' ? 'home' : `the ${building.name.toLowerCase()}`} right now.`}</p>}
+          {!here.length && <p>{PRIVATE[building.id] ?? (room ? 'Nothing here.' : 'Nothing for the family here right now.')}</p>}
         </div>
       </section>
     </div>
