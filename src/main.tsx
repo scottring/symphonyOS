@@ -95,6 +95,8 @@ await import('./styles/kiosk-agenda.css')
 await import('./styles/kiosk-digest.css')
 // The kids' jobs on the wall: the board, Jax's comics, the job on Home.
 await import('./styles/kiosk-jobs.css')
+// The house on the kitchen wall.
+await import('./styles/kiosk-house.css')
 // Relish at the table: tonight's question and dinnertime games.
 await import('./styles/kiosk-relish.css')
 // A kid's tablet (/kid).

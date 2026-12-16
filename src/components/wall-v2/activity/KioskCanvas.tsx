@@ -80,6 +80,9 @@ import { JobsStage } from '../jobs/JobsStage'
 import { JobComicStage } from '../jobs/JobComicStage'
 import { JOB_COMICS } from '@/lib/wall/jobs/jobComics'
 import { RelishStage } from './RelishStage'
+import { HouseChip } from '../town/HouseChip'
+import { HouseStage } from '../town/HouseStage'
+import { townNotes, type TownTask } from '@/lib/town/townNotes'
 import { RELISH_APP } from '@/lib/wall/activity/wallApps'
 import { dayLabel, toDoLabel, type SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { WebAppStage } from './WebAppStage'
@@ -174,6 +177,9 @@ export interface KioskCanvasProps {
   /** The kept 5pm school digests, newest day first (useSchoolDigests);
    *  absent hides the School digest tile. */
   schoolDigests?: SchoolDigest[]
+  /** The family's open things that hang in the town (useHouseNotes); absent
+   *  hides the house. */
+  house?: TownTask[] | null
   /** Re-read them (the wall never "comes back" to a tab, so it asks on open). */
   onRefreshDigests?: () => void
 }
@@ -246,6 +252,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     weekendDates: datesLabel(weekendDates(p.now)),
   })
   const chips = heldChips(state, nowMs, hold)
+  const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now) : null), [p.house, p.v1?.at, p.now])
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
   const [moreOpen, setMoreOpen] = useState(false)
@@ -562,6 +569,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
             onOpenKid={(memberId) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId } })} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
+    case 'house':
+      content = houseNotes && p.onCompleteRow && p.onUndoRow
+        ? <HouseStage notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} />
+        : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
+      break
     case 'howto':
       content = <JobComicStage comic={JOB_COMICS[stage.comic]} readAloud={readAloud} />
       break
@@ -721,6 +733,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           next={v1.next}
           replyInSide={talkInSide}
           places={shownPlaces}
+          extra={picture && houseNotes ? <HouseChip notes={houseNotes} onOpen={() => dispatch({ type: 'OPEN', stage: { kind: 'house' } })} /> : undefined}
         />
         {stickyOpen && p.onAddSticky && <StickySheet members={p.members} onSave={p.onAddSticky} onClose={() => setStickyOpen(false)} />}
       </div>

@@ -37,6 +37,7 @@ import { useLocalKidMath } from './useLocalKidMath'
 import type { EnergyLive, EnergyPeriod } from '@/lib/wall/energy/homeEnergy'
 import type { AgendaDay, AgendaRow } from '@/lib/wall/wallAgenda'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
+import type { TownTask } from '@/lib/town/townNotes'
 import { schoolAhead } from '@/lib/wall/school/schoolAhead'
 import type { JobPicture, WallJob } from '@/lib/wall/jobs/wallJobs'
 
@@ -84,6 +85,13 @@ export type { KioskScene } from './kioskScenes'
 const m = (id: string, name: string, role: string, color?: string): FamilyMember => ({ id, name, initials: name.slice(0, 1), role_label: role, color } as unknown as FamilyMember)
 const MEMBERS = [m('sk', 'Scott', 'parent', '#2B4FD8'), m('ir', 'Iris', 'parent', '#7A2A8A'), m('li', 'Liam', 'child', '#1D8A74'), m('mi', 'Mia', 'child', '#C7861C')]
 const KIDS = MEMBERS.slice(2)
+// What hangs in the house: a sample family's, on the preview's Tuesday.
+const HT = (id: string, title: string, place: string, day: number | null, who: string[] = []): TownTask => ({ id, title, place, scheduledFor: day == null ? null : new Date(2026, 9, day, 9), assignedToAll: who })
+const HOUSE: TownTask[] = [
+  HT('h1', 'Book the plumber for the leak', 'ubath', 13, ['sk']), HT('h2', 'New bulbs for Liam’s lamp', 'kroom', 15), HT('h3', 'Defrost the freezer', 'kitchen', 12, ['ir']), HT('h4', 'Descale the kettle', 'kitchen', null),
+  HT('h5', 'Rake the leaves', 'yard', 17, ['sk', 'li']), HT('h6', 'Fix the gate latch', 'yard', null), HT('h7', 'Sort the paint cans', 'shop', null), HT('h8', 'Sign the field trip form', 'soff', 14), HT('h9', 'Winter boots for Mia', 'wear', 16, ['ir']),
+  HT('h10', 'Wash the porch cushions', 'porch', null), HT('h11', 'Tire pressure', 'prius', null),
+]
 const PART: Record<string, string> = { bed: 'Before school', table: 'Before dinner', plate: 'After dinner', backpack: 'Before bed' }
 const FJ = (id: string, title: string, picture: JobPicture, time: string | null, kids: string, parentId: string | null = null): WallJob => {
   const minutes = time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null
@@ -106,6 +114,7 @@ const SCENE_CLOCK: Record<KioskScene, { moment: WallMoment; h: number; min: numb
   energy: { moment: 'dinner', h: 18, min: 20 },
   agenda: { moment: 'after', h: 14, min: 5 },
   jobs: { moment: 'after', h: 15, min: 30 },
+  house: { moment: 'after', h: 15, min: 30 },
   howto: { moment: 'morning', h: 7, min: 2 },
   'agenda-weekend': { moment: 'after', h: 14, min: 5 },
   digest: { moment: 'dinner', h: 17, min: 30 },
@@ -194,6 +203,7 @@ function sceneState(scene: KioskScene, dateKey: string, nowMs: number): KioskSta
     digest: [{ type: 'OPEN', stage: { kind: 'digest' } }],
     relish: [{ type: 'OPEN', stage: { kind: 'relish' } }],
     jobs: [{ type: 'OPEN', stage: { kind: 'jobs' } }],
+    house: [{ type: 'OPEN', stage: { kind: 'house' } }],
     howto: [{ type: 'OPEN', stage: { kind: 'jobs' } }, { type: 'OPEN', stage: { kind: 'howto', comic: 'jax-breakfast' } }],
   }
   let s = events[scene].reduce(kioskReducer, initialKioskState(dateKey))
@@ -443,6 +453,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         energy={energyFixture(now)}
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
+        house={HOUSE}
         schoolDigests={DIGESTS}
         onSetDone={noop}
         onAddSticky={async () => true}

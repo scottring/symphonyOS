@@ -1,0 +1,63 @@
+// What the town has to show: open things with a place, when each one matters,
+// and which rooms have their light on. The same rules as the app's
+// TownNotes.swift and the map on the Mac.
+
+import { whereIs } from './places'
+
+export type TownWhen = 'today' | 'week' | 'later' | 'none'
+const ORDER: TownWhen[] = ['today', 'week', 'later', 'none']
+
+export interface TownTask {
+  id: string
+  title: string
+  place: string | null
+  scheduledFor?: Date | null
+  bucket?: string | null
+  /** "2026-12-13", the Sunday of the week it was put on. */
+  weekStart?: string | null
+  assignedTo?: string | null
+  assignedToAll?: string[] | null
+  createdAt?: Date | null
+}
+
+export interface TownNote extends TownTask { when: TownWhen; late: boolean; owners: string[] }
+
+const dayOf = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
+const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** Today: due or planned by now. A slip of more than a week waits under This
+ *  week, so old ones don't keep every light on. */
+export function townWhen(t: Pick<TownTask, 'scheduledFor' | 'bucket' | 'weekStart'>, now: Date): TownWhen {
+  if (t.scheduledFor) {
+    const days = dayOf(t.scheduledFor) - dayOf(now)
+    if (days <= 0) return days >= -7 ? 'today' : 'week'
+    return days <= 7 ? 'week' : 'later'
+  }
+  const sunday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay())
+  return t.bucket === 'week' && t.weekStart === ymd(sunday) ? 'week' : 'none'
+}
+
+export function townNotes(tasks: TownTask[], now: Date): TownNote[] {
+  return tasks
+    .filter((t) => whereIs(t.place))
+    .map((t) => ({
+      ...t, when: townWhen(t, now), late: !!t.scheduledFor && dayOf(t.scheduledFor) < dayOf(now),
+      owners: t.assignedToAll?.length ? t.assignedToAll : t.assignedTo ? [t.assignedTo] : [],
+    }))
+    .sort((a, b) =>
+      ORDER.indexOf(a.when) - ORDER.indexOf(b.when)
+      || Number(a.late) - Number(b.late)
+      || (a.scheduledFor?.getTime() ?? Infinity) - (b.scheduledFor?.getTime() ?? Infinity) || 0
+      || (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0))
+}
+
+/** The ones that light a room: today's and this week's. */
+export const isHot = (n: TownNote) => n.when === 'today' || n.when === 'week'
+export const inBuilding = (notes: TownNote[], building: string) => notes.filter((n) => whereIs(n.place)?.building.id === building)
+
+/** The places with something this week, home's rooms by name and the rest by
+ *  building: "Bathroom, Kitchen, Shops". */
+export function hotPlaces(notes: TownNote[]): string[] {
+  const names = notes.filter(isHot).map((n) => { const w = whereIs(n.place)!; return w.building.id === 'home' ? w.room.name : w.building.name })
+  return [...new Set(names)]
+}

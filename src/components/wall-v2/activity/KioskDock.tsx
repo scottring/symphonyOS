@@ -52,6 +52,9 @@ export interface KioskDockProps {
   /** The calm wall's places (Scott, 2026-11-10): one tap to each, in place
    *  of Today · Sticky · Math, and no Next (Home leads with the day). */
   places?: DockPlace[]
+  /** What sits in the bar's empty stretch, between the places and the mic:
+   *  Home's little house. Gives way while the strip is open. */
+  extra?: ReactNode
 }
 
 export interface DockPlace { id: string; label: string; icon: LucideIcon; onSelect: () => void; current?: boolean }
@@ -200,7 +203,7 @@ export function KioskDock(p: KioskDockProps) {
           <button type="button" className="kw-btn kw-undo" onClick={() => void t.undoCard()}><Undo2 aria-hidden="true" />Undo</button>
         </section>
       )}
-      <footer className={`kw-dock ${open ? '' : 'is-calm'} ${p.places ? 'has-places' : ''}`} aria-label="Kiosk">
+      <footer className={`kw-dock ${open ? '' : 'is-calm'} ${p.places ? 'has-places' : ''} ${p.extra ? 'has-extra' : ''}`} aria-label="Kiosk">
         <nav className="kw-nav" aria-label="Wall">
           {p.onHome && <NavButton icon={Home} label="Home" onClick={p.onHome} />}
           {p.onBack && <NavButton icon={ArrowLeft} label="Back" onClick={p.onBack} />}
@@ -217,6 +220,7 @@ export function KioskDock(p: KioskDockProps) {
           )}
           {p.held}
         </nav>
+        {p.extra}
         <div className={`kw-talk ${open ? 'is-open' : 'is-collapsed'} ${entry ? 'is-typing' : ''} ${t.isListening || t.isSpeaking ? 'is-live' : ''} ${off && !entry ? 'is-quiet' : ''}`}
           data-strip={open ? 'open' : 'collapsed'}>
           <div className="kw-strip-body" key={!open ? 'mic' : entry ? 'field' : 'hint'}>{strip}</div>

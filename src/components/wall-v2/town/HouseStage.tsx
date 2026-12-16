@@ -1,0 +1,106 @@
+// The whole house on the kitchen wall: its rooms with their notes, and the
+// list of what's in the one that's open, each ticked off where it stands.
+// The other buildings show beside it when the family has something there.
+// Presentation only: the Shell owns the notes and the writes.
+import { useMemo, useState } from 'react'
+import { ArrowLeft, Check } from 'lucide-react'
+import type { FamilyMember } from '@/types/family'
+import { CLOSE_UP, TOWN, boxStyle, placeLabel, whereIs } from '@/lib/town/places'
+import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
+
+export interface HouseStageProps {
+  notes: TownNote[]
+  members: FamilyMember[]
+  onDone: (id: string, title: string) => void
+  onUndo: (id: string, title: string) => void
+}
+
+const PICTURE = [0, 0, CLOSE_UP.w, CLOSE_UP.h] as const
+const GROUPS = [{ id: 'today', name: 'Today' }, { id: 'week', name: 'This week' }, { id: 'later', name: 'Later' }] as const
+const groupOf = (n: TownNote) => (n.when === 'none' ? 'later' : n.when)
+
+const when = (n: TownNote) =>
+  n.scheduledFor && n.when !== 'none'
+    ? `${n.late ? 'from ' : ''}${n.scheduledFor.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
+    : null
+
+export function HouseStage({ notes, members, onDone, onUndo }: HouseStageProps) {
+  const [buildingId, setBuilding] = useState('home')
+  const [roomId, setRoom] = useState<string | null>(null)
+  // Ticked here: the row stays, struck through, until the house is left, so
+  // it can be taken back even after the wall has re-read its list.
+  const [ticked, setTicked] = useState<ReadonlyMap<string, TownNote>>(new Map())
+  const all = useMemo(() => [...notes, ...[...ticked.values()].filter((t) => !notes.some((n) => n.id === t.id))], [notes, ticked])
+  const open = all.filter((n) => !ticked.has(n.id))
+  const building = TOWN.find((b) => b.id === buildingId)!
+  const room = building.rooms.find((r) => r.id === roomId) ?? null
+  const buildings = TOWN.filter((b) => b.id === 'home' || b.id === buildingId || inBuilding(all, b.id).length)
+    .sort((a, b) => Number(b.id === 'home') - Number(a.id === 'home'))
+  const here = all.filter((n) => (room ? n.place === room.id : whereIs(n.place)?.building.id === building.id))
+  const go = (id: string) => { setBuilding(id); setRoom(null) }
+  const flip = (n: TownNote) => {
+    const was = ticked.has(n.id)
+    setTicked((m) => { const next = new Map(m); if (was) next.delete(n.id); else next.set(n.id, n); return next })
+    if (was) onUndo(n.id, n.title); else onDone(n.id, n.title)
+  }
+
+  return (
+    <div className="kt-house">
+      <section className="kt-left" aria-label={building.name}>
+        {buildings.length > 1 && (
+          <div className="kt-tabs" role="group" aria-label="Places">
+            {buildings.map((b) => {
+              const n = inBuilding(open, b.id).filter(isHot).length
+              return <button key={b.id} type="button" aria-pressed={b.id === buildingId} onClick={() => go(b.id)}>{b.name}{n > 0 && <i>{n}</i>}</button>
+            })}
+          </div>
+        )}
+        <div className="kt-picture">
+          <img src={`/town/in-${building.id}.jpg`} alt="" />
+          {building.rooms.map((r) => {
+            const mine = open.filter((n) => n.place === r.id)
+            const hot = mine.filter(isHot).length
+            return (
+              <button key={r.id} type="button" data-room={r.id} className={`kt-room${r.id === roomId ? ' is-open' : ''}`} style={boxStyle(r.inside, PICTURE)} aria-pressed={r.id === roomId}
+                onClick={() => setRoom(r.id === roomId ? null : r.id)} aria-label={`${r.name}, ${mine.length ? `${mine.length} to do` : 'nothing to do'}`}>
+                {mine.length > 0 && <span className={`kt-note${hot ? '' : ' is-later'}`} aria-hidden="true">{mine.length}</span>}
+                <span className="kt-room-name" aria-hidden="true">{r.name}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      <section className="kt-side" aria-label={room?.name ?? building.name}>
+        <div className="kt-head">
+          <h2>{room?.name ?? building.name}</h2>
+          {room && <button type="button" onClick={() => setRoom(null)}><ArrowLeft aria-hidden="true" />{building.id === 'home' ? 'All rooms' : building.name}</button>}
+        </div>
+        <div className="kt-lists">
+          {GROUPS.map((g) => {
+            const rows = here.filter((n) => groupOf(n) === g.id)
+            if (!rows.length) return null
+            return (
+              <div key={g.id}>
+                <h3>{g.name}</h3>
+                <ul>{rows.map((n) => {
+                  const done = ticked.has(n.id)
+                  const who = n.owners.map((id) => members.find((m) => m.id === id)?.name.split(' ')[0]).filter(Boolean).join(' and ')
+                  const note = done ? 'Done, tap to undo' : [room ? null : building.id === 'home' ? placeLabel(n.place) : whereIs(n.place)?.room.name, g.id === 'today' && !n.late ? null : when(n), who].filter(Boolean).join(', ')
+                  return (
+                    <li key={n.id}>
+                      <button type="button" className={done ? 'is-done' : ''} aria-pressed={done} aria-label={done ? `${n.title}, done. Tap to undo` : `Mark ${n.title} done`} onClick={() => flip(n)}>
+                        <span className="kt-check" aria-hidden="true">{done && <Check strokeWidth={3} />}</span>
+                        <span><b>{n.title}</b>{note && <small>{note}</small>}</span>
+                      </button>
+                    </li>
+                  )
+                })}</ul>
+              </div>
+            )
+          })}
+          {!here.length && <p>{room ? 'Nothing here.' : `Nothing to do at ${building.id === 'home' ? 'home' : `the ${building.name.toLowerCase()}`} right now.`}</p>}
+        </div>
+      </section>
+    </div>
+  )
+}

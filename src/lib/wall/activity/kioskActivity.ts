@@ -46,6 +46,8 @@ export type KioskStage =
   | { kind: 'agenda'; view: 'today' | 'weekend'; /** Days past today to open on (Today view). */ offset?: number }
   /** The kids' jobs today as pictures (spec 2026-12-02: guidance, not tracking). */
   | { kind: 'jobs' }
+  /** The house, its rooms and what's to do in them (2026-12-16). */
+  | { kind: 'house' }
   /** A job's how-to comic (Jax's breakfast or dinner). */
   | { kind: 'howto'; comic: JobComic['id'] }
   /** A web app from a kid's routine (wallApps), full screen. `routineId` is
@@ -192,6 +194,7 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
     case 'agenda':
     case 'digest':
     case 'jobs':
+    case 'house':
     case 'howto':
       return false
     // A web app: touches inside it never reach the wall, so idle can't judge
@@ -377,6 +380,8 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
       return 'School'
     case 'jobs':
       return 'Jobs'
+    case 'house':
+      return 'The house'
     case 'howto':
       return `Jobs · ${JOB_COMICS[stage.comic].title}`
     case 'relish':

@@ -89,6 +89,7 @@ import { fetchEnergyPeriod, useHomeEnergy } from '@/hooks/useHomeEnergy';
 import { useHomeLights } from '@/hooks/useHomeLights';
 import { useKidLightRelay } from '@/hooks/useKidLightRelay';
 import { useSchoolDigests } from '@/hooks/useSchoolDigests';
+import { useHouseNotes } from '@/hooks/useHouseNotes';
 import { schoolAhead } from '@/lib/wall/school/schoolAhead';
 import { boardNews, boardWaits } from '@/lib/wall/activity/wallBoard';
 import { noSchoolReason } from '@/lib/today/noSchool';
@@ -740,6 +741,7 @@ export function WallV2Shell() {
   useKidLightRelay(homeLights);
   // The kept 5pm school digests, for More → School digest.
   const schoolDigests = useSchoolDigests();
+  const house = useHouseNotes(wallData.lastRefresh);
   const todayItems = useMemo(() => todayData?.items ?? emptySections<TimelineItem>(), [todayData]);
   const tomorrowData = useMemo(() => wallData.days.find((d) => !d.isToday && d.date > now) ?? wallData.days[1], [wallData.days, now]);
   const specials = useMemo(() => specialsWeek(wallData.days, kids, now), [wallData.days, kids, now]);
@@ -1330,6 +1332,7 @@ export function WallV2Shell() {
           energy={homeEnergy}
           loadEnergyPeriod={fetchEnergyPeriod}
           lights={homeLights}
+          house={house.tasks}
           schoolDigests={schoolDigests.loading ? undefined : schoolDigests.digests}
           onRefreshDigests={() => { void schoolDigests.refresh(); }}
         />
