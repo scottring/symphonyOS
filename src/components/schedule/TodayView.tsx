@@ -87,6 +87,7 @@ import { TodayPicture } from '@/components/today-picture/TodayPicture'
 import { TodayRoutineChecklist } from './TodayRoutineChecklist'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
 import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
+import { useHideForToday } from '@/components/routine/useHideForToday'
 import { splitDayRoutines, quietBands } from '@/lib/today/dayRoutines'
 import { deferredInRoutineIds } from '@/lib/today/deferredRoutines'
 import { ForTodayDropZone } from './TodayDropZones'
@@ -856,6 +857,7 @@ export function TodayView({
 
   // ── A pending change card, drawn dashed on the day (todayPreview.ts).
   const canvasActivity = useCanvasActivity()
+  const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const preview: TodayPreview = useMemo(() => todayPreview(changeSet, viewedDate), [changeSet, viewedDate])
   // Viewing another day: "Tomorrow"/"Yesterday" reads better than repeating the
@@ -1244,17 +1246,24 @@ export function TodayView({
   )
   // Who carries each thing on the day column — the same people the list's
   // avatars show, and nothing for an id the household doesn't know.
-  const peopleOf = useCallback((item: TimelineItem) => {
+  const peopleIdsOf = useCallback((item: TimelineItem) => {
     const ids = item.type === 'event'
       ? ctx.eventNotesMap?.get(item.id.replace('event-', ''))?.assignedToAll ?? []
       : item.type === 'task'
         ? item.originalTask?.assignedToAll ?? []
         : item.owners ?? item.originalRoutine?.assigned_to_all ?? []
-    const all = [...(item.assignedTo ? [item.assignedTo] : []), ...ids]
+    return [...new Set([...(item.assignedTo ? [item.assignedTo] : []), ...ids])]
+  }, [ctx.eventNotesMap])
+  const peopleOf = useCallback((item: TimelineItem) =>
     // Only other people's initials: your own on most rows said nothing
     // (Scott, 2026-11-13).
-    return [...new Set(all)].filter((id) => id !== meId).flatMap((id) => familyMembers.find((m) => m.id === id) ?? [])
-  }, [ctx.eventNotesMap, familyMembers, meId])
+    peopleIdsOf(item).filter((id) => id !== meId).flatMap((id) => familyMembers.find((m) => m.id === id) ?? []),
+  [peopleIdsOf, familyMembers, meId])
+  // Nobody named on it: it is the viewer's own.
+  const whoOf = useCallback((item: TimelineItem) => {
+    const ids = peopleIdsOf(item)
+    return ids.length > 0 || !meId ? ids : [meId]
+  }, [peopleIdsOf, meId])
   const filtersNarrowing = layers.size < ALL_LAYERS.size || (selectedAssignees?.length ?? 0) > 0
   const showEverything = useCallback(() => {
     showAllDomains()
@@ -1444,6 +1453,8 @@ export function TodayView({
         comingUp={comingUpItems}
         loading={loading}
         peopleOf={peopleOf}
+        whoOf={whoOf}
+        onSkipRoutine={(item) => { if (item.originalRoutine) void hideForToday(item.originalRoutine.id, item.title, viewedDate) }}
         onSelect={handleSelectItem}
         onToggleDone={toggleDayItem}
         canMoveTodo={ctx.onReorderTasks ? canOrderTodo : undefined}

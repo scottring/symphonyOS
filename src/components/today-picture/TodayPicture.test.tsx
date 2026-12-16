@@ -49,6 +49,16 @@ function setup(over: Partial<TodayPictureProps> = {}) {
 }
 
 describe('TodayPicture', () => {
+  it('says what a routine clashes with, and skips it for that day only when asked', async () => {
+    const pickup = item({ id: 'routine-ffg', type: 'routine', title: 'Pick up from FFG', startTime: day(17, 15), originalRoutine: { id: 'ffg' } as TimelineItem['originalRoutine'] })
+    const skating = item({ id: 'task-sk', type: 'task', title: 'Ice skating', startTime: day(16, 30), endTime: day(17, 30) })
+    const onSkipRoutine = vi.fn()
+    setup({ dayItems: [pickup, skating], whoOf: () => ['me'], onSkipRoutine })
+    expect(screen.getByText('Clashes with Ice skating, 4:30 to 5:30')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Skip Pick up from FFG this time' }))
+    expect(onSkipRoutine).toHaveBeenCalledWith(pickup)
+  })
+
   it('draws the day as stops in time order, each with its context', () => {
     setup()
     const stops = within(screen.getByRole('region', { name: 'The day' })).getAllByRole('listitem')

@@ -45,11 +45,11 @@ const marginTime = marginClock
 
 /** Two things on the day that overlap: the later one says so ("30 min
  *  overlap with the bathroom visit", Scott, 2026-11-13). Routines in the
- *  background and all-day things never count. */
+ *  background, all-day things and events marked free never count. */
 export function overlapsOf(entries: readonly AgendaEntry[]): Map<string, { minutes: number; with: string }> {
   const out = new Map<string, { minutes: number; with: string }>()
   const real = entries
-    .filter((e) => e.hasEnd && !e.item.allDay && !e.item.originalRoutine?.background && e.item.type !== 'routine')
+    .filter((e) => e.hasEnd && !e.item.allDay && !e.item.isFree && !e.item.originalRoutine?.background && e.item.type !== 'routine')
     .sort((a, b) => a.start.getTime() - b.start.getTime())
   for (let i = 1; i < real.length; i++) {
     const cur = real[i]

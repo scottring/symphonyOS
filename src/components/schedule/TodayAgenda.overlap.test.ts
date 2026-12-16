@@ -24,4 +24,10 @@ describe('overlapsOf (Scott, 2026-11-13)', () => {
     ])
     expect(map.size).toBe(0)
   })
+  it('an event marked free is in nobody’s way', () => {
+    expect(overlapsOf([
+      entry('box', 'Boxing', at(9), at(10, 15)),
+      entry('m', 'Marta', at(9, 30), at(11, 30), { isFree: true }),
+    ]).size).toBe(0)
+  })
 })

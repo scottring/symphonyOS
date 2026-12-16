@@ -6,6 +6,7 @@ import type { FamilyMember, FamilyMemberColor } from '@/types/family'
 import { FAMILY_COLORS } from '@/types/family'
 import type { ForwardItem } from '@/lib/today/forwardLook'
 import { agendaEntries } from '@/lib/today/agenda'
+import { routineClashes, type RoutineClash } from '@/lib/today/routineClash'
 import { displayTitle } from '@/lib/today/displayTitle'
 import { sayClock } from '@/lib/today/daySentence'
 import { formatTimeLong } from '@/lib/timeUtils'
@@ -53,6 +54,11 @@ export interface TodayPictureProps {
   comingUp: readonly ForwardItem[]
   loading?: boolean
   peopleOf: (item: TimelineItem) => FamilyMember[]
+  /** Who a thing is for, the viewer included: decides whether a routine and
+   *  something else on the day are in each other's way. */
+  whoOf?: (item: TimelineItem) => readonly string[]
+  /** Skip a routine on the viewed day only. */
+  onSkipRoutine?: (item: TimelineItem) => void
   onSelect: (id: string) => void
   onToggleDone: (item: TimelineItem) => void
   /** To-do rows that can be dragged into an order, and what a drop does. */
@@ -85,10 +91,10 @@ function specialIcon(special: string) {
 
 const KIND_TINT: Record<string, string> = { event: 'is-event', task: 'is-task', routine: 'is-routine', 'routine-collection': 'is-routine' }
 
-function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, onToggleDone }: {
+function StopCard({ item, start, end, hasEnd, people, overlap, clash, past, onSelect, onToggleDone, onSkip }: {
   item: TimelineItem; start: Date; end: Date; hasEnd: boolean; people: FamilyMember[]
-  overlap?: { minutes: number; with: string }; past: boolean
-  onSelect: (id: string) => void; onToggleDone: (item: TimelineItem) => void
+  overlap?: { minutes: number; with: string }; clash?: RoutineClash; past: boolean
+  onSelect: (id: string) => void; onToggleDone: (item: TimelineItem) => void; onSkip?: (item: TimelineItem) => void
 }) {
   const isEvent = item.type === 'event'
   const [travelChoice] = useTravelChoice(travelKey(item))
@@ -97,7 +103,7 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
   const done = item.completed || !!item.skipped
   const canTick = item.type === 'task' || item.type === 'routine'
   return (
-    <li className={`tp-stop ${KIND_TINT[item.type] ?? 'is-task'}${overlap ? ' has-overlap' : ''}${done ? ' is-done' : ''}${past ? ' is-past' : ''}`}>
+    <li className={`tp-stop ${KIND_TINT[item.type] ?? 'is-task'}${overlap || clash ? ' has-overlap' : ''}${done ? ' is-done' : ''}${past ? ' is-past' : ''}`}>
       <button type="button" className="tp-stop-open" onClick={() => onSelect(item.id)}
         aria-label={`${title}, ${formatTimeLong(start)}${hasEnd ? ` to ${formatTimeLong(end)}` : ''}${done ? ', done' : ''}`}>
         <span className="tp-stop-time">{formatTimeLong(start)}{hasEnd ? ` – ${formatTimeLong(end)}` : ''}</span>
@@ -107,9 +113,11 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
         {travel && <span className="tp-stop-line">{travel}</span>}
         {hasEnd && !item.location && !travel && <span className="tp-stop-line">Until {sayClock(end)}</span>}
         {overlap && <span className="tp-stop-warn">Overlaps {overlap.with} by {overlap.minutes} min</span>}
+        {clash && <span className="tp-stop-warn">Clashes with {clash.with}, {sayClock(clash.start)} to {sayClock(clash.end)}</span>}
       </button>
       <span className="tp-stop-foot">
         {people.map((m) => <Person key={m.id} member={m} />)}
+        {clash && onSkip && <button type="button" className="tp-stop-skip" onClick={() => onSkip(item)} aria-label={`Skip ${title} this time`}>Skip this time</button>}
         {canTick && (
           <span className="tp-stop-check">
             <TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
@@ -122,10 +130,11 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect, o
 }
 
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, onSelect, onToggleDone, canMoveTodo, onMoveTodo, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, whoOf, onSkipRoutine, onSelect, onToggleDone, canMoveTodo, onMoveTodo, onOpenTask, onDateChange, inboxCount = 0 } = props
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
+  const clashes = useMemo(() => (whoOf ? routineClashes(entries, whoOf) : new Map<string, RoutineClash>()), [entries, whoOf])
   const stops = useMemo(() => placeStops(entries.map((e) => ({ item: e, at: e.start }))), [entries])
   const nowPoint = isToday ? pointAt(dayFraction(now)) : null
 
@@ -151,7 +160,7 @@ export function TodayPicture(props: TodayPictureProps) {
             </svg>
             {nowPoint && <span className="tp-now" style={{ left: `${nowPoint.x * 100}%`, top: `${nowPoint.y * 100}%` }}><span>now</span></span>}
             {stops.map(({ item: e, x, y, labelAbove }) => (
-              <span key={e.item.id} className={`tp-node ${KIND_TINT[e.item.type] ?? ''}${overlaps.has(e.item.id) ? ' has-overlap' : ''}${e.item.completed ? ' is-done' : ''}`}
+              <span key={e.item.id} className={`tp-node ${KIND_TINT[e.item.type] ?? ''}${overlaps.has(e.item.id) || clashes.has(e.item.id) ? ' has-overlap' : ''}${e.item.completed ? ' is-done' : ''}`}
                 style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
                 <span className="tp-node-disc"><KindIcon title={e.item.title} size={20} /></span>
                 <span className={`tp-node-label${labelAbove ? ' is-above' : ''}`}>{e.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '')}</span>
@@ -172,7 +181,7 @@ export function TodayPicture(props: TodayPictureProps) {
                 <ol className="tp-stops">
                   {entries.map((e) => (
                     <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
-                      people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
+                      people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)} clash={clashes.get(e.item.id)} onSkip={onSkipRoutine}
                       past={isToday && e.end.getTime() < now.getTime()}
                       onSelect={onSelect} onToggleDone={onToggleDone} />
                   ))}
