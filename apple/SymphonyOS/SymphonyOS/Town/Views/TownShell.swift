@@ -62,6 +62,7 @@ struct TownShell: View {
     @State private var map = TownMapStore.shared
     @State private var welcome = false
     @State private var showMap = false
+    @State private var showControl = false
     @Query private var households: [Household]
     @State private var size: CGSize = .zero
     @State private var pending: Task<Void, Never>?
@@ -130,6 +131,9 @@ struct TownShell: View {
             #if os(macOS)
             .frame(minWidth: 480, minHeight: 620)
             #endif
+        }
+        .sheet(isPresented: $showControl) {
+            if let url = map.mine.controlRoomURL { ControlRoom(url: url) { showControl = false } }
         }
         .sheet(item: $openedItem) { OpenedItemSheet(item: $0, date: date, userId: userId) }
         .sheet(isPresented: $showMore) {
@@ -220,6 +224,7 @@ struct TownShell: View {
         if TownPage.argument("-TownMore") != nil || TownPage.argument("-TownMap") != nil { showMore = true }
         // Debug: `-TownChoices '{"buildings":{"school":{"name":"Studio"}}}'` is a map somebody changed.
         if let c = TownPage.argument("-TownChoices").flatMap({ try? JSONDecoder().decode(TownChoices.self, from: Data($0.utf8)) }) { map.save(c, family: false) }
+        if TownPage.argument("-TownControl") != nil { showControl = true }
         // Debug: `-TownItem routine` (or task, event) opens the first one on today's list.
         if let kind = TownPage.argument("-TownItem") {
             Task { try? await Task.sleep(for: .seconds(1)); openedItem = day.timelineItems.first { "\($0.type)" == kind } }
@@ -386,7 +391,7 @@ struct TownShell: View {
 
     private func picture(_ notes: TownNotes, bottom: CGFloat) -> some View {
         TownView(notes: notes, week: week, building: $building, room: $room, clear: (building == nil ? top : inTop, bottom),
-                 onOpen: { opened = $0 }, onDrop: drop)
+                 onOpen: { opened = $0 }, onDrop: drop, onControl: map.mine.controlRoomURL == nil ? nil : { showControl = true })
             .overlay(alignment: .topLeading) {
                 Group { if building == nil { headline(notes) } else { wayBack } }
                     .padding(.horizontal, 18).padding(.top, wide ? 62 : 8)

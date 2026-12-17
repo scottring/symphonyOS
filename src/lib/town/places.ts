@@ -1,5 +1,5 @@
 // The town is a map of a mind: each building is a part of life, and its rooms
-// are the things in it that need doing (`tasks.place`). Eight buildings are
+// are the things in it that need doing (`tasks.place`). Nine buildings are
 // painted; what they are called, and which are on, is each household's choice
 // (`TownChoices`). The same rooms as the app's TownPlaces.swift, which the
 // test holds this to.
@@ -15,16 +15,22 @@ export const CLOSE_UP = { w: 760, h: 760 / 1.5 } as const
 
 /** The town as it comes, before anyone has changed it. */
 export const PAINTED: readonly TownBuilding[] = [
-  { id: 'station', name: 'Travel', outline: [38, 218, 478, 146], rooms: [
-    { id: 'trains', name: 'Trains', light: [103, 240, 145, 120], inside: [111, 209, 218, 165] },
-    { id: 'pass', name: 'Passports', light: [288, 276, 76, 42], inside: [383, 260, 99, 51] },
-    { id: 'pack', name: 'Packing', light: [288, 320, 76, 38], inside: [383, 314, 99, 63] },
-    { id: 'fly', name: 'Flights', light: [386, 286, 110, 58], inside: [529, 260, 184, 114] },
+  { id: 'station', name: 'Travel', outline: [33, 227, 353, 136], rooms: [
+    { id: 'trains', name: 'Trains', light: [80, 268, 108, 93], inside: [111, 209, 218, 165] },
+    { id: 'pass', name: 'Passports', light: [219, 302, 52, 26], inside: [383, 260, 99, 51] },
+    { id: 'pack', name: 'Packing', light: [219, 331, 52, 27], inside: [383, 314, 99, 63] },
+    { id: 'fly', name: 'Flights', light: [292, 303, 86, 47], inside: [529, 260, 184, 114] },
   ] },
-  { id: 'school', name: 'School', outline: [550, 178, 258, 188], rooms: [
-    { id: 'school', name: 'Classrooms', light: [596, 258, 167, 48], inside: [188, 236, 382, 84] },
-    { id: 'soff', name: 'Front office', light: [596, 308, 84, 46], inside: [188, 324, 156, 88] },
-    { id: 'club', name: 'Clubs', light: [682, 308, 82, 46], inside: [416, 324, 154, 88] },
+  { id: 'friends', name: 'Friends and family', outline: [388, 208, 178, 152], rooms: [
+    { id: 'pals', name: 'Friends', light: [402, 254, 78, 50], inside: [169, 180, 217, 97] },
+    { id: 'fam', name: 'Family', light: [486, 254, 71, 50], inside: [396, 180, 221, 97] },
+    { id: 'host', name: 'Get-togethers', light: [402, 310, 78, 46], inside: [169, 287, 217, 102] },
+    { id: 'gifts', name: 'Gifts', light: [486, 310, 71, 46], inside: [396, 287, 221, 102] },
+  ] },
+  { id: 'school', name: 'School', outline: [588, 178, 258, 188], rooms: [
+    { id: 'school', name: 'Classrooms', light: [634, 258, 167, 48], inside: [188, 236, 382, 84] },
+    { id: 'soff', name: 'Front office', light: [634, 308, 84, 46], inside: [188, 324, 156, 88] },
+    { id: 'club', name: 'Clubs', light: [720, 308, 82, 46], inside: [416, 324, 154, 88] },
   ] },
   { id: 'clinic', name: 'Clinic', outline: [893, 368, 226, 126], rooms: [
     { id: 'appt', name: 'Appointments', light: [927, 396, 100, 47], inside: [128, 155, 260, 122] },
@@ -38,10 +44,9 @@ export const PAINTED: readonly TownBuilding[] = [
     { id: 'law', name: 'Legal', light: [942, 317, 76, 42], inside: [203, 300, 167, 104] },
     { id: 'ins', name: 'Insurance', light: [1020, 317, 74, 42], inside: [390, 300, 170, 104] },
   ] },
-  { id: 'park', name: 'Friends and outdoors', outline: [48, 376, 291, 122], rooms: [
+  { id: 'park', name: 'Outdoors', outline: [48, 376, 291, 122], rooms: [
     { id: 'music', name: 'Music', light: [52, 378, 80, 102], inside: [61, 171, 167, 209] },
-    { id: 'pals', name: 'Friends', light: [138, 397, 106, 72], inside: [260, 203, 215, 158] },
-    { id: 'out', name: 'Outdoors', light: [211, 442, 128, 55], inside: [443, 298, 294, 104] },
+    { id: 'out', name: 'Outings', light: [138, 397, 201, 100], inside: [260, 203, 477, 199] },
   ] },
   { id: 'home', name: 'Home', outline: [340, 404, 564, 236], rooms: [
     { id: 'bed', name: 'Bedroom', light: [425, 446, 76, 54], inside: [137, 132, 114, 76] },
@@ -66,12 +71,13 @@ export const PAINTED: readonly TownBuilding[] = [
     { id: 'blaw', name: 'Legal', light: [981, 584, 69, 43], inside: [218, 291, 167, 111] },
     { id: 'paper', name: 'Office', light: [1054, 584, 69, 43], inside: [400, 291, 147, 111] },
   ] },
-  { id: 'shops', name: 'Shops', outline: [30, 508, 304, 118], rooms: [
-    { id: 'food', name: 'Food', light: [52, 555, 47, 60], inside: [48, 214, 122, 188] },
-    { id: 'wear', name: 'Clothes', light: [105, 555, 51, 60], inside: [186, 214, 124, 188] },
-    { id: 'supp', name: 'Supplies', light: [164, 555, 47, 60], inside: [324, 214, 118, 188] },
-    { id: 'diy', name: 'Home improvement', light: [219, 555, 51, 60], inside: [458, 214, 118, 188] },
-    { id: 'elec', name: 'Electronics', light: [277, 555, 47, 60], inside: [592, 214, 120, 188] },
+  { id: 'shops', name: 'Shops and restaurants', outline: [30, 508, 304, 118], rooms: [
+    { id: 'food', name: 'Groceries', light: [51, 556, 43, 58], inside: [51, 214, 102, 187] },
+    { id: 'wear', name: 'Clothes', light: [99, 556, 42, 58], inside: [165, 214, 100, 187] },
+    { id: 'supp', name: 'Supplies', light: [145, 556, 41, 58], inside: [275, 214, 100, 187] },
+    { id: 'diy', name: 'Home improvement', light: [190, 556, 41, 58], inside: [386, 214, 99, 187] },
+    { id: 'elec', name: 'Electronics', light: [236, 556, 41, 58], inside: [497, 214, 100, 187] },
+    { id: 'eat', name: 'Restaurants', light: [281, 556, 42, 58], inside: [609, 214, 104, 187] },
   ] },
 ]
 

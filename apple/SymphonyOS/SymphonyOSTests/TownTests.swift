@@ -254,7 +254,7 @@ final class TownTests: XCTestCase {
         changed(own.over(family)) {
             XCTAssertEqual(TownMap.label("kroom"), "The boy’s room"); XCTAssertNotNil(TownMap.room("yard")); XCTAssertEqual(TownMap.label("soff"), "Studio, Front office")
         }
-        changed(TownChoices(buildings: Dictionary(uniqueKeysWithValues: TownMap.painted.map { ($0.id, .init(off: true)) }))) { XCTAssertEqual(TownMap.buildings.count, 8) }
+        changed(TownChoices(buildings: Dictionary(uniqueKeysWithValues: TownMap.painted.map { ($0.id, .init(off: true)) }))) { XCTAssertEqual(TownMap.buildings.count, TownMap.painted.count) }
         XCTAssertEqual(TownMap.label("kroom"), "Second bedroom")
     }
 
@@ -275,6 +275,16 @@ final class TownTests: XCTestCase {
         XCTAssertEqual(sent, ["buildings": ["school": ["name": "Studio"]], "rooms": ["soff": ["off": true]]])
         for odd in ["{}", #"{"buildings":null}"#, #"{"buildings":3,"rooms":{"soff":{"off":true,"new":1}}}"#] { XCTAssertNoThrow(try JSONDecoder().decode(TownChoices.self, from: Data(odd.utf8)), odd) }
         c.set(room: "soff") { $0.off = nil }; XCTAssertNil(c.rooms["soff"])
+    }
+
+    /// The control room's door: on one person's own map, only to a private address, and kept when the map is put back.
+    func testTheControlRoomBelongsToOnePerson() throws {
+        let c = try JSONDecoder().decode(TownChoices.self, from: Data(#"{"controlRoom":"https://mac.example.ts.net/control","rooms":{"soff":{"off":true}}}"#.utf8))
+        XCTAssertEqual(c.controlRoomURL?.host(), "mac.example.ts.net"); XCTAssertEqual(try JSONDecoder().decode(TownChoices.self, from: JSONEncoder().encode(c)), c)
+        XCTAssertNil(TownChoices().over(c).controlRoomURL); XCTAssertTrue(c.asItCame.isEmpty); XCTAssertNotNil(c.asItCame.controlRoomURL)
+        for bad in ["http://mac.example.ts.net/", "https://example.com/control", "https://ts.net.example.com/", "https://a:b@mac.example.ts.net/", "javascript:alert(1)", ""] {
+            var o = TownChoices(); o.controlRoom = bad; XCTAssertNil(o.controlRoomURL, bad)
+        }
     }
 
     /// Kept on the phone per person: the next launch has it with no signal, and nobody sees another's.

@@ -70,7 +70,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
   // (2026-12-16): rows still saved under them read as Later and are found there.
   const BUCKETS = ['inbox', 'timed', 'week', 'someday'] as const
   const LATER = ['someday', 'month', 'quarter']
-  const PLACE = z.enum(PLACE_IDS).describe(`Where in the town it belongs, so the right room lights up. People rename their rooms: symphony_list_places has this person's own names. As they come: ${PLACES_LINE}`)
+  const PLACE = z.enum(PLACE_IDS).describe(`Where in the town it belongs, so the right room lights up. People rename their rooms: symphony_list_places has this person's own names. Presents (gifts) stay personal so nobody sees their own. As they come: ${PLACES_LINE}`)
   const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
   // --- DB field mapping (camelCase ↔ snake_case) ---

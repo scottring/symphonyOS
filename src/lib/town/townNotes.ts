@@ -62,7 +62,7 @@ export const isHot = (n: TownNote) => n.when === 'today' || n.when === 'week'
 export const inBuilding = (notes: TownNote[], building: string) => notes.filter((n) => whereIs(n.place)?.building.id === building)
 
 /** The places with something this week, home's rooms by name and the rest by
- *  building: "Bathroom, Kitchen, Shops". */
+ *  building: "Bathroom, Kitchen, Shops and restaurants". */
 export function hotPlaces(notes: TownNote[]): string[] {
   const names = notes.filter(isHot).map((n) => { const w = whereIs(n.place)!; return w.building.id === 'home' ? w.room.name : w.building.name })
   return [...new Set(names)]
@@ -71,9 +71,10 @@ export function hotPlaces(notes: TownNote[]): string[] {
 /** What the kitchen wall may show: anyone walks past it, the kids and guests
  *  included. A building the family keeps off the wall (health, money and work
  *  until they say otherwise) never does, though it stands in the town; away
- *  from home, only what is for today or this week. */
+ *  from home, only what is for today or this week. Presents never do: the
+ *  person one is for may be standing there. */
 export function onKitchenWall(n: TownNote): boolean {
   const building = whereIs(n.place)?.building.id
-  if (!building || currentTown().offWall.has(building)) return false
+  if (!building || n.place === 'gifts' || currentTown().offWall.has(building)) return false
   return building === 'home' || isHot(n)
 }

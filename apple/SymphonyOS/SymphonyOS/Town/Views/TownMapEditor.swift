@@ -42,7 +42,7 @@ struct TownMapEditor: View {
         }
         .navigationTitle("Your map")
         .confirmationDialog("Put everything back the way it came?", isPresented: $askReset, titleVisibility: .visible) {
-            Button("Put it back", role: .destructive) { store.save(TownChoices(), family: shared && family) }
+            Button("Put it back", role: .destructive) { let all = shared && family; store.save((all ? store.family : store.mine).asItCame, family: all) }
         }
         .task { await store.refresh() }
     }

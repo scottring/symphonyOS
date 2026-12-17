@@ -18,6 +18,9 @@ struct TownChoices: Codable, Equatable {
     }
     var buildings: [String: Spot] = [:]
     var rooms: [String: Spot] = [:]
+    /// Where this person's own control room answers (the kiosk, the tablets, the lights, the car). Nobody
+    /// has one until they're given it, and it is only ever read from a person's own map, never the family's.
+    var controlRoom: String?
     var isEmpty: Bool { buildings.isEmpty && rooms.isEmpty }
 
     init(buildings: [String: Spot] = [:], rooms: [String: Spot] = [:]) { self.buildings = buildings; self.rooms = rooms }
@@ -26,11 +29,21 @@ struct TownChoices: Codable, Equatable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         buildings = (try? c.decodeIfPresent([String: Spot].self, forKey: .buildings)) ?? [:]
         rooms = (try? c.decodeIfPresent([String: Spot].self, forKey: .rooms)) ?? [:]
+        controlRoom = try? c.decodeIfPresent(String.self, forKey: .controlRoom)
     }
 
     func over(_ under: TownChoices) -> TownChoices {
         TownChoices(buildings: buildings.merging(under.buildings) { mine, theirs in mine.over(theirs) },
                     rooms: rooms.merging(under.rooms) { mine, theirs in mine.over(theirs) })
+    }
+
+    /// Every name and building back as it comes. The control room isn't part of the painting, so it stays.
+    var asItCame: TownChoices { var c = TownChoices(); c.controlRoom = controlRoom; return c }
+
+    /// The control room's address, when it's a safe one to open: https, on a private Tailscale name.
+    var controlRoomURL: URL? {
+        guard let u = controlRoom.flatMap(URL.init(string:)), u.scheme == "https", u.user == nil, u.host()?.hasSuffix(".ts.net") == true else { return nil }
+        return u
     }
 
     /// A name as it's kept: trimmed, not endless, and nothing at all when it's what it would be anyway.

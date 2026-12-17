@@ -106,6 +106,8 @@ struct TownView: View {
     var clear: (top: CGFloat, bottom: CGFloat) = (0, 0)
     var onOpen: (SymphonyTask) -> Void
     var onDrop: (UUID, String) -> Void = { _, _ in }
+    /// Opens the control room, for somebody who has one: its door is the office computer.
+    var onControl: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.displayScale) private var pixels
@@ -131,6 +133,7 @@ struct TownView: View {
                 if let here {
                     if let r = here.rooms.first(where: { $0.id == room }) { spotlight(cam.rect(r.inside), CGRect(x: -left, y: -e.top, width: across, height: geo.size.height + e.top + e.bottom)).transition(.opacity) }
                     rooms(here, cam)
+                    if let onControl, here.id == "home", room == nil || room == "office", let office = here.rooms.first(where: { $0.id == "office" }) { controlDoor(cam.rect(office.inside), onControl) }
                 } else { signs(cam, across: geo.size.width) }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
@@ -170,6 +173,8 @@ struct TownView: View {
     }
 
     private func signDrop(_ b: TownMap.Building, _ cam: TownCamera) -> CGFloat {
+        // On a phone three long names meet along the back row: the middle one hangs lower, on its own house.
+        if b.id == "friends", cam.scale < 0.45 { return 14 }
         let units: CGFloat = b.id == "home" ? 6 : b.id == "park" ? 18 : -2
         return units * cam.scale - 22
     }
@@ -217,6 +222,24 @@ struct TownView: View {
                 .offset(x: box.minX, y: box.minY)
                 .accessibilityLabel(here.isEmpty ? r.name : "\(r.name), \(here.count) \(here.count == 1 ? "note" : "notes")")
         }
+    }
+
+    private func controlDoor(_ office: CGRect, _ open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            // On a phone the office is too small for words: the mark alone, so the rooms beside it can still be tapped.
+            Group {
+                if office.width >= 84 { Label("Control room", systemImage: "slider.horizontal.3").padding(.horizontal, 10) }
+                else { Image(systemName: "slider.horizontal.3").frame(width: 34) }
+            }
+            .font(.custom("DMSans-SemiBold", size: 12, relativeTo: .footnote)).foregroundStyle(.white)
+            .frame(height: office.width >= 84 ? 28 : 34)
+            .background(Color.townGreen, in: Capsule())
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).fixedSize()
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .position(x: office.midX, y: office.minY + office.height * 0.42)
+        .accessibilityLabel("Control room").accessibilityHint("The kiosk, the tablets, the lights and the car")
     }
 
     private func tag(_ name: String, count: Int, tight: Bool) -> some View {

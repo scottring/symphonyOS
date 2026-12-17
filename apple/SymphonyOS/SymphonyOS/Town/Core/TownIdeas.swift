@@ -13,10 +13,11 @@ enum TownWords {
         "school": ["School", "Learning", "Studio", "Writing"],
         "clinic": ["Clinic", "Health", "Self-care", "Therapy"],
         "bank": ["Administrative", "Money", "Paperwork"],
-        "park": ["Friends and outdoors", "Friends", "Hobbies", "Garden"],
+        "friends": ["Friends and family", "Friends", "People", "Community"],
+        "park": ["Outdoors", "Hobbies", "Garden", "Sport"],
         "home": ["Home", "House", "Apartment"],
         "stacks": ["Work", "Business", "Volunteering", "Job search"],
-        "shops": ["Shops", "Errands", "Shopping"],
+        "shops": ["Shops and restaurants", "Shops", "Errands", "Shopping"],
     ]
 }
 

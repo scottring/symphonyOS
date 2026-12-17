@@ -11,12 +11,12 @@ describe('the town', () => {
     const swift = readFileSync('apple/SymphonyOS/SymphonyOS/Town/Core/TownPlaces.swift', 'utf8')
     const theirs = [...swift.matchAll(/\("(\w+)", "([^"]+)", (\[[^\]]+\]), (\[[^\]]+\])\)/g)].map((m) => [m[1], m[2], JSON.parse(m[3]), JSON.parse(m[4])])
     expect(PAINTED.flatMap((b) => b.rooms.map((r) => [r.id, r.name, [...r.light], [...r.inside]]))).toEqual(theirs)
-    expect(theirs).toHaveLength(42)
+    expect(theirs).toHaveLength(46)
   })
-  it('has 42 rooms, each named once and in the shape the database takes', () => {
+  it('has 46 rooms, each named once and in the shape the database takes', () => {
     const ids = PAINTED.flatMap((b) => b.rooms.map((r) => r.id))
-    expect(new Set(ids).size).toBe(42)
-    expect(ids).toHaveLength(42)
+    expect(new Set(ids).size).toBe(46)
+    expect(ids).toHaveLength(46)
     expect(ids.filter((id) => !/^[a-z]{2,12}$/.test(id))).toEqual([])
   })
   it('lights a room for today and this week, not for later or an old slip today', () => {
@@ -38,15 +38,16 @@ describe('the town', () => {
   it('keeps only things with a room, soonest first, and names the places once', () => {
     const notes = townNotes([t('far', 'yard', 30), t('lost', 'nowhere', 16), t('none', null, 16), t('boots', 'wear', 18), t('kettle', 'kitchen', 16), t('late', 'kitchen', 15)], now)
     expect(notes.map((n) => n.id)).toEqual(['kettle', 'late', 'boots', 'far'])
-    expect(hotPlaces(notes)).toEqual(['Kitchen', 'Shops'])
+    expect(hotPlaces(notes)).toEqual(['Kitchen', 'Shops and restaurants'])
     expect(placeLabel('bills')).toBe('Administrative, Bills')
   })
   it('never puts health, money or legal things on the kitchen wall, whenever they are due', () => {
     const shown = townNotes([
       t('checkup', 'appt', 16), t('forms', 'med', 18), t('counselor', 'appt'), t('budget', 'bills', 16), t('wills', 'law'),
       t('boots', 'wear', 18), t('someday-shopping', 'wear'), t('kettle', 'kitchen', 16), t('gate', 'yard'),
+      t('a present', 'gifts', 16), t('supper out', 'eat', 18), t('call Gran', 'fam', 16),
     ], now).filter(onKitchenWall)
-    expect(shown.map((n) => n.id)).toEqual(['kettle', 'boots', 'gate'])
+    expect(shown.map((n) => n.id)).toEqual(['kettle', 'call Gran', 'boots', 'supper out', 'gate'])
   })
 })
 
@@ -68,7 +69,7 @@ describe('a town somebody has changed', () => {
     expect(shown({ buildings: { home: { offWall: true } } })).toEqual(['a'])
   })
   it('never comes up empty, or breaks on a choice it does not understand', () => {
-    expect(townMap({ buildings: Object.fromEntries(PAINTED.map((b) => [b.id, { off: true }])) }).buildings).toHaveLength(8)
-    expect(townMap({ buildings: { home: 'x' as never }, rooms: null as never }, null).buildings).toHaveLength(8)
+    expect(townMap({ buildings: Object.fromEntries(PAINTED.map((b) => [b.id, { off: true }])) }).buildings).toHaveLength(PAINTED.length)
+    expect(townMap({ buildings: { home: 'x' as never }, rooms: null as never }, null).buildings).toHaveLength(PAINTED.length)
   })
 })

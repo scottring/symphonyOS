@@ -2,7 +2,7 @@ import Foundation
 import CoreGraphics
 
 /// The town is a map of a mind: one person's, or the one a family shares. Each building is a part of
-/// life and its rooms are the things in it. Eight are painted; what they're called and which are on
+/// life and its rooms are the things in it. Nine are painted; what they're called and which are on
 /// is each person's and family's choice (`TownChoices`). The rooms' short names are `tasks.place`
 /// on the server, the same for everyone.
 ///
@@ -31,16 +31,22 @@ enum TownMap {
 
     /// The town as it comes, before anyone has changed it.
     static let painted: [Building] = [
-        make("station", "Travel", [38, 218, 478, 146], [21.2, 106, 509.5], [
-            ("trains", "Trains", [103, 240, 145, 120], [111, 209, 218, 165]),
-            ("pass", "Passports", [288, 276, 76, 42], [383, 260, 99, 51]),
-            ("pack", "Packing", [288, 320, 76, 38], [383, 314, 99, 63]),
-            ("fly", "Flights", [386, 286, 110, 58], [529, 260, 184, 114]),
+        make("station", "Travel", [33, 227, 353, 136], [26.3, 170.1, 380.3], [
+            ("trains", "Trains", [80, 268, 108, 93], [111, 209, 218, 165]),
+            ("pass", "Passports", [219, 302, 52, 26], [383, 260, 99, 51]),
+            ("pack", "Packing", [219, 331, 52, 27], [383, 314, 99, 63]),
+            ("fly", "Flights", [292, 303, 86, 47], [529, 260, 184, 114]),
         ]),
-        make("school", "School", [550, 178, 258, 188], [493.9, 162.6, 367.8], [
-            ("school", "Classrooms", [596, 258, 167, 48], [188, 236, 382, 84]),
-            ("soff", "Front office", [596, 308, 84, 46], [188, 324, 156, 88]),
-            ("club", "Clubs", [682, 308, 82, 46], [416, 324, 154, 88]),
+        make("friends", "Friends and family", [388, 208, 178, 152], [335.6, 200.8, 282.3], [
+            ("pals", "Friends", [402, 254, 78, 50], [169, 180, 217, 97]),
+            ("fam", "Family", [486, 254, 71, 50], [396, 180, 221, 97]),
+            ("host", "Get-togethers", [402, 310, 78, 46], [169, 287, 217, 102]),
+            ("gifts", "Gifts", [486, 310, 71, 46], [396, 287, 221, 102]),
+        ]),
+        make("school", "School", [588, 178, 258, 188], [531.9, 162.6, 367.8], [
+            ("school", "Classrooms", [634, 258, 167, 48], [188, 236, 382, 84]),
+            ("soff", "Front office", [634, 308, 84, 46], [188, 324, 156, 88]),
+            ("club", "Clubs", [720, 308, 82, 46], [416, 324, 154, 88]),
         ]),
         make("clinic", "Clinic", [893, 368, 226, 126], [870, 346, 266], [
             ("appt", "Appointments", [927, 396, 100, 47], [128, 155, 260, 122]),
@@ -54,10 +60,9 @@ enum TownMap {
             ("law", "Legal", [942, 317, 76, 42], [203, 300, 167, 104]),
             ("ins", "Insurance", [1020, 317, 74, 42], [390, 300, 170, 104]),
         ]),
-        make("park", "Friends and outdoors", [48, 376, 291, 122], [25.5, 308.9, 328.4], [
+        make("park", "Outdoors", [48, 376, 291, 122], [25.5, 308.9, 328.4], [
             ("music", "Music", [52, 378, 80, 102], [61, 171, 167, 209]),
-            ("pals", "Friends", [138, 397, 106, 72], [260, 203, 215, 158]),
-            ("out", "Outdoors", [211, 442, 128, 55], [443, 298, 294, 104]),
+            ("out", "Outings", [138, 397, 201, 100], [260, 203, 477, 199]),
         ]),
         make("home", "Home", [340, 404, 564, 236], [331.3, 351.5, 523.2], [
             ("bed", "Bedroom", [425, 446, 76, 54], [137, 132, 114, 76]),
@@ -82,12 +87,13 @@ enum TownMap {
             ("blaw", "Legal", [981, 584, 69, 43], [218, 291, 167, 111]),
             ("paper", "Office", [1054, 584, 69, 43], [400, 291, 147, 111]),
         ]),
-        make("shops", "Shops", [30, 508, 304, 118], [18.7, 437.0, 332.3], [
-            ("food", "Food", [52, 555, 47, 60], [48, 214, 122, 188]),
-            ("wear", "Clothes", [105, 555, 51, 60], [186, 214, 124, 188]),
-            ("supp", "Supplies", [164, 555, 47, 60], [324, 214, 118, 188]),
-            ("diy", "Home improvement", [219, 555, 51, 60], [458, 214, 118, 188]),
-            ("elec", "Electronics", [277, 555, 47, 60], [592, 214, 120, 188]),
+        make("shops", "Shops and restaurants", [30, 508, 304, 118], [38.4, 464.4, 298.1], [
+            ("food", "Groceries", [51, 556, 43, 58], [51, 214, 102, 187]),
+            ("wear", "Clothes", [99, 556, 42, 58], [165, 214, 100, 187]),
+            ("supp", "Supplies", [145, 556, 41, 58], [275, 214, 100, 187]),
+            ("diy", "Home improvement", [190, 556, 41, 58], [386, 214, 99, 187]),
+            ("elec", "Electronics", [236, 556, 41, 58], [497, 214, 100, 187]),
+            ("eat", "Restaurants", [281, 556, 42, 58], [609, 214, 104, 187]),
         ]),
     ]
 

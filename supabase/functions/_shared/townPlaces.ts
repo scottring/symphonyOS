@@ -8,6 +8,10 @@ export const TOWN_PLACES: Record<string, string> = {
   pass: 'Travel: Passports',
   pack: 'Travel: Packing',
   fly: 'Travel: Flights',
+  pals: 'Friends and family: Friends',
+  fam: 'Friends and family: Family',
+  host: 'Friends and family: Get-togethers',
+  gifts: 'Friends and family: Gifts',
   school: 'School: Classrooms',
   soff: 'School: Front office',
   club: 'School: Clubs',
@@ -19,9 +23,8 @@ export const TOWN_PLACES: Record<string, string> = {
   tax: 'Administrative: Taxes',
   law: 'Administrative: Legal',
   ins: 'Administrative: Insurance',
-  music: 'Friends and outdoors: Music',
-  pals: 'Friends and outdoors: Friends',
-  out: 'Friends and outdoors: Outdoors',
+  music: 'Outdoors: Music',
+  out: 'Outdoors: Outings',
   bed: 'Home: Bedroom',
   ubath: 'Home: Bathroom',
   kroom: 'Home: Second bedroom',
@@ -41,11 +44,12 @@ export const TOWN_PLACES: Record<string, string> = {
   fin: 'Work: Financial',
   blaw: 'Work: Legal',
   paper: 'Work: Office',
-  food: 'Shops: Food',
-  wear: 'Shops: Clothes',
-  supp: 'Shops: Supplies',
-  diy: 'Shops: Home improvement',
-  elec: 'Shops: Electronics',
+  food: 'Shops and restaurants: Groceries',
+  wear: 'Shops and restaurants: Clothes',
+  supp: 'Shops and restaurants: Supplies',
+  diy: 'Shops and restaurants: Home improvement',
+  elec: 'Shops and restaurants: Electronics',
+  eat: 'Shops and restaurants: Restaurants',
 }
 
 export const PLACE_IDS = Object.keys(TOWN_PLACES) as [string, ...string[]]
@@ -58,7 +62,7 @@ export interface TownMapRow { household_id: string | null; choices: { buildings?
 
 /** A room's building, by the ids the apps use. */
 const BUILDING_IDS: Record<string, string> = {
-  Travel: 'station', School: 'school', Clinic: 'clinic', Administrative: 'bank', 'Friends and outdoors': 'park', Home: 'home', Work: 'stacks', Shops: 'shops',
+  Travel: 'station', School: 'school', Clinic: 'clinic', Administrative: 'bank', 'Friends and family': 'friends', Outdoors: 'park', Home: 'home', Work: 'stacks', 'Shops and restaurants': 'shops',
 }
 export const BUILDING_OF = (line: string) => BUILDING_IDS[line.split(':')[0]]
 

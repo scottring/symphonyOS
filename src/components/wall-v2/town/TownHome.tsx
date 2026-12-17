@@ -26,7 +26,7 @@ const px = (n: number) => `calc(${Math.round(n * 10) / 10} * var(--p))`
 const boxCss = ([x, y, w, h]: Box): CSSProperties => ({ left: px(x), top: px(y), width: px(w), height: px(h) })
 
 /** Where each name sits, in the picture's own units: over its roof. */
-const SIGN: Record<string, [number, number]> = { station: [205, 196], school: [680, 170], bank: [1032, 196], clinic: [1010, 360], park: [235, 372], home: [598, 394], stacks: [1050, 498], shops: [182, 500] }
+const SIGN: Record<string, [number, number]> = { station: [150, 216], friends: [477, 196], school: [717, 168], bank: [1032, 196], clinic: [1010, 360], park: [235, 372], home: [598, 394], stacks: [1050, 498], shops: [182, 500] }
 
 /** The most each list shows. When they don't all fit whole, the days ahead
  *  give way first, then school's extra rows, then today; the heading counts
