@@ -10,10 +10,10 @@ struct TownPicture: View {
     var body: some View {
         ZStack(alignment: .topLeading) {
             around
-            Image("TownOff").resizable().frame(width: 1200, height: 800)
+            Image("TownOff").resizable().interpolation(.high).frame(width: 1200, height: 800)
             ForEach(TownMap.buildings) { b in
                 ForEach(b.rooms) { room in
-                    Image("TownLit").resizable().frame(width: 1200, height: 800)
+                    Image("TownLit").resizable().interpolation(.high).frame(width: 1200, height: 800)
                         .offset(x: -room.light.minX, y: -room.light.minY)
                         .frame(width: room.light.width, height: room.light.height, alignment: .topLeading)
                         .clipped()
@@ -35,8 +35,12 @@ struct TownPicture: View {
     private var around: some View {
         ZStack(alignment: .topLeading) {
             Image("TownEdge-town").resizable().frame(width: 3600, height: 4000).offset(x: -1200, y: -1600)
-            PaintedOn(name: "town", frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
+            PaintedOn(frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
         }
+    }
+
+    private func picture(_ b: TownMap.Building) -> some View {
+        Image("TownIn-\(b.id)").resizable().interpolation(.high).frame(width: b.closeUp.width, height: b.closeUp.height)
     }
 
     private func closeUp(_ b: TownMap.Building) -> some View {
@@ -45,29 +49,33 @@ struct TownPicture: View {
             Image("TownEdge-\(b.id)").resizable()
                 .frame(width: c.width * 5, height: c.height * 3)
                 .offset(x: c.minX - c.width * 2, y: c.minY - c.height)
-            PaintedOn(name: b.id, frame: c)
-            Image("TownIn-\(b.id)").resizable().interpolation(.high)
-                .frame(width: c.width, height: c.height)
-                .offset(x: c.minX, y: c.minY)
+            // A wide window sees past the sides: the same trees turned round, fading before the building comes again.
+            ForEach([-1.0, 1.0], id: \.self) { side in
+                ZStack(alignment: .topLeading) { PaintedOn(frame: CGRect(origin: .zero, size: c.size)); picture(b) }
+                    .frame(width: c.width, height: c.height, alignment: .topLeading)
+                    .scaleEffect(x: -1)
+                    .mask {
+                        LinearGradient(stops: [.init(color: .black, location: 0.12), .init(color: .clear, location: 0.24)],
+                                       startPoint: side < 0 ? .trailing : .leading, endPoint: side < 0 ? .leading : .trailing)
+                            .frame(height: c.height * 3)
+                    }
+                    .offset(x: c.minX + c.width * side, y: c.minY)
+            }
+            PaintedOn(frame: c)
+            picture(b).offset(x: c.minX, y: c.minY)
         }
     }
 }
 
-/// The painting's own sky carried on above it and its own grass below, so a tall window has no seam:
-/// small strips cut from the picture's edges, turned over and over to meet themselves.
+/// One painted sky above every picture and one lawn below, so a tall window has no seam. Each picture's
+/// own top and bottom rows are painted to meet them.
 private struct PaintedOn: View {
-    let name: String
     let frame: CGRect
 
     var body: some View {
-        let h = frame.height * 0.08
-        ForEach(0..<8, id: \.self) { k in
-            strip("TownSky-\(name)", k, h).offset(x: frame.minX, y: frame.minY - h * CGFloat(k + 1) + 0.3)
-            strip("TownGrass-\(name)", k, h).offset(x: frame.minX, y: frame.maxY + h * CGFloat(k) - 0.3)
-        }
-    }
-    private func strip(_ image: String, _ k: Int, _ h: CGFloat) -> some View {
-        Image(image).resizable().frame(width: frame.width, height: h + 0.6).scaleEffect(y: k % 2 == 0 ? -1 : 1)
+        let sky = frame.width * 1146 / 2304, lawn = frame.width * 1117 / 2304
+        Image("TownSky").resizable().interpolation(.high).frame(width: frame.width, height: sky + 0.3).offset(x: frame.minX, y: frame.minY - sky)
+        Image("TownLawn").resizable().interpolation(.high).frame(width: frame.width, height: lawn + 0.3).offset(x: frame.minX, y: frame.maxY - 0.3)
     }
 }
 

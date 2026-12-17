@@ -88,11 +88,12 @@ final class TownTests: XCTestCase {
         XCTAssertEqual(TownSharing.suggested(for: "blaw"), "work"); XCTAssertEqual(TownSharing.suggested(for: "law"), "personal")
     }
 
-    /// Every room has its small picture, and every painting its sky and grass.
+    /// Every room has its small picture, every building its painting, and all of them one sky and one lawn.
     func testEveryPictureIsThere() {
         #if canImport(UIKit)
+        for shared in ["TownSky", "TownLawn", "TownLit", "TownOff", "TownEdge-town"] { XCTAssertNotNil(UIImage(named: shared), shared) }
         for b in TownMap.buildings {
-            XCTAssertNotNil(UIImage(named: "TownSky-\(b.id)")); XCTAssertNotNil(UIImage(named: "TownGrass-\(b.id)"))
+            for name in ["TownIn-\(b.id)", "TownEdge-\(b.id)"] { XCTAssertNotNil(UIImage(named: name), name) }
             for r in b.rooms { XCTAssertNotNil(UIImage(named: "Room-\(r.id)"), r.id) }
         }
         #endif
