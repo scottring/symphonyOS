@@ -22,6 +22,7 @@ struct OpenedItemSheet: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 }
                 .presentationDetents([.large, .medium])
+                .macBox(height: 620)
             }
         case .routine:
             if let routine = routines.first(where: { $0.id == item.entityId }) {
@@ -37,6 +38,7 @@ struct OpenedItemSheet: View {
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 }
                 .presentationDetents([.large, .medium])
+                .macBox(height: 620)
             }
         }
     }

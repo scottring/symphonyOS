@@ -84,6 +84,14 @@ struct SyncSerializationTests {
         ]
         #expect(Set(row.keys).isSubset(of: prodColumns))
         #expect(row["name"]?.stringValue == "Water plants")
+        // People and rest are only sent when this phone knows them.
+        #expect(row["assigned_to_all"] == nil && row["paused_until"] == nil)
+        let mia = UUID(), liam = UUID()
+        routine.setPeople([mia, liam]); routine.visibility = "reference"
+        try context.save()
+        let after = try #require(SyncEngine.serializeRow(table: "routines", id: routine.id, context: context))
+        #expect(after["assigned_to_all"]?.arrayValue?.count == 2 && after["assigned_to"]?.stringValue == mia.uuidString)
+        #expect(after["paused_until"] == .null)
     }
 
     @Test func projectAndContactRowsMatchProdColumns() throws {

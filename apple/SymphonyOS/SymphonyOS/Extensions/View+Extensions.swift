@@ -30,4 +30,9 @@ extension View {
         self
         #endif
     }
+
+    /// A Mac sheet is only as big as it's told to be; on the phone the sheet's own sizes decide.
+    func macBox(width: CGFloat = 480, height: CGFloat) -> some View {
+        macOS { $0.frame(width: width, height: height) }
+    }
 }

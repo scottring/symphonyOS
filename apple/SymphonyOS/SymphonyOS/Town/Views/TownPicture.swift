@@ -123,9 +123,10 @@ struct TownView: View {
                 if let here {
                     if let r = here.rooms.first(where: { $0.id == room }) { spotlight(cam.rect(r.inside), CGRect(x: -left, y: -e.top, width: across, height: geo.size.height + e.top + e.bottom)).transition(.opacity) }
                     rooms(here, cam)
-                } else { signs(cam) }
+                } else { signs(cam, across: geo.size.width) }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .coordinateSpace(.named("town"))
             .contentShape(Rectangle())
             .animation(still ? nil : .smooth(duration: 0.65), value: cam)
             .animation(.easeInOut(duration: 0.45), value: building)
@@ -136,7 +137,7 @@ struct TownView: View {
 
     // MARK: The town
 
-    private func signs(_ cam: TownCamera) -> some View {
+    private func signs(_ cam: TownCamera, across: CGFloat) -> some View {
         ForEach(TownMap.buildings) { b in
             let r = cam.rect(b.outline)
             let count = notes.hot(week: week).filter { TownMap.building(of: $0.place)?.id == b.id }.count
@@ -145,7 +146,15 @@ struct TownView: View {
             }
             .buttonStyle(.plain)
             .frame(width: r.width, height: r.height)
-            .overlay(alignment: .top) { sign(b.name, lit: count > 0).fixedSize().offset(y: signDrop(b, cam)).allowsHitTesting(false) }
+            .overlay(alignment: .top) {
+                sign(b.name, lit: count > 0).fixedSize()
+                    // A long name on a building at the edge slides in to stay whole.
+                    .visualEffect { [across] name, at in
+                        let f = at.frame(in: .named("town"))
+                        return name.offset(x: f.minX < 8 ? 8 - f.minX : min(0, across - 8 - f.maxX))
+                    }
+                    .offset(y: signDrop(b, cam)).allowsHitTesting(false)
+            }
             .offset(x: r.minX, y: r.minY)
             .accessibilityLabel(count > 0 ? "\(b.name), \(count) to look at" : b.name)
             .accessibilityHint("Goes inside")

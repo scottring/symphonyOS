@@ -78,4 +78,31 @@ struct RoutineOccurrenceTests {
         // It has a home this week, so the chooser stops offering it elsewhere.
         #expect(RoutineRules.placedInWeek(r.id, weekStart: at(10), [chosen]))
     }
+
+    // MARK: Changing the routine itself
+
+    @Test func aStoredDayIsShownAndCanBeTakenOff() {
+        var p = RecurrencePattern(type: "weekly", days: ["mon", "tuesday"])
+        p.interval = 2; p.startDate = "2026-10-05"
+        #expect(RoutineRules.isOn("mon", in: p) && RoutineRules.isOn("tue", in: p) && !RoutineRules.isOn("wed", in: p))
+        let without = RoutineRules.pattern(p, setting: "tue", on: false)
+        #expect(without.days == ["mon"] && without.interval == 2 && without.startDate == "2026-10-05")
+        #expect(RoutineRules.pattern(without, setting: "sun", on: true).days == ["sun", "mon"])
+        #expect(RoutineRules.pattern(turning: RecurrencePattern(type: "daily"), into: "weekly").days == ["mon", "tue", "wed", "thu", "fri"])
+    }
+
+    @Test func aTimeGoesThereAndBack() {
+        #expect(RoutineRules.clock("17:45:00").map(RoutineRules.timeOfDay) == "17:45")
+        #expect(RoutineRules.clock(nil) == nil)
+    }
+
+    @Test func everyoneOnARoutineIsKept() {
+        let r = routine("Home from school"), mia = UUID(), liam = UUID()
+        r.assignedTo = mia
+        #expect(r.people == [mia])
+        r.setPeople([mia, liam])
+        #expect(r.people == [mia, liam] && r.assignedTo == mia)
+        r.setPeople([])
+        #expect(r.people.isEmpty && r.assignedTo == nil)
+    }
 }

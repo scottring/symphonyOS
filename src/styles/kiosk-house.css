@@ -6,7 +6,7 @@
 }
 .is-v1 .kt-chip:active { transform: scale(.98); }
 .is-v1 .kt-chip > svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); flex: none; color: var(--kw-muted); }
-.kt-mini { position: relative; flex: none; height: 100%; aspect-ratio: 586 / 240; overflow: hidden; }
+.kt-mini { position: relative; flex: none; height: 100%; aspect-ratio: 564 / 236; overflow: hidden; }
 .kt-mini > img { position: absolute; inset: 0; width: 100%; height: 100%; }
 .kt-light { position: absolute; overflow: hidden; }
 .kt-light img { position: absolute; max-width: none; }

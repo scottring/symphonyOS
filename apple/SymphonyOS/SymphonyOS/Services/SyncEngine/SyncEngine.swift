@@ -749,6 +749,10 @@ actor SyncEngine {
             "created_at": .string(isoOut.string(from: r.createdAt)),
             "updated_at": .string(isoOut.string(from: Date())),
         ]
+        // Sent only when it's known, so a row that never had the list doesn't wipe the web's.
+        if let all = r.assignedToAll { row["assigned_to_all"] = us(all) }
+        // Put to rest here: an old wake-up date would bring it straight back.
+        if r.visibility == "reference", r.pausedUntil == nil { row["paused_until"] = .null }
         // Like tasks: on INSERT, or an UPDATE whose context/assignee edit
         // recomputed it — otherwise a web-side change is never echoed back.
         if (forInsert || r.scopeDirty), let scope = r.scope {

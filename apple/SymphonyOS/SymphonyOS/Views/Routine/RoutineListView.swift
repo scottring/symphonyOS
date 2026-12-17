@@ -16,11 +16,11 @@ struct RoutineListView: View {
                 emptyState
             } else {
                 List {
-                    let active = filteredRoutines.filter { $0.visibility == "active" }
-                    let reference = filteredRoutines.filter { $0.visibility == "reference" }
+                    let active = filteredRoutines.filter { RoutineRules.isActive($0) }
+                    let reference = filteredRoutines.filter { !RoutineRules.isActive($0) }
 
                     if !active.isEmpty {
-                        Section("Active") {
+                        Section("Coming up") {
                             ForEach(active, id: \.id) { routine in
                                 NavigationLink {
                                     RoutineDetailView(routine: routine)
@@ -39,7 +39,7 @@ struct RoutineListView: View {
                     }
 
                     if !reference.isEmpty {
-                        Section("Reference") {
+                        Section("Resting") {
                             ForEach(reference, id: \.id) { routine in
                                 NavigationLink {
                                     RoutineDetailView(routine: routine)
@@ -66,7 +66,8 @@ struct RoutineListView: View {
         .sheet(isPresented: $showingNewRoutine) {
             if let userId = auth.currentUser?.id {
                 NewRoutineSheet(userId: userId)
-                    .presentationDetents([.medium])
+                    .presentationDetents([.medium, .large])
+                    .macBox(height: 420)
             }
         }
     }
@@ -106,12 +107,12 @@ struct RoutineRow: View {
                     .foregroundStyle(Color.textPrimary)
 
                 HStack(spacing: 6) {
-                    Text(recurrenceLabel)
+                    Text(RoutineRules.name(of: routine.recurrencePattern))
                         .font(.captionText)
                         .foregroundStyle(Color.textTertiary)
 
-                    if let time = routine.timeOfDay {
-                        Text(time)
+                    if let time = RoutineRules.clock(routine.timeOfDay) {
+                        Text(time.formatted(date: .omitted, time: .shortened))
                             .font(.captionText)
                             .foregroundStyle(Color.textSecondary)
                     }
@@ -123,20 +124,6 @@ struct RoutineRow: View {
             }
         }
     }
-
-    private var recurrenceLabel: String {
-        switch routine.recurrencePattern.type {
-        case "daily": "Daily"
-        case "weekly":
-            if let days = routine.recurrencePattern.days {
-                days.map { $0.prefix(3).capitalized }.joined(separator: ", ")
-            } else {
-                "Weekly"
-            }
-        case "monthly": "Monthly"
-        default: routine.recurrencePattern.type.capitalized
-        }
-    }
 }
 
 // MARK: - New Routine Sheet
@@ -146,50 +133,20 @@ struct NewRoutineSheet: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var recurrenceType = "daily"
-    @State private var selectedDays: Set<String> = []
-    @State private var timeOfDay = ""
-
-    private let weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+    @State private var pattern = RecurrencePattern(type: "daily")
+    @State private var time: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                TextField("Routine name", text: $name)
-                    .font(.displaySmall)
-
-                Picker("Recurrence", selection: $recurrenceType) {
-                    Text("Daily").tag("daily")
-                    Text("Weekly").tag("weekly")
-                }
-
-                if recurrenceType == "weekly" {
-                    Section("Days") {
-                        ForEach(weekdays, id: \.self) { day in
-                            Button {
-                                if selectedDays.contains(day) {
-                                    selectedDays.remove(day)
-                                } else {
-                                    selectedDays.insert(day)
-                                }
-                            } label: {
-                                HStack {
-                                    Text(day.capitalized)
-                                    Spacer()
-                                    if selectedDays.contains(day) {
-                                        Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.primaryTint)
-                                    }
-                                }
-                            }
-                            .foregroundStyle(Color.textPrimary)
-                        }
-                    }
-                }
-
-                TextField("Time (HH:MM)", text: $timeOfDay)
+                Section { TextField("Name", text: $name) }
+                RoutineWhen(pattern: $pattern, time: $time)
             }
-            .navigationTitle("New Routine")
+            .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.bgBase)
+            .tint(Color.townGreen)
+            .navigationTitle("New routine")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -206,18 +163,12 @@ struct NewRoutineSheet: View {
     }
 
     private func createRoutine() {
-        let pattern = RecurrencePattern(
-            type: recurrenceType,
-            days: recurrenceType == "weekly" ? Array(selectedDays) : nil
-        )
         let routine = Routine(
             userId: userId,
             name: name.trimmingCharacters(in: .whitespaces),
             recurrencePattern: pattern
         )
-        if !timeOfDay.isEmpty {
-            routine.timeOfDay = timeOfDay
-        }
+        routine.timeOfDay = time
         // Who can see it rides on the insert (no area or assignee yet: just you).
         routine.scope = ScopeRule.derive(for: routine, members: [])
         modelContext.insert(routine)

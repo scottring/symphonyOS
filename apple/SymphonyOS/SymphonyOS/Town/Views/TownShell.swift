@@ -220,6 +220,10 @@ struct TownShell: View {
         if TownPage.argument("-TownMore") != nil || TownPage.argument("-TownMap") != nil { showMore = true }
         // Debug: `-TownChoices '{"buildings":{"school":{"name":"Studio"}}}'` is a map somebody changed.
         if let c = TownPage.argument("-TownChoices").flatMap({ try? JSONDecoder().decode(TownChoices.self, from: Data($0.utf8)) }) { map.save(c, family: false) }
+        // Debug: `-TownItem routine` (or task, event) opens the first one on today's list.
+        if let kind = TownPage.argument("-TownItem") {
+            Task { try? await Task.sleep(for: .seconds(1)); openedItem = day.timelineItems.first { "\($0.type)" == kind } }
+        }
         if let w = TownPage.argument("-TownSaid") { appState.askStart = .said(w) }
         if let f = TownPage.argument("-TownPicture"), let d = (try? Data(contentsOf: URL(fileURLWithPath: f))).flatMap({ AskPicture.prepared($0) }) { appState.askStart = .picture(d, "") }
         #endif
@@ -566,7 +570,7 @@ enum TownShot {
                 w.setContentSize(NSSize(width: size[0], height: size[1]))
             }
             try? await Task.sleep(for: .seconds(4))
-            if let v = NSApp.windows.first(where: \.isVisible)?.contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+            if let w = NSApp.windows.first(where: \.isVisible), let v = (w.attachedSheet ?? w).contentView, let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
                 v.cacheDisplay(in: v.bounds, to: rep)
                 try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
             }

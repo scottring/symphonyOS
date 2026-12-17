@@ -99,7 +99,7 @@ final class Routine {
     /// Set on a collection's Step — the collection renders it, not the day.
     var parentRoutineId: UUID? = nil
     var pausedUntil: Date? = nil
-    /// Every assignee (read from the row; the phone edits only `assignedTo`).
+    /// Every assignee; `assignedTo` is the first of them (see `setPeople`).
     /// Counts toward `scope` like the web's `[assigned_to, ...assigned_to_all]`.
     var assignedToAll: [UUID]? = nil
     /// Who can SEE it — the only column routines RLS reads. Derived, never

@@ -55,6 +55,7 @@ struct EventDetailView: View {
             }
             .padding(20)
         }
+        .background(Color.bgBase)
         .onAppear(perform: loadIfNeeded)
     }
 

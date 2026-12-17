@@ -15,6 +15,47 @@ enum RoutineRules {
         Set((days ?? []).map { String($0.lowercased().prefix(3)) })
     }
 
+    // MARK: Changing a rule by hand
+
+    static func isOn(_ key: String, in pattern: RecurrencePattern) -> Bool { normalizedDays(pattern.days).contains(key) }
+
+    /// One day turned on or off. Days are always written as their short keys, in the week's order;
+    /// the rest of the rule ("every 2 weeks") is kept.
+    static func pattern(_ p: RecurrencePattern, setting key: String, on: Bool) -> RecurrencePattern {
+        var days = normalizedDays(p.days), next = p
+        if on { days.insert(key) } else { days.remove(key) }
+        next.days = weekdayKeys.filter(days.contains)
+        return next
+    }
+
+    /// From every day to certain days it starts on weekdays, so there is something to take away from.
+    static func pattern(turning p: RecurrencePattern, into type: String) -> RecurrencePattern {
+        RecurrencePattern(type: type, days: type == "weekly" ? Array(weekdayKeys[1...5]) : nil)
+    }
+
+    static func name(of p: RecurrencePattern) -> String {
+        switch p.type {
+        case "daily": return (p.interval ?? 1) > 1 ? "Every \(p.interval!) days" : "Every day"
+        case "weekly":
+            let days = normalizedDays(p.days)
+            if days.count == 7 { return "Every day" }
+            if days == Set(weekdayKeys[1...5]) { return "Weekdays" }
+            return days.isEmpty ? "Any day of the week" : weekdayKeys.enumerated().filter { days.contains($0.element) }
+                .map { PlanCalendar.calendar.shortStandaloneWeekdaySymbols[$0.offset] }.joined(separator: ", ")
+        case "since_last": return "Every \(p.interval ?? 1) \(p.unit ?? "weeks") after the last time"
+        case "weekend": return "Some time each weekend"
+        case "specific_days": return "On chosen dates"
+        default: return p.type.capitalized
+        }
+    }
+
+    /// "17:45:00" as today's quarter to six, and back.
+    static func clock(_ timeOfDay: String?) -> Date? { ruleTime(timeOfDay, on: Date()) }
+    static func timeOfDay(_ date: Date) -> String {
+        let c = PlanCalendar.calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+    }
+
     /// `matchesRecurrenceForDate`. `lastCompletedAt` is only read by
     /// `since_last` and `weekend`; nil means never done.
     static func matches(_ pattern: RecurrencePattern, on date: Date, lastCompletedAt: Date? = nil) -> Bool {
