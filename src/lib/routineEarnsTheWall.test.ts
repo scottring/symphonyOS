@@ -5,12 +5,13 @@ describe('routineEarnsTheWall — what is rare enough to be news', () => {
   it('daily is rhythm', () => {
     expect(routineEarnsTheWall({ type: 'daily' })).toBe(false)
   })
-  it('weekly on fewer than five days earns it', () => {
+  it('weekly on three days or fewer earns it', () => {
     expect(routineEarnsTheWall({ type: 'weekly', days: ['sat'] })).toBe(true)
-    expect(routineEarnsTheWall({ type: 'weekly', days: ['mon', 'tue', 'wed', 'thu'] })).toBe(true)
+    expect(routineEarnsTheWall({ type: 'weekly', days: ['mon', 'wed', 'fri'] })).toBe(true)
     expect(routineEarnsTheWall({ type: 'weekend' })).toBe(true)
   })
-  it('weekly on five or more days is rhythm', () => {
+  it('weekly on four or more days is rhythm', () => {
+    expect(routineEarnsTheWall({ type: 'weekly', days: ['mon', 'tue', 'wed', 'thu'] })).toBe(false)
     expect(routineEarnsTheWall({ type: 'weekly', days: ['mon', 'tue', 'wed', 'thu', 'fri'] })).toBe(false)
   })
   it('weekly with no days listed means every day — rhythm', () => {
@@ -18,7 +19,7 @@ describe('routineEarnsTheWall — what is rare enough to be news', () => {
   })
   it('specific_days follows the same day count, and named dates always earn it', () => {
     expect(routineEarnsTheWall({ type: 'specific_days', days: ['sun'] })).toBe(true)
-    expect(routineEarnsTheWall({ type: 'specific_days', days: ['mon', 'tue', 'wed', 'thu', 'fri'] })).toBe(false)
+    expect(routineEarnsTheWall({ type: 'specific_days', days: ['mon', 'tue', 'wed', 'thu'] })).toBe(false)
     expect(routineEarnsTheWall({ type: 'specific_days', dates: ['2026-10-31'] })).toBe(true)
   })
   it('any interval above one earns it, whatever the type', () => {

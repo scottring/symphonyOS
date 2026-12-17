@@ -96,9 +96,9 @@ export function isEverydayRoutine(rp?: RecurrencePattern | null): boolean {
  * The wall shows what is unusual about today. A thing that happens every
  * day, or most days, is the shape of a week — brushing teeth, feeding the
  * dog — and drawing it beside a dentist appointment teaches people to stop
- * reading the wall. Fewer than five days a week is the line, the same as
- * Today's (Scott, 2026-12-16; it was two, which kept a four-day pickup off
- * the wall). Anything on a longer cadence — every other week, monthly, since the last time — is by
+ * reading the wall. Three days a week or fewer is the line (Scott,
+ * 2026-12-17: "hide routines that run 4 or more days a week"). Anything on a
+ * longer cadence — every other week, monthly, since the last time — is by
  * construction rarer than that and always earns its place.
  *
  * Distinct from `isEverydayRoutine`, which asks "does this run Mon–Fri?" for
@@ -121,7 +121,7 @@ export function routineEarnsTheWall(rp?: RecurrencePattern | null): boolean {
     case 'specific_days': {
       if (rp.dates && rp.dates.length > 0) return true
       if (!rp.days || rp.days.length === 0) return false
-      return new Set(rp.days.map((d) => d.toLowerCase())).size < 5
+      return new Set(rp.days.map((d) => d.toLowerCase())).size < 4
     }
     default:
       return false
