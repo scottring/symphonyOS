@@ -292,6 +292,17 @@ enum DemoMode {
 
     // MARK: Seed
 
+    /// Where the sample things hang in the town.
+    private static let demoPlaces: [String: String] = [
+        "Renew the passport": "pass", "Send the quarterly report": "paper", "Mia's birthday prep": "kitchen",
+        "Return the library books": "soff", "Call the plumber about the leak": "ubath", "Order school shoes for Liam": "wear",
+        "Draft the board update": "paper", "Book the vet for Pepper": "living", "Pay the camp deposit": "bills",
+        "Clean out the garage and take the old paint cans, broken chairs and bike parts to the county drop-off": "shop",
+        "Fix the gate latch": "yard", "Ship the board pack": "paper", "Book the dentist for Mia": "appt",
+        "Plan the fall garden": "yard", "Renew car registration": "prius", "Winterize the sprinklers": "yard",
+        "Plan winter vacation": "fly", "Book passport photos": "pass", "Idea: family hike in October": "out",
+    ]
+
     static func seed(_ ctx: ModelContext) {
         let me = userId
         let today = PlanCalendar.day(Date())
@@ -305,6 +316,7 @@ enum DemoMode {
             return m
         }
         let alex = member("Alex", "A", "blue", 0)
+        alex.authUserId = me
         let iris = member("Iris", "I", "pink", 1)
         let liam = member("Liam", "L", "teal", 2)
         let mia = member("Mia", "M", "orange", 3)
@@ -317,6 +329,7 @@ enum DemoMode {
             t.isAllDay = date != nil && allDay
             t.assignedTo = who?.id
             t.createdAt = Date(timeIntervalSince1970: 1_780_000_000 + Double(created))
+            t.place = demoPlaces[title]
             t.lastSyncedAt = Date()
             ctx.insert(t)
             return t

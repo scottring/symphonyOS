@@ -48,31 +48,14 @@ describe('OPS_FOR_WRITE', () => {
 describe('opsForStep: each level\'s step gets the ops for its level', () => {
   const TRIAGE = OPS_FOR_WRITE.triage
   it('every look back also gives an item a day (place)', () => {
-    for (const level of ['day', 'week', 'month', 'season', 'year'] as const) {
+    for (const level of ['day', 'week'] as const) {
       const kinds = opsForStep(stepOf(level, 'look-back', ['review', 'triage']))
       expect(kinds).toEqual(expect.arrayContaining([...TRIAGE, 'place']))
     }
   })
-  it('Season, choose from the year: a season goal by period and area; no carry across levels, never a bare add', () => {
-    expect(opsForStep(stepOf('season', 'from-year', ['commit']))).toEqual(['plan_add'])
-    expect(OPS_FOR_STEP['season:from-year']).not.toContain('plan_carry')
-    expect(OPS_FOR_STEP['month:by-area']).not.toContain('plan_carry')
-    expect(opsForStep(stepOf('month', 'by-area', ['commit', 'plan_add', 'area']))).toEqual(['plan_add'])
-  })
-  it('Month by area: month goals, never a bare add (an add lands on this week)', () => {
-    const kinds = opsForStep(stepOf('month', 'by-area', ['commit', 'plan_add', 'area']))
-    expect(kinds).toContain('plan_add')
-    expect(kinds).not.toContain('add')
-  })
   it('Season by area and the Year brain dump: plan_add only', () => {
     expect(opsForStep(stepOf('season', 'by-area', ['plan_add', 'area']))).toEqual(['plan_add'])
     expect(opsForStep(stepOf('year', 'brain-dump', ['plan_add', 'area']))).toEqual(['plan_add'])
-  })
-  it('Year areas: nothing on the card (areas are edited in the step itself)', () => {
-    const areas = stepOf('year', 'areas', ['area'])
-    expect(opsForStep(areas)).toEqual([])
-    expect(guideToolAllowed('symphony_propose_changes', areas)).toBe(false)
-    expect(guidePromptBlock(areas, '2027')).toContain('This step changes nothing')
   })
   it('a step with no entry keeps its writes\' ops; a malformed guide (writes none) gets nothing', () => {
     expect(opsForStep(stepOf('week', 'inbox', ['inbox']))).toEqual(OPS_FOR_WRITE.inbox)
@@ -93,13 +76,6 @@ describe('opsForStep: each level\'s step gets the ops for its level', () => {
     const wild = filterOpsForStep([planAdd('k:0', 'season', 'Camp forms'), planAdd('k:1', 'month', 'Pay the tax bill'), planAdd('k:2', 'year', 'x')], stepOf('season', 'wild-cards', ['plan_add']))
     expect(wild.kept.map((o) => o.key)).toEqual(['k:0', 'k:1'])
     expect(filterOpsForStep([planAdd('k:0', 'season', 'x')], stepOf('month', 'by-area', ['commit', 'plan_add', 'area'])).kept).toEqual([])
-  })
-  it('the prompt names the list a new goal goes on', () => {
-    const b = guidePromptBlock({ ...stepOf('season', 'from-year', ['commit']), aboveLines: [{ id: A, title: 'Take a sabbatical' }] }, 'Winter')
-    expect(b).toContain('This step may change: plan_add.')
-    expect(b).toContain("level 'season'")
-    expect(guidePromptBlock(stepOf('season', 'wild-cards', ['plan_add']), 'Winter')).toMatch(/level 'season' or 'month'/)
-    expect(guidePromptBlock(inboxStep, 'Nov 1 – 7')).not.toContain('level \'')
   })
 })
 
@@ -206,23 +182,6 @@ describe('guided turns: reads and the card only', () => {
   })
   // Final review (2026-11-04): a session places items without ties, so the
   // card it is offered names none — no retries on a field that is refused.
-  it('the card offered in a session has no parent_id or goal_id, in its schema or its description', () => {
-    const offered = toolsForGuide([PROPOSE_CHANGES_TOOL, { name: 'symphony_read_week' }], inboxStep)
-    const card = offered.find((t) => t.name === PROPOSE_CHANGES_TOOL.name) as typeof PROPOSE_CHANGES_TOOL
-    const props = card.input_schema.properties.ops.items.properties as Record<string, unknown>
-    expect(props).not.toHaveProperty('parent_id')
-    expect(props).not.toHaveProperty('goal_id')
-    expect(props).toHaveProperty('area_id')
-    expect(card.description).not.toMatch(/parent_id|goal_id/)
-    expect(card.description).toContain('plan_add (level, period_start, title in the person\'s words)')
-    // Outside a session the full card is unchanged.
-    expect(PROPOSE_CHANGES_TOOL.input_schema.properties.ops.items.properties).toHaveProperty('parent_id')
-    expect(PROPOSE_CHANGES_TOOL.description).toContain('optional parent_id')
-  })
-  it('the card says what Let go and Someday mean, as the buttons do', () => {
-    expect(PROPOSE_CHANGES_TOOL.description).toContain('plan_let_go (item_id; not ever: a month or season item comes off every list')
-    expect(PROPOSE_CHANGES_TOOL.description).toContain('someday (not now: it waits on Someday; on a Month or Season look back it comes off that period only, and goes to Someday when that was its last list)')
-  })
   it('a step that writes nothing is offered no card', () => {
     expect(toolsForGuide(tools, { ...inboxStep, writes: ['note'] }).map((t) => t.name)).not.toContain('symphony_propose_changes')
   })
@@ -233,7 +192,7 @@ describe('guided turns: reads and the card only', () => {
     for (const w of WRITE_TOOLS) expect(guideToolAllowed(w, inboxStep)).toBe(false)
     expect(guideToolAllowed('symphony_propose_plan_items', inboxStep)).toBe(false)
     expect(guideToolAllowed('symphony_propose_changes', { ...inboxStep, writes: ['none'] })).toBe(false)
-    expect(guideToolAllowed('symphony_read_plan', inboxStep)).toBe(true)
+    expect(guideToolAllowed('symphony_read_week', inboxStep)).toBe(true)
     expect(SRC).toContain('toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide)')
     expect(SRC).toContain('repairingProposal || guide ? [] : web')
     expect(SRC).toContain('trace.proposalRepairs > 0, web, guide, direct)')
@@ -431,9 +390,9 @@ describe('the guide places items without ties', () => {
     }
     expect('error' in changeSetFromInput({ ops: [{ op: 'add', title: 'Call' }] }, 'k', { guide: true })).toBe(false)
   })
-  it('index.ts parses guided cards with ties refused, and the link tool stays unavailable and unchanged outside', () => {
+  it('index.ts parses guided cards with ties refused, and no link tool exists', () => {
     expect(SRC).toMatch(/changeSetFromInput\)\(block\.input \?\? \{\}, String\(block\.id \?\? crypto\.randomUUID\(\)\), \{ guide: !!guide \}\)/)
     expect(guideToolAllowed('symphony_link_plan_item', withLines)).toBe(false)
-    expect(SRC).toContain("update({source_id:parent.id,updated_at:now()})")
+    expect(SRC).not.toContain('symphony_link_plan_item')
   })
 })

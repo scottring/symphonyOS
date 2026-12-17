@@ -10,9 +10,8 @@
 // component free of branching/transform logic.
 
 import {
-  Backpack, Bath, Briefcase, Calendar, Car, Check, ChefHat, ClipboardList,
-  Coffee, Croissant, Heart, Moon, Music, Plane, Plug, RotateCw, ShoppingBag,
-  Sparkles, Sun, Sunrise, Trophy, Users, UtensilsCrossed, Clock, AlertCircle,
+  Backpack, Bath, Briefcase, Calendar, Car, Check, ChefHat, Coffee, Moon, Music, Plane, RotateCw,
+  ShoppingBag, Sun, Sunrise, Trophy, UtensilsCrossed, Clock, AlertCircle,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -21,18 +20,11 @@ import type { TimelineItem } from '@/types/timeline';
 import type { FamilyMember } from '@/types/family';
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar';
 import type { WallDayData } from '@/hooks/useWallData';
-import { extractRecipeNameHint, resolveRecipeUrl } from '@/lib/recipeDetection';
 import { isEverydayRoutine, isPinnedToTimeline } from '@/lib/routineUtils';
-import { SECTIONS_ORDER } from '@/lib/today/types';
 import { PREVIEW_SECTIONS } from '@/components/wall/today/tomorrowPreview';
 
 import type {
-  WallV2MemberBubble,
-  WallV2ScheduleBandData,
-  WallV2TimelineEvent,
-  WallV2TimelineSection,
-  WallV2Tint,
-  WallV2WeatherData,
+  WallV2MemberBubble, WallV2TimelineEvent, WallV2TimelineSection, WallV2Tint, WallV2WeatherData,
 } from './types';
 
 // ────────────────────────────────────────────────────────────────────────────
@@ -235,96 +227,6 @@ function dedupeRoutines(
 // Schedule band — prioritized timed agenda (events + timed tasks)
 // ────────────────────────────────────────────────────────────────────────────
 
-function formatBandTime(d: Date): string {
-  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
-}
-
-/** Sort key for band rows by their formatted time; rows without a time sink to the end. */
-function bandTimeKey(e: WallV2TimelineEvent): number {
-  if (!e.time) return Number.POSITIVE_INFINITY;
-  const m = e.time.match(/^(\d+):(\d+)\s*(AM|PM)$/i);
-  if (!m) return Number.POSITIVE_INFINITY;
-  let h = Number(m[1]) % 12;
-  if (/pm/i.test(m[3])) h += 12;
-  return h * 60 + Number(m[2]);
-}
-
-/** True for the prioritized band: a timed commitment (event or task with a real clock time). Routines never qualify. */
-export function isCommitment(item: TimelineItem): boolean {
-  if (item.type !== 'event' && item.type !== 'task') return false;
-  return item.startTime != null && !item.allDay;
-}
-
-/**
- * Build the prioritized Schedule band from today's items:
- *   - all-day calendar events → `allDay` strip
- *   - timed events + timed tasks → `timed`, sorted ascending by start time,
- *     each tagged with a formatted `time`
- *   - the structured dinner/breakfast events (if any) → special meal cards
- *     placed by time, replacing any raw "dinner"/"breakfast" event so the
- *     meal isn't shown twice
- * Routines and untimed tasks are excluded entirely (they belong to the rhythm zone).
- */
-export function adaptScheduleBand(
-  today: WallDayData | undefined,
-  members: FamilyMember[],
-  _now: Date,
-  dinnerEvent: CalendarEvent | null,
-  breakfastEvent: CalendarEvent | null = null,
-): WallV2ScheduleBandData {
-  if (!today) return { allDay: [], timed: [] };
-
-  // Every section, via SECTIONS_ORDER — a literal list here used to omit
-  // earlyMorning and night, so a 7:00 AM dropoff and a 9:30 PM commitment both
-  // dropped out of the prioritized band.
-  const all: TimelineItem[] = SECTIONS_ORDER.flatMap((s) => today.items[s] ?? []);
-
-  const allDay = all
-    .filter((i) => i.type === 'event' && i.allDay)
-    .map((i) => adaptTimelineEvent(i, members));
-
-  const timedItems = all
-    .filter(isCommitment)
-    .sort((a, b) => a.startTime!.getTime() - b.startTime!.getTime());
-
-  let timed: WallV2TimelineEvent[] = timedItems.map((i) => ({
-    ...adaptTimelineEvent(i, members),
-    time: formatBandTime(i.startTime!),
-  }));
-
-  // Promote a structured meal event to a highlighted card: drop any raw event
-  // for the same meal so it isn't listed twice, insert the card, re-sort.
-  const promoteMeal = (
-    event: CalendarEvent,
-    meal: 'dinner' | 'breakfast',
-    icon: LucideIcon,
-    tint: WallV2Tint,
-  ) => {
-    const startStr = event.start_time || event.startTime;
-    const start = startStr ? new Date(startStr) : null;
-    const card: WallV2TimelineEvent = {
-      id: `${meal}-${event.id}`,
-      icon,
-      tint,
-      title: meal === 'dinner' ? 'Family dinner' : 'Family breakfast',
-      subtitle: extractRecipeNameHint(event.title) || event.title,
-      highlight: tint,
-      members: members.slice(0, 4).map(memberBubble),
-      recipeUrl: resolveRecipeUrl(event.description),
-      time: start ? formatBandTime(start) : undefined,
-    };
-    const raw = new RegExp(meal, 'i');
-    timed = timed.filter((e) => !raw.test(e.title));
-    timed.push(card);
-    timed.sort((a, b) => bandTimeKey(a) - bandTimeKey(b));
-  };
-
-  if (dinnerEvent) promoteMeal(dinnerEvent, 'dinner', UtensilsCrossed, 'peach');
-  if (breakfastEvent) promoteMeal(breakfastEvent, 'breakfast', Croissant, 'honey');
-
-  return { allDay, timed };
-}
-
 /**
  * Turn today's items into the wall's rhythm sections, one per day band.
  * Every band from DAY_SECTION_BOUNDS gets read directly out of
@@ -486,15 +388,6 @@ export function adaptGlanceForMember(
     secondary: time,
   };
 }
-
-// Decorative export so adapter consumers can hint the AI Insight card with a
-// fresh sparkle when surfaced (kept here so the icon import lives in one place).
-export const INSIGHT_ICON: LucideIcon = Sparkles;
-export const PLUG_ICON: LucideIcon = Plug;
-export const HEART_ICON: LucideIcon = Heart;
-export const CHECKLIST_ICON: LucideIcon = ClipboardList;
-export const SUNRISE_ICON: LucideIcon = Sunrise;
-export const USERS_ICON: LucideIcon = Users;
 
 // ────────────────────────────────────────────────────────────────────────────
 // Overdue

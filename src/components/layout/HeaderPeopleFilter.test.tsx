@@ -14,8 +14,8 @@ const at = (path: string) => render(<MemoryRouter initialEntries={[path]}><Heade
 describe('HeaderPeopleFilter — the top bar’s people lens', () => {
   beforeEach(() => localStorage.removeItem(ASSIGNEE_FILTER_KEY))
 
-  it('applies on every horizon and the Inbox, nowhere else', () => {
-    for (const p of ['/', '/today', '/week', '/month', '/season', '/year', '/inbox']) expect(peopleFilterApplies(p)).toBe(true)
+  it('applies on Today, Week, Later and the Inbox, nowhere else', () => {
+    for (const p of ['/', '/today', '/week', '/later', '/inbox']) expect(peopleFilterApplies(p)).toBe(true)
     for (const p of ['/routines', '/notes', '/settings', '/task/abc']) expect(peopleFilterApplies(p)).toBe(false)
   })
 
@@ -28,7 +28,7 @@ describe('HeaderPeopleFilter — the top bar’s people lens', () => {
 
   it('says it is on, and names who, when someone is chosen', () => {
     localStorage.setItem(ASSIGNEE_FILTER_KEY, JSON.stringify(['iris']))
-    at('/month')
+    at('/later')
     const btn = screen.getByRole('button', { name: 'People filter, on' })
     expect(btn.getAttribute('title')).toBe('People: Iris')
     expect(btn.className).toContain('is-on')

@@ -85,14 +85,14 @@ describe('KioskCanvas frame', () => {
   beforeEach(() => { localStorage.clear(); placeCall.mockReset() })
   afterEach(() => { vi.useRealTimers() })
 
-  it('keeps the approved frame: clock, YOU ARE IN place, Household, then Home · Back · Call · Groceries · Recipes · More · Tell Symphony · NEXT', () => {
+  it('keeps the approved frame: clock, YOU ARE IN place, Household, then Home · Back · Call · Groceries · Recipes · More · Talk to Symphony · NEXT', () => {
     render(<Harness />)
     expect(place()).toBe('Home · Evening')
     expect(screen.getByText('YOU ARE IN')).toBeInTheDocument()
     expect(screen.getByText('Household')).toBeInTheDocument()
     expect(screen.getByText('5:30 PM')).toBeInTheDocument()
     const names = bar().getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
-    expect(names).toEqual(['Home', 'Back', 'Call — kidsPhone', 'Groceries', 'Recipes', 'More', 'Tell Symphony — Voice off · tap for commands'])
+    expect(names).toEqual(['Home', 'Back', 'Call — kidsPhone', 'Groceries', 'Recipes', 'More', 'Talk to Symphony — Voice off · tap for commands'])
     expect(bar().getByRole('button', { name: /Back/ })).toBeDisabled()
     expect(bar().getByText('7p · Soccer pickup · Ella')).toBeInTheDocument()
     // No row of tool icons on the stage.
@@ -199,19 +199,19 @@ describe('KioskCanvas frame', () => {
     expect(screen.getAllByText('Added')).toHaveLength(3)
   })
 
-  it('Tell Symphony runs the same commands as the buttons, and says what it heard', () => {
+  it('Talk to Symphony runs the same commands as the buttons, and says what it heard', () => {
     render(<Harness />)
-    fireEvent.click(bar().getByRole('button', { name: /Tell Symphony/ }))
-    const panel = screen.getByRole('dialog', { name: 'Tell Symphony' })
+    fireEvent.click(bar().getByRole('button', { name: /Talk to Symphony/ }))
+    const panel = screen.getByRole('dialog', { name: 'Talk to Symphony' })
     expect(within(panel).getByRole('switch', { name: /Voice commands: Off/ })).toBeInTheDocument()
     fireEvent.change(within(panel).getByLabelText('Type a command'), { target: { value: 'we have six people' } })
     fireEvent.click(within(panel).getByRole('button', { name: 'Do it' }))
     expect(place()).toBe('Dinner · Turkey chili')
     expect(bar().getByText('Heard: “we have six people”')).toBeInTheDocument()
-    fireEvent.click(bar().getByRole('button', { name: /Tell Symphony/ }))
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Tell Symphony' })).getByRole('button', { name: 'Start cooking' }))
+    fireEvent.click(bar().getByRole('button', { name: /Talk to Symphony/ }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Talk to Symphony' })).getByRole('button', { name: 'Start cooking' }))
     expect(place()).toBe('Cooking · Turkey chili for 6 · step 1 of 3')
-    fireEvent.click(bar().getByRole('button', { name: /Tell Symphony/ }))
+    fireEvent.click(bar().getByRole('button', { name: /Talk to Symphony/ }))
     fireEvent.change(screen.getByLabelText('Type a command'), { target: { value: 'timer 5 minutes' } })
     fireEvent.click(screen.getByRole('button', { name: 'Do it' }))
     expect(screen.getByRole('list', { name: 'Timers' })).toHaveTextContent('5:00')

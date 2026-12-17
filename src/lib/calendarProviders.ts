@@ -4,8 +4,6 @@
  */
 export type CalendarProvider = 'google' | 'microsoft'
 
-export const CALENDAR_PROVIDERS: CalendarProvider[] = ['google', 'microsoft']
-
 export function isCalendarProvider(value: unknown): value is CalendarProvider {
   return value === 'google' || value === 'microsoft'
 }

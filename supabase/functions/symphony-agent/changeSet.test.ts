@@ -387,17 +387,21 @@ describe('agent wiring', () => {
     expect(src).toContain('only for a task that is saved: after the person approves the card, or after a one-item change.')
     expect(src).toContain('Approve refuses the card')
   })
-  it('goes across the horizons only when planning Month, Season or Year', () => {
-    expect(src).not.toContain('then one combined week of tasks')
-    expect(src).toContain('Planning a month, season or year goes across, not down')
-  })
   it('proposes early and revises after each answer while planning', () => {
     expect(src).toContain('as soon as one answer settles a change')
     expect(PROPOSE_CHANGES_TOOL.description).toContain('call it again with the whole list so far')
   })
+  // 2026-12-16: a task is on a day, on this week's list, or in Later.
+  it('offers no goals and no month, season or year list, in its words or its tools', () => {
+    expect(src).toContain('There are no goals, no month, season or year lists')
+    expect(src).not.toMatch(/symphony_(list_intentions|update_intention|create_plan_item|link_plan_item)/)
+    expect(src).toContain("const BUCKET_ENUM = ['inbox', 'timed', 'week', 'someday']")
+    const card = JSON.stringify(PROPOSE_CHANGES_TOOL)
+    expect(card).not.toMatch(/plan_add|plan_carry|period_start|goal/)
+  })
   // Task 25: one session script shared with the voice.
   it('carries the shared session spine, hard rules and everyday manner', () => {
-    for (const name of ['SESSION_SPINE_PREAMBLE', 'HARD_RULES', 'WEEKLY_PLANNING_SCRIPT', 'EVERYDAY_TALK_RULES', 'MONTH_SEASON_YEAR_NOTE']) {
+    for (const name of ['SESSION_SPINE_PREAMBLE', 'HARD_RULES', 'WEEKLY_PLANNING_SCRIPT', 'EVERYDAY_TALK_RULES']) {
       expect(src).toContain('${' + name + '}')
     }
     expect(src).toContain("from '../_shared/sessionScripts.ts'")
@@ -408,22 +412,6 @@ describe('agent wiring', () => {
     expect(WEEKLY_PLANNING_SCRIPT).toContain("Let's plan the week of")
   })
   // Task 25 add-on: three older lines competed with the card.
-  it('writes linked week work directly only for ONE stated week task', () => {
-    expect(src).not.toContain('Create linked weekly work with symphony_create_plan_item and parent_id, then schedule that same ID.')
-    expect(src).toContain('For ONE week task the person states, create it with symphony_create_plan_item and parent_id, then schedule that same ID.')
-    expect(src).toContain('use symphony_propose_changes add with goal_id')
-  })
-  it('sends week-level suggestions through the card, plan items only for goals and links', () => {
-    expect(src).not.toContain('(a missing month goal, a week task), offer it with symphony_propose_plan_items')
-    expect(src).toContain('offer a missing month, season or year goal, or a goal link, with symphony_propose_plan_items')
-    expect(src).toContain('offer a week task on the change card with symphony_propose_changes')
-  })
-  it('scopes across-the-horizon planning in the workspace prefix to Month, Season and Year', () => {
-    expect(src).not.toContain('Full planning proceeds across all items at each horizon before moving down;')
-    expect(src).toContain('When planning a Month, Season or Year, proceed across all items at each horizon before moving down')
-    expect(src).not.toContain('Ask one natural question at a time;')
-    expect(src).toContain('Ask one question at a time;')
-  })
 })
 
 // ── Stage 5: Month, Season and Year (spec 2026-10-14-horizons-talk-first) ──
@@ -606,41 +594,8 @@ describe('plan ops: resolving', () => {
   })
 })
 
-describe('agent wiring: Month, Season and Year talk-first', () => {
+describe('agent wiring: the kitchen wall', () => {
   const src = readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')
-  it('offers symphony_read_plan and runs it through the RLS client', () => {
-    expect(src).toMatch(/READ_PLAN_TOOL,/)
-    expect(src).toContain("case 'symphony_read_plan':")
-    expect(src).toContain('readPlan(db, input,')
-  })
-  it('documents every plan op and field in the propose tool', () => {
-    const schema = JSON.stringify(PROPOSE_CHANGES_TOOL.input_schema)
-    for (const op of ['plan_add', 'plan_carry', 'plan_let_go', 'plan_done']) {
-      expect(schema).toContain(`"${op}"`)
-      expect(PROPOSE_CHANGES_TOOL.description).toContain(op)
-    }
-    for (const field of ['level', 'period_start', 'to_period_start', 'item_id', 'parent_id', 'new_title']) expect(schema).toContain(`"${field}"`)
-    expect(READ_PLAN_TOOL.input_schema.required).toEqual(['level'])
-  })
-  it('plans Month, Season and Year as a talk that reads first and ends in one card', () => {
-    expect(src).toContain('"Plan {Month}", "Plan {Season}" or "Plan {Year}"')
-    expect(src).toContain('"Plan this month with me"')
-    expect(src).toContain('call symphony_read_plan first')
-    expect(src).toContain("what moved and what didn't, with counts")
-    expect(src).toContain('Ask what the next period is for')
-    expect(src).toContain('never invent, suggest or polish goals')
-    expect(src).toContain('Point out duplicates and overlaps')
-    expect(src).toContain('A season is a brainstorm: everything they say goes on the list in their words')
-    expect(src).toContain("A year is a handful: look back at last year's goals first")
-    expect(src).toContain('End in ONE symphony_propose_changes with plan ops')
-    expect(src).toContain('plan the year first, then the season, then the month')
-    expect(src).toContain('Write nothing directly in these sessions.')
-  })
-  it('no longer tells the model the card holds tasks only, or to write goals directly in a session', () => {
-    expect(src).not.toContain('the card holds tasks only')
-    expect(src).not.toContain('Do not take one year goal all the way to today')
-    expect(src).toContain('Outside a Month, Season or Year session, ONE goal they name may be written directly with the write tools')
-  })
   it('keeps goal changes off the kitchen wall', () => {
     expect(src).toContain("const WALL_CARD_OPS = new Set(['place', 'unplace', 'add', 'someday', 'assign'])")
     expect(src).toContain('hasPlanOps && !wallRefused')

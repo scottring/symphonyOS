@@ -33,21 +33,3 @@ export const PERSON_ACCENTS = [
 export function personAccent(index: number): string {
   return PERSON_ACCENTS[index % PERSON_ACCENTS.length];
 }
-
-const QUOTES = [
-  { text: 'The days are long, but the years are short.', author: 'Gretchen Rubin' },
-  { text: 'How we spend our days is, of course, how we spend our lives.', author: 'Annie Dillard' },
-  { text: 'The little things? The little moments? They aren\'t little.', author: 'Jon Kabat-Zinn' },
-  { text: 'We do not remember days, we remember moments.', author: 'Cesare Pavese' },
-  { text: 'Enjoy the little things, for one day you may look back and realize they were the big things.', author: 'Robert Brault' },
-] as const;
-
-/** Deterministic daily rotation — same quote all day, next quote tomorrow. */
-export function wallQuote(date: Date): { text: string; author: string } {
-  // Days since epoch for this local calendar day, so the index advances by
-  // exactly 1 per day (no same-month/DST aliasing from a y/m/d packed hash).
-  const dayIndex = Math.floor(
-    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() / 86_400_000,
-  );
-  return QUOTES[((dayIndex % QUOTES.length) + QUOTES.length) % QUOTES.length];
-}

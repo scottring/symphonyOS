@@ -6,7 +6,11 @@
 
 ## The Elevator Pitch
 
-**Symphony OS is your personal operating system for life.**
+**Symphony is a map of your mind, or of the mind a family shares.** (Scott, 2026-12-16. This is how every screen, page, listing and invitation describes it.)
+
+The map is a small painted town. Each building is a part of life, and its rooms are the themes inside it. When something in a room needs doing, its light comes on. People choose their own buildings, name them and their rooms, and turn off what doesn't fit; the eight that come painted are only a starting point. A family shares one map, and each person has a private one laid over it.
+
+*The older wording below ("personal operating system") is kept for background, not for use.*
 
 It's designed around how you actually live: across work, personal, and family domains — not just family chores. You plan deeply on desktop when you have time to think. You capture quickly and execute effortlessly on mobile when life happens.
 

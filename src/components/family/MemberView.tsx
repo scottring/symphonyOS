@@ -22,7 +22,7 @@ interface MemberViewProps {
   onToggleTask: (id: string) => void
   onUpdateTask: (id: string, updates: Partial<Task>) => void
   onDeleteTask: (id: string) => void
-  onPushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => void
+  onPushTask: (id: string, target: Date | 'week' | 'someday') => void
   onSetBucket: (id: string, bucket: TaskBucket) => void
 }
 

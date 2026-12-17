@@ -12,7 +12,7 @@ import { AlongsideDay } from '@/components/plan/constellation/AlongsideDay';
 // consumes useMealEventsForDate(viewedDate). The legacy App.tsx still has its
 // own copy until full cutover (then the legacy synthesis becomes dead code).
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { onPlanFromPaperRequest, consumePlanFromPaperRequest } from '@/lib/planFromPaperSignal';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks';
@@ -21,8 +21,7 @@ import { showToast } from '@/hooks/useToast';
 import { dayEventSpan, rangeEventSpan } from '@/lib/weekHelpers';
 import { densitySourcesFor, type DensitySources } from '@/lib/planning/dayDensity';
 import { makeEventMover } from '@/lib/calendar/moveEvent';
-import { PageFromPaperFlow } from '@/components/capture/PageFromPaperFlow';
-import { PaperPlanFlow } from '@/components/capture/PaperPlanFlow';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { localYmd, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config';
 import { parseRoutineTimelineId } from '@/lib/today/doseExpansion';
 import { groupItems, addToGroup, removeFromGroup, ungroupTasks } from '@/lib/today/groupTasks';
@@ -63,6 +62,10 @@ import { PlanningNudge } from '@/components/plan/PlanningNudge';
 import { useFirstWeekSignals } from '@/hooks/useFirstWeekSignals';
 import { firstWeekSteps, shouldOpenFirstWeek, paperPlanRequest, FIRST_WEEK_HIDE_KEY, hasSampleIds, readSampleIds, clearSampleIdsRecord, deleteSampleRows } from '@/lib/firstWeek';
 import { getAuthUser } from '@/lib/supabase';
+
+// Opened on request; neither is part of drawing the day.
+const PaperPlanFlow = lazyWithRetry(() => import('@/components/capture/PaperPlanFlow').then((m) => ({ default: m.PaperPlanFlow })));
+const PageFromPaperFlow = lazyWithRetry(() => import('@/components/capture/PageFromPaperFlow').then((m) => ({ default: m.PageFromPaperFlow })));
 
 const sameLocalDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -922,7 +925,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
         // The week reminder is Today's, below its schedule (2026-09-22): a
         // quiet line, never a banner above the date. Renders null when there
         // is nothing to say.
-        todayAfterSchedule={fixedView !== 'week' && firstWeekUid ? <PlanningNudge uid={firstWeekUid} only="week" /> : undefined}
+        todayAfterSchedule={fixedView !== 'week' && firstWeekUid ? <PlanningNudge uid={firstWeekUid} /> : undefined}
         tasks={tasks}
         userId={userId}
         events={filteredEvents}
@@ -953,10 +956,10 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
       {/* Plan from paper: a real page goes through the conversational review
           (PaperPlanFlow); the bundled sample keeps the quick week-page sheet. */}
       {planFromPaperOpen && !sampleBlob && (
-        <PaperPlanFlow members={familyMembers} onClose={() => setPlanFromPaperOpen(false)} />
+        <Suspense fallback={null}><PaperPlanFlow members={familyMembers} onClose={() => setPlanFromPaperOpen(false)} /></Suspense>
       )}
       {planFromPaperOpen && sampleBlob && (
-        <PageFromPaperFlow
+        <Suspense fallback={null}><PageFromPaperFlow
           members={familyMembers}
           onClose={() => {
             setPlanFromPaperOpen(false);
@@ -967,7 +970,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
           initialBlob={sampleBlob ?? undefined}
           initialAltitude={sampleBlob ? 'week' : undefined}
           sample={!!sampleBlob}
-        />
+        /></Suspense>
       )}
 
 

@@ -4,7 +4,6 @@ import { createPortal } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, Inbox, MessageSquare, Search, UserRound } from 'lucide-react'
 import { requestPlanFromPaper } from '@/lib/planFromPaperSignal'
-import { HOME_ROUTE } from '@/apps/overview/route'
 import { appRegistry } from '@/shell/appRegistry'
 import { MORE_GROUPS, isDestinationActive } from './moreDestinations'
 import { HelpDialogs } from './HelpDialogs'
@@ -70,9 +69,7 @@ export function DesktopNavigation({ inboxCount, discussionsUnread, onSearch, onS
         Discussions, search and you — page controls live in the page heading. No Add
         button (Scott, 2026-09-29): the round + and ⌘K already add. */}
     <div className="page-navigation-left">
-    {/* The app's mark anchors the bar's corner (Scott, 2026-10-02); it goes
-        Home, the page you come back to for your bearings (2026-10-11). */}
-    <NavLink to={connectedDestination(HOME_ROUTE, search)} className="page-navigation-brand" aria-label="Symphony, go to Home" title="Home">
+    <NavLink to={connectedDestination('/today', search)} className="page-navigation-brand" aria-label="Symphony, go to Today" title="Today">
       <img src="/symphony-logo.png" alt="" width={32} height={32} /><span className="page-navigation-wordmark">Symphony</span>
     </NavLink>
     <BackButton />
@@ -94,7 +91,7 @@ export function DesktopNavigation({ inboxCount, discussionsUnread, onSearch, onS
     </NavLink>
     {menu('more', 'More', <div className="page-navigation-more">
       <div className="page-navigation-groups">
-        {groups.map(([group, items]) => <div key={group} role="group" aria-labelledby={`navigation-group-${group}`} className="page-navigation-group">
+        {groups.filter(([, items]) => items.length > 0).map(([group, items]) => <div key={group} role="group" aria-labelledby={`navigation-group-${group}`} className="page-navigation-group">
           <h3 id={`navigation-group-${group}`}>{group}</h3>
           {items.map(([label, route]) => <button key={route} onClick={() => go(route)} aria-current={isDestinationActive(route, pathname) ? 'page' : undefined}>
             {label}

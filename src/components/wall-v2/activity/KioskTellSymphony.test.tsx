@@ -42,7 +42,7 @@ function voice(): WallVoice & { save: ReturnType<typeof vi.fn>; undo: ReturnType
   } as never
 }
 
-describe('Tell Symphony with the wall listener', () => {
+describe('Talk to Symphony with the wall listener', () => {
   it('a capture heard after the wake phrase saves, says so, and can be undone', async () => {
     const v = voice()
     render(<KioskTellSymphony onCommand={() => ''} voice={v} />)
@@ -95,7 +95,7 @@ describe('Tell Symphony with the wall listener', () => {
   it('tapping the pill listens; the mic button mutes', async () => {
     render(<KioskTellSymphony onCommand={() => ''} voice={voice()} />)
     await act(async () => FakeSocket.last!.open())
-    fireEvent.click(screen.getByRole('button', { name: /Tell Symphony/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Talk to Symphony/ }))
     expect(FakeSocket.last!.sent).toContainEqual({ type: 'listen' })
     fireEvent.click(screen.getByRole('button', { name: 'Turn the microphone off' }))
     expect(FakeSocket.last!.sent).toContainEqual({ type: 'mute', on: true })
@@ -115,7 +115,7 @@ describe('Tell Symphony with the wall listener', () => {
     const v = voice()
     render(<KioskTellSymphony onCommand={() => ''} voice={v} />)
     expect(screen.queryByRole('button', { name: /microphone/ })).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Tell Symphony/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Talk to Symphony/ }))
     fireEvent.change(screen.getByLabelText('Type a command'), { target: { value: 'we need paper towels' } })
     fireEvent.click(screen.getByRole('button', { name: 'Do it' }))
     await waitFor(() => expect(v.save).toHaveBeenCalledWith({ kind: 'groceries', items: ['paper towels'] }))

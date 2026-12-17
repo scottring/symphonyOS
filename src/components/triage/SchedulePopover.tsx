@@ -46,7 +46,7 @@ interface SchedulePopoverProps {
   // When provided, the picker also offers no-specific-date "horizon" buckets
   // (This Week / Next Month / Someday), unifying scheduling + deferring into one
   // control. Omit to keep a dates-only picker (existing per-row behavior).
-  onDefer?: (target: 'week' | 'month' | 'quarter') => void
+  onDefer?: (target: 'week' | 'someday') => void
   /** Renders a duration chip row on the time step and reports the choice as
    *  `onSchedule`'s third argument. Used when the picker feeds a real calendar
    *  event rather than a task's scheduled date. */
@@ -579,9 +579,9 @@ export function SchedulePopover({
               {onDefer && (
                 <>
                   <div className="text-xs font-medium text-neutral-400 uppercase tracking-wider mt-3 mb-2 px-1">
-                    Or a horizon
+                    Or no day
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       onClick={() => { onDefer('week'); handleClose() }}
                       className="flex flex-col items-center gap-1 px-2 py-2.5 rounded-lg text-sm font-medium
@@ -591,20 +591,12 @@ export function SchedulePopover({
                       <span>This Week</span>
                     </button>
                     <button
-                      onClick={() => { onDefer('month'); handleClose() }}
-                      className="flex flex-col items-center gap-1 px-2 py-2.5 rounded-lg text-sm font-medium
-                        text-neutral-700 bg-neutral-50 hover:bg-primary-50 hover:text-primary-700 transition-all duration-150"
-                    >
-                      <Calendar className="w-4 h-4" />
-                      <span>Next Month</span>
-                    </button>
-                    <button
-                      onClick={() => { onDefer('quarter'); handleClose() }}
+                      onClick={() => { onDefer('someday'); handleClose() }}
                       className="flex flex-col items-center gap-1 px-2 py-2.5 rounded-lg text-sm font-medium
                         text-neutral-700 bg-neutral-50 hover:bg-primary-50 hover:text-primary-700 transition-all duration-150"
                     >
                       <Hourglass className="w-4 h-4" />
-                      <span>Someday</span>
+                      <span>Later</span>
                     </button>
                   </div>
                 </>

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { ConceptIcon, type ConceptName } from '@/lib/conceptIcons'
 
 export type ActionOutcome = 'success' | 'voicemail' | 'no_answer' | 'pending' | 'sent'
@@ -55,27 +54,4 @@ export function OutcomePicker({ actionType, onSelect, onCancel }: OutcomePickerP
       </button>
     </div>
   )
-}
-
-/**
- * Hook to manage outcome picker state.
- * Returns the pending action info and handlers for the outcome flow.
- */
-export function useOutcomePicker() {
-  const [pending, setPending] = useState<{
-    suggestionId: string
-    actionType: string
-    detail: string
-  } | null>(null)
-
-  const startOutcomePick = (suggestionId: string, actionType: string, detail: string) => {
-    // Only show picker for call actions (text/email auto-resolve to 'sent')
-    if (actionType === 'call') {
-      setPending({ suggestionId, actionType, detail })
-    }
-  }
-
-  const clear = () => setPending(null)
-
-  return { pending, startOutcomePick, clear }
 }

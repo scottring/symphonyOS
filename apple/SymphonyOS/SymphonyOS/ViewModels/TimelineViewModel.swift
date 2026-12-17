@@ -141,10 +141,7 @@ final class TimelineViewModel {
         // device → shows done here too).
         for var event in eventItems {
             if let key = event.eventKey {
-                let status = instances.first {
-                    $0.entityType == "calendar_event" && $0.entityId == key &&
-                    cal.isDate($0.date, inSameDayAs: date)
-                }?.status
+                let status = plan.instance(forEvent: key, on: date)?.status
                 event.completed = status == "completed" || status == "skipped"
                 if let note = eventNotes.first(where: { $0.googleEventId == key }) {
                     event.notes = note.notes

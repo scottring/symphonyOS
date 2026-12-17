@@ -9,14 +9,13 @@
 // offered as one quiet chip that opens the panel's existing editor for it.
 
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { User, Phone, Mail, MapPin, Link as LinkIcon, FileText, ListChecks, StickyNote, Sparkles } from 'lucide-react'
 import type { Task, TaskLink } from '@/types/task'
 import type { Goal } from '@/types/goal'
 import type { Contact } from '@/types/contact'
 import { listAttachments, type Attachment } from '@/lib/taskAttachments'
 import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
-import { readinessOf, notesExcerpt, type InheritedResources, type ReadinessKind } from '@/lib/prep/readiness'
+import { readinessOf, notesExcerpt, plainNotes, type InheritedResources, type ReadinessKind } from '@/lib/prep/readiness'
 
 /** The panel's existing editors a chip can open. */
 export type PrepField = 'person' | 'link' | 'location' | 'notes' | 'subtask' | 'photo' | 'phone' | 'email'
@@ -102,7 +101,8 @@ export function ReadinessSection(p: ReadinessSectionProps) {
   const missing = ADD_CHIPS.filter((c) => !has.has(c.kind) && !p.opened?.has(c.field))
   const steps = task.subtasks ?? []
   const shownSteps = stepsOpen ? steps : steps.slice(0, STEP_PREVIEW)
-  const notes = task.notes?.trim() ? notesExcerpt(task.notes) : null
+  const words = plainNotes(task.notes)
+  const notes = words ? notesExcerpt(words) : null
 
   return <section className="prep" aria-label="What you’ll need">
     <div className="prep-head">
@@ -171,7 +171,7 @@ export function ReadinessSection(p: ReadinessSectionProps) {
       {notes && <li className="prep-block" data-kind="notes">
         <div className="canvas-item prep-row">
           <StickyNote size={14} aria-hidden="true" className="prep-icon" />
-          <span className="canvas-item-title prep-notes">{notesOpen ? task.notes!.trim() : notes.text}</span>
+          <span className="canvas-item-title prep-notes">{notesOpen ? words : notes.text}</span>
           {notes.more && <button type="button" className="canvas-link" aria-expanded={notesOpen} onClick={() => setNotesOpen((o) => !o)}>{notesOpen ? 'Less' : 'More'}</button>}
         </div>
       </li>}
@@ -187,14 +187,15 @@ export function ReadinessSection(p: ReadinessSectionProps) {
 
 function FromPlan({ resources: r, contacts, files, onOpenTask }: { resources: InheritedResources; contacts: Map<string, Contact>; files: Attachment[]; onOpenTask: (id: string) => void }) {
   const contact = r.contactId ? contacts.get(r.contactId) : undefined
-  const notes = r.notes ? notesExcerpt(r.notes) : null
+  const theirWords = plainNotes(r.notes)
+  const notes = theirWords ? notesExcerpt(theirWords) : null
   const open = r.steps.filter((s) => !s.completed)
   return <div className="prep-from" role="group" aria-label={`From ${r.title}`}>
     <p className="prep-from-head">
       From{' '}
       {r.entity === 'task'
         ? <button type="button" className="canvas-link" onClick={() => onOpenTask(r.id)}>{r.title}</button>
-        : <Link className="canvas-link" to={`/year?view=constellation&horizon=0&focus=0:${r.id}`}>{r.title}</Link>}
+        : r.title}
     </p>
     <ul className="prep-list is-inherited">
       {contact && <li className="canvas-item prep-row">

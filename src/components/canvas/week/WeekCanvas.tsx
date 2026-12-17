@@ -91,7 +91,6 @@ import { TypedAdd } from '@/components/canvas/strip/TypedAdd'
 import { WriteLine } from '@/components/plan/fold/WriteLine'
 import { PaperFold } from '@/components/plan/fold/PaperFold'
 import { AboveSheet, LookSheet } from '@/components/plan/fold/AboveSheet'
-import { LinkMenu, type LinkChoice } from '@/components/plan/fold/LinkMenu'
 import type { HorizonLanding, HorizonParse } from '@/lib/planning/horizonInput'
 
 export interface CanvasDayItem {
@@ -187,27 +186,12 @@ export interface WeekCanvasWriters {
   addTyped?: (parse: HorizonParse, landing: HorizonLanding) => Promise<boolean>
 }
 
-/** The month above this week, for reading beside the days: its open lines,
- *  titles only, and how many are done. */
-export interface WeekMonthSheet {
-  /** "November": the edge's name and the sheet's title. */
-  word: string
-  /** "Month · Nov 1 – 30". */
-  kicker: string
-  rows: { id: string; title: string; count?: string }[]
-  doneCount: number
-  /** Linked goals (Scott, 2026-11-29): the month lines selected to write for
-   *  (one or several, 2026-11-30), a tap selecting (again, unselecting) one,
-   *  and the write line's chip. */
-  selectedIds?: string[]
-  onSelect?: (id: string) => void
-  forLabel?: string | null
-  onClearFor?: () => void
-  /** The month lines a week task is for, first link first (only those the
-   *  reader can see). A task carried from the month is its own line. */
-  linesOf?: (t: Task) => LinkChoice[]
-  /** Tick or untick one month line for a task, with Undo. */
-  toggleLink?: (t: Task, lineId: string) => void
+/** Later, beside the week: what is open with no day and not on this week,
+ *  each with a + that puts it on this week. */
+export interface WeekLaterSheet {
+  rows: { id: string; title: string; mark?: string }[]
+  onPick: (id: string) => void
+  onOpen?: (id: string) => void
 }
 
 export interface WeekCanvasProps {
@@ -235,10 +219,9 @@ export interface WeekCanvasProps {
   unplacedCount?: number
   /** Who is looking: a row only they carry shows no face. */
   viewerId?: string
-  /** The month above this week, folded beside the days for reading. Absent
-   *  (a week looked back on): no fold. */
-  month?: WeekMonthSheet
-  /** A guided session's step (2026-11-04) drives the month's fold: the
+  /** Later, folded beside the days. Absent (a week looked back on): no fold. */
+  later?: WeekLaterSheet
+  /** A guided session's step (2026-11-04) drives that fold: the
    *  step opens it (`drive`), and the look back turns it to last week with
    *  its choices (`look`). Nothing is remembered. */
   fold?: { stepId?: string | null; drive?: { above?: boolean }; look?: ReactNode | null; write?: boolean }
@@ -317,7 +300,7 @@ function EventButton({ liftId, lift, className, ...rest }: { liftId: string; lif
 
 const longDay = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
 
-export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [], isCurrent, writers, spans = [], dayDescriptions, members = [], pointing, onPlaceUnplaced, viewerId, month, fold: session }: WeekCanvasProps) {
+export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [], isCurrent, writers, spans = [], dayDescriptions, members = [], pointing, onPlaceUnplaced, viewerId, later, fold: session }: WeekCanvasProps) {
   const phone = useMediaQuery('(max-width: 767px)')
   // Touch first (the iPad, the wall): rows lift on a held press instead of the
   // browser's own drag, which a long press would otherwise start too.
@@ -342,8 +325,6 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
   // the list. The phone keeps its own day-by-day page.
   const [layout] = useWeekLayout()
   const listView = !phone && (layout === 'list' || !!session)
-  // Linked goals: the write line's "For November: …" while a month line is selected.
-  const forItem = month?.forLabel && month.onClearFor ? { label: month.forLabel, onClear: month.onClearFor } : null
   const [drag, setDrag] = useState<Drag | null>(null)
   const [overDay, setOverDay] = useState<string | null>(null)
   const [overShelf, setOverShelf] = useState(false)
@@ -773,7 +754,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     const payload: PlanDragPayload = { kind: 'task', id: t.id, date: weekKey, title: t.title }
     const lift: Lift | null = coarse && !phone ? { payload, drag: { kind: 'task', id: t.id }, title: t.title } : null
     const triage = writers.triageTask && (
-      <TriageWhenMenu contained season={false} months={false}
+      <TriageWhenMenu contained
         onPick={(when) => { setWhenOpen(null); writers.triageTask!(t, when) }}
         onPickDate={writers.scheduleTask ? (at, allDay) => writers.scheduleTask!(t, at, allDay) : undefined}
         onDelete={writers.deleteTask ? () => { setWhenOpen(null); writers.deleteTask!(t) } : undefined}
@@ -844,7 +825,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
         {!phone && writers.addTyped && (
           <WriteLine placeholder="Add to this week" periodWord="this week"
             period={{ start: weekStart, end: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6) }}
-            onWrite={writers.addTyped} forItem={forItem} />
+            onWrite={writers.addTyped} />
         )}
         {draggingPlaced && <p className="wc-drop-hint" aria-live="polite">Drop here to take its day away</p>}
         {weekCount > 0
@@ -904,21 +885,19 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     ? pastNote && createPortal(pastNote, slots.subline)
     : pastNote && <p className="wc-subtitle is-inline">{pastNote}</p>
 
-  // The month above, folded beside the days for reading (paper-style
-  // horizons, 2026-11-04), hinged at their left edge (the top edge on a
-  // phone). While a guided session plans the week, its step drives this
-  // fold (`session`): Read November opens it, and the look back turns it to
-  // last week with its choices.
+  // Later, folded beside the days, hinged at their left edge (the top edge on
+  // a phone). While a guided session plans the week, its step drives this fold
+  // (`session`): the look back turns it to last week with its choices.
   const look = session?.look ?? null
-  const withMonth = (node: ReactNode, calendar?: ReactNode) => month ? (
-    <PaperFold horizon="week" className={calendar ? 'wl-fold' : 'wc-fold'} edgeLabel={look ? 'Last week' : month.word} edgeCount={look ? undefined : month.rows.length}
+  const withLater = (node: ReactNode, calendar?: ReactNode) => later ? (
+    <PaperFold horizon="week" className={calendar ? 'wl-fold' : 'wc-fold'} edgeLabel={look ? 'Last week' : 'Later'} edgeCount={look ? undefined : later.rows.length}
       drive={session?.drive} driveKey={session?.stepId} wide={!!look}
       frontLabel={look ? 'Last week, looking back' : undefined}
       calendar={calendar} calendarLabel={calendar ? 'Week calendar' : undefined}
       above={look ? <LookSheet>{look}</LookSheet>
-        : <AboveSheet kicker={month.kicker} title={`${month.word} goals`} rows={month.rows} doneCount={month.doneCount} className="vt-sheet-month"
-          onSelect={month.onSelect} selectedIds={month.selectedIds}
-          foot={month.onSelect ? 'Tap one to write this week’s tasks for it. Optional.' : 'For reading. Write this week in its own words.'} empty={`No ${month.word} goals yet.`} />}>
+        : <AboveSheet kicker="Not on a week yet" title="Later" rows={later.rows} doneCount={0} className="vt-sheet-month"
+          onPick={later.onPick} pickLabel={(t) => `Put ${t} on this week`} onOpen={later.onOpen} shortList={12}
+          foot="Tap + to put one on this week." empty="Nothing waiting." />}>
       {node}
     </PaperFold>
   ) : node
@@ -928,7 +907,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     return withTouch(
       <div className={`wc wc-phone${drag ? ' is-dragging' : ''}`}>
         {subtitleNode}
-        {withMonth(<>
+        {withLater(<>
           {weekColumn}
           <div className="wc-daychips" role="group" aria-label="Days" data-guide-anchor="day">
             {days.map((d) => (
@@ -983,18 +962,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     const byOrder = (a: ListRow, b: ListRow) => compareSortOrder(a.task.sortOrder, b.task.sortOrder)
       || (a.task.createdAt?.getTime?.() ?? 0) - (b.task.createdAt?.getTime?.() ?? 0)
     const sorted = [...ownList, ...dayed].sort(byOrder)
-    // Linked goals (Scott, 2026-11-29): once any task here is for a month
-    // line, the list gathers under them in the month's order ("For November:
-    // …"), the rest last ("Not linked"). A task with a day keeps its day mark.
-    const monthRows = month?.rows ?? []
-    const shownLines = (t: Task) => (month?.linesOf?.(t) ?? []).filter((l) => monthRows.some((m) => m.id === l.id))
-    const linkGrouped = sorted.some((r) => shownLines(r.task).length > 0)
-    const mainList: ListRow[] = linkGrouped
-      ? [...monthRows.flatMap((m) => sorted.filter((r) => shownLines(r.task).some((l) => l.id === m.id)).map((r) => ({ ...r, group: m.id }))),
-        ...sorted.filter((r) => shownLines(r.task).length === 0)]
-      : sorted
-    const linkGroupOf = (r: ListRow) => r.group ?? ''
-    const linkHeadingOf = (r: ListRow) => { const m = r.group ? monthRows.find((x) => x.id === r.group) : undefined; return m ? `For ${month?.word}: ${m.title}` : 'Not linked' }
+    const mainList: ListRow[] = sorted
     olderList.sort(byOrder)
     const openMain = mainList.filter((r) => !r.task.completed).map((r) => r.task)
     // The same thing written twice reads as such (board W): the later row says so.
@@ -1012,7 +980,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
       // When ▾ on every open row, a day or not (Scott, 2026-11-08): Week takes
       // the day away and keeps the week; Someday, a date or Delete as anywhere.
       const triage = !t.completed && writers.triageTask && (
-        <TriageWhenMenu contained season={false} months={false}
+        <TriageWhenMenu contained
           onPick={(when) => { setWhenOpen(null); writers.triageTask!(t, when) }}
           onPickDate={writers.scheduleTask ? (at, allDay) => writers.scheduleTask!(t, at, allDay) : undefined}
           onDelete={writers.deleteTask ? () => { setWhenOpen(null); writers.deleteTask!(t) } : undefined} />
@@ -1047,12 +1015,6 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
             {triage && (
               <button type="button" className="wc-when" aria-expanded={whenOpen === key} aria-label={`When for ${t.title}`}
                 onClick={() => { setPicker(null); setWhenOpen(whenOpen === key ? null : key) }}>When ▾</button>
-            )}
-            {/* Linked goals: what this task is for, on the month above. */}
-            {!t.completed && month?.toggleLink && !(month.linesOf?.(t) ?? []).some((l) => l.id === t.id) && (
-              <LinkMenu title={t.title} aboveWord={month.word}
-                choices={[...month.rows, ...(month.linesOf?.(t) ?? []).filter((l) => !month.rows.some((m) => m.id === l.id))]}
-                linkedIds={(month.linesOf?.(t) ?? []).map((l) => l.id)} onToggle={(id) => month.toggleLink!(t, id)} />
             )}
             {/* Delete on the row, with Undo (Scott, 2026-11-08). */}
             {writers.deleteTask && (
@@ -1176,7 +1138,6 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
         <section className="wl-some" aria-label="The week’s list" data-testid="week-sometime" data-explain="still-to-place" data-explain-label="This week’s list">
           {mainList.length > 0 && (
             <PlanOrderList label={sheetTitle} className="cw-rows wc-items wl-items" items={mainList}
-              {...(linkGrouped ? { headingOf: linkHeadingOf, groupOf: linkGroupOf, headKind: 'link' as const } : {})}
               keyOf={(r) => r.group ? `list:${r.task.id}@${r.group}` : `list:${r.task.id}`} titleOf={(r) => r.task.title}
               // An open task orders; a done one keeps its place.
               orderIdOf={(r) => (writers.reorderTask && !r.task.completed ? r.task.id : null)}
@@ -1190,7 +1151,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
           {writers.addTyped && (
             <WriteLine placeholder="Write a task for this week" periodWord="this week"
               period={{ start: weekStart, end: new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6) }}
-              onWrite={writers.addTyped} forItem={forItem} />
+              onWrite={writers.addTyped} />
           )}
           {older.length > 0 && (
             <button type="button" className="wl-fold-line" aria-expanded={olderOpen} onClick={() => setOlderOpen((o) => !o)}>
@@ -1213,7 +1174,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     return withTouch(
       <div className={`wc wc-list${drag ? ' is-dragging' : ''}`}>
         {subtitleNode}
-        {withMonth(sheet, calendar)}
+        {withLater(sheet, calendar)}
       </div>,
     )
   }
@@ -1254,7 +1215,7 @@ export function WeekCanvas({ weekStart, days, shelf, routinesToPlace, rhythm = [
     <div className={`wc wc-sheet${drag ? ' is-dragging' : ''}`}>
       {subtitleNode}
       {composerNode}
-      {withMonth(
+      {withLater(
         <section className="wc-days vt-sheet-week" aria-label="The days" data-guide-anchor="day">
           <h2 className="wc-label sr-only">The days</h2>
           {spans.length > 0 && (

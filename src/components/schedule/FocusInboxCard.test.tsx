@@ -36,15 +36,13 @@ describe('FocusInboxCard', () => {
     expect(onTriage).toHaveBeenCalledWith('a', 'today')
   })
 
-  it('calls onTriage with week, month, someday for 2/3/4', () => {
+  it('calls onTriage with week and Later for 2/3', () => {
     const onTriage = vi.fn()
     render(<FocusInboxCard {...baseProps} onTriage={onTriage} />)
     fireEvent.keyDown(window, { key: '2' })
     fireEvent.keyDown(window, { key: '3' })
-    fireEvent.keyDown(window, { key: '4' })
     expect(onTriage).toHaveBeenNthCalledWith(1, 'a', 'week')
-    expect(onTriage).toHaveBeenNthCalledWith(2, 'b', 'month')
-    expect(onTriage).toHaveBeenNthCalledWith(3, 'c', 'quarter')
+    expect(onTriage).toHaveBeenNthCalledWith(2, 'b', 'someday')
   })
 
   it('auto-advances after triage', () => {

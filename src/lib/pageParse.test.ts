@@ -77,15 +77,15 @@ describe('validatePageResult', () => {
 })
 
 describe('validatePageResult — altitude', () => {
-  it('reads the echoed altitude and validates items against it', () => {
+  it('a page of goals or month lines reads as tasks for Later, on the week page', () => {
     const out = validatePageResult(
       { window: [], altitude: 'year', items: [{ title: 'Half marathon', day: 'goal' }] },
       MEMBERS,
       FALLBACK,
     )
-    expect(out.altitude).toBe('year')
+    expect(out.altitude).toBe('week')
     expect(out.windowDates).toEqual([])
-    expect(out.items[0].placement).toEqual({ kind: 'goal' })
+    expect(out.items[0].placement).toEqual({ kind: 'someday' })
   })
 
   it('defaults to week when the response predates altitudes', () => {

@@ -49,8 +49,6 @@ export interface PushTarget {
 export function pushTargets(now: Date, weekStartsOn: WeekStart): Record<PushPreset, PushTarget> {
   const thisWeek = weekStartAnchor(now, weekStartsOn)
   const nextWeek = plusDays(thisWeek, 7)
-  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-  const monthName = nextMonth.toLocaleDateString('en-US', { month: 'long' })
   const loose = { scheduledFor: undefined, isSomeday: false, weekDeferredAt: undefined } as const
   const week = (start: Date, said: string): PushTarget => ({
     sub: weekSpan(start),
@@ -67,15 +65,10 @@ export function pushTargets(now: Date, weekStartsOn: WeekStart): Record<PushPres
     'next-week': week(nextWeek, 'next week'),
     'this-weekend': weekend(saturday(now, false), 'this weekend'),
     'next-weekend': weekend(saturday(now, true), 'next weekend'),
-    'next-month': {
-      sub: monthName,
-      updates: { ...loose, bucket: 'month', monthStart: nextMonth },
-      flash: `Moved to next month · ${monthName}`,
-    },
     someday: {
       sub: 'No date',
-      updates: { ...loose, bucket: 'quarter' },
-      flash: 'Moved to Someday',
+      updates: { ...loose, bucket: 'someday' },
+      flash: 'Moved to Later',
     },
   }
 }

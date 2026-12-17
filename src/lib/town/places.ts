@@ -1,5 +1,7 @@
-// The painted town: eight buildings, and the rooms a thing to do can hang in
-// (`tasks.place`). The same rooms as the app's TownPlaces.swift, which the
+// The town is a map of a mind: each building is a part of life, and its rooms
+// are the things in it that need doing (`tasks.place`). Eight buildings are
+// painted; what they are called, and which are on, is each household's choice
+// (`TownChoices`). The same rooms as the app's TownPlaces.swift, which the
 // test holds this to.
 //
 // Boxes are [x, y, width, height]: `outline` and `light` on the town's own
@@ -11,7 +13,8 @@ export interface TownBuilding { id: string; name: string; outline: Box; rooms: r
 
 export const CLOSE_UP = { w: 760, h: 760 / 1.5 } as const
 
-export const TOWN: readonly TownBuilding[] = [
+/** The town as it comes, before anyone has changed it. */
+export const PAINTED: readonly TownBuilding[] = [
   { id: 'station', name: 'Travel', outline: [38, 218, 478, 146], rooms: [
     { id: 'trains', name: 'Trains', light: [103, 240, 145, 120], inside: [111, 209, 218, 165] },
     { id: 'pass', name: 'Passports', light: [288, 276, 76, 42], inside: [383, 260, 99, 51] },
@@ -43,8 +46,8 @@ export const TOWN: readonly TownBuilding[] = [
   { id: 'home', name: 'Home', outline: [4, 402, 586, 240], rooms: [
     { id: 'bed', name: 'Bedroom', light: [120, 455, 78, 54], inside: [137, 132, 114, 76] },
     { id: 'ubath', name: 'Bathroom', light: [200, 455, 38, 54], inside: [254, 132, 62, 76] },
-    { id: 'kroom', name: 'Kaleb’s room', light: [293, 455, 87, 54], inside: [388, 132, 126, 76] },
-    { id: 'eroom', name: 'Ella’s room', light: [383, 455, 79, 54], inside: [526, 132, 112, 76] },
+    { id: 'kroom', name: 'Second bedroom', light: [293, 455, 87, 54], inside: [388, 132, 126, 76] },
+    { id: 'eroom', name: 'Third bedroom', light: [383, 455, 79, 54], inside: [526, 132, 112, 76] },
     { id: 'living', name: 'Living room', light: [120, 515, 112, 60], inside: [137, 220, 166, 88] },
     { id: 'kitchen', name: 'Kitchen', light: [277, 515, 100, 60], inside: [366, 220, 154, 88] },
     { id: 'back', name: 'Back room', light: [380, 515, 82, 60], inside: [530, 220, 108, 88] },
@@ -53,8 +56,8 @@ export const TOWN: readonly TownBuilding[] = [
     { id: 'bbath', name: 'Basement bath', light: [318, 581, 55, 54], inside: [438, 320, 72, 84] },
     { id: 'shop', name: 'Workshop', light: [375, 581, 88, 54], inside: [514, 320, 124, 84] },
     { id: 'porch', name: 'Porch', light: [50, 488, 60, 108], inside: [44, 178, 78, 160] },
-    { id: 'ioniq', name: 'IONIQ 5', light: [8, 594, 84, 48], inside: [6, 350, 100, 56] },
-    { id: 'prius', name: 'Prius', light: [92, 604, 60, 36], inside: [107, 358, 82, 50] },
+    { id: 'ioniq', name: 'Car', light: [8, 594, 84, 48], inside: [6, 350, 100, 56] },
+    { id: 'prius', name: 'Second car', light: [92, 604, 60, 36], inside: [107, 358, 82, 50] },
     { id: 'yard', name: 'Yard', light: [470, 580, 114, 56], inside: [650, 320, 108, 84] },
   ] },
   { id: 'stacks', name: 'Work', outline: [565, 474, 175, 152], rooms: [
@@ -72,12 +75,57 @@ export const TOWN: readonly TownBuilding[] = [
   ] },
 ]
 
-const at = new Map(TOWN.flatMap((b) => b.rooms.map((r) => [r.id, { building: b, room: r }] as const)))
+/** What somebody changed: only the differences from the town as it comes. */
+export interface TownSpot { name?: string; off?: boolean; offWall?: boolean }
+export interface TownChoices { buildings?: Record<string, TownSpot>; rooms?: Record<string, TownSpot> }
 
-/** Each client had a room once; what still hangs there is in Clients. */
-const MOVED: Record<string, string> = { sappi: 'clients', upm: 'clients', visy: 'clients' }
+/** Health, money and work are never on the kitchen wall unless a family says so. */
+const OFF_WALL = new Set(['clinic', 'bank', 'stacks'])
+const spot = (v: unknown): TownSpot => (v && typeof v === 'object' ? v as TownSpot : {})
+const named = (v: unknown, or: string) => (typeof v === 'string' && v.trim() ? v.trim() : or)
 
-export const whereIs = (place: string | null | undefined) => (place ? at.get(MOVED[place] ?? place) ?? null : null)
+export interface TownMap {
+  /** The buildings and rooms that are on, by the names they were given. */
+  buildings: readonly TownBuilding[]
+  offWall: ReadonlySet<string>
+}
+
+/** The town under one or more sets of choices, the later ones on top (the
+ *  family's, then a person's own). */
+export function townMap(...layers: (TownChoices | null | undefined)[]): TownMap {
+  const over = (kind: 'buildings' | 'rooms', id: string) => Object.assign({}, ...layers.map((l) => spot(l?.[kind]?.[id]))) as TownSpot
+  const on = PAINTED.filter((b) => over('buildings', b.id).off !== true)
+  return {
+    // A town with nothing in it is a mistake, never a choice.
+    buildings: (on.length ? on : PAINTED).map((b) => ({
+      ...b, name: named(over('buildings', b.id).name, b.name),
+      rooms: b.rooms.filter((r) => over('rooms', r.id).off !== true).map((r) => ({ ...r, name: named(over('rooms', r.id).name, r.name) })),
+    })),
+    offWall: new Set(PAINTED.filter((b) => {
+      const said = over('buildings', b.id)
+      // Renamed and nobody has said: it could be anything now, so it stays off.
+      return said.offWall ?? (OFF_WALL.has(b.id) || (b.id !== 'home' && named(said.name, b.name) !== b.name))
+    }).map((b) => b.id)),
+  }
+}
+
+let town = townMap()
+let rooms = index(town)
+const watching = new Set<() => void>()
+function index(m: TownMap) { return new Map(m.buildings.flatMap((b) => b.rooms.map((r) => [r.id, { building: b, room: r }] as const))) }
+
+/** The map everything below reads, as `useTown` draws it. */
+export function setTown(next: TownMap) {
+  if (JSON.stringify([next.buildings, [...next.offWall]]) === JSON.stringify([town.buildings, [...town.offWall]])) return
+  town = next
+  rooms = index(next)
+  watching.forEach((f) => f())
+}
+export const currentTown = () => town
+export const watchTown = (f: () => void) => { watching.add(f); return () => { watching.delete(f) } }
+
+/** Null for a room that's off, so what hung there has no place until it's given one. */
+export const whereIs = (place: string | null | undefined) => (place ? rooms.get(place) ?? null : null)
 
 /** "Kitchen", or "Administrative, Bills" away from home. */
 export function placeLabel(place: string | null | undefined): string | null {

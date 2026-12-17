@@ -16,22 +16,6 @@ export function weekdayKeyForDate(date: Date): string {
 }
 
 /**
- * Build the routine update for pinning a routine to a specific date+time
- * (e.g. dropped onto the schedule grid). Converts it to a weekly routine on
- * that weekday, preserving any other recurrence fields, and sets the time.
- */
-export function scheduleRoutineOnDate(
-  routine: Routine,
-  date: Date,
-  time: string,
-): { recurrence_pattern: RecurrencePattern; time_of_day: string } {
-  return {
-    recurrence_pattern: { ...routine.recurrence_pattern, type: 'weekly', days: [weekdayKeyForDate(date)] },
-    time_of_day: time,
-  }
-}
-
-/**
  * Is this routine a tracked obligation that keeps its row on Today's main list
  * even when it has no time (PT exercises — the same routines "hide daily"
  * never sweeps)? The day plan (lib/today/dayPlan.ts) and the week journal ask
@@ -488,15 +472,6 @@ export function resolveRoutine(routine: Routine, ctx: ResolveRoutineCtx): Routin
 }
 
 /**
- * Caller-side, NOT a rung: planning surfaces accept only untimed routines as
- * drag sources. A timed routine is visible but cannot be dragged, which is a
- * different question from whether it shows.
- */
-export function isDraggableRoutine(routine: Routine): boolean {
-  return routine.time_of_day == null
-}
-
-/**
  * The date-agnostic question: is this routine eligible AT ALL, independent
  * of any particular day? Runs the full ladder except rung 2. This is what a
  * drag POOL asks — it offers a routine for placement onto any of several
@@ -557,15 +532,4 @@ export function routineSwitches(routine: Routine): { active: boolean; off: boole
     kioskOff: routine.show_on_kiosk === false,
     placedToday: isTimelineObligation(routine) || isPinnedToTimeline(routine) || isDayBoundRoutine(routine),
   }
-}
-
-/** The write that turns "Off" on or off — hidden from Today and planning, or
- *  shown again. Lives here so writers elsewhere never spell the column. */
-export function offSwitchPatch(off: boolean): { show_on_timeline: boolean } {
-  return { show_on_timeline: !off }
-}
-
-/** The write that takes a routine off the kitchen kiosk and the kids' tablets, or puts it back. */
-export function kioskSwitchPatch(off: boolean): { show_on_kiosk: boolean } {
-  return { show_on_kiosk: !off }
 }

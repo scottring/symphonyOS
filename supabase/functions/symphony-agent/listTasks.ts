@@ -9,6 +9,7 @@ export interface TaskQuery {
   select(cols: string): TaskQuery
   order(col: string, o: { ascending: boolean; nullsFirst: boolean }): TaskQuery
   eq(col: string, v: unknown): TaskQuery
+  in(col: string, v: string[]): TaskQuery
   is(col: string, v: null): TaskQuery
   ilike(col: string, v: string): TaskQuery
   gte(col: string, v: string): TaskQuery
@@ -35,7 +36,9 @@ export const LIST_TASKS_MAX = 50
 export function listTasksQuery(db: { from: (t: string) => unknown }, input: ListTasksInput): PromiseLike<{ data: unknown[] | null; error: unknown }> {
   let q = (db.from('tasks') as { select(cols: string): TaskQuery }).select('*')
     .order(input.order_by === 'list' ? 'sort_order' : 'scheduled_for', { ascending: true, nullsFirst: false })
-  if (input.bucket) q = q.eq('bucket', input.bucket)
+  // Later is one list: rows still saved under the old month and season lists too.
+  if (input.bucket === 'someday') q = q.in('bucket', ['someday', 'month', 'quarter'])
+  else if (input.bucket) q = q.eq('bucket', input.bucket)
   if (input.context) q = q.eq('context', input.context)
   if (input.completed !== undefined) q = q.eq('completed', input.completed)
   if (input.is_waiting !== undefined) q = q.eq('is_waiting', input.is_waiting)

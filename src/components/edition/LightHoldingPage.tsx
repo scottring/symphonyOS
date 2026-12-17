@@ -12,9 +12,9 @@ export function LightHoldingPage({ email, onSignOut }: { email?: string | null; 
         <div className="card p-8 text-center">
           <h2 className="font-display text-xl font-medium text-neutral-800 mb-4">Symphony is on iPhone for now</h2>
           <p className="text-neutral-700 mb-3">
-            Your account is ready. Open Symphony on your iPhone to plan your year, your week and today.
+            Your account is ready. Open Symphony on your iPhone: it’s a map of your mind, where each building is a part of your life, and you choose the buildings.
           </p>
-          <p className="text-neutral-600 mb-6">Symphony on the web comes with Symphony Plus, which is on its way.</p>
+          <p className="text-neutral-600 mb-6">The web version isn’t open to new accounts yet.</p>
           {email && <p className="text-sm text-neutral-500 mb-3">Signed in as {email}</p>}
           <button type="button" onClick={onSignOut} className="btn btn-secondary">Sign out</button>
         </div>

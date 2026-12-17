@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { DayPlanPanel, PLAN_GROUP_CAP, planningSubtitle, routinePlaceDay, type DayPlanPanelActions } from './DayPlanPanel'
@@ -28,6 +29,10 @@ function plan(toPlanCount: number, month: DayPlanEntry[] = []): DayPlan {
   } as unknown as DayPlan
 }
 
+/** The week's shelf holds earlier unfinished work; these open it on that. */
+function older(n: number): DayPlan { const p = plan(0); p.unfinished = Array.from({ length: n }, (_, i) => entry(i + 1)); return p }
+function earlier(ui: ReactElement) { render(ui); fireEvent.click(screen.getByRole('button', { name: 'Earlier' })) }
+
 const day = new Date(2026, 8, 19)
 const thisWeek = weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn)
 
@@ -35,15 +40,6 @@ const thisWeek = weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn)
 // every row shows; beside a day it is a capped reference. The month plan
 // opens on request rather than standing beside the list.
 describe('DayPlanPanel — the Planning panel', () => {
-  it('Week shows month reference with a bounded list, never today actions or routine rules', () => {
-    render(<DayPlanPanel plan={plan(10)} day={day} actions={actions} weekPage={thisWeek} />)
-    expect(screen.getByRole('button', { name: 'Month tasks' })).toBeInTheDocument()
-    expect(screen.queryByText('Item 10')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: /Show 4 more/ }))
-    expect(screen.getByText('Item 10')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /for today/ })).toBeNull()
-  })
-
   // Beside a day the panel is Today's chooser (approved white journal,
   // 2026-09-22): two ruled sections, and a quiet foot line instead of a
   // dismissible hint.
@@ -182,20 +178,11 @@ describe('DayPlanPanel — the Planning panel', () => {
 
   it('a row carries its context line, never a second category', () => {
     const p = plan(0)
-    p.month = [entry(1, 'Originally Saturday'), entry(2, 'Weekly routine'), entry(3)]
-    render(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
+    p.unfinished = [entry(1, 'Originally Saturday'), entry(2, 'Weekly routine'), entry(3)]
+    earlier(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
     expect(screen.getByText('Originally Saturday')).toBeInTheDocument()
     expect(screen.getByText('Weekly routine')).toBeInTheDocument()
     expect(screen.queryByText(/Carried over|Available today|Needs a day|Didn.t happen/)).toBeNull()
-  })
-
-  it('Month reference is immediately available on Week', () => {
-    const commit = vi.fn(); const choose = vi.fn()
-    render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, commit, choose }} weekPage={thisWeek} />)
-    fireEvent.click(screen.getByRole('button', { name: /Plan Item .* for this week$/ }))
-    expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }), 'week')
-    expect(choose).not.toHaveBeenCalled()
-    expect(screen.getByRole('link', { name: /View month goals/ })).toHaveAttribute('href', '/month')
   })
 
   // Scott, 2026-09-21: a routine with no day of its own has no occurrence to
@@ -234,13 +221,6 @@ describe('DayPlanPanel — the Planning panel', () => {
 
   // Scott, 2026-09-21 evening: the default list is the week's own work. An
   // empty week says so and offers Add task; it is never filled with backlog.
-  it('empty month reference points to direct week entry without filling with backlog', () => {
-    const p = plan(0); p.unfinished = [entry(9)]
-    render(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
-    expect(screen.getByText(/No month tasks waiting/)).toBeInTheDocument()
-    expect(screen.queryByText('Item 9')).toBeNull()
-  })
-
   it('"Unfinished from earlier" expands older work on request, in the order given (newest first), without a count', () => {
     const p = plan(1)
     p.unfinished = [
@@ -265,9 +245,9 @@ describe('DayPlanPanel — the Planning panel', () => {
   })
 
   // Precise verbs: "Plan for this week" re-commits (undated); behind ⋯,
-  // "Schedule…" gives a date and "Someday" defers by name. Nothing is called
+  // "Schedule…" gives a date and "Later" defers by name. Nothing is called
   // "let go".
-  it('an unfinished row offers Plan for this week, and Schedule… and Someday behind ⋯', () => {
+  it('an unfinished row offers Plan for this week, and Schedule… and Later behind ⋯', () => {
     const commit = vi.fn(); const someday = vi.fn()
     const p = plan(0)
     p.unfinished = [{ ...entry(5, 'Originally Saturday'), group: 'unfinished' }]
@@ -277,7 +257,7 @@ describe('DayPlanPanel — the Planning panel', () => {
     expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'w5' }), 'week')
     fireEvent.click(screen.getByRole('button', { name: 'More for Item 5' }))
     expect(screen.queryByRole('menuitem', { name: /Choose date/ })).toBeNull()
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Move Item 5 to Someday' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Move Item 5 to Later' }))
     expect(someday).toHaveBeenCalledWith(expect.objectContaining({ id: 'w5' }))
     expect(screen.queryByRole('button', { name: /let go/i })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Plan Item 5 for today' })).toBeNull()
@@ -293,8 +273,8 @@ describe('DayPlanPanel — the Planning panel', () => {
     expect(screen.queryByRole('button', { name: 'Unfinished from earlier' })).toBeNull()
   })
 
-  it('month task secondary actions stay behind the menu', () => {
-    render(<DayPlanPanel plan={plan(1)} day={day} actions={actions} weekPage={thisWeek} />)
+  it('an earlier task’s secondary actions stay behind the menu', () => {
+    earlier(<DayPlanPanel plan={older(1)} day={day} actions={actions} weekPage={thisWeek} />)
     expect(screen.queryByRole('menuitem')).toBeNull()
     expect(screen.getByRole('button', { name: 'Choose date for Item 1' })).toBeInTheDocument()
   })
@@ -306,9 +286,9 @@ describe('DayPlanPanel — the Planning panel', () => {
   it('the title opens the row when the host can, wraps in full, and never clamps', () => {
     const open = vi.fn()
     const p = plan(0)
-    p.month = [entry(1, 'from October')]
-    p.month[0].title = 'A long title that would have been cut short by the verb beside it in a narrow dock'
-    render(<DayPlanPanel plan={p} day={day} actions={{ ...actions, open }} weekPage={thisWeek} />)
+    p.unfinished = [entry(1, 'from October')]
+    p.unfinished[0].title = 'A long title that would have been cut short by the verb beside it in a narrow dock'
+    earlier(<DayPlanPanel plan={p} day={day} actions={{ ...actions, open }} weekPage={thisWeek} />)
     const title = screen.getByRole('button', { name: /^Open A long title/ })
     expect(title.className).not.toMatch(/line-clamp/)
     fireEvent.click(title)
@@ -316,26 +296,22 @@ describe('DayPlanPanel — the Planning panel', () => {
   })
 
   it('without a host that can open, the title is plain text', () => {
-    render(<DayPlanPanel plan={plan(1)} day={day} actions={actions} weekPage={thisWeek} />)
+    earlier(<DayPlanPanel plan={older(1)} day={day} actions={actions} weekPage={thisWeek} />)
     expect(screen.queryByRole('button', { name: /^Open Item 1/ })).toBeNull()
     expect(screen.getByText('Item 1')).toBeInTheDocument()
   })
 
-  it('every row offers Delete behind ⋯ when the host can remove — a routine row says "Delete routine"; a done row keeps only Delete', () => {
+  it('every row offers Delete behind ⋯ when the host can remove — a routine row says "Delete routine"', () => {
     const remove = vi.fn()
-    const p = plan(1)
-    p.month.push({ key: 'routine:r', kind: 'routine', id: 'r', title: 'Vacuum', completed: false, planned: false, group: 'plan', context: 'Weekly routine' })
-    p.month.push({ key: 'task:d', kind: 'task', id: 'd', title: 'Done thing', completed: true, planned: false, group: 'plan' })
-    render(<DayPlanPanel plan={p} day={day} actions={{ ...actions, remove }} weekPage={thisWeek} />)
+    const p = older(1)
+    p.unfinished.push({ key: 'routine:r', kind: 'routine', id: 'r', title: 'Vacuum', completed: false, planned: false, group: 'plan', context: 'Weekly routine' })
+    earlier(<DayPlanPanel plan={p} day={day} actions={{ ...actions, remove }} weekPage={thisWeek} />)
     fireEvent.click(screen.getByRole('button', { name: 'More for Item 1' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete: Item 1' }))
     expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }))
     fireEvent.click(screen.getByRole('button', { name: 'More for Vacuum' }))
     fireEvent.click(screen.getByRole('menuitem', { name: 'Delete routine: Vacuum' }))
     expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: 'r', kind: 'routine' }))
-    fireEvent.click(screen.getByRole('button', { name: 'More for Done thing' }))
-    expect(screen.getByRole('menuitem', { name: 'Delete: Done thing' })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: 'Schedule Done thing' })).toBeNull()
   })
 
   it('beside a day the chooser rows open and delete the same way', () => {
@@ -349,18 +325,6 @@ describe('DayPlanPanel — the Planning panel', () => {
     expect(remove).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }))
   })
 
-  // Scott, 2026-09-22: "a triage view for the Choose Tasks column so that we
-  // can have full control and visibility … widening it to half screen".
-  it('month goals are reference only, never schedulable task rows', () => {
-    const p = plan(0)
-    p.month = [{ ...entry(1), task: { isGoal: true } as DayPlanEntry['task'] }]
-    render(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
-    fireEvent.click(screen.getByText('Month goals · 1'))
-    expect(screen.getByText('Item 1')).toBeVisible()
-    expect(screen.queryByRole('button', { name: /Plan Item 1/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Complete Item 1/ })).toBeNull()
-  })
-
   it('Today keeps secondary actions in the menu even when passed an old wide preference', () => {
     render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, remove: vi.fn() }} wide />)
     expect(screen.getByRole('button', { name: 'More for Item 1' })).toBeInTheDocument()
@@ -372,27 +336,12 @@ describe('DayPlanPanel — the Planning panel', () => {
     expect(planningSubtitle(new Date(2026, 8, 21), null)).toBe('Monday, September 21')
   })
 
-  it('a month task already committed to the displayed week stays marked without a second placement action', () => {
-    const p = plan(1)
-    p.month[0].task = { bucket: 'week', weekStart: thisWeek } as DayPlanEntry['task']
-    render(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
-    expect(screen.getByText("On this week's list")).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Plan Item .* for this week$/ })).toBeDisabled()
-  })
-
-  it('a ticked row stays, struck, with no verb', () => {
-    const p = plan(0)
-    p.month = [{ key: 'task:d', kind: 'task', id: 'd', title: 'Ordered the rack', completed: true, planned: false, group: 'plan' }]
-    render(<DayPlanPanel plan={p} day={day} actions={actions} weekPage={thisWeek} />)
-    expect(screen.getByText('Ordered the rack')).toHaveClass('line-through')
-    expect(screen.queryByRole('button', { name: /plan for/i })).toBeNull()
-  })
 })
 
 it('offers a flexible weekend in the task menu for the displayed week', async () => {
   const weekend = vi.fn().mockResolvedValue(true)
   const schedule = vi.fn()
-  render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, weekend, schedule }} weekPage={new Date(2026, 9, 4)} />)
+  earlier(<DayPlanPanel plan={older(1)} day={day} actions={{ ...actions, weekend, schedule }} weekPage={new Date(2026, 9, 4)} />)
   const button = screen.getByRole('button', { name: 'Plan Item 1 for this weekend' })
   expect(button).toHaveTextContent('Weekend')
   fireEvent.click(button)
@@ -401,7 +350,7 @@ it('offers a flexible weekend in the task menu for the displayed week', async ()
 })
 
 it('keeps a failed weekend plan retryable instead of closing the menu', async () => {
-  render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, weekend: vi.fn().mockResolvedValue(false) }} weekPage={thisWeek} />)
+  earlier(<DayPlanPanel plan={older(1)} day={day} actions={{ ...actions, weekend: vi.fn().mockResolvedValue(false) }} weekPage={thisWeek} />)
   fireEvent.click(screen.getByRole('button', { name: 'Plan Item 1 for this weekend' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not save')
   expect(screen.getByRole('button', { name: 'Plan Item 1 for this weekend' })).toBeEnabled()
@@ -409,22 +358,22 @@ it('keeps a failed weekend plan retryable instead of closing the menu', async ()
 
 it('exposes week destinations directly and keeps maintenance under More', () => {
   const commit = vi.fn()
-  render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, commit, weekend: vi.fn(), someday: vi.fn(), remove: vi.fn() }} weekPage={thisWeek} />)
+  earlier(<DayPlanPanel plan={older(1)} day={day} actions={{ ...actions, commit, weekend: vi.fn(), someday: vi.fn(), remove: vi.fn() }} weekPage={thisWeek} />)
   expect(screen.queryByRole('button', { name: 'Plan Item 1' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Plan Item 1 for this weekend' })).toBeVisible()
   fireEvent.click(screen.getByRole('button', { name: 'Plan Item 1 for this week' }))
   expect(commit).toHaveBeenCalledWith(expect.objectContaining({ id: 'w1' }), 'week')
   fireEvent.click(screen.getByRole('button', { name: 'More for Item 1' }))
-  expect(screen.getAllByRole('menuitem').map(button => button.textContent)).toEqual(['Someday', 'Delete'])
+  expect(screen.getAllByRole('menuitem').map(button => button.textContent)).toEqual(['Later', 'Delete'])
 })
 
 it('supports keyboard navigation and Escape back to the More trigger', () => {
-  render(<DayPlanPanel plan={plan(1)} day={day} actions={{ ...actions, someday: vi.fn() }} weekPage={thisWeek} />)
+  earlier(<DayPlanPanel plan={older(1)} day={day} actions={{ ...actions, someday: vi.fn() }} weekPage={thisWeek} />)
   const trigger = screen.getByRole('button', { name: 'More for Item 1' })
   trigger.focus()
   fireEvent.click(trigger)
   fireEvent.keyDown(trigger, { key: 'ArrowDown' })
-  expect(screen.getByRole('menuitem', { name: 'Move Item 1 to Someday' })).toHaveFocus()
+  expect(screen.getByRole('menuitem', { name: 'Move Item 1 to Later' })).toHaveFocus()
   fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
   expect(screen.queryByRole('menu')).toBeNull()
   expect(trigger).toHaveFocus()

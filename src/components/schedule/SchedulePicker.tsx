@@ -25,11 +25,6 @@ export const DATED_WHENS: {
   { when: 'next-week', date: getNextMonday },
 ]
 
-/** Loads-map key for a date: local `YYYY-MM-DD`. */
-export function dayLoadKey(d: Date): string {
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export interface SchedulePickerProps {
   flexibleWeekend?: boolean
   /** Current schedule, if any — enables "Clear schedule". */

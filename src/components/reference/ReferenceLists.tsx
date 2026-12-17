@@ -16,16 +16,12 @@ import { useDomain } from '@/hooks/useDomain'
 import { useFamilyMembers } from '@/hooks/useFamilyMembers'
 import { useGatedTaskActions } from '@/hooks/useGatedTaskActions'
 import { filterTasksForLayers } from '@/lib/today/domainFilter'
-import { selectHorizonPool } from '@/lib/today/horizons'
 import { weekListTasks } from '@/lib/planning/weekList'
-import { doableBy } from '@/lib/planning/poolViews'
-import { monthStartOf } from '@/lib/planning/periodPlacement'
 import { weekStartAnchor, readCadenceConfig, localYmd } from '@/lib/cadence/config'
-import { placementFate } from '@/lib/planning/lineage'
 import { TriageRow, applyTriageVerdict, type Verdict } from '@/components/schedule/TriageRow'
 import type { Task } from '@/types/task'
 
-const KIND_LABEL: Record<ReferenceKind, string> = { today: 'Planning', week: 'Week', month: 'Month' }
+const KIND_LABEL: Record<ReferenceKind, string> = { today: 'Planning', week: 'Week' }
 
 export function ReferenceListControls({ paused = false }: { paused?: boolean }) {
   const ref = useReferenceLists()
@@ -92,15 +88,9 @@ function ReferenceList({ pin, onClose }: { pin: ReferencePin; onClose: () => voi
   // moment it's placed — the old `selectHorizonPool` pool question was
   // bucket==='week' only, which dropped it. Completed rows are still
   // dropped here: this panel is a pin, not the week page's whole record.
-  const pool = pin.kind === 'week'
-    ? weekListTasks(visible, week, me ?? null).filter(t => !t.completed)
-    : selectHorizonPool(visible, pin.kind,
-      (assignedTo, assignedToAll) => !me || doableBy({ assignedTo: assignedTo ?? undefined, assignedToAll: assignedToAll ? [...assignedToAll] : undefined }, me),
-      week, monthStartOf(date))
-  const label = pin.kind === 'week' ? 'Week list' : 'Month list'
-  const period = pin.kind === 'month'
-    ? date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    : `Week of ${week.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
+  const pool = weekListTasks(visible, week, me ?? null).filter(t => !t.completed)
+  const label = 'Week list'
+  const period = `Week of ${week.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [resolved, setResolved] = useState<Record<string, Verdict>>({})
@@ -123,9 +113,8 @@ function ReferenceList({ pin, onClose }: { pin: ReferencePin; onClose: () => voi
   // day or time invented.
   const planActions = usePlanActions(undefined, week)
   const [dropOver, setDropOver] = useState(false)
-  const kind = pin.kind as 'week' | 'month'
   const dropProps = planDropHandlers((payload) => {
-    void planActions.drop(payload, { type: 'period', period: kind })
+    void planActions.drop(payload, { type: 'period', period: 'week' })
   }, setDropOver)
   return <section aria-label={`${label}: ${period}`} {...dropProps}
     className={`reference-list${dropOver ? ' reference-list-drop' : ''}`}>
@@ -137,9 +126,8 @@ function ReferenceList({ pin, onClose }: { pin: ReferencePin; onClose: () => voi
     {loading ? <p className="py-5 text-[15px] text-neutral-500">Loading list…</p> : loadError ? <p role="alert" className="py-5 text-[15px] text-danger-600">Could not load this list.</p> : pool.length === 0 ? <p className="py-5 text-[15px] text-neutral-500">Nothing on this list yet.</p> :
       <fieldset disabled={busy} className="min-w-0" aria-busy={busy}>
         <ul className="divide-y divide-neutral-200">{pool.map(task => <TriageRow key={task.id} task={task}
-          offer={pin.kind === 'week' ? ['today'] : ['week', 'today']}
-          lead={pin.kind === 'week' ? 'today' : 'week'}
-          placed={pin.kind === 'month' ? placementFate(task, visible) : undefined}
+          offer={['today']}
+          lead="today"
           verdict={resolved[task.id]} canDelete={false}
           onVerdict={(t, v) => void act(t, v)} onComplete={t => void act(t, 'completed')} />)}</ul>
       </fieldset>}

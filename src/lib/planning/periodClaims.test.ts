@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { claimsIn, rhythmLine } from './periodClaims'
+import { claimsIn } from './periodClaims'
 import type { Task } from '@/types/task'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import { localYmd } from '@/lib/cadence/config'
@@ -60,7 +60,6 @@ describe('claimsIn — what claims a planning period', () => {
     expect(titles).not.toContain('Marta')
     expect(titles).not.toContain('Coppermine')
     expect(rhythm.map((r) => `${r.title} ${r.days}`)).toEqual(['Boxing Tue & Thu', 'Marta Tue', 'Coppermine Tue'])
-    expect(rhythmLine(rhythm)).toBe('Every week: Boxing Tue & Thu · Marta Tue · Coppermine Tue')
   })
 
   it('keeps all-day dates: Halloween and Election Day (on its calendar date, not UTC)', () => {
@@ -162,19 +161,7 @@ describe('claimsIn — month and season lists', () => {
   })
 })
 
-describe('rhythmLine', () => {
-  it('names at most four series, then “and N more”; nothing when empty', () => {
-    const r = ['A', 'B', 'C', 'D', 'E', 'F'].map((title) => ({ title, days: 'Mon' }))
-    expect(rhythmLine(r)).toBe('Every week: A Mon · B Mon · C Mon · D Mon and 2 more')
-    expect(rhythmLine([])).toBeNull()
-  })
-
-  it('names exactly four with no “more”; a fifth is counted', () => {
-    const r = ['A', 'B', 'C', 'D', 'E'].map((title) => ({ title, days: 'Tue' }))
-    expect(rhythmLine(r.slice(0, 4))).toBe('Every week: A Tue · B Tue · C Tue · D Tue')
-    expect(rhythmLine(r)).toBe('Every week: A Tue · B Tue · C Tue · D Tue and 1 more')
-  })
-
+describe('the weekly rhythm', () => {
   it('reads every school day as “weekdays” and every day as “daily”', () => {
     const series = (title: string, days: number[], id: string) =>
       daysOf(FROM, TO, days).map((ymd) => ev(title, `${ymd}T07:30:00`, { recurring_event_id: id }))

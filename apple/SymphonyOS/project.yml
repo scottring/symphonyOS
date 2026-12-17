@@ -73,7 +73,7 @@ targets:
       # the Tell Symphony control.
       - target: SymphonyWidgets
         embed: true
-        platformFilters: [iOS]
+        destinationFilters: [iOS]
 
   SymphonyWidgets:
     type: app-extension

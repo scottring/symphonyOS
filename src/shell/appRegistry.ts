@@ -15,11 +15,7 @@ import { discussionsAppDef } from '@/apps/discussions';
 import { routinesAppDef } from '@/apps/routines';
 // import { medsAppDef } from '@/apps/meds';  // withheld — see the note below
 // import { projectsAppDef } from '@/apps/projects';  // hidden — see the note below
-import { goalsAppDef } from '@/apps/goals';
-import { monthPlanAppDef, seasonPlanAppDef, yearPlanAppDef } from '@/apps/plan';
-import { guideAppDef } from '@/apps/guide';
 import { familyAppDef } from '@/apps/family';
-import { overviewAppDef } from '@/apps/overview';
 import { choicesAppDef } from '@/apps/choices';
 import { schoolDigestAppDef } from '@/apps/school-digest';
 
@@ -95,13 +91,7 @@ export const appRegistry: AppRegistry = createRegistry([
   // the projects table, useProjects, types/project.ts and src/apps/projects/
   // are untouched. The seams that hide it are this registry entry and the
   // /projects route (redirected in main.tsx).
-  goalsAppDef,
-  monthPlanAppDef,
-  seasonPlanAppDef,
-  yearPlanAppDef,
-  guideAppDef,
   familyAppDef,
-  overviewAppDef,
   choicesAppDef,
   schoolDigestAppDef,
 ]);

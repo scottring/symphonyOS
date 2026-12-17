@@ -87,6 +87,7 @@ export function AuthForm({ message }: AuthFormProps = {}) {
               Symphony
             </h1>
           </div>
+          <p className="text-neutral-600">A map of your mind, or the one your family shares</p>
         </div>
 
         {/* Form card */}

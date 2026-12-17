@@ -17,8 +17,8 @@ import { useCallback } from 'react'
 import { supabase, getAuthUser } from '@/lib/supabase'
 import { planItemToAddTaskArgs, pageMonthStart, pageSeasonStart, type PlanItem, type PageAltitude } from '@/lib/planParse'
 import type { PageNote } from '@/lib/pageParse'
-import { weekStartAnchor, readCadenceConfig, localYmd, parseLocalYmd } from '@/lib/cadence/config'
-import { readSeasons, seasonLabel } from '@/lib/cadence/seasons'
+import { weekStartAnchor, readCadenceConfig, parseLocalYmd } from '@/lib/cadence/config'
+import { readSeasons } from '@/lib/cadence/seasons'
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks'
 import { useNotes } from '@/hooks/useNotes'
 import { useRoutines } from '@/hooks/useRoutines'
@@ -91,7 +91,7 @@ export function useCommitPage() {
   const { areas, addGoal } = useGoalsContext()
   const { getCurrentUserMember } = useFamilyMembers()
 
-  const commitPage = useCallback(async ({ items: pageItems, notes, storagePath, monthStart, seasonStart, domain, altitude }: CommitPagePayload): Promise<CommitPageResult> => {
+  const commitPage = useCallback(async ({ items: pageItems, notes, storagePath, monthStart, seasonStart, domain }: CommitPagePayload): Promise<CommitPageResult> => {
     // A committed page writes the page's own domain everywhere it lands.
     const context = domain
     const now = new Date()
@@ -230,14 +230,8 @@ export function useCommitPage() {
 
     // Where the caller lands, and what to call it in the toast — the page's
     // own period, not always "this week".
-    const periodLabel = altitude === 'year' ? `${now.getFullYear()}`
-      : altitude === 'season' ? seasonLabel(commitCtx.seasonStart, readSeasons())
-      : altitude === 'month' ? commitCtx.monthStart.toLocaleDateString('en-US', { month: 'long' })
-      : 'this week'
-    const route = altitude === 'year' ? '/year'
-      : altitude === 'season' ? `/season?start=${localYmd(commitCtx.seasonStart)}`
-      : altitude === 'month' ? `/month?start=${localYmd(commitCtx.monthStart)}`
-      : '/week'
+    const periodLabel = 'this week'
+    const route = '/week'
 
     const parts = [
       tasksCreated ? `${tasksCreated} task${tasksCreated === 1 ? '' : 's'}` : '',

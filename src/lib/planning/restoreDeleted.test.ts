@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import type { Task } from '@/types/task'
-import { restoreDeleted, deleteQuestion } from './restoreDeleted'
+import { restoreDeleted } from './restoreDeleted'
 
 const t = (x: Partial<Task>) => ({ id: 'x', title: 'X', completed: false, createdAt: new Date(), ...x }) as Task
 
@@ -16,9 +16,5 @@ describe('restoreDeleted', () => {
   })
   it('says no when the row could not be put back', async () => {
     expect(await restoreDeleted(vi.fn(async () => undefined) as never, t({}))).toBe(false)
-  })
-  it('asks once, naming the pieces that go with it', () => {
-    expect(deleteQuestion(t({}))).toBe('Delete for good?')
-    expect(deleteQuestion(t({ subtasks: [t({ id: 'a' }), t({ id: 'b' })] }))).toBe('Delete it and its 2 pieces?')
   })
 })

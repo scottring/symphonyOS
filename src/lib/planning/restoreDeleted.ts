@@ -42,9 +42,3 @@ export async function restoreDeleted(addTask: AddTask, t: Task): Promise<boolean
   for (const st of t.subtasks ?? []) await addTask(...restoreArgs({ ...st, parentTaskId: t.id }))
   return true
 }
-
-/** "Delete for good?", or how many pieces go with it. */
-export function deleteQuestion(t: Task): string {
-  const n = (t.subtasks ?? []).length
-  return n ? `Delete it and its ${n} piece${n === 1 ? '' : 's'}?` : 'Delete for good?'
-}

@@ -6,6 +6,13 @@ struct SettingsView: View {
     @Environment(AppState.self) private var appState
     @Query private var familyMembers: [FamilyMember]
     #if os(iOS)
+    @AppStorage(TownFace.key) private var townChosen: Bool?
+    private var town: Binding<Bool> { Binding(get: { TownFace.on(chosen: townChosen, edition: appState.edition) }, set: { townChosen = $0 }) }
+    #else
+    @AppStorage(TownFace.key) private var townOn = true
+    private var town: Binding<Bool> { $townOn }
+    #endif
+    #if os(iOS)
     /// The signed-in person is a test account (`DemoResetService.isTestAccount`); asked only in a
     /// light household, so a full one makes no new read.
     @State private var isTestAccount = false
@@ -81,7 +88,7 @@ struct SettingsView: View {
 
             // The walk (iPhone only): the one place a replay is asked for.
             #if os(iOS)
-            Section {
+            if !town.wrappedValue { Section {
                 // A walk left with Leave for now: picked up at the step it was on.
                 if appState.walkPaused {
                     Button(WalkCopy.resumeButton) { appState.resumeWalk() }
@@ -93,8 +100,14 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text(WalkCopy.replayFooter)
-            }
+            } }
             #endif
+
+            Section {
+                Toggle("The town", isOn: town)
+            } footer: {
+                Text("A map of your mind: each building is a part of your life, and its rooms light up when something in them needs you. You can switch back any time.")
+            }
 
             // About
             Section("About") {

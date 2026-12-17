@@ -48,8 +48,7 @@ describe('PushDropdown', () => {
 
       expect(screen.getByText('Defer to')).toBeInTheDocument()
       expect(screen.getByText('This Week')).toBeInTheDocument()
-      expect(screen.getByText('This Month')).toBeInTheDocument()
-      expect(screen.getByText('This Quarter')).toBeInTheDocument()
+      expect(screen.getByText('Later')).toBeInTheDocument()
     })
 
     it('toggles dropdown on button click', () => {
@@ -77,24 +76,6 @@ describe('PushDropdown', () => {
       expect(mockOnPush).toHaveBeenCalledWith('week')
     })
 
-    it('clicking This Month calls onPush with "month"', () => {
-      render(<PushDropdown onPush={mockOnPush} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Push task' }))
-      fireEvent.click(screen.getByText('This Month'))
-
-      expect(mockOnPush).toHaveBeenCalledWith('month')
-    })
-
-    it('clicking This Quarter calls onPush with "quarter"', () => {
-      render(<PushDropdown onPush={mockOnPush} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Push task' }))
-      fireEvent.click(screen.getByText('This Quarter'))
-
-      expect(mockOnPush).toHaveBeenCalledWith('quarter')
-    })
-
     it('closes dropdown after selecting This Week', () => {
       render(<PushDropdown onPush={mockOnPush} />)
 
@@ -104,11 +85,12 @@ describe('PushDropdown', () => {
       expect(screen.queryByText('Defer to')).not.toBeInTheDocument()
     })
 
-    it('closes dropdown after selecting This Month', () => {
+    it('Later calls onPush with "someday" and closes', () => {
       render(<PushDropdown onPush={mockOnPush} />)
 
       fireEvent.click(screen.getByRole('button', { name: 'Push task' }))
-      fireEvent.click(screen.getByText('This Month'))
+      fireEvent.click(screen.getByText('Later'))
+      expect(mockOnPush).toHaveBeenCalledWith('someday')
 
       expect(screen.queryByText('Defer to')).not.toBeInTheDocument()
     })

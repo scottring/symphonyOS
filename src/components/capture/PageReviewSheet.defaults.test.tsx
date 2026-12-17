@@ -36,31 +36,19 @@ const MONTH_ANSWER = [
 ]
 
 describe('import defaults through the real validation path', () => {
-  it.each(['month', 'season'] as const)('a %s page: projects start as goals; single actions, dated appointments and repeating lines keep their own type', (altitude) => {
+  it.each(['month', 'season'] as const)('a %s page: projects and single actions start as tasks; dated appointments and repeating lines keep their own type', (altitude) => {
     sheetFor(altitude, MONTH_ANSWER)
-    expect(what('Plan Mia’s birthday party')).toHaveValue('goal')
-    expect(what('Finish the patio')).toHaveValue('goal')
+    expect(what('Plan Mia’s birthday party')).toHaveValue('task')
+    expect(what('Finish the patio')).toHaveValue('task')
     expect(what('Renew the passports')).toHaveValue('task')
     expect(what('Dentist appointment')).toHaveValue('appointment')
     expect(what('Soccer practice')).toHaveValue('routine')
-  })
-
-  it('a year page: goals are year goals; a line the model placed on the season stays an action', () => {
-    sheetFor('year', [{ title: 'Run a half marathon', day: 'goal', kind: 'task' }, { title: 'Book Iceland flights', day: 'season', kind: 'task' }])
-    expect(what('Run a half marathon')).toHaveValue('goal')
-    expect(screen.getByRole('combobox', { name: 'Goal for "Run a half marathon"' })).toHaveValue('goal')
-    expect(what('Book Iceland flights')).toHaveValue('task')
   })
 
   it('a week page (and Today) defaults to actions — even a line the model called a goal', () => {
     sheetFor('week', [{ title: 'Finish the patio', day: 'goal', kind: 'task' }, { title: 'Call the roofer', day: 'week', kind: 'task' }])
     expect(what('Finish the patio')).toHaveValue('task')
     expect(what('Call the roofer')).toHaveValue('task')
-  })
-
-  it('a goal is never forced onto a repeating line: the recurring answer wins only when it is not a goal', () => {
-    sheetFor('month', [{ title: 'Read more', day: 'goal', kind: 'recurring', recurring: { days: ['mon'], until: null } }])
-    expect(what('Read more')).toHaveValue('goal')
   })
 })
 

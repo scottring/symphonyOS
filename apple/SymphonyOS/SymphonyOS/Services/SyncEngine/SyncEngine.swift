@@ -252,6 +252,7 @@ actor SyncEngine {
                         task.placementDirty = false
                         task.completedAtDirty = false
                         task.dismissedAtDirty = false
+                        task.placeDirty = false
                         task.sortOrderDirty = false
                     }
                     if outcome == .done {
@@ -710,6 +711,10 @@ actor SyncEngine {
         // nil over a Let go made on the web.
         if t.dismissedAtDirty {
             row["dismissed_at"] = d(t.dismissedAt)
+        }
+        // Only when the place was set here: never a stale one over another screen's.
+        if t.placeDirty {
+            row["place"] = s(t.place)
         }
         // Links: only when the phone itself set them (linksDirty), and then
         // all three, nulls included — like placementDirty. A row pulled from

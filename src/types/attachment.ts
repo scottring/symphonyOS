@@ -49,21 +49,6 @@ export type AllowedFileType = (typeof ALLOWED_FILE_TYPES)[number]
 
 export const MAX_FILE_SIZE = 50 * 1024 * 1024 // 50MB in bytes
 
-// ============================================================================
-// File type display helpers
-// ============================================================================
-export const fileTypeLabels: Record<string, string> = {
-  'image/png': 'PNG Image',
-  'image/jpeg': 'JPEG Image',
-  'image/svg+xml': 'SVG Image',
-  'application/pdf': 'PDF Document',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word Document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel Spreadsheet',
-  'text/csv': 'CSV File',
-  'text/plain': 'Text File',
-  'audio/mpeg': 'Audio File',
-}
-
 export const fileTypeIcons: Record<string, string> = {
   'image/png': 'image',
   'image/jpeg': 'image',

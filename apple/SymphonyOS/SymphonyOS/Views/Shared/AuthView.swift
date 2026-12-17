@@ -25,7 +25,7 @@ struct AuthView: View {
                             .font(.displayLarge)
                             .foregroundStyle(Color.textPrimary)
 
-                        Text("Your life, orchestrated")
+                        Text("A map of your mind")
                             .font(.bodyMedium)
                             .foregroundStyle(Color.textSecondary)
                     }

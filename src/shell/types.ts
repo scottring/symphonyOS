@@ -45,5 +45,3 @@ export interface AppDef {
    */
   chromeless?: boolean;
 }
-
-export type SelectionResolver = (kind: string) => AppDef | undefined;

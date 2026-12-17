@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { adaptMealRows, adaptDueRows, adaptComingUpRows, adaptMemberComingUpRows, STRIP_ROWS } from './wallStrip'
-import type { MealDayRecipe } from '@/lib/mealDayRecipes'
+import { adaptDueRows, adaptComingUpRows, adaptMemberComingUpRows, STRIP_ROWS } from './wallStrip'
 import type { WallDayData } from '@/hooks/useWallData'
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember } from '@/types/family'
@@ -16,37 +15,6 @@ const item = (o: Partial<TimelineItem>): TimelineItem =>
 
 const day = (date: Date, isToday: boolean, items: TimelineItem[]): WallDayData =>
   ({ date, isToday, items: { anytime: items }, birthdays: [], milestones: [] }) as unknown as WallDayData
-
-describe('adaptMealRows', () => {
-  const meal = (key: string, d: Date, title: string): MealDayRecipe =>
-    ({ dateKey: key, date: d, title, ingredients: [], instructions: [] })
-
-  it('starts at today and labels it "Today"', () => {
-    const rows = adaptMealRows([
-      meal('2026-08-22', new Date(2026, 7, 22), 'Yesterday stew'),
-      meal('2026-08-23', new Date(2026, 7, 23), ''),
-      meal('2026-08-24', new Date(2026, 7, 24), 'Sheet-pan chicken'),
-    ], '2026-08-23')
-
-    expect(rows.map((r) => r.dayLabel)).toEqual(['Today', 'Mon'])
-    expect(rows[0].isToday).toBe(true)
-  })
-
-  it('calls an unplanned day a GAP rather than printing a blank', () => {
-    // The one genuinely useful thing this card does — "no dinner planned" is
-    // information, an empty row is not.
-    const rows = adaptMealRows(
-      [meal('2026-08-23', new Date(2026, 7, 23), '   ')], '2026-08-23')
-    expect(rows[0].isGap).toBe(true)
-    expect(rows[0].title).toBeNull()
-  })
-
-  it('drops days already past', () => {
-    const rows = adaptMealRows(
-      [meal('2026-08-01', new Date(2026, 7, 1), 'Old')], '2026-08-23')
-    expect(rows).toEqual([])
-  })
-})
 
 describe('adaptDueRows', () => {
   const members = [member('m-iris', 'Iris'), member('m-scott', 'Scott')]

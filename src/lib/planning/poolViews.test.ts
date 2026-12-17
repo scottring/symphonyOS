@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  unscheduledPool, weekList, orderPool, groupPool, isMealTask, type PoolCtx,
-} from './poolViews'
+import { unscheduledPool, weekList, orderPool, type PoolCtx } from './poolViews'
 import type { Task } from '@/types/task'
 
 // Fixture builder — values shaped like what the hooks hand the components
@@ -206,23 +204,5 @@ describe('orderPool', () => {
     const loose = task({ bucket: 'inbox' })
     const ordered = orderPool([allDay, weekT, carried, loose], ctx)
     expect(ordered.map((t) => t.id)).toEqual([carried.id, weekT.id, allDay.id, loose.id])
-  })
-})
-
-describe('isMealTask / groupPool', () => {
-  it('matches cook/dinner/meal titles, conservative on the rest', () => {
-    expect(isMealTask(task({ title: 'Cook Monday dinner: Sesame tofu bowl' }))).toBe(true)
-    expect(isMealTask(task({ title: 'Meal prep: hard-boil 10 eggs' }))).toBe(true)
-    expect(isMealTask(task({ title: 'Sunday dinner' }))).toBe(true)
-    expect(isMealTask(task({ title: 'Call VW Parkville lease turn in' }))).toBe(false)
-    expect(isMealTask(task({ title: 'Wash and clean bookbags' }))).toBe(false)
-  })
-
-  it('splits meals from loose, preserving order', () => {
-    const a = task({ title: 'Cook Saturday dinner' })
-    const b = task({ title: 'Respond to Christian' })
-    const { meals, loose } = groupPool([a, b])
-    expect(meals.map((t) => t.id)).toEqual([a.id])
-    expect(loose.map((t) => t.id)).toEqual([b.id])
   })
 })

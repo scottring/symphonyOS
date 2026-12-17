@@ -84,9 +84,9 @@ describe('targets on the page', () => {
   })
   it('adds the page guide and targets to the snapshot, only for pages with a guide', () => {
     page()
-    const base = { page: 'season', date: '2026-10-12', layers: [], selectedId: null, items: [], truncated: false }
+    const base = { page: 'later', date: '2026-10-12', layers: [], selectedId: null, items: [], truncated: false }
     const ctx = explainContext(base)
-    expect(ctx.guide?.startsWith(PAGE_GUIDES.season)).toBe(true)
+    expect(ctx.guide?.startsWith(PAGE_GUIDES.later)).toBe(true)
     expect(ctx.targets?.map((t) => t.id)).toContain('period')
     expect(explainContext({ ...base, page: 'settings' })).toEqual({ ...base, page: 'settings' })
   })
@@ -103,7 +103,7 @@ describe('targets on the page', () => {
       expect(ctx.guide).toContain('never point its note at another part')
       expect(ctx.targets?.map((t) => t.id)).toContain('period')
     }
-    expect(PAGE_GUIDES.inbox).toContain('Today, This week and Someday')
+    expect(PAGE_GUIDES.inbox).toContain('Today, This week and Later')
     expect(PAGE_GUIDES.routines).toContain('Change our routines')
     expect(PAGE_GUIDES.meals).toContain('Build shopping list')
     expect(hasPageGuide('settings')).toBe(false)

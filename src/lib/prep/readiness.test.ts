@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest'
-import {readinessOf,planParent,describeReadiness,describeInherited,notesExcerpt,type ReadinessLookup} from './readiness'
+import {readinessOf,planParent,describeReadiness,describeInherited,notesExcerpt,plainNotes,type ReadinessLookup} from './readiness'
 import type {Task} from '@/types/task'
 import type {Goal} from '@/types/goal'
 const t=(id:string,rest:Partial<Task>={})=>({id,title:id,...rest} as Task)
@@ -56,4 +56,9 @@ describe('readinessOf: from the plan above',()=>{
 it('excerpts the first lines of a note',()=>{
  expect(notesExcerpt('one\n\ntwo\nthree')).toEqual({text:'one\ntwo',more:true})
  expect(notesExcerpt('only')).toEqual({text:'only',more:false})
+})
+
+it('shows a note from the editor as words, not as code',()=>{
+ expect(notesExcerpt(plainNotes('<p>Bring the form</p><p>Ask about <strong>parking</strong> &amp; lunch</p><ul><li>pen</li></ul>'))).toEqual({text:'Bring the form\nAsk about parking & lunch',more:true})
+ expect(plainNotes('<p></p>')).toBe(''); expect(plainNotes('5 < 6\nyes')).toBe('5 < 6\nyes'); expect(plainNotes(null)).toBe('')
 })

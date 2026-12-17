@@ -53,7 +53,3 @@ export function missedWhen(scheduledFor: Date, now: Date, style: 'short' | 'long
     ? scheduledFor.toLocaleDateString('en-US', { weekday: style })
     : scheduledFor.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
-
-export function missedLabel(scheduledFor: Date, now: Date): string {
-  return `Didn't happen · ${missedWhen(scheduledFor, now)}`
-}

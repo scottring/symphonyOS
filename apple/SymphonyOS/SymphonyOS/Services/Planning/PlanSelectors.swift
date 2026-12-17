@@ -6,9 +6,9 @@ import Foundation
 struct PlanSnapshot {
     var tasks: [SymphonyTask]
     var commitments: [TaskCommitment]
-    var focus: [TaskFocus]
+    let focus: [TaskFocus]
     var routines: [Routine]
-    var instances: [ActionableInstance]
+    let instances: [ActionableInstance]
     var goals: [Goal] = []
     var userId: UUID?
     /// Life-area lens: nil = All.
@@ -16,6 +16,24 @@ struct PlanSnapshot {
     var seasons: [SeasonBoundary]? = nil
 
     // MARK: Indexes
+
+    /// Occurrences and focus marks filed by what they belong to, worked out once and only if asked
+    /// for. Searching every occurrence for every routine froze a phone for seconds (the watchdog
+    /// closed the app, 2026-12-16): 145 routines by 1,435 occurrences, several times a day shown.
+    private final class Filed {
+        private let instances: [ActionableInstance], focus: [TaskFocus]
+        init(_ instances: [ActionableInstance], _ focus: [TaskFocus]) { self.instances = instances; self.focus = focus }
+        lazy var routines: [UUID: [ActionableInstance]] = {
+            var out: [UUID: [ActionableInstance]] = [:]
+            for i in instances where i.entityType == "routine" {
+                if let id = UUID(uuidString: i.entityId) { out[id, default: []].append(i) }
+            }
+            return out
+        }()
+        lazy var events: [String: [ActionableInstance]] = Dictionary(grouping: instances.filter { $0.entityType == "calendar_event" }, by: \.entityId)
+        lazy var focusByTask: [UUID: [TaskFocus]] = Dictionary(grouping: focus, by: \.taskId)
+    }
+    private let filed: Filed
 
     private var commitmentsByTask: [UUID: [TaskCommitment]] {
         Dictionary(grouping: commitments, by: \.taskId)
@@ -29,6 +47,7 @@ struct PlanSnapshot {
         self.focus = focus
         self.routines = routines
         self.instances = instances
+        self.filed = Filed(instances, focus)
         self.goals = goals
         self.userId = userId
         self.domain = domain
@@ -72,7 +91,7 @@ struct PlanSnapshot {
     /// My focus mark for `date` (per person). A task with no focus rows at
     /// all falls back to the legacy shared `planned_on`.
     func isFocused(_ task: SymphonyTask, on date: Date) -> Bool {
-        let rows = focus.filter { $0.taskId == task.id }
+        let rows = filed.focusByTask[task.id] ?? []
         if rows.isEmpty { return PlanCalendar.sameDay(task.plannedOn, date) }
         return rows.contains { $0.userId == userId && PlanCalendar.sameDay($0.date, date) }
     }
@@ -109,17 +128,18 @@ struct PlanSnapshot {
     }
 
     func instance(for routine: Routine, on date: Date) -> ActionableInstance? {
-        instances.first {
-            $0.entityType == "routine" && $0.entityId.lowercased() == routine.id.uuidString.lowercased()
-                && PlanCalendar.sameDay($0.date, date)
-        }
+        filed.routines[routine.id]?.first { PlanCalendar.sameDay($0.date, date) }
+    }
+
+    /// What was ticked or skipped of a calendar event on `date`.
+    func instance(forEvent key: String, on date: Date) -> ActionableInstance? {
+        filed.events[key]?.first { PlanCalendar.sameDay($0.date, date) }
     }
 
     /// The occurrence MOVED onto `date` from another day, if any.
     func instanceMovedIn(for routine: Routine, on date: Date) -> ActionableInstance? {
-        instances.first {
-            $0.entityType == "routine" && $0.entityId.lowercased() == routine.id.uuidString.lowercased()
-                && $0.status == "deferred" && PlanCalendar.sameDay($0.deferredTo, date) && !PlanCalendar.sameDay($0.date, date)
+        filed.routines[routine.id]?.first {
+            $0.status == "deferred" && PlanCalendar.sameDay($0.deferredTo, date) && !PlanCalendar.sameDay($0.date, date)
         }
     }
 
@@ -134,9 +154,8 @@ struct PlanSnapshot {
     /// `planned_on` is that day counts — one moved there as a day, too — but
     /// not a skipped one (web chosenUntimedOn).
     func isChosen(_ routine: Routine, on date: Date) -> Bool {
-        instances.contains {
-            $0.entityType == "routine" && $0.entityId.lowercased() == routine.id.uuidString.lowercased()
-                && $0.status != "skipped" && PlanCalendar.sameDay($0.plannedOn, date)
+        (filed.routines[routine.id] ?? []).contains {
+            $0.status != "skipped" && PlanCalendar.sameDay($0.plannedOn, date)
                 && ($0.deferredTo == nil || PlanCalendar.sameDay($0.deferredTo, date))
         }
     }

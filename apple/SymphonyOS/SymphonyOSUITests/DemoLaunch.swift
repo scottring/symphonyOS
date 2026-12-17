@@ -10,6 +10,8 @@ extension XCUIApplication {
         let demo = descendants(matching: .any).matching(NSPredicate(format:
             "identifier BEGINSWITH 'daily.' OR identifier BEGINSWITH 'walk.' OR label == 'Planner' OR label == 'Today. Switch horizon'"))
             .firstMatch
+        // These tests walk the classic Today; the picture (the default since 2026-12-04) has no such heading.
+        if !launchArguments.contains("-today.look") { launchArguments += ["-today.look", "classic"] }
         let signIn = buttons["Sign In"]
         for attempt in 1...2 {
             launch()

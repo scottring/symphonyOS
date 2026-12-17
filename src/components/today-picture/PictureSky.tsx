@@ -7,22 +7,18 @@ import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import '@/styles/today-picture.css'
 
 /**
- * The sky every picture page stands under (Today, Week, Month, Season, Year;
- * Scott 2026-12-04: "overhaul the week, month, quarter and year pages
- * commensurate with the today page"). The chosen print at its foot, the
+ * The sky every picture page stands under (Today, Week, Later). The chosen print at its foot, the
  * pages in one line, the Inbox in plain sight, ‹ › through the page's own
  * periods, then the heading — and whatever the page draws in its sky
  * (the sun's path on Today, the week's days, the year's months).
  */
 
-export type PicturePageId = 'today' | 'week' | 'month' | 'season' | 'year'
+export type PicturePageId = 'today' | 'week' | 'later'
 
 const PAGES: { id: PicturePageId; label: string; to: string }[] = [
   { id: 'today', label: 'Today', to: '/today' },
   { id: 'week', label: 'Week', to: '/week' },
-  { id: 'month', label: 'Month', to: '/month' },
-  { id: 'season', label: 'Season', to: '/season' },
-  { id: 'year', label: 'Year', to: '/year' },
+  { id: 'later', label: 'Later', to: '/later' },
 ]
 
 export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxCount = 0, children }: {

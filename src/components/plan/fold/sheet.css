@@ -237,23 +237,9 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
   gap: 3px; padding: 8px 0 9px; border: 0; border-bottom: 1px solid var(--paper-fold-rule, var(--color-neutral-200));
   border-radius: 0; background: none;
 }
-.cal-sheet .gw-day-label {
-  font: 600 10.5px/1.6 var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase;
-  color: var(--paper-fold-ink-faint, var(--color-neutral-400));
-}
-.cal-sheet .gw-row[data-now] .gw-day-label { color: var(--paper-fold-accent, var(--color-primary-600)); }
 .cal-sheet .gw-row-note { color: var(--paper-fold-ink-faint, var(--color-neutral-400)); }
-.cal-sheet .gw-days { gap: 2px; }
-.cal-sheet .gw-days li { grid-template-columns: 52px minmax(0, 1fr); }
-.cal-sheet .gw-days b { font: 600 11px/1.6 var(--font-family-sans); letter-spacing: .04em; color: var(--paper-fold-ink-faint, var(--color-neutral-400)); text-transform: none; }
-.cal-sheet .gw-days span { font: 400 15px/1.3 var(--font-family-display); color: var(--paper-fold-ink-soft, var(--color-neutral-700)); }
-.cal-sheet .gw-days span .gw-row-note { font: 400 11.5px/1.3 var(--font-family-sans); }
 /* What comes round every week, named once above the list (claimsIn's
    rhythm): one quiet line, never a row per practice. */
-.cal-sheet-rhythm {
-  margin: 0; padding: 8px 0 9px; border-bottom: 1px solid var(--paper-fold-rule, var(--color-neutral-200));
-  font: 400 12.5px/1.45 var(--font-family-sans); color: var(--paper-fold-ink-faint, var(--color-neutral-400));
-}
 .cal-sheet .choose-empty, .cal-sheet .choose-status { margin: 0; padding: 8px 0; color: var(--paper-fold-ink-faint, var(--color-neutral-400)); }
 
 .cal-sheet-grid {
@@ -272,8 +258,6 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .cal-sheet-grid td.is-today { color: var(--paper-fold-accent, var(--color-primary-600)); font-weight: 700; }
 .cal-sheet-dots { position: absolute; left: 3px; bottom: 5px; display: flex; gap: 3px; }
 .cal-sheet-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--paper-fold-accent, var(--color-primary-600)); opacity: .75; }
-.cal-sheet .gw-days li.gw-more span { font: 400 12px/1.4 var(--font-family-sans); }
-.cal-sheet .guide-yv { margin: 4px 0 14px; }
 /* The routines at the period's pace, with their dates (the prototype's
    .claimed.routines): a quiet list under the calendar. */
 .cal-sheet-routine-list { list-style: none; margin: 0; padding: 0; }
@@ -291,22 +275,9 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .look-sheet .gw-rows { margin: 0; padding: 0; }
 .look-sheet .gw-row { border-bottom: 1px solid var(--paper-fold-rule-above, var(--color-neutral-200)); }
 .look-sheet .gw-row-title { font: 400 16px/1.35 var(--font-family-display); color: var(--paper-fold-ink, var(--color-neutral-900)); }
-.look-sheet-foot { display: block; }
-
-/* A session's writing step (by area, brain dump): the life areas as chips
-   above the write line; the new line is written in the one picked. */
-.sheet-areas { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 2px; }
-.sheet-area {
-  border: 1px solid var(--paper-fold-rule, var(--color-neutral-200)); border-radius: 999px; background: none;
-  padding: 4px 11px; font: 500 12.5px/1.2 var(--font-family-sans); color: var(--paper-fold-ink-soft, var(--color-neutral-600)); cursor: pointer;
-}
-.sheet-area:hover { border-color: var(--paper-fold-accent, var(--color-primary-500)); }
-.sheet-area.is-on { background: color-mix(in srgb, var(--paper-fold-accent, var(--color-primary-500)) 14%, transparent); border-color: var(--paper-fold-accent, var(--color-primary-500)); color: var(--paper-fold-ink, var(--color-neutral-900)); }
-.sheet-area:focus-visible { outline: 2px solid var(--paper-fold-accent, var(--color-primary-500)); outline-offset: 2px; }
 
 /* ---- a planning step's permanent home on the page (PageSection) ----
    Quiet: the sheet's own small-caps heading and plain lines, no card. */
-.plan-sections { display: grid; gap: 26px; margin-top: 10px; }
 .page-section { min-width: 0; }
 .page-section-head {
   display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
@@ -316,12 +287,6 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
   margin: 0; font: 600 10.5px/1 var(--font-family-sans); letter-spacing: .16em; text-transform: uppercase;
   color: var(--color-neutral-500);
 }
-.page-section-edit { font-size: 12.5px; }
-.page-section-empty {
-  margin: 0; padding: 8px 0; font: italic 400 16px/1.4 var(--font-family-display);
-  color: var(--color-neutral-400);
-}
-.page-section-line { margin: 0; padding: 8px 0; font: 400 16px/1.4 var(--font-family-display); color: var(--color-neutral-700); }
 /* The step editors drawn here were made for a card: no card around them. */
 .page-section .gw-body { padding: 8px 0 0; border: 0; background: none; }
 .page-section-note { margin: 6px 0 0; font-size: 12.5px; color: var(--color-neutral-500); }
@@ -337,36 +302,8 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .wk-family-write input { font-size: 16.5px; }
 .wk-family-undo { flex: none; font: 500 12.5px/1 var(--font-family-sans); }
 
-/* Month's Fresh start, opened from ⋯ (fix round 1): a quiet strip of the
-   sheet under the header, not a card or a dialog. */
-.plan-fresh {
-  max-width: 46rem; margin: 6px auto 18px; padding: 10px 0 12px;
-  border-bottom: 1px solid var(--color-neutral-200);
-}
-.plan-fresh .gw-body { padding: 8px 0 0; }
-/* Year's Refine: the overlapping pairs, written on the sheet under the list
-   while the step is on; ruled lines, their calls quiet words. */
-.sheet-refine { margin: 10px 0 4px; padding-top: 8px; border-top: 1px dashed var(--color-neutral-300); }
-.sheet-refine .gw-rows { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.sheet-refine .gw-row {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 7px 0 8px;
-  border: 0; border-bottom: 1px solid var(--color-neutral-200); border-radius: 0; background: none;
-}
-.sheet-refine .gw-row-title { font: 400 16px/1.35 var(--font-family-display); color: var(--color-neutral-800); }
-.sheet-refine .gw-row-title + .gw-row-title::before { content: '≈ '; color: var(--color-neutral-400); }
-.sheet-refine .gw-row-acts { display: inline-flex; flex-wrap: wrap; gap: 0; margin-left: auto; }
-.sheet-refine .choose-verb {
-  min-height: 30px; padding: 0 7px; border: 0; border-radius: 6px; background: none;
-  font-size: 13px; font-weight: 500; color: var(--color-neutral-600);
-}
-.sheet-refine .choose-verb:not(.is-quiet) { color: var(--color-primary-700); font-weight: 600; }
-.sheet-refine .choose-verb + .choose-verb::before { content: '·'; display: inline-block; margin-right: 7px; color: var(--color-neutral-300); }
-.sheet-refine .choose-empty { margin: 0; padding: 4px 0; font: italic 400 15px/1.4 var(--font-family-display); color: var(--color-neutral-400); }
-
 /* This period's own sheet, named like the sheets beside it (Scott,
    2026-11-07): "Month · Nov 1 – 30", "November goals". */
-.plan-sheet-kicker { margin-bottom: 0; }
-.plan-sheet-title { margin-bottom: 12px; }
 .above-sheet-rows-h { margin-top: 14px; }
 
 /* ---- Linked goals (Scott, 2026-11-29): a row above to write for ---- */
@@ -408,38 +345,6 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
    hovered or focused on a desk; always there on touch. A linked row's
    button stays faintly visible. */
 .link-menu { position: relative; flex: 0 0 auto; align-self: flex-start; display: inline-flex; }
-.link-menu-btn {
-  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; border-radius: 6px; cursor: pointer; color: var(--color-neutral-500);
-}
-.link-menu-btn:hover, .link-menu.is-open .link-menu-btn { background: var(--color-neutral-100); color: var(--color-neutral-800); }
-.link-menu-btn:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
-.link-menu-btn:disabled { opacity: .4; cursor: default; }
-@media (hover: hover) and (pointer: fine) {
-  .plan-item > .canvas-item:not(:hover):not(:focus-within) .link-menu:not(.is-open) .link-menu-btn,
-  .cw-row:not(:hover):not(:focus-within) .link-menu:not(.is-open) .link-menu-btn { opacity: 0; }
-}
-@media (max-width: 767px) { .link-menu-btn { width: 40px; height: 40px; } }
-.link-menu-pop {
-  position: absolute; z-index: 40; top: calc(100% + 4px); right: 0; width: min(340px, 80vw);
-  padding: 6px; border: 1px solid var(--color-neutral-200); border-radius: 10px;
-  background: var(--color-surface, #fff); box-shadow: 0 8px 24px rgba(20, 30, 40, .12);
-  font: 400 13px/1.35 var(--font-family-sans); color: var(--color-neutral-800);
-}
-.dark .link-menu-pop { background: var(--color-neutral-900); border-color: var(--color-neutral-700); color: var(--color-neutral-100); }
-.link-menu-head { margin: 6px 8px 4px; font-size: 12px; color: var(--color-neutral-600); }
-.dark .link-menu-head { color: var(--color-neutral-400); }
-.link-menu-list { max-height: 240px; overflow-y: auto; }
-.link-menu-item {
-  all: unset; box-sizing: border-box; display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer;
-}
-.link-menu-box {
-  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; margin-top: 1px;
-  border: 1.5px solid var(--color-neutral-400); border-radius: 4px; color: #fff;
-}
-.link-menu-item.is-on .link-menu-box { background: var(--color-primary-600); border-color: var(--color-primary-600); }
-.link-menu-item:hover, .link-menu-item:focus-visible { background: var(--color-neutral-100); }
-.dark .link-menu-item:hover, .dark .link-menu-item:focus-visible { background: var(--color-neutral-800); }
 
 /* A list grouped by what its lines are for: "For Fall: …" over each group. */
 .plan-goal-list > .plan-area-head.is-link-head,
@@ -453,11 +358,3 @@ button.above-sheet-row-note.is-opener:focus-visible, button.above-sheet-step-tit
 .wc-items > .plan-area-head.is-link-head:first-child { margin-top: 0; }
 .dark .plan-goal-list > .plan-area-head.is-link-head, .dark .wc-items > .plan-area-head.is-link-head { color: var(--color-neutral-400); border-color: var(--color-neutral-700); }
 .is-link-head > svg { flex: none; }
-
-/* A line's quiet "for …" (Week days, Today). */
-.link-for {
-  display: flex; align-items: center; gap: 4px; margin-top: 2px; min-width: 0;
-  font: 400 12px/1.3 var(--font-family-sans); color: var(--color-neutral-600);
-}
-.link-for > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dark .link-for { color: var(--color-neutral-400); }

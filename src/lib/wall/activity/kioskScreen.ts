@@ -129,11 +129,6 @@ const HELD: Record<KioskScreen, (now: Date) => Omit<KioskScreenPick, 'screen'>> 
   night: () => ({ title: 'Goodnight', dark: true }),
 }
 
-/** A scene's plain name, as the picker and a held scene show it. */
-export function sceneTitle(screen: KioskScreen, now: Date): string {
-  return HELD[screen](now).title
-}
-
 /** What leads given the clock's pick and any scene held by hand. */
 export function heldScreen(
   clock: KioskScreenPick, hold: SceneHold | null, now: Date,

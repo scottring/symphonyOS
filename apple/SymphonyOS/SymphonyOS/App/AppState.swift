@@ -149,10 +149,8 @@ final class AppState {
     var resyncNow: (() async -> Void)?
     /// Counts the agent's writes: Today reads its calendar and dinner again.
     var agentWrites = 0
-    #if os(iOS)
-    /// The + sheet, when asked for (the dock, the half-open display, Tell).
+    /// The + sheet, when asked for (the dock, the half-open display, Tell, the town's add box).
     var askStart: AskStart?
-    #endif
     /// Stops sync and waits for a push or pull under way to finish (`SyncEngine.stopAndSettle`);
     /// false if it would not. Set by `ContentView` beside `stopSync`, for a demo started over.
     var pauseSync: (() async -> Bool)?

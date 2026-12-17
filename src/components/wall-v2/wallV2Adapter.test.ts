@@ -13,11 +13,7 @@ import type { WallDayData } from '@/hooks/useWallData';
 import type { DaySection } from '@/lib/timeUtils';
 import { emptySections } from '@/lib/today/types';
 import {
-  adaptGlanceForMember,
-  adaptScheduleBand,
-  adaptTimelineSections,
-  adaptWeather,
-  adaptOverdueSection,
+  adaptGlanceForMember, adaptTimelineSections, adaptWeather, adaptOverdueSection,
 } from './wallV2Adapter';
 
 function makeItem(partial: Partial<TimelineItem>): TimelineItem {
@@ -346,111 +342,6 @@ describe('adaptTimelineSections', () => {
   });
 });
 
-describe('adaptScheduleBand', () => {
-  const members: FamilyMember[] = [];
-  const now = new Date('2026-06-03T12:00:00');
-
-  it('returns empty band when there is no today data', () => {
-    expect(adaptScheduleBand(undefined, members, now, null)).toEqual({ allDay: [], timed: [] });
-  });
-
-  it('collects timed events + timed tasks into one chronological list, with formatted time', () => {
-    const day = makeDay({
-      isToday: true,
-      items: {
-        allday: [],
-        morning: [makeItem({ id: 'task-1', type: 'task', title: 'Call plumber', startTime: new Date('2026-06-03T09:30:00') })],
-        afternoon: [makeItem({ id: 'event-1', type: 'event', title: 'Dentist', startTime: new Date('2026-06-03T14:00:00') })],
-        evening: [],
-        unscheduled: [],
-      },
-    });
-    const band = adaptScheduleBand(day, members, now, null);
-    expect(band.timed.map((e) => e.title)).toEqual(['Call plumber', 'Dentist']);
-    expect(band.timed[0].time).toBe('9:30 AM');
-    expect(band.timed[1].time).toBe('2:00 PM');
-  });
-
-  it('routes all-day events to the allDay strip, never the timed list', () => {
-    const day = makeDay({
-      isToday: true,
-      items: {
-        allday: [makeItem({ id: 'event-2', type: 'event', title: 'Field trip', allDay: true })],
-        morning: [], afternoon: [], evening: [], unscheduled: [],
-      },
-    });
-    const band = adaptScheduleBand(day, members, now, null);
-    expect(band.allDay.map((e) => e.title)).toEqual(['Field trip']);
-    expect(band.timed).toEqual([]);
-  });
-
-  it('excludes routines and untimed tasks from the band entirely', () => {
-    const day = makeDay({
-      isToday: true,
-      items: {
-        allday: [],
-        morning: [
-          makeItem({ id: 'routine-1', type: 'routine', title: 'Brush teeth', startTime: new Date('2026-06-03T07:30:00') }),
-          makeItem({ id: 'task-2', type: 'task', title: 'Untimed task', startTime: null }),
-        ],
-        afternoon: [], evening: [], unscheduled: [],
-      },
-    });
-    const band = adaptScheduleBand(day, members, now, null);
-    expect(band.timed).toEqual([]);
-    expect(band.allDay).toEqual([]);
-  });
-
-  it('inserts the dinner card by time and drops a duplicate dinner event', () => {
-    const day = makeDay({
-      isToday: true,
-      items: {
-        allday: [],
-        morning: [], afternoon: [],
-        evening: [makeItem({ id: 'event-d', type: 'event', title: 'Family dinner', startTime: new Date('2026-06-03T18:30:00') })],
-        unscheduled: [],
-      },
-    });
-    const dinner = { id: 'd1', title: 'Stir-fry', description: '', start_time: '2026-06-03T18:30:00' } as unknown as CalendarEvent;
-    const band = adaptScheduleBand(day, members, now, dinner);
-    const dinnerCards = band.timed.filter((e) => e.id.startsWith('dinner-'));
-    expect(dinnerCards).toHaveLength(1);
-    // The raw "Family dinner" event is replaced by the dinner card, not shown twice.
-    expect(band.timed.filter((e) => /dinner/i.test(e.title))).toHaveLength(1);
-  });
-
-  it('inserts the breakfast card by time and drops a duplicate breakfast event', () => {
-    const day = makeDay({
-      isToday: true,
-      items: {
-        allday: [],
-        morning: [makeItem({ id: 'event-b', type: 'event', title: 'Breakfast · Pancakes', startTime: new Date('2026-06-03T07:30:00') })],
-        afternoon: [], evening: [],
-        unscheduled: [],
-      },
-    });
-    const breakfast = { id: 'b1', title: 'Breakfast · Pancakes', description: '', start_time: '2026-06-03T07:30:00' } as unknown as CalendarEvent;
-    const band = adaptScheduleBand(day, members, now, null, breakfast);
-    const breakfastCards = band.timed.filter((e) => e.id.startsWith('breakfast-'));
-    expect(breakfastCards).toHaveLength(1);
-    expect(breakfastCards[0].subtitle).toBe('Pancakes');
-    expect(breakfastCards[0].time).toBe('7:30 AM');
-    // The raw synthesized breakfast event is replaced by the card, not shown twice.
-    expect(band.timed.filter((e) => /breakfast/i.test(e.title))).toHaveLength(1);
-  });
-
-  it('sorts breakfast before dinner when both cards are present', () => {
-    const day = makeDay({
-      isToday: true,
-      items: { allday: [], morning: [], afternoon: [], evening: [], unscheduled: [] },
-    });
-    const breakfast = { id: 'b2', title: 'Breakfast · Granola', description: '', start_time: '2026-06-03T07:30:00' } as unknown as CalendarEvent;
-    const dinner = { id: 'd2', title: 'Dinner · Stir-fry', description: '', start_time: '2026-06-03T18:30:00' } as unknown as CalendarEvent;
-    const band = adaptScheduleBand(day, members, now, dinner, breakfast);
-    expect(band.timed.map((e) => e.id)).toEqual(['breakfast-b2', 'dinner-d2']);
-  });
-});
-
 describe('adaptTimelineSections — rhythm only', () => {
   const now = new Date('2026-06-03T12:00:00');
 
@@ -756,22 +647,6 @@ describe('day-band coverage: the ends of the day survive every adapter', () => {
     );
     const section = result.find((s) => s.label === 'Night');
     expect(section?.events.map((e) => e.title)).toEqual(['Lock up']);
-  });
-
-  it('adaptScheduleBand keeps a 06:30 and a 21:30 timed commitment', () => {
-    const dropoff = makeItem({
-      id: 'dropoff', type: 'event', title: 'Dropoff',
-      startTime: new Date(2026, 4, 20, 7, 0),
-    });
-    const pickup = makeItem({
-      id: 'pickup', type: 'event', title: 'Airport pickup',
-      startTime: new Date(2026, 4, 20, 21, 30),
-    });
-    const band = adaptScheduleBand(
-      makeDay({ isToday: true, items: { earlyMorning: [dropoff], night: [pickup] } }),
-      members, now, null,
-    );
-    expect(band.timed.map((e) => e.title)).toEqual(['Dropoff', 'Airport pickup']);
   });
 
   it('adaptGlanceForMember can surface an item from earlyMorning or night', () => {

@@ -16,7 +16,7 @@ import { bootstrapCommitments } from '@/lib/placement/intentions'
 import { applyTriageWhen, describeTriageWhen } from '@/lib/triage/applyWhen'
 import { letGoUpdates, unletGoUpdates } from '@/lib/planning/letGo'
 
-export type LaterWhen = 'next-week' | 'this-month' | 'next-month' | 'this-season' | 'someday'
+export type LaterWhen = 'next-week' | 'someday'
 
 /** What Someday did: into Someday, or only off the week (a month or season
  *  still holds it). False: it did not save. */
@@ -40,7 +40,7 @@ export interface DeckDeps {
   onUpdateTask: (id: string, updates: Partial<Task>) => Promise<unknown> | void
   keepForward: (id: string, period: { weekStart?: Date; monthStart?: Date }, from?: Date) => Promise<string | undefined>
   gated: {
-    pushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => Promise<void | boolean> | void
+    pushTask: (id: string, target: Date | 'week' | 'someday') => Promise<void | boolean> | void
     setBucket?: (id: string, bucket: TaskBucket) => Promise<void | boolean> | void
   }
   weekAnchor: Date
@@ -109,14 +109,6 @@ export function useDeckActions(deps: DeckDeps): DeckActions {
             async () => await clearDay(t) && !!(await keepForward(t.id, { weekStart: nextWeekStart }, fromWeek(c))),
             { ids: [t.id], undo: restoreOf(t) })
         }
-        if (when === 'next-month') {
-          // A commitment to the month, not a date on its 1st.
-          const now = new Date()
-          const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-          return activity.run(`${describeTriageWhen(when)}: “${t.title}”`,
-            async () => await clearDay(t) && !!(await keepForward(t.id, { monthStart: nextMonth }, fromWeek(c))),
-            { ids: [t.id], undo: restoreOf(t) })
-        }
         return activity.run(`${describeTriageWhen(when)}: “${t.title}”`,
           async () => await clearDay(t) && await applyTriageWhen(when, t.id, handlers),
           { ids: [t.id], undo: undoFor(t) })
@@ -129,7 +121,7 @@ export function useDeckActions(deps: DeckDeps): DeckActions {
 
       someday: (c) => {
         const t = c.task
-        const label = `Someday: “${t.title}”`
+        const label = `Later: “${t.title}”`
         if (c.source === 'inbox') {
           return activity.run(label, async () => ok(await setBucket(t.id, 'someday')), { ids: [t.id], undo: undoFor(t) })
             .then((done) => (done ? 'someday' : false))

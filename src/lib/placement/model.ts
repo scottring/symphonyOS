@@ -126,16 +126,6 @@ export function committedTo(
   return on ? 'legacy' : undefined
 }
 
-/** The rows on a period's list. Completed and placed rows are INCLUDED: the list is the record. */
-export function onPeriod(tasks: readonly Task[], level: PlacementLevel, periodStart: Date, opts: { isCurrent?: boolean; seasons?: Seasons } = {}): Task[] {
-  return tasks.filter((t) => committedTo(t, level, periodStart, opts) !== undefined)
-}
-
-/** "To schedule": planned for the week, no day yet. */
-export function toSchedule(tasks: readonly Task[], weekStart: Date): Task[] {
-  return tasks.filter((t) => !t.completed && !t.scheduledFor && committedTo(t, 'week', weekStart) !== undefined)
-}
-
 export type LowerPlacement =
   | { kind: 'date'; day: Date; label: string }
   | { kind: 'week'; weekStart: Date; label: string }

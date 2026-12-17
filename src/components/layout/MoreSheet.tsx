@@ -39,7 +39,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   Routines: Repeat,
 }
 
-// The phone dock carries the three destinations (Today, Week, Plan); Inbox
+// The phone dock carries the three pages (Today, Week, Later); Inbox
 // and Routines lead the sheet so they stay one tap from the dock's More.
 const EVERYDAY = [{ label: 'Inbox', route: '/inbox' }, { label: 'Routines', route: '/routines' }]
 const GROUPS = [
@@ -47,7 +47,7 @@ const GROUPS = [
   ...MORE_GROUPS.map(([group, items]) => [
     group,
     (group === 'Reference' ? [...items, { label: 'Settings', route: '/settings' }] : [...items]).filter((i) => !EVERYDAY.some((e) => e.route === i.route)),
-  ] as const),
+  ] as const).filter(([, items]) => items.length > 0),
 ]
 
 export function MoreSheet({ isOpen, onClose, discussionsUnread, onAskSymphony, inboxCount }: MoreSheetProps) {

@@ -10,6 +10,7 @@
 // RLS and the current filters); a parent it cannot find ends the walk, so a
 // filtered or private ancestor is never named or read.
 
+import { htmlToPlainText } from '@/lib/htmlUtils'
 import type { Task, TaskLink } from '@/types/task'
 import type { Goal } from '@/types/goal'
 
@@ -127,6 +128,12 @@ export function readinessOf(task: Task, lookup: ReadinessLookup): Readiness {
 
 function hasAny(r: InheritedResources): boolean {
   return !!r.notes || r.links.length > 0 || r.files > 0 || !!r.contactId || !!r.location || r.steps.length > 0
+}
+
+/** A note as words. The editor saves HTML; notes typed elsewhere are already plain. */
+export function plainNotes(notes: string | null | undefined): string {
+  if (!notes) return ''
+  return /<\/?[a-z][^>]*>/i.test(notes) ? htmlToPlainText(notes) : notes.trim()
 }
 
 /** The first lines of a note, for an excerpt. */

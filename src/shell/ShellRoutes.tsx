@@ -1,4 +1,5 @@
 // src/shell/ShellRoutes.tsx
+import { Suspense } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import type { AppRegistry } from './appRegistry';
 
@@ -36,8 +37,12 @@ export function ShellRoutes({ registry }: Props) {
   }
 
   return (
-    <Routes>
-      <Route path="/*" element={<activeApp.Component />} />
-    </Routes>
+    // Every app but Tasks (Today, Week, Inbox, Later) is fetched the first time
+    // its page is opened; see the apps' index.ts files.
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/*" element={<activeApp.Component />} />
+      </Routes>
+    </Suspense>
   );
 }

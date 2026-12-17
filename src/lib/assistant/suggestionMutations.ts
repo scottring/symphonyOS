@@ -41,27 +41,3 @@ export async function dismissSuggestionDb(suggestionId: string): Promise<void> {
     .update({ status: 'dismissed', dismissed_at: now, updated_at: now })
     .eq('id', suggestionId)
 }
-
-/** "Not now" — the row stays active, just muted until `until`. */
-export async function snoozeSuggestionDb(suggestionId: string, until: Date): Promise<void> {
-  await supabase
-    .from('proactive_suggestions')
-    .update({ snoozed_until: until.toISOString(), updated_at: new Date().toISOString() })
-    .eq('id', suggestionId)
-}
-
-/**
- * Record that an UNPROMPTED surface showed this. Anchored chips must never call
- * this — conflating "you looked at the entity" with "the assistant interrupted
- * you" would poison the exact signal seen_at exists to capture.
- *
- * The `is('seen_at', null)` filter makes this write-once at the database level,
- * so a re-render race can't overwrite the original timestamp.
- */
-export async function markSuggestionSeenDb(suggestionId: string, urgency: number): Promise<void> {
-  await supabase
-    .from('proactive_suggestions')
-    .update({ seen_at: new Date().toISOString(), seen_urgency: urgency })
-    .eq('id', suggestionId)
-    .is('seen_at', null)
-}

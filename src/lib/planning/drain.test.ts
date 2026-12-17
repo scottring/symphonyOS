@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { createMockTask } from '@/test/mocks/factories'
-import type { DeckCard } from './deck'
-import { DRAIN_AFTER_DAYS, staleForDrain, undealtLastWeek } from './drain'
+import { DRAIN_AFTER_DAYS, staleForDrain } from './drain'
 
 const NOW = new Date(2026, 9, 18, 12)
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000)
@@ -86,22 +85,5 @@ describe('staleForDrain', () => {
       createMockTask({ id: 'yesterday', bucket: 'inbox', scheduledFor: new Date(2026, 9, 17), ...old }),
     ]
     expect(staleForDrain(tasks, NOW).map((t) => t.id)).toEqual(['yesterday'])
-  })
-})
-
-describe('undealtLastWeek', () => {
-  it('returns last-week cards not decided', () => {
-    const card = (key: string, source: DeckCard['source']): DeckCard => ({
-      key, task: createMockTask({ id: key }), source, facts: '',
-    })
-    const cards = [card('a', 'this-week'), card('b', 'last-week'), card('c', 'last-week'), card('d', 'inbox')]
-    expect(undealtLastWeek(cards, new Set(['b'])).map((t) => t.id)).toEqual(['c'])
-  })
-
-  // A task with a day today or later still has a home: the end drain leaves it.
-  it('leaves a last-week card scheduled for today or later', () => {
-    const card = (key: string, scheduledFor?: Date): DeckCard => ({ key, task: createMockTask({ id: key, scheduledFor }), source: 'last-week', facts: '' })
-    const cards = [card('none'), card('past', new Date(2026, 9, 16)), card('today', new Date(2026, 9, 18, 7)), card('ahead', new Date(2026, 9, 21))]
-    expect(undealtLastWeek(cards, new Set(), NOW).map((t) => t.id)).toEqual(['none', 'past'])
   })
 })

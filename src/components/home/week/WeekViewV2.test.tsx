@@ -795,8 +795,7 @@ describe('WeekViewV2 — the deck', () => {
     aged: number
     cards: { key: string; source: string }[]
     choose: {
-      monthWord: string
-      monthLines: { id: string; title: string }[]
+      laterLines: { id: string; title: string }[]
       looseEnds: { key: string; title: string }[]
       placeItems: { key: string; title: string; from?: string }[]
     }
@@ -1013,7 +1012,7 @@ describe('WeekViewV2 — the deck', () => {
   // Paper-style horizons (spec 2026-11-04): October folds beside the days,
   // for reading. No month tab, no "→ Week"; a line marked a goal and
   // committed to this week is on the week's own list like any other (#15).
-  it('folds October beside the days, read-only, and lists a goal-marked week line', () => {
+  it('folds Later beside the days, without what is on this week, and lists a goal-marked week line', () => {
     const oct = new Date(2026, 9, 1)
     const onOct = { bucket: 'month' as const, monthStart: oct, commitments: [{ level: 'month' as const, periodStart: oct, status: 'open' as const }], updatedAt: recent }
     const tasks = [
@@ -1023,7 +1022,7 @@ describe('WeekViewV2 — the deck', () => {
       createMockTask({ id: 'o3', title: 'Book the vet', ...onOct, completed: true }),
     ]
     open('', tasks)
-    expect(screen.getByRole('button', { name: 'October, 2 open. Unfold to read' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Later, 1 open. Unfold to read' })).toBeInTheDocument()
     expect(screen.queryByText('→ Week')).toBeNull()
     expect(screen.queryByRole('tab', { name: 'October' })).toBeNull()
     const noDay = within(screen.getByRole('region', { name: 'Sometime this week' })).getByRole('list')
@@ -1067,11 +1066,11 @@ describe('WeekViewV2 — the deck', () => {
   })
 
   // Paper-style horizons (2026-11-04): nothing says what a week task is for.
-  it('a week step tied to an October line is listed as the week’s own; the line is for reading', () => {
+  it('a step of something in Later is listed as the week’s own, and not in Later too', () => {
     const goal = createMockTask({ id: 'g', title: 'Get the house ready for winter', isGoal: true, bucket: 'month', monthStart: new Date(2026, 9, 1), updatedAt: recent })
     const step = createMockTask({ id: 's', title: 'Clean the gutters', bucket: 'week', weekStart: sat, goalTaskId: 'g', commitments: [{ level: 'week', periodStart: sat, status: 'open' }], updatedAt: recent })
     open('?review=1', [goal, step])
-    expect(props().choose.monthLines).toEqual([{ id: 'g', title: 'Get the house ready for winter' }])
+    expect(props().choose.laterLines).toEqual([{ id: 'g', title: 'Get the house ready for winter' }])
     expect(props().choose.placeItems).toEqual([expect.objectContaining({ key: 's', from: 'This week' })])
   })
   // Spec 2026-10-19: a step of an October line, still a subtask, put on this
@@ -1087,7 +1086,7 @@ describe('WeekViewV2 — the deck', () => {
       ] })
     open('?plan=1', [line])
     // October's line is for the guide to read; the week's step is the week's own.
-    expect(props().choose.monthLines).toEqual([{ id: 'L', title: 'Organize family documents' }])
+    expect(props().choose.laterLines).toEqual([{ id: 'L', title: 'Organize family documents' }])
     expect(props().choose.placeItems.map((x) => x.key)).toEqual(['inv'])
   })
 
@@ -1135,7 +1134,7 @@ describe('WeekViewV2 — the deck', () => {
     // (Folded or open, it is the same sheet; the fold's motion is PaperFold's own test.)
     expect(within(lookBack.container.querySelector<HTMLElement>('section[aria-label="Last week, looking back"]')!).getByText('Last week’s leftovers')).toBeInTheDocument()
     lookBack.unmount()
-    const planned = render(<>{guided().canvas({ stepId: 'read-month', drive: { above: true }, look: null })}</>)
+    const planned = render(<>{guided().canvas({ stepId: 'later', drive: { above: true }, look: null })}</>)
     const now = within(planned.container)
     expect(now.queryByText('Last week’s leftovers')).toBeNull()
     expect(planned.container.querySelector('section[aria-label$=", for reading"]')).not.toBeNull()
@@ -1319,7 +1318,7 @@ describe('WeekViewV2 — the deck', () => {
     expect((deckMock.deck as unknown as { doneLastWeek: number }).doneLastWeek).toBe(1)
   })
 
-  it('Leave returns to the week without draining or recording; See them opens Someday', async () => {
+  it('Leave returns to the week without draining or recording; See them opens Later', async () => {
     open('?review=1', [createMockTask({ id: 'a', title: 'Fix the gate', scheduledFor: new Date(2026, 9, 12), isAllDay: true, updatedAt: recent })])
     act(() => { props().onLeave() })
     await waitFor(() => expect(screen.queryByTestId('deck')).toBeNull())
@@ -1328,7 +1327,7 @@ describe('WeekViewV2 — the deck', () => {
     cleanup()
     open('?review=1', [])
     act(() => { props().onSeeAged() })
-    expect(window.location.pathname).toBe('/someday')
+    expect(window.location.pathname).toBe('/later')
   })
 })
 

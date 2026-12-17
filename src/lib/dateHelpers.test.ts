@@ -1,19 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
-  getBaseDate,
-  getNextWeekend,
-  getNextMonday,
-  getWeekendAfterNext,
-  getHoursFromNow,
-  getThisEvening,
-  isBeforeEvening,
-  formatDateForInput,
-  formatTimeForInput,
-  parseDateInput,
-  parseTimeInput,
-  formatDateLabel,
-  formatTimeCompact,
-  formatShortDate,
+  getBaseDate, getNextWeekend, getNextMonday, getWeekendAfterNext, getThisEvening,
+  parseDateInput, parseTimeInput, formatDateLabel, formatTimeCompact, formatShortDate,
 } from './dateHelpers'
 
 beforeEach(() => {
@@ -252,69 +240,6 @@ describe('getWeekendAfterNext', () => {
   })
 })
 
-describe('getHoursFromNow', () => {
-  it('adds the specified number of hours', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 0, 0)) // 10:00am
-    const result = getHoursFromNow(2)
-    expect(result.getHours()).toBe(12) // 12:00pm
-    expect(result.getMinutes()).toBe(0)
-  })
-
-  it('rounds up to nearest 30 minutes when minutes are non-zero', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 10, 0)) // 10:10am
-    const result = getHoursFromNow(1)
-    // 10:10 + 1hr = 11:10 -> ceil(10/30)*30 = 30 -> 11:30
-    expect(result.getHours()).toBe(11)
-    expect(result.getMinutes()).toBe(30)
-  })
-
-  it('keeps 0 minutes when already on the hour', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 0, 0)) // 10:00am
-    const result = getHoursFromNow(1)
-    // 10:00 + 1hr = 11:00 -> ceil(0/30)*30 = 0 -> 11:00
-    expect(result.getHours()).toBe(11)
-    expect(result.getMinutes()).toBe(0)
-  })
-
-  it('keeps 30 minutes when already on the half hour', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 30, 0)) // 10:30am
-    const result = getHoursFromNow(1)
-    // 10:30 + 1hr = 11:30 -> ceil(30/30)*30 = 30 -> 11:30
-    expect(result.getHours()).toBe(11)
-    expect(result.getMinutes()).toBe(30)
-  })
-
-  it('rounds 1-30 minutes up to 30', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 15, 0)) // 10:15am
-    const result = getHoursFromNow(0)
-    // ceil(15/30)*30 = 30 -> 10:30
-    expect(result.getHours()).toBe(10)
-    expect(result.getMinutes()).toBe(30)
-  })
-
-  it('rounds 31-59 minutes up to 60 (next hour)', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 45, 0)) // 10:45am
-    const result = getHoursFromNow(0)
-    // ceil(45/30)*30 = 60 -> rolls to 11:00
-    expect(result.getHours()).toBe(11)
-    expect(result.getMinutes()).toBe(0)
-  })
-
-  it('clears seconds and milliseconds', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 10, 0, 45, 500))
-    const result = getHoursFromNow(1)
-    expect(result.getSeconds()).toBe(0)
-    expect(result.getMilliseconds()).toBe(0)
-  })
-
-  it('handles crossing midnight', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 23, 0, 0)) // 11pm
-    const result = getHoursFromNow(3)
-    expect(result.getDate()).toBe(20)
-    expect(result.getHours()).toBe(2)
-  })
-})
-
 describe('getThisEvening', () => {
   it('returns today at 6pm', () => {
     vi.setSystemTime(new Date(2026, 1, 19, 10, 0, 0))
@@ -338,107 +263,6 @@ describe('getThisEvening', () => {
     const result = getThisEvening()
     expect(result.getHours()).toBe(18)
     expect(result.getMinutes()).toBe(0)
-  })
-})
-
-describe('isBeforeEvening', () => {
-  it('returns true at 9am', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 9, 0, 0))
-    expect(isBeforeEvening()).toBe(true)
-  })
-
-  it('returns true at midnight', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 0, 0, 0))
-    expect(isBeforeEvening()).toBe(true)
-  })
-
-  it('returns true at 5:59pm (17:59)', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 17, 59, 0))
-    expect(isBeforeEvening()).toBe(true)
-  })
-
-  it('returns false at exactly 6pm (18:00)', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 18, 0, 0))
-    expect(isBeforeEvening()).toBe(false)
-  })
-
-  it('returns false at 9pm', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 21, 0, 0))
-    expect(isBeforeEvening()).toBe(false)
-  })
-
-  it('returns false at 11:59pm', () => {
-    vi.setSystemTime(new Date(2026, 1, 19, 23, 59, 0))
-    expect(isBeforeEvening()).toBe(false)
-  })
-})
-
-describe('formatDateForInput', () => {
-  it('formats a standard date as YYYY-MM-DD', () => {
-    const date = new Date(2026, 1, 19) // Feb 19
-    expect(formatDateForInput(date)).toBe('2026-02-19')
-  })
-
-  it('pads single-digit month with zero', () => {
-    const date = new Date(2026, 0, 5) // Jan 5
-    expect(formatDateForInput(date)).toBe('2026-01-05')
-  })
-
-  it('pads single-digit day with zero', () => {
-    const date = new Date(2026, 2, 3) // Mar 3
-    expect(formatDateForInput(date)).toBe('2026-03-03')
-  })
-
-  it('handles double-digit month and day', () => {
-    const date = new Date(2026, 11, 25) // Dec 25
-    expect(formatDateForInput(date)).toBe('2026-12-25')
-  })
-
-  it('handles Dec 31 year boundary', () => {
-    const date = new Date(2026, 11, 31)
-    expect(formatDateForInput(date)).toBe('2026-12-31')
-  })
-
-  it('handles Jan 1', () => {
-    const date = new Date(2027, 0, 1)
-    expect(formatDateForInput(date)).toBe('2027-01-01')
-  })
-})
-
-describe('formatTimeForInput', () => {
-  it('formats morning time as HH:MM', () => {
-    const date = new Date(2026, 1, 19, 9, 30, 0)
-    expect(formatTimeForInput(date)).toBe('09:30')
-  })
-
-  it('formats afternoon time as HH:MM (24-hour)', () => {
-    const date = new Date(2026, 1, 19, 14, 0, 0)
-    expect(formatTimeForInput(date)).toBe('14:00')
-  })
-
-  it('formats midnight as 00:00', () => {
-    const date = new Date(2026, 1, 19, 0, 0, 0)
-    expect(formatTimeForInput(date)).toBe('00:00')
-  })
-
-  it('formats noon as 12:00', () => {
-    const date = new Date(2026, 1, 19, 12, 0, 0)
-    expect(formatTimeForInput(date)).toBe('12:00')
-  })
-
-  it('pads single-digit hours with zero', () => {
-    const date = new Date(2026, 1, 19, 7, 5, 0)
-    expect(formatTimeForInput(date)).toBe('07:05')
-  })
-
-  it('pads single-digit minutes with zero', () => {
-    const date = new Date(2026, 1, 19, 10, 5, 0)
-    expect(formatTimeForInput(date)).toBe('10:05')
-  })
-
-  it('formats 23:59 correctly', () => {
-    const date = new Date(2026, 1, 19, 23, 59, 0)
-    expect(formatTimeForInput(date)).toBe('23:59')
   })
 })
 

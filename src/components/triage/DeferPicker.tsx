@@ -1,9 +1,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { ArrowRightToLine, Calendar, CalendarDays, CalendarRange } from 'lucide-react'
+import { ArrowRightToLine, Calendar, CalendarDays } from 'lucide-react'
 
 interface DeferPickerProps {
-  onDefer: (target: 'week' | 'month' | 'quarter') => void
+  onDefer: (target: 'week' | 'someday') => void
 }
 
 export function DeferPicker({ onDefer }: DeferPickerProps) {
@@ -43,7 +43,7 @@ export function DeferPicker({ onDefer }: DeferPickerProps) {
     }
   }, [isOpen])
 
-  const handleDefer = (target: 'week' | 'month' | 'quarter') => {
+  const handleDefer = (target: 'week' | 'someday') => {
     onDefer(target)
     setIsOpen(false)
   }
@@ -86,22 +86,13 @@ export function DeferPicker({ onDefer }: DeferPickerProps) {
               <span>This Week</span>
             </button>
             <button
-              onClick={() => handleDefer('month')}
+              onClick={() => handleDefer('someday')}
               className="w-full flex items-center gap-2 px-3 py-2.5 mt-1 rounded-lg text-sm font-medium
                 text-neutral-700 bg-neutral-50 hover:bg-amber-50 hover:text-amber-700
                 transition-all duration-150"
             >
               <CalendarDays className="w-4 h-4" />
-              <span>This Month</span>
-            </button>
-            <button
-              onClick={() => handleDefer('quarter')}
-              className="w-full flex items-center gap-2 px-3 py-2.5 mt-1 rounded-lg text-sm font-medium
-                text-neutral-700 bg-neutral-50 hover:bg-purple-50 hover:text-purple-700
-                transition-all duration-150"
-            >
-              <CalendarRange className="w-4 h-4" />
-              <span>This Quarter</span>
+              <span>Later</span>
             </button>
           </div>
         </div>,

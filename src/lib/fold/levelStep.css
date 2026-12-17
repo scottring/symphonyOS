@@ -4,7 +4,6 @@
    page arrived at slides in. A folded sheet carries no name: nothing moves
    into a closed fold. */
 .vt-sheet-year { view-transition-name: sheet-year; }
-.vt-sheet-season { view-transition-name: sheet-season; }
 .vt-sheet-month { view-transition-name: sheet-month; }
 .vt-sheet-week { view-transition-name: sheet-week; }
 .vt-sheet-day { view-transition-name: sheet-day; }

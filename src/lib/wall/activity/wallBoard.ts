@@ -125,17 +125,6 @@ export function wallHome(pick: Pick<KioskScreenPick, 'screen'>, now: Date): Wall
   return 'day'
 }
 
-export interface DigestCard { source: string; title: string; when: string | null; details: string | null }
-
-/** A digest as cards: each to-do, then each thing to know. The chatter stays
- *  in the email. */
-export function digestCards(d: SchoolDigest): DigestCard[] {
-  return [
-    ...d.sections.flatMap((s) => s.toDo.map((i) => ({ source: s.source, title: i.title, when: i.when || null, details: i.details || null }))),
-    ...d.sections.flatMap((s) => s.goodToKnow.map((g) => ({ source: s.source, title: g, when: null, details: null }))),
-  ]
-}
-
 /** One page of a list (pages instead of scrolling); the page kept in range. */
 export function pageOf<T>(items: readonly T[], size: number, page: number): { items: T[]; page: number; pages: number } {
   const pages = Math.max(1, Math.ceil(items.length / size))

@@ -21,7 +21,7 @@ const ACTION_LABELS: Record<QuickAction['kind'], string> = {
   today: 'Today',
   week: 'Week',
   month: 'Month',
-  someday: 'Someday',
+  someday: 'Later',
   'next-week': 'Next Week',
   note: 'Note',
   complete: 'Done',

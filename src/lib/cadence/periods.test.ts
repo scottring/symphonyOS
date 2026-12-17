@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { seasonIndex, seasonStart, seasonEnd, periodLabel, periodProgress, horizonNeighbors } from './periods'
+import { seasonIndex, seasonStart, periodLabel } from './periods'
 
 describe('seasonIndex / seasonStart / seasonEnd', () => {
   // The household's configured seasons (DEFAULT: Spring Mar 1 / Summer Jun 1 /
@@ -26,10 +26,6 @@ describe('seasonIndex / seasonStart / seasonEnd', () => {
     expect(seasonStart(new Date(2026, 0, 15))).toEqual(new Date(2025, 9, 1))   // Jan 15 → prev Oct 1
   })
 
-  it('season end is exclusive: the next boundary, wrapping into next year', () => {
-    expect(seasonEnd(new Date(2026, 6, 8))).toEqual(new Date(2026, 8, 1))    // Summer → Sep 1
-    expect(seasonEnd(new Date(2026, 11, 20))).toEqual(new Date(2027, 2, 1))  // Winter → Mar 1
-  })
 })
 
 describe('periodLabel', () => {
@@ -43,38 +39,5 @@ describe('periodLabel', () => {
   it('week label names the week start', () => {
     // Default config: week starts Sunday. Jul 8 2026 is a Wednesday → week of Jul 5.
     expect(periodLabel('week', july8)).toBe('Week of Jul 5')
-  })
-})
-
-describe('periodProgress', () => {
-  const july8 = new Date(2026, 6, 8, 14, 30)
-  it('month progress', () => {
-    expect(periodProgress('month', july8)).toEqual({ day: 8, total: 31 })
-  })
-  it('season progress (Summer = Jun 1 → Sep 1 = 92 days by the default seasons)', () => {
-    localStorage.clear()
-    expect(periodProgress('season', july8)).toEqual({ day: 38, total: 92 })
-  })
-  it('year progress', () => {
-    expect(periodProgress('year', july8)).toEqual({ day: 189, total: 365 })
-  })
-  it('week progress (Sunday start → Wednesday is day 4)', () => {
-    expect(periodProgress('week', july8)).toEqual({ day: 4, total: 7 })
-  })
-  it('timeless horizons have no progress', () => {
-    expect(periodProgress('someday', july8)).toBeNull()
-    expect(periodProgress('today', july8)).toBeNull()
-  })
-})
-
-describe('horizonNeighbors', () => {
-  it('walks the spine', () => {
-    expect(horizonNeighbors('month')).toEqual({ down: 'week', up: 'season' })
-    expect(horizonNeighbors('season')).toEqual({ down: 'month', up: 'year' })
-    expect(horizonNeighbors('today')).toEqual({ down: null, up: 'week' })
-    expect(horizonNeighbors('year')).toEqual({ down: 'season', up: null })
-  })
-  it('someday sits outside the cascade', () => {
-    expect(horizonNeighbors('someday')).toEqual({ down: null, up: null })
   })
 })

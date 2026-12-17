@@ -126,13 +126,6 @@ export function isGoogleMapsLoaded(): boolean {
 }
 
 /**
- * Check if the Places library is loaded
- */
-export function isPlacesLibraryLoaded(): boolean {
-  return Boolean(placesLibrary)
-}
-
-/**
  * Get the loaded Places library (returns null if not loaded)
  */
 export function getPlacesLibrary(): google.maps.PlacesLibrary | null {

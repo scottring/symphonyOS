@@ -48,9 +48,6 @@ vi.mock('@/hooks/usePlanningNotes', async () => {
     },
   }
 })
-vi.mock('@/hooks/useProactiveSuggestions', () => ({ useProactiveSuggestions: () => ({ suggestions: [], topSuggestions: [], suggestionsForEntity: () => [], actOnSuggestion: vi.fn(), dismissSuggestion: vi.fn(), isLoading: false }) }))
-vi.mock('@/hooks/useRoutineStats', () => ({ useRoutineStats: () => ({ getStats: () => undefined }) }))
-vi.mock('@/hooks/useRecurringEventDetection', () => ({ useRecurringEventDetection: () => ({ isPromotionSuggested: () => false }) }))
 vi.mock('@/hooks/useProjects', () => ({ useProjects: () => ({ projects: [], loading: false, addProject: vi.fn(), deleteProject: vi.fn(), updateProject: vi.fn() }) }))
 vi.mock('@/hooks/useNotes', () => ({ useNotes: () => ({ notes: [], loading: false, addNote: vi.fn(), updateNote: vi.fn(), deleteNote: vi.fn() }) }))
 vi.mock('@/hooks/useSupabaseTasks', () => ({ useSupabaseTasks: () => ({ tasks: [], loading: false, addTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn() }) }))
@@ -73,8 +70,8 @@ vi.mock('@/hooks/useDomain.tsx', async (importOriginal) => {
   const actual = await importOriginal() as Record<string, unknown>
   return { ...actual, useDomain: () => ({ currentDomain: 'universal', layers: mockLayers ?? ALL_LAYERS, setDomain: vi.fn() }) }
 })
-let mockLayers: ReadonlySet<string> | null = null
-let mockInProgress: unknown[] = []
+const mockLayers: ReadonlySet<string> | null = null
+const mockInProgress: unknown[] = []
 vi.mock('@/hooks/useChoices', async (importOriginal) => ({
   ...await importOriginal<object>(),
   useInProgressGoals: () => mockInProgress,
@@ -182,24 +179,16 @@ describe('TodayView', () => {
     const { user } = renderView()
     await openOverflow(user)
     expect(screen.getAllByRole('button', { name: /this week/i }).map((b) => b.getAttribute('aria-label'))).toEqual(['This week pool'])
-    expect(screen.getAllByRole('button', { name: /this month/i }).map((b) => b.getAttribute('aria-label'))).toEqual(['This month pool'])
+    expect(screen.queryByRole('button', { name: /this month/i })).toBeNull()
   })
   // The lists plan MY day: unassigned rows and mine. A row assigned only to
   // someone else stays off — same rule as the /week column and the month fold.
-  it('the This week / This month lists scope to the current member', async () => {
+  it('the This week list scopes to the current member', async () => {
     const mk = (over: Record<string, unknown>) => ({ id: String(Math.random()), title: 't', completed: false, createdAt: TODAY, updatedAt: TODAY, ...over })
     const { user } = renderView({ tasks: [
-      mk({ title: 'Unassigned month', bucket: 'month' }),
-      mk({ title: 'My month', bucket: 'month', assignedTo: 'me' }),
-      mk({ title: "Iris's month", bucket: 'month', assignedTo: 'iris' }),
       mk({ title: "Iris's week", bucket: 'week', assignedToAll: ['iris'] }),
       mk({ title: 'Our week', bucket: 'week', assignedToAll: ['me', 'iris'] }),
     ] })
-    await user.click(screen.getByRole('button', { name: 'This month pool' }))
-    expect(screen.getByText('Unassigned month')).toBeInTheDocument()
-    expect(screen.getByText('My month')).toBeInTheDocument()
-    expect(screen.queryByText("Iris's month")).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'This month pool' }))
     await user.click(screen.getByRole('button', { name: 'This week pool' }))
     // (The week folded beside the day is the page's week, through the page's
     // people filter, as the column was; this reads the pool's.)
@@ -329,32 +318,6 @@ describe('TodayView', () => {
       // Reset so other tests are unaffected
       mockNoteComposer = null
     }
-  })
-
-  describe('In progress', () => {
-    const bath = { goal: { kind: 'task', id: 'g1' }, title: 'Renovate Upstairs Bathroom', context: 'family', choices: [{ id: 'c1', title: 'Contractor' }] }
-    const work = { goal: { kind: 'task', id: 'g2' }, title: 'Hire an analyst', context: 'work', choices: [{ id: 'c2', title: 'Candidates' }] }
-    afterEach(() => { mockInProgress = []; mockLayers = null })
-    it('lists goals with an open choice; a chip opens the goal', () => {
-      mockInProgress = [bath]
-      const onSelectItem = vi.fn()
-      renderView({ onSelectItem })
-      const line = screen.getByRole('group', { name: 'In progress' })
-      fireEvent.click(within(line).getByRole('button', { name: 'Renovate Upstairs Bathroom · Contractor' }))
-      expect(onSelectItem).toHaveBeenCalledWith('task-g1')
-    })
-    it('follows the area filter', () => {
-      mockInProgress = [bath, work]
-      mockLayers = new Set(['work'])
-      renderView({})
-      const line = screen.getByRole('group', { name: 'In progress' })
-      expect(within(line).queryByText(/Renovate Upstairs Bathroom/)).toBeNull()
-      expect(within(line).getByRole('button', { name: 'Hire an analyst · Candidates' })).toBeInTheDocument()
-    })
-    it('is absent with no goals in progress', () => {
-      renderView({})
-      expect(screen.queryByRole('group', { name: 'In progress' })).toBeNull()
-    })
   })
 
   describe('To talk about', () => {

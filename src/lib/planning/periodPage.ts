@@ -9,7 +9,7 @@ import type { Task } from '@/types/task'
 import type { Seasons } from '@/lib/cadence/seasons'
 import { seasonStartFor, seasonEndFor, seasonLabel, readSeasons } from '@/lib/cadence/seasons'
 import { monthStartOf } from './periodPlacement'
-import { committedTo, type PlacementFate } from '@/lib/placement/model'
+import { committedTo } from '@/lib/placement/model'
 import { doableBy } from './poolViews'
 
 export type PlanLevel = 'month' | 'season' | 'year'
@@ -146,25 +146,6 @@ export function selectPeriodTasks(
     .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
 }
 
-/**
- * Timed items landing inside the period — the ones that showed up on Today
- * but never appeared on the month/season page they were also inside (demo
- * run 2026-09-06: six dated September items were invisible on /month, which
- * only ever asked the pool question). Not completed, sorted chronologically
- * with an all-day item ranked before a timed one on the same day.
- */
-export function selectDatedInPeriod(tasks: readonly Task[], bounds: PeriodBounds): Task[] {
-  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-  return tasks
-    .filter((t): t is Task & { scheduledFor: Date } => !t.completed && !!t.scheduledFor && t.scheduledFor >= bounds.start && t.scheduledFor < bounds.end)
-    .sort((a, b) => {
-      const dayDiff = startOfDay(a.scheduledFor) - startOfDay(b.scheduledFor)
-      if (dayDiff !== 0) return dayDiff
-      if (!!a.isAllDay !== !!b.isAllDay) return a.isAllDay ? -1 : 1
-      return a.scheduledFor.getTime() - b.scheduledFor.getTime()
-    })
-}
-
 export type RowAction =
   | 'complete' | 'keep' | 'someday' | 'drop' | 'make-goal' | 'make-task'
   /** Take this row down a rung — month → this week, season → this month. The
@@ -181,65 +162,6 @@ export type RowAction =
   /** Take a next action out from under its goal. The task stays exactly
    *  where it is — dated, committed, done or not — only the link goes. */
   | 'off-goal'
-
-/**
- * The verbs a row offers.
- *
- * In the current period a TASK can be ticked, taken down a rung, taken
- * straight to today, converted, or dropped. Once the period is over it gets
- * its look-back fate instead: keep (copy forward), drop, Someday (tasks only
- * — a goal is an outcome, not a thing you postpone), or change kind.
- *
- * A GOAL is never placed. It is ticked, kept or dropped, and every placement
- * writer refuses it anyway (periodPlacement's is_goal refusal) — so offering
- * it a rung would be offering a no-op.
- *
- * Done rows are the win column and offer nothing. A row already placed lower
- * can still be kept or dropped in a look-back — its copy carries on
- * regardless — but it is not re-placed from here, which is what kept ten
- * copies of the same task from landing in twenty seconds.
- */
-export function actionsFor(
-  { fate, isGoal, isPast, level = 'month', hasGoals = false, isStep = false, elsewhere = false }:
-  { fate: PlacementFate; isGoal: boolean; isPast: boolean; level?: PlanLevel; hasGoals?: boolean
-    /** A next action drawn under its goal: it can be taken out from under it. */
-    isStep?: boolean
-    /** A step that is not on this page's own list: only ticked or taken out
-     *  from here — its placement belongs to the list it is on. */
-    elsewhere?: boolean },
-): RowAction[] {
-  // A look-back is read, not rewired; otherwise any step may leave its goal.
-  const offGoal: RowAction[] = isStep && !isGoal && !isPast ? ['off-goal'] : []
-  if (elsewhere) return fate === 'done' || fate === 'placed-done' ? offGoal : [...(isPast ? [] : ['complete' as const]), ...offGoal]
-  if (fate === 'done' || fate === 'placed-done') return offGoal
-  if (fate === 'placed-open') return isPast ? ['keep', 'drop'] : ['complete', ...(!isGoal && hasGoals && !isStep ? ['under-goal' as const] : []), ...offGoal]
-  const kind: RowAction[] = [] // Goals guide actions; planning never converts their identity.
-  // A year row is a goal entity and has no rung below it on this page.
-  const canDescend = !isGoal && level !== 'year'
-  // Only a loose row, and only where there is a goal to file it under. A goal
-  // never goes under a goal: one level, on purpose.
-  const underGoal: RowAction[] = !isGoal && hasGoals && !isStep ? ['under-goal'] : []
-  if (!isPast) {
-    return canDescend
-      ? ['complete', 'to-lower', 'today', ...underGoal, ...offGoal, ...kind, 'drop']
-      : ['complete', ...underGoal, ...offGoal, ...kind, 'drop']
-  }
-  return isGoal ? ['complete', 'keep', ...kind, 'drop'] : ['complete', 'keep', 'someday', ...kind, 'drop']
-}
-
-/** The rung a row drops into from this page. */
-export function lowerLevel(level: PlanLevel): 'week' | 'month' | null {
-  if (level === 'month') return 'week'
-  if (level === 'season') return 'month'
-  return null
-}
-
-/** The level a page looks at while it plans — the rung above. */
-export function railLevel(level: PlanLevel): 'season' | 'year' | null {
-  if (level === 'month') return 'season'
-  if (level === 'season') return 'year'
-  return null
-}
 
 /**
  * The rail's OFFER list: which of the level above a session may still take

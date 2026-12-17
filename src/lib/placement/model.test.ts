@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
-  deriveCache, committedTo, onPeriod, toSchedule, lowerPlacement, placementFateOf,
-  isFocused, focusedBy, openCommitment, periodStartFor,
+  deriveCache, committedTo, lowerPlacement, placementFateOf, isFocused, focusedBy,
+  openCommitment, periodStartFor,
 } from './model'
 import type { Task, TaskCommitment } from '@/types/task'
 import { DEFAULT_SEASONS } from '@/lib/cadence/seasons'
@@ -17,7 +17,6 @@ const SEP = new Date(2026, 8, 1)
 const OCT = new Date(2026, 9, 1)
 const FALL = new Date(2026, 8, 1)
 const WK20 = new Date(2026, 8, 20) // a Sunday
-const WK27 = new Date(2026, 8, 27)
 
 describe('deriveCache — the mirror of tasks_sync_from_commitments()', () => {
   it('a dated task is timed and carries the week of its day, keeping month/season', () => {
@@ -69,22 +68,6 @@ describe('committedTo / onPeriod — one row on MORE than one list', () => {
     expect(committedTo(stamped, 'month', OCT, { isCurrent: true })).toBeUndefined()
     // A legacy WEEK row is not on the month list.
     expect(committedTo(task({ bucket: 'week' }), 'month', SEP)).toBeUndefined()
-  })
-  it('onPeriod keeps done and placed rows — the list is the record', () => {
-    const done = task({ completed: true, commitments: [c('month', SEP, 'done')] })
-    const placed = task({ scheduledFor: new Date(2026, 8, 23), commitments: [c('month', SEP)] })
-    const other = task({ commitments: [c('month', OCT)] })
-    expect(onPeriod([done, placed, other], 'month', SEP).map((t) => t.id)).toEqual([done.id, placed.id])
-  })
-})
-
-describe('toSchedule — planned for the week, no day yet', () => {
-  it('includes the week commitment without a day, excludes dated and done', () => {
-    const undated = task({ commitments: [c('week', WK20)] })
-    const dated = task({ scheduledFor: new Date(2026, 8, 23), commitments: [c('week', WK20)] })
-    const done = task({ completed: true, commitments: [c('week', WK20, 'done')] })
-    const nextWeek = task({ commitments: [c('week', WK27)] })
-    expect(toSchedule([undated, dated, done, nextWeek], WK20).map((t) => t.id)).toEqual([undated.id])
   })
 })
 

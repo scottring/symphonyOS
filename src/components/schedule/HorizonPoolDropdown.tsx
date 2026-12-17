@@ -4,7 +4,7 @@ import { ChevronDown, Pin } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import type { Task } from '@/types/task'
 import { TriageRow, applyTriageVerdict, type Verdict } from './TriageRow'
-import type { PlacementFate } from '@/lib/planning/lineage'
+import type { PlacementFate } from '@/lib/placement/model'
 
 /**
  * A horizon pool as a header dropdown — "Week" / "Month" in Today's controls
@@ -34,7 +34,7 @@ interface HorizonPoolDropdownProps {
   emptyCopy?: string
   viewedDate: Date
   onUpdateTask: (id: string, updates: Partial<Task>) => void | Promise<void | boolean>
-  onPushTask?: (id: string, target: Date | 'week' | 'month' | 'quarter') => void | Promise<void | boolean>
+  onPushTask?: (id: string, target: Date | 'week' | 'someday') => void | Promise<void | boolean>
   onDeleteTask?: (id: string) => void
   /** Completes a pool item in place — the page's toggle handler, so
    * completion side effects (linger, follow-ups) stay consistent. */

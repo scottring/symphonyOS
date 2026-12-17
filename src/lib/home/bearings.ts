@@ -7,7 +7,6 @@
 // numbers in sentences are written out; the glance tiles (2026-10-18) show
 // the same facts as figures.
 
-import { ALL_LAYERS, LAYER_LABELS, type Layer } from '@/lib/domains'
 import { deckWeekUrl } from '@/lib/planning/deck'
 
 export interface LevelFacts {
@@ -217,18 +216,4 @@ export function nextUp(events: readonly TimedItem[], now: Date): { lead: string;
   return on
     ? { lead: 'On now:', what: `${first.title}, until ${clock(first.end)}`, rest: `.${rest}` }
     : { lead: 'Next up is', what: `${first.title} at ${clock(first.start)}`, rest: `, ${inTime(now, first.start)}.${rest}` }
-}
-
-/** "10:30–12:00" for a row's time column; one time for a moment (a routine). */
-export function timeRange(start: Date, end: Date): string {
-  return end.getTime() > start.getTime() ? `${clock(start)}–${clock(end)}` : clock(start)
-}
-
-/** "Showing Work only" / "Showing Work and Family" — null when every area is on. */
-export function lensLine(layers: ReadonlySet<Layer>, people: string[]): string | null {
-  const areas = [...ALL_LAYERS].every((l) => layers.has(l)) ? null : [...layers].map((l) => LAYER_LABELS[l])
-  const parts: string[] = []
-  if (areas) parts.push(areas.length === 1 ? `${areas[0]} only` : `${areas.slice(0, -1).join(', ')} and ${areas[areas.length - 1]}`)
-  if (people.length) parts.push(people.length === 1 ? `for ${people[0]}` : `for ${people.slice(0, -1).join(', ')} and ${people[people.length - 1]}`)
-  return parts.length ? `Showing ${parts.join(', ')}` : null
 }

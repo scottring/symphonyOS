@@ -33,7 +33,7 @@ import { GuidedWeek } from '@/components/plan/guided/GuidedWeek'
 import { useGuidedWeek } from '@/components/plan/guided/useGuidedWeek'
 import { WeekLookBack } from '@/components/plan/guided/week/WeekLookBack'
 import { PlanChip, usePlanSessionLoading } from '@/components/guide/GuideCoach'
-import type { SessionFold } from '@/components/plan/guided/GuidedPeriod'
+import type { SessionFold } from '@/components/plan/guided/sessionFold'
 import type { StripDay } from '@/components/plan/deck/WeekStrip'
 import type { DeckCard, DeckMode } from '@/lib/planning/deck'
 import type { DeckActions } from '@/components/home/week/useDeckActions'
@@ -70,7 +70,7 @@ export interface WeekDeck {
    *  it): finishing the deck writes through it, so the line updates. */
   lastReview?: ReturnType<typeof usePeriodReview>
   onSeeAged: () => void
-  /** Plan this week (spec 2026-10-19): Choose from the month, then Give them a day. */
+  /** Plan this week (spec 2026-10-19): choose the week's tasks, then give them a day. */
   choose: WeekChoose
   /** The page's scoped tasks (the deck's list): the guided session counts
    *  the week from these, exactly what the page shows. */
@@ -88,7 +88,7 @@ export function WeekV2({ weekStart, isCurrent, canvas, today, deck }: {
   isCurrent: boolean
   /** The week at rest: WeekViewV2's canvas. A guided session asks for the
    *  same week, strip and all (the page never changes shape in a session;
-   *  final review, 2026-11-04), with the month's fold driven by the
+   *  final review, 2026-11-04), with its fold driven by the
    *  session's step (`fold`: on the look back, last week with its choices). */
   canvas?: ReactNode | ((opts?: { fold?: SessionFold }) => ReactNode)
   /** Today's first item, for the fact line ("Today: …"); null when there is
@@ -153,7 +153,7 @@ export function WeekV2({ weekStart, isCurrent, canvas, today, deck }: {
     const draft = lookDraft ? { wentWell: lookDraft.wentWell.trim(), didnt: lookDraft.didnt.trim() } : null
     if (!(await lastReview.finish(draft ?? lastReview.mine ?? { wentWell: '', didnt: '' }))) showToast('Couldn’t mark last week reviewed — try again.', 'error', 5000)
     else if (!endsToday && !(await markPlanned())) showToast('Couldn’t mark this week planned — try again.', 'error', 5000)
-    // Done planning folds the month beside the week, and it stays folded.
+    // Done planning folds Later beside the week, and it stays folded.
     rememberFolded('week')
     return true
   }
@@ -275,7 +275,7 @@ function WeekSession({ weekStart, deck, lastReview, canvas, onFinish, onClose, o
   deck: WeekDeck
   /** Last week's review: Look back's notes save through it. */
   lastReview: ReturnType<typeof usePeriodReview>
-  /** The week as the page draws it, its month fold driven by the step. */
+  /** The week as the page draws it, its fold driven by the step. */
   canvas: (fold: SessionFold) => ReactNode
   onFinish: (lookDraft: ReviewNotes | null) => Promise<boolean>
   onClose: () => void
@@ -303,7 +303,7 @@ function WeekSession({ weekStart, deck, lastReview, canvas, onFinish, onClose, o
   // Where the session is comes first: no flash of step one before a resume.
   // The week stays drawn, as it is, while that loads (final review: the page
   // never changes shape in a session).
-  return <GuidedWeek canvas={canvas} look={look} monthWord={guided.monthWord}
+  return <GuidedWeek canvas={canvas} look={look}
     progress={guided.loading ? null : guided.progress} saveError={guided.saveError} onJump={(id) => { void guided.jump(id) }}
     onNext={() => { void guided.next() }} onFinish={() => { void guided.done() }} onLeave={onClose} />
 }

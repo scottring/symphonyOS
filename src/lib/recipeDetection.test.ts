@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { detectRecipeUrl, isRecipeDomain, extractRecipeNameHint, resolveRecipeUrl, splitRecipeTitleUrl } from './recipeDetection'
+import { detectRecipeUrl, extractRecipeNameHint, resolveRecipeUrl, splitRecipeTitleUrl } from './recipeDetection'
 
 describe('recipeDetection', () => {
   describe('detectRecipeUrl', () => {
@@ -52,23 +52,6 @@ describe('recipeDetection', () => {
     it('returns null for non-recipe URLs', () => {
       const text = 'Meeting info at https://zoom.us/j/123456'
       expect(detectRecipeUrl(text)).toBeNull()
-    })
-  })
-
-  describe('isRecipeDomain', () => {
-    it('returns true for known recipe domains', () => {
-      expect(isRecipeDomain('https://www.allrecipes.com/recipe/123')).toBe(true)
-      expect(isRecipeDomain('https://cooking.nytimes.com/recipes/1234')).toBe(true)
-      expect(isRecipeDomain('https://www.seriouseats.com/best-dish')).toBe(true)
-    })
-
-    it('returns false for non-recipe domains', () => {
-      expect(isRecipeDomain('https://google.com')).toBe(false)
-      expect(isRecipeDomain('https://zoom.us/meeting')).toBe(false)
-    })
-
-    it('handles malformed URLs gracefully', () => {
-      expect(isRecipeDomain('not-a-url')).toBe(false)
     })
   })
 

@@ -13,7 +13,7 @@ import type { Task } from '@/types/task'
 import { PlanWeekMenu } from './PlanWeekMenu'
 import { showToast } from '@/hooks/useToast'
 import { formatWeekRange } from '@/lib/dateHelpers'
-import { taskTiming, hasTiming, broaderCommitment, removeDayOutcome, removeAllOutcome } from '@/lib/planning/taskTiming'
+import { taskTiming, hasTiming, removeDayOutcome, removeAllOutcome } from '@/lib/planning/taskTiming'
 import { timingRemoval } from '@/lib/planning/planActions'
 import type { useDayChoices } from '@/hooks/useDayChoices'
 import { timeOnDay } from '@/lib/planning/clockText'
@@ -39,13 +39,9 @@ interface Props {
 
 export function TaskTimingMenu({ task, onUpdateTask, periodStart, fallbackWeekStart, dayChoices, size = 'sm', labelRelativeTo }: Props) {
   const t = taskTiming(task)
-  // Named as it will be after a removal: a past month is carried into the
-  // day's month (timingRemoval), so the menu says October, not July.
-  const afterRemoval = timingRemoval(task, 'day').updates.commitments
-  const broader = afterRemoval ? broaderCommitment({ commitments: afterRemoval }) : broaderCommitment(task)
   const removeTiming = (scope: 'day' | 'all') => {
     const { updates, previous } = timingRemoval(task, scope)
-    const kept = scope === 'day' ? removeDayOutcome(t, broader?.label ?? null) : removeAllOutcome(t, broader?.label ?? null)
+    const kept = scope === 'day' ? removeDayOutcome(t, null) : removeAllOutcome(t, null)
     const what = scope === 'day'
       ? `Removed ${t.day!.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} from “${task.title}”.`
       : `Removed ${t.day ? 'the day and the week' : 'the week'} from “${task.title}”.`
@@ -63,7 +59,6 @@ export function TaskTimingMenu({ task, onUpdateTask, periodStart, fallbackWeekSt
       labelRelativeTo={labelRelativeTo}
       title={task.title}
       periodStart={periodStart}
-      periodLabel={broader?.label ?? undefined}
       timing={t}
       currentWeekStart={t.week}
       // The days of the week this row would land in — its own when it has

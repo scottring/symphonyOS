@@ -251,7 +251,7 @@ const where = () => new URLSearchParams(screen.getByTestId('where').textContent 
 const makeDeck = (over: Partial<WeekDeck> = {}): WeekDeck => ({
   mode: null, available: true, cards: [], doneLastWeek: 3, aged: 0, stripDays: [], onSeeAged: vi.fn(),
   actions: { done: vi.fn(), placeOnDay: vi.fn(), keepThisWeek: vi.fn(), later: vi.fn(), laterOnDate: vi.fn(), someday: vi.fn(), letGo: vi.fn(), drain: vi.fn() },
-  choose: { monthWord: 'October', monthLines: [], placeItems: [], placedCount: 0, notDoneLastWeek: 0 },
+  choose: { laterLines: [], placeItems: [], placedCount: 0, notDoneLastWeek: 0 },
   ...over,
 })
 // Done planning the week: the step header's button (the shell shows it above

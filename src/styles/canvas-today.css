@@ -43,38 +43,23 @@
 .cw-add:disabled { opacity: .5; cursor: default; }
 .cw-add[aria-busy="true"] { opacity: 1; animation: canvas-pulse 1s ease-in-out infinite; }
 
-.cw-check:focus-visible, .cw-title:focus-visible, .cw-fold:focus-visible, .cw-done-toggle:focus-visible {
+.cw-check:focus-visible, .cw-title:focus-visible, .cw-done-toggle:focus-visible {
   outline: 2px solid var(--color-primary-600); outline-offset: 2px;
 }
 
 .cw-done-toggle { align-self: flex-start; font-weight: 500; font-size: 12.5px; color: var(--color-neutral-600); }
-.cw-open { margin-top: 10px; padding-left: 0; }
-
-/* Routines today: one line that opens in place. */
-.cw-fold-wrap { margin-top: 14px; }
-.cw-fold {
-  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0; border: 0; background: none;
-  font-family: var(--font-family-sans); font-size: 13px; font-weight: 600; color: var(--color-neutral-700);
-}
-.cw-fold:hover { color: var(--color-neutral-900); }
-.cw-fold-icon { transition: transform var(--transition-base); }
-.cw-fold[aria-expanded="true"] .cw-fold-icon { transform: rotate(90deg); }
 
 /* Phone: the list stacks below the day; every control is a full touch target. */
 @media (max-width: 767px) {
   .cw-check, .cw-add { min-width: 44px; min-height: 44px; margin: -8px -6px; }
   .cw-row > .canvas-item-title { padding-top: 5px; }
-  .cw-fold { min-height: 44px; }
   .cw-done-toggle { min-height: 44px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .cw-add[aria-busy="true"] { animation: none; }
-  .cw-fold-icon, .cw-check-ring { transition: none; }
+  .cw-check-ring { transition: none; }
 }
-
-/* ---- Week page density -------------------------------------------------- */
-.pv2-wl .wk-row .wk-title { overflow-wrap: anywhere; }
 /* A day with nothing on it takes a line, not a block. */
 .wk-cell.is-empty { padding-bottom: 6px; }
 @container wk-days (max-width: 44rem) {
@@ -84,46 +69,20 @@
 
 /* ---- The week canvas (approved week composition, 2026-10-10) ----------- */
 /* Days | Hours: a small secondary segmented toggle beside "Plan the week". */
-.wc-seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--radius-lg); background: var(--color-neutral-100); }
-.wc-seg button {
-  min-height: 28px; padding: 0 12px; border: 0; border-radius: var(--radius-md); background: none;
-  font-family: var(--font-family-sans); font-size: 12.5px; font-weight: 600; color: var(--color-neutral-600);
-}
-.wc-seg button[aria-checked="true"] { background: var(--color-bg-elevated); color: var(--color-neutral-900); box-shadow: var(--shadow-sm); }
-.wc-seg button:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
 
 .wc { display: flex; flex-direction: column; gap: 28px; padding-bottom: 24px; }
 .wc-subtitle { font-family: var(--font-family-sans); font-size: 13px; color: var(--color-neutral-600); }
 .wc-subtitle.is-inline { margin: 0; }
-.wc-tray { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; }
-.wc-tray-item { white-space: nowrap; }
 .wc-past { display: block; margin: 2px 0; font-size: 13px; color: var(--color-neutral-700); }
 .wc-past b { font-weight: 600; color: hsl(30 70% 34%); }
 .wc-label { margin: 0; font-family: var(--font-family-display); font-size: 21px; font-weight: 500; line-height: 1.2; color: var(--color-neutral-900); }
-.wc-hint { margin: 0; font-family: var(--font-family-sans); font-size: 13px; color: var(--color-neutral-600); }
-
-/* Still to place: a masonry of milestone cards. */
-.wc-shelf { border-radius: var(--radius-xl); transition: background-color var(--transition-base); }
-.wc-shelf.is-over { background: var(--color-primary-50); outline: 2px dashed var(--color-primary-400); outline-offset: 6px; }
-.wc-shelf-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; margin-bottom: 12px; }
-.wc-masonry { columns: 18rem; column-gap: 14px; }
-.wc-masonry > .wc-group { break-inside: avoid; display: inline-block; width: 100%; margin: 0 0 14px; }
-.wc-group-head { position: relative; align-items: center; }
 /* Goal cards are headed like Plan's (Crimson); the no-goal card like Plan's own. */
-.wc-group-head .canvas-group-title { flex: 1; font-family: var(--font-family-display); font-size: 17px; font-weight: 500; line-height: 1.25; color: var(--color-neutral-900); }
-.wc-group.is-unlinked .wc-group-head .canvas-group-title { font-family: var(--font-family-sans); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-neutral-600); }
-.wc-group.is-source { border-color: var(--color-primary-400); box-shadow: 0 0 0 2px var(--color-primary-100); }
-.wc-group.is-source .canvas-group-head { color: var(--color-primary-800); }
-.wc-routines .canvas-group-title { color: var(--color-primary-800); }
-.wc-group-foot { margin-top: 2px; }
-.wc-add { padding-left: 0; font-weight: 500; font-size: 12.5px; color: var(--color-neutral-600); text-decoration: none; }
-.wc-add:hover { color: var(--color-primary-700); text-decoration: underline; }
 .wc-composer input {
   width: 100%; min-height: 32px; padding: 4px 8px; border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md);
   background: var(--color-bg-elevated); font-family: var(--font-family-sans); font-size: 13.5px; color: var(--color-neutral-900);
 }
 .wc-composer input:focus { outline: 2px solid var(--color-primary-500); outline-offset: 1px; }
-.cw-row.has-picker, .wc-dayrow { position: relative; }
+.wc-dayrow { position: relative; }
 .cw-row.is-routine .cw-title { color: var(--color-primary-800); }
 
 /* ⋯ menus and the day picker float under their row. */
@@ -152,11 +111,9 @@
 .cw-daychip[aria-pressed="true"] { background: var(--color-primary-100); border-color: var(--color-primary-500); }
 .cw-daychip:disabled { opacity: .45; cursor: default; }
 .cw-daychip:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 1px; }
-.cw-row.has-picker { flex-wrap: wrap; }
 .cw-meta { align-self: center; }
 
 /* The days: seven equal columns in the household's week order. */
-.wc-days-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
 .wc-spans { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .wc-span, .wc-rhythm-item {
   border: 0; background: none; padding: 0; text-align: left; font-family: var(--font-family-sans); font-size: 13px; color: var(--color-neutral-700);
@@ -233,7 +190,6 @@
 .wc-weekend-fold-events { display: inline-flex; flex-wrap: wrap; gap: 3px 12px; min-width: 0; }
 .wc-weekend-fold-events > span::before { content: ""; display: inline-block; width: 2px; height: 11px; margin-right: 6px; border-radius: 1px; background: hsl(214 50% 47%); vertical-align: -1px; }
 .wc-weekend-fold-open { font-weight: 500; color: var(--color-neutral-600); white-space: nowrap; }
-.wc-tray-aside { color: var(--color-neutral-500); }
 .wc-drop-hint { margin: 0 0 6px; font-family: var(--font-family-sans); font-size: 12px; font-weight: 600; color: var(--color-primary-800); }
 .wc-events { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 /* Calendar events: the blue mark and quiet blue tint every page gives them
@@ -281,7 +237,6 @@
 }
 /* An event's pickers sit under its chip, in from its bar. */
 .wc-eventrow .wc-tools { padding: 2px 0 2px 8px; }
-.wc-days-head .wc-rhythm { margin: 0; }
 .wc-day .wk-free { margin-top: 8px; }
 /* "+3 more" / "Show less": a day's folded rest (foldDay). */
 .wc-day .wc-more { display: block; margin: 2px 0 0; padding: 2px 0; font-size: 12px; }
@@ -335,27 +290,21 @@
 .wc-daychip.is-today[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-primary-200); }
 @media (max-width: 767px) {
   .wc-phone .wc-day { display: block; border-left: 0; padding: 8px 10px 12px; }
-  .wc-masonry { columns: 1; }
-  .wc-group-head { position: sticky; top: 0; z-index: 2; background: var(--color-bg-elevated); }
   .cw-daychip { min-width: 44px; min-height: 44px; }
-  .wc-add { min-height: 44px; }
   .cw-giveday.is-inline .cw-giveday-days { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .wc-shelf, .wc-day { transition: none; }
+  .wc-day { transition: none; }
 }
 
 /* Follow-up 2026-10-10: restored functions, inside the approved structure. */
-.wc-quiet-line { margin: 0 0 10px; font-family: var(--font-family-sans); font-size: 13px; color: var(--color-neutral-600); }
 .wc-quiet-link { padding: 0 2px; font-size: 13px; font-weight: 500; }
 .wc-weather { margin-left: auto; display: inline-flex; align-items: center; color: var(--color-neutral-500); }
 .wc-weather > [role="img"] { margin-top: 0; }
 .wc-composer { display: flex; align-items: center; gap: 6px; }
 .wc-composer input { flex: 1; min-width: 0; }
-.wc-composer-area { flex: none; display: inline-flex; }
 .cw-menu button[aria-checked="true"] { font-weight: 600; color: var(--color-primary-800); }
 .cw-menu button[aria-checked="true"]::before { content: '✓ '; }
-.cw-menu-none { margin: 4px 10px; font-family: var(--font-family-sans); font-size: 12.5px; color: var(--color-neutral-500); }
 @media (max-width: 767px) {
   .wc-quiet-link { min-height: 44px; }
   .cw-menu button { min-height: 44px; }
@@ -368,9 +317,6 @@
 .cw-sub > .cw-meta, .cw-sub > .cw-context { flex: none; display: inline; }
 .cw-sub > span + span::before { content: '·'; margin-right: 6px; color: var(--color-neutral-400); }
 .cw-row > .canvas-item-title { display: flex; flex-direction: column; min-width: 0; }
-/* Dragging a task: the goal cards it can go under (Week, 2026-10-12). */
-.wc-group.is-drop-ok { border-color: var(--color-primary-300); }
-.wc-group.is-drop { border-color: var(--color-primary-600); box-shadow: 0 0 0 2px var(--color-primary-100); }
 
 /* ---- Today, trimmed (spec 2026-10-14) ----------------------------------- */
 /* The header sentence: the day said back from rules; week and weather small after it. */
@@ -443,6 +389,5 @@
 .row-delete:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
 .row-delete:disabled { opacity: .4; cursor: default; }
 @media (hover: hover) and (pointer: fine) {
-  .cw-row:not(:hover):not(:focus-within):not(.is-when-open) .row-delete,
-  .plan-item > .canvas-item:not(:hover):not(:focus-within) .row-delete { opacity: 0; pointer-events: none; }
+  .cw-row:not(:hover):not(:focus-within):not(.is-when-open) .row-delete { opacity: 0; pointer-events: none; }
 }

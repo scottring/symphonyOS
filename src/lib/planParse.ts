@@ -19,11 +19,10 @@ export const PLAN_WINDOW_DAYS = 14
  *  plan — the only altitude before 2026-09-05. Mirrors parse-page's own. */
 export type PageAltitude = 'week' | 'month' | 'season' | 'year'
 
+/** The pages a person is asked to choose between: none. Symphony keeps Today,
+ *  Week and Later, so every page is read as a week page. */
 export const PAGE_ALTITUDES: { id: PageAltitude; label: string; hint: string }[] = [
   { id: 'week', label: 'Week', hint: 'A day or the week ahead' },
-  { id: 'month', label: 'Month', hint: 'The month ahead' },
-  { id: 'season', label: 'Season', hint: 'The next three months' },
-  { id: 'year', label: 'Year', hint: 'Goals for the year' },
 ]
 
 export function isPageAltitude(v: unknown): v is PageAltitude {

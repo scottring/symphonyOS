@@ -20,47 +20,9 @@ describe('computeCadenceOverdue', () => {
     expect(r).toMatchObject({ kind: 'week', token: thuWeek, weeksLate: 0 })
   })
 
-  it('prefers the larger unplanned ritual', () => {
-    // Nothing planned at all — the season outranks the month and the week.
-    expect(computeCadenceOverdue(DEFAULT_CADENCE, thu, new Set())?.kind).toBe('season')
-    // Season done, month not — the month outranks the week.
-    expect(computeCadenceOverdue(DEFAULT_CADENCE, thu, new Set(['season:2026-summer']))?.kind)
-      .toBe('month')
-  })
-
-  it('counts weeks late for an unplanned month', () => {
-    // 2026-07-30 is ~4 weeks past the July 1 anchor.
-    const r = computeCadenceOverdue(DEFAULT_CADENCE, thu, new Set(['season:2026-summer']))
-    expect(r!.weeksLate).toBe(4)
-  })
-
-  it('does not owe the year before its September 1 anchor', () => {
-    const done = new Set([...allButWeek, `week:${thuWeek}`])
-    // July is before Sept 1, so no year ritual is owed even though it is unplanned.
-    expect(computeCadenceOverdue(DEFAULT_CADENCE, thu, done)).toBeNull()
-
-    const oct = new Date(2026, 9, 15, 9, 0, 0)
-    const octDone = new Set([
-      'season:2026-fall', 'month:2026-10',
-      `week:${weekToken(oct, DEFAULT_CADENCE.weekStartsOn)}`,
-    ])
-    const r = computeCadenceOverdue(DEFAULT_CADENCE, oct, octDone)
-    expect(r).toMatchObject({ kind: 'year', token: '2026' })
-    expect(r!.weeksLate).toBeGreaterThan(5)
-  })
-
-  it('respects weeklyNudgeEnabled=false for the weekly ritual only', () => {
+  it('says nothing with weeklyNudgeEnabled=false', () => {
     const cfg = { ...DEFAULT_CADENCE, weeklyNudgeEnabled: false }
     expect(computeCadenceOverdue(cfg, thu, allButWeek)).toBeNull()
-    expect(computeCadenceOverdue(cfg, thu, new Set(['season:2026-summer']))?.kind).toBe('month')
-  })
-
-  it('scores an overdue month above the wall floor via urgency', async () => {
-    // (see below for the completion-signal tests)
-    // Integration sanity: a 4-week-late month must clear the wall's floor of 70.
-    const { computeUrgency } = await import('./urgency')
-    const r = computeCadenceOverdue(DEFAULT_CADENCE, thu, new Set(['season:2026-summer']))
-    expect(computeUrgency({ cadenceWeeksLate: r!.weeksLate })).toBeGreaterThanOrEqual(70)
   })
 })
 

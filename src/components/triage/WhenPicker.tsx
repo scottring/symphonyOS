@@ -188,18 +188,11 @@ export function WhenPicker({ bucket, value: _value, isAllDay: _isAllDay, onChang
                 This Week
               </button>
               <button
-                onClick={() => handleBucketSelect('month')}
+                onClick={() => handleBucketSelect('someday')}
                 className="w-full px-3 py-2 text-sm text-left rounded-lg hover:bg-amber-50 text-neutral-700 flex items-center gap-2"
               >
                 <span className="w-2 h-2 rounded-full bg-amber-400" />
-                This Month
-              </button>
-              <button
-                onClick={() => handleBucketSelect('quarter')}
-                className="w-full px-3 py-2 text-sm text-left rounded-lg hover:bg-purple-50 text-neutral-700 flex items-center gap-2"
-              >
-                <span className="w-2 h-2 rounded-full bg-purple-400" />
-                This Quarter
+                Later
               </button>
               <div className="border-t border-neutral-100 my-1" />
               <button

@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { Suspense, useEffect, useState, type ReactNode } from 'react'
 import type { User } from '@supabase/supabase-js'
-import { OnboardingFlow } from './OnboardingFlow'
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import {
   isFirstRunDoneLocally,
   loadFirstRunSignals,
@@ -9,6 +9,9 @@ import {
 } from '@/lib/firstRun'
 import { getPendingJoin } from '@/lib/pendingJoin'
 import { supabase } from '@/lib/supabase'
+
+// Only a brand-new account ever sees it.
+const OnboardingFlow = lazyWithRetry(() => import('./OnboardingFlow').then((m) => ({ default: m.OnboardingFlow })))
 
 type Stage = 'checking' | 'setup' | 'ready'
 
@@ -60,23 +63,25 @@ export function FirstRunGate({ user, children }: { user: User; children: ReactNo
     return () => { live = false }
   }, [stage, user.id])
 
-  if (stage === 'checking') {
-    return (
-      <div className="min-h-screen bg-bg-base flex items-center justify-center">
-        <p className="text-neutral-500">Loading...</p>
-      </div>
-    )
-  }
+  const loading = (
+    <div className="min-h-screen bg-bg-base flex items-center justify-center">
+      <p className="text-neutral-500">Loading...</p>
+    </div>
+  )
+
+  if (stage === 'checking') return loading
 
   if (stage === 'setup') {
     return (
-      <OnboardingFlow
-        user={user}
-        onDone={() => {
-          markFirstRunDoneLocally(user.id)
-          setStage('ready')
-        }}
-      />
+      <Suspense fallback={loading}>
+        <OnboardingFlow
+          user={user}
+          onDone={() => {
+            markFirstRunDoneLocally(user.id)
+            setStage('ready')
+          }}
+        />
+      </Suspense>
     )
   }
 

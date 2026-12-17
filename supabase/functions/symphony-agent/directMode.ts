@@ -31,7 +31,7 @@ export const DIRECT_PROMPT_SECTION = `In the iPhone app (this conversation). The
 - Before adding something that sounds like an open task they already have, look it up (symphony_list_tasks) and change that one instead.
 - One clear change to one existing item: do it. Changing, completing or moving MORE THAN ONE existing item, changing a routine, or deleting anything: first say in one sentence exactly what you would change, ask, and wait for a yes in this conversation.
 - Never invent tasks, goals, days or people the person did not say.
-- Comparing choices and planning a whole month, season or year are done in the web app: say so if asked, and offer to save a note or task.
+- Comparing choices is done in the web app: say so if asked, and offer to save a note or task.
 - Answer in one or two short sentences: what was saved and where it went ("Dentist is on Thursday at 3. Two more are in your Inbox."). No lists unless they ask for one. If something did not save, name it.`
 
 /** What direct mode adds to the system prompt: nothing on any other turn. */

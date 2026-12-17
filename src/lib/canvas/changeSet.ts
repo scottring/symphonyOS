@@ -21,14 +21,12 @@ export type ChangeEntity = 'task' | 'goal' | 'routine'
 export const TASK_RESTORABLE = [
   'title', 'completed', 'notes', 'sourceId', 'goalId', 'scheduledFor', 'isAllDay', 'plannedOn',
 ] as const
-export type TaskRestorable = typeof TASK_RESTORABLE[number]
 
 export const GOAL_RESTORABLE = ['name', 'notes', 'status'] as const
 
 // Visibility flags are left out on purpose: they are the resolver's to read
 // (routineVisibilityCoverage.test.ts), so a turn that changes one offers no Undo.
 export const ROUTINE_RESTORABLE = ['name', 'paused_until', 'time_of_day', 'parent_routine_id', 'step_order'] as const
-export type GoalRestorable = typeof GOAL_RESTORABLE[number]
 
 export interface CanvasChange {
   entity: ChangeEntity
@@ -115,17 +113,6 @@ export function diffSnapshots(before: Snapshot, after: Snapshot, since?: number)
       ? diffRows('routine', before.routines, after.routines, (r) => r.name, ROUTINE_RESTORABLE, since)
       : []),
   ]
-}
-
-/** Whether Undo can honestly reverse this change with the normal writers. */
-export function canUndo(change: CanvasChange): boolean {
-  if (change.kind === 'created') return true
-  if (change.kind === 'removed') return false
-  const before = change.before ?? {}
-  const restorable = Object.keys(before)
-  // Every changed field must be one Undo puts back; otherwise Undo would only
-  // half-reverse the change and claim it had.
-  return restorable.length > 0 && (change.fields ?? []).every((f) => restorable.includes(f))
 }
 
 const VERB: Record<ChangeKind, string> = { created: 'Added', updated: 'Changed', removed: 'Removed' }

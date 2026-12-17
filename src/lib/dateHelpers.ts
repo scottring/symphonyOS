@@ -52,50 +52,12 @@ export function getWeekendAfterNext(): Date {
 }
 
 /**
- * Get a time N hours from now, rounded to nearest 30-minute interval
- */
-export function getHoursFromNow(hours: number): Date {
-  const date = new Date()
-  date.setHours(date.getHours() + hours)
-  // Round to nearest 30 minutes
-  date.setMinutes(Math.ceil(date.getMinutes() / 30) * 30, 0, 0)
-  return date
-}
-
-/**
  * Get today at 6pm (18:00)
  */
 export function getThisEvening(): Date {
   const date = new Date()
   date.setHours(18, 0, 0, 0)
   return date
-}
-
-/**
- * Check if current time is before 6pm
- */
-export function isBeforeEvening(): boolean {
-  const now = new Date()
-  return now.getHours() < 18
-}
-
-/**
- * Format date for native input[type="date"] (YYYY-MM-DD)
- */
-export function formatDateForInput(date: Date): string {
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-
-/**
- * Format time for native input[type="time"] (HH:MM)
- */
-export function formatTimeForInput(date: Date): string {
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${hours}:${minutes}`
 }
 
 /**

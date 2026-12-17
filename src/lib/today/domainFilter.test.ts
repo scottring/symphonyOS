@@ -1,10 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  domainSessionToken,
-  matchesLayers,
-  filterTasksForLayers,
-  filterEventsForLayers,
-  filterRoutinesForLayers,
+  matchesLayers, filterTasksForLayers, filterEventsForLayers, filterRoutinesForLayers,
 } from './domainFilter'
 import { ALL_LAYERS, UNSORTED, type Layer } from '@/lib/domains'
 import type { Task } from '@/types/task'
@@ -21,16 +17,6 @@ const task = (overrides: Partial<Task>): Task => ({
   updatedAt: new Date(),
   ...overrides,
 } as Task)
-
-describe('domainSessionToken', () => {
-  it('null (whole-life session) keeps the bare token (pre-existing rows stay valid)', () => {
-    expect(domainSessionToken('2026-W29', null)).toBe('2026-W29')
-  })
-  it('a sole domain suffixes the token', () => {
-    expect(domainSessionToken('2026-W29', 'work')).toBe('2026-W29|work')
-    expect(domainSessionToken('2026-7', 'personal')).toBe('2026-7|personal')
-  })
-})
 
 describe('matchesLayers', () => {
   it('a context matches when its layer is checked; null matches Unsorted', () => {

@@ -771,18 +771,8 @@ struct TodayView: View {
     /// to). Only from today's page, so paging through other days never
     /// rewrites them.
     private func publishWidgetDays() {
-        guard appState.isToday else { return }
-        let scratch = TimelineViewModel()
-        let days = (0..<WidgetFeed.dayCount).map { offset in
-            let day = PlanCalendar.addDays(appState.selectedDate, offset)
-            let events = calendar.items(for: day)
-            scratch.buildTimeline(tasks: allTasks, routines: routines, instances: instances, date: day,
-                                  domainFilter: .all, eventItems: events ?? [], eventNotes: eventNotes,
-                                  focus: focusRows, userId: auth.currentUser?.id)
-            return WidgetFeed.day(date: day, schedule: scratch.schedule, forToday: scratch.forToday,
-                                  dinner: dinners.dinner(on: day)?.title, eventsLoaded: events != nil)
-        }
-        WidgetFeed.publish(days)
+        DayFeed.publish(tasks: allTasks, routines: routines, instances: instances, eventNotes: eventNotes,
+                        focus: focusRows, userId: auth.currentUser?.id, date: appState.selectedDate, isToday: appState.isToday)
     }
     #endif
 }

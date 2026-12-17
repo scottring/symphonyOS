@@ -1,5 +1,7 @@
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { NotesApp } from './NotesApp'
+
+const NotesApp = lazyWithRetry(() => import('./NotesApp').then((m) => ({ default: m.NotesApp })))
 
 // The notes stream. No selection kind — a note opens in NoteModal from the
 // page's own `?note=` param rather than through the global DetailPanel.

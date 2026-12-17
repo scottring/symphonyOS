@@ -26,6 +26,11 @@ Authentication > OAuth Server: enabled, Authorization Path `/oauth/consent`, dyn
 
 Edge functions run on UTC. The tools use the household's clock (`APP_TZ`, America/New_York) from `supabase/functions/_shared/schedule.ts`: date-only days are stored at Eastern midnight, times without an offset are read as Eastern, and "today" is the Eastern date.
 
+
+## Where a task can be
+
+Inbox, a day, this week's list, or Later (`someday`). There are no goals and no month, season or year lists (taken out December 2026); rows still saved under the old `month` and `quarter` buckets are read and found as Later. `place` names the room of the town a task hangs in; the rooms are in `supabase/functions/_shared/townPlaces.ts` and need the `tasks.place` column (migration `20261216150000_task_place.sql`) to be live first.
+
 ## Repeating items
 
 Anything that repeats is a routine, not a task (Scott, 2026-12-10: weekly skating entered one task per Tuesday slipped). `supabase/functions/_shared/symphony-tools/routines.ts` gives Claude four tools:

@@ -12,8 +12,8 @@ const TYPES: PaperItemType[] = PAPER_ITEM_TYPES.map((t) => t.id)
 const SHARED = { title: 'Swim lesson', note: 'Bring goggles', assigneeId: 'm-iris', contactMemberId: 'm-mia', sourceId: 'src-1' }
 
 describe('PAPER_ITEM_TYPES', () => {
-  it('is the one five-way answer to "What is this?"', () => {
-    expect(PAPER_ITEM_TYPES.map((t) => t.label)).toEqual(['Goal or project', 'Action / task', 'Appointment', 'Activity', 'Routine'])
+  it('is the one four-way answer to "What is this?"', () => {
+    expect(PAPER_ITEM_TYPES.map((t) => t.label)).toEqual(['Task', 'Appointment', 'Activity', 'Routine'])
   })
 })
 

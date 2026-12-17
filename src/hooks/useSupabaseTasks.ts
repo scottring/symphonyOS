@@ -140,6 +140,7 @@ export interface DbTask {
   estimated_duration: number | null
   location: string | null
   location_place_id: string | null
+  place?: string | null
   directions: TaskDirections | null
   started_at?: string | null
   owed_to?: string | null
@@ -241,6 +242,7 @@ export function dbTaskToTask(dbTask: DbTask): Task {
     estimatedDuration: dbTask.estimated_duration ?? undefined,
     location: dbTask.location ?? undefined,
     locationPlaceId: dbTask.location_place_id ?? undefined,
+    place: dbTask.place ?? null,
     directions: dbTask.directions ?? undefined,
     startedAt: dbTask.started_at ? new Date(dbTask.started_at) : undefined,
     owedTo: dbTask.owed_to ?? undefined,
@@ -2055,6 +2057,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     if ('estimatedDuration' in updates) dbUpdates.estimated_duration = updates.estimatedDuration ?? null
     if ('location' in updates) dbUpdates.location = updates.location ?? null
     if ('locationPlaceId' in updates) dbUpdates.location_place_id = updates.locationPlaceId ?? null
+    if ('place' in updates) dbUpdates.place = updates.place ?? null
     if ('directions' in updates) dbUpdates.directions = updates.directions ?? null
     if ('startedAt' in updates) dbUpdates.started_at = updates.startedAt?.toISOString() ?? null
     if ('owedTo' in updates) dbUpdates.owed_to = updates.owedTo?.trim() || null
@@ -2358,6 +2361,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     if ('estimatedDuration' in updates) dbUpdates.estimated_duration = updates.estimatedDuration ?? null
     if ('location' in updates) dbUpdates.location = updates.location ?? null
     if ('locationPlaceId' in updates) dbUpdates.location_place_id = updates.locationPlaceId ?? null
+    if ('place' in updates) dbUpdates.place = updates.place ?? null
     if ('directions' in updates) dbUpdates.directions = updates.directions ?? null
     if ('startedAt' in updates) dbUpdates.started_at = updates.startedAt?.toISOString() ?? null
     if ('owedTo' in updates) dbUpdates.owed_to = updates.owedTo?.trim() || null
@@ -2561,10 +2565,10 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     await updateTask(id, { scheduledFor: date, isAllDay: isAllDay ?? true })
   }, [updateTask])
 
-  // Move a task to a bucket (week, month, quarter) or reschedule to a date
+  // Move a task to this week, to Later (someday), or to a date
   // Resolves the write's result (false = not written) so callers never report
   // a failed placement as done.
-  const pushTask = useCallback(async (id: string, target: Date | 'week' | 'month' | 'quarter'): Promise<boolean> => {
+  const pushTask = useCallback(async (id: string, target: Date | 'week' | 'someday'): Promise<boolean> => {
     // A push is a deliberate act of deferral, so it is what defer_count counts.
     // Passive slippage is covered by age instead (expiry is read-side and
     // preserves scheduled_for, so "245 days" stays knowable without a write).
@@ -2574,7 +2578,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     const task = findTaskById(id)
     const deferCount = (task?.deferCount ?? 0) + 1
 
-    if (target === 'week' || target === 'month' || target === 'quarter') {
+    if (target === 'week' || target === 'someday') {
       // Commit to the period that contains now (planPlacement stamps it) and
       // take it off its day. Descending keeps the higher commitments;
       // ascending releases the lower ones.

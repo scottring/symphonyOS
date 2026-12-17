@@ -106,7 +106,7 @@ async function gateThenCall(
  *  (reference data, …) passes through unchanged. */
 export interface GatedTaskActions {
   updateTask: (id: string, u: Partial<Task>) => Promise<boolean>
-  pushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => Promise<boolean>
+  pushTask: (id: string, target: Date | 'week' | 'someday') => Promise<boolean>
   updateTasksBulk: (ids: string[], u: Partial<Task>) => Promise<boolean>
   setBucket?: (id: string, bucket: TaskBucket, scheduledFor?: Date, isAllDay?: boolean) => Promise<boolean>
   onAssignTask?: (id: string, memberId: string | null) => Promise<boolean>
@@ -115,7 +115,7 @@ export interface GatedTaskActions {
 
 export function useGatedTaskActions<R extends {
   updateTask: (id: string, u: Partial<Task>) => Promise<boolean | void> | boolean | void
-  pushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => Promise<void | boolean> | void
+  pushTask: (id: string, target: Date | 'week' | 'someday') => Promise<void | boolean> | void
   updateTasksBulk: (ids: string[], u: Partial<Task>) => Promise<void>
   setBucket?: (id: string, bucket: TaskBucket, scheduledFor?: Date, isAllDay?: boolean) => Promise<void | boolean> | void
   onAssignTask?: (id: string, memberId: string | null) => void
@@ -129,7 +129,7 @@ export function useGatedTaskActions<R extends {
       if (!t) return (await raw.updateTask(id, updates)) !== false
       return gateUpdate(t, updates, requireDomain, raw.updateTask)
     },
-    pushTask: async (id: string, target: Date | 'week' | 'month' | 'quarter') =>
+    pushTask: async (id: string, target: Date | 'week' | 'someday') =>
       gateThenCall(
         findTask(id),
         requireDomain,

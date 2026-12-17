@@ -13,7 +13,7 @@
 import { createElement, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useGuidedProgress } from '@/hooks/useGuidedProgress'
 import { useOpenOnStep } from '@/hooks/useOpenOnStep'
-import { stepIn, stepsFor, wordsIn, type GuideStep } from '@/lib/guide/steps'
+import { stepsFor } from '@/lib/guide/steps'
 import { weekToken } from '@/hooks/usePlanningSession'
 import { useGuidedSessionRegistration, type GuidedSessionRegistration } from '@/contexts/GuidedSessionContext'
 import { GuideHeader } from '@/components/guide/GuideHeader'
@@ -21,11 +21,6 @@ import type { WeekChoose } from '@/components/home/week/useChooseWeek'
 
 /** About fifteen tasks a week: stated, never enforced. */
 export const WEEK_COUNT_OF = 'about 15'
-
-/** "Read November": the one step titled by the month above. */
-export function weekStepTitle(s: GuideStep, monthWord: string): string {
-  return wordsIn(s.title, { month: monthWord })
-}
 
 const CHOOSING = stepsFor('week').find((s) => s.choosing)!.id
 
@@ -45,7 +40,6 @@ export function useGuidedWeek({ weekStart, count, choose, onFinish, onClose, onP
   const { progress, loading, saveError, next, jump, markPlanned, finish, setThreadId } = useGuidedProgress('week', token)
   useOpenOnStep('week', loading, jump)
   const steps = stepsFor('week')
-  const monthWord = choose.monthWord
 
   const latest = useRef({ progress, onFinish, onClose, onPlanned })
   useEffect(() => { latest.current = { progress, onFinish, onClose, onPlanned } })
@@ -75,20 +69,20 @@ export function useGuidedWeek({ weekStart, count, choose, onFinish, onClose, onP
     } finally { finishing.current = false }
   }, [finish])
 
-  // The month's lines, for the agent, stable while their titles are.
-  const linesKey = choose.monthLines.map((l) => `${l.id}\u0000${l.title}`).join('\u0001')
+  // What waits in Later, for the agent, stable while their titles are.
+  const linesKey = choose.laterLines.map((l) => `${l.id}\u0000${l.title}`).join('\u0001')
   const aboveLines = useMemo(() => linesKey ? linesKey.split('\u0001').map((x) => { const [id, title] = x.split('\u0000'); return { id, title } }) : [], [linesKey])
 
   const registration = useMemo<GuidedSessionRegistration | null>(() => {
     if (loading) return null
     const index = Math.max(0, steps.findIndex((s) => s.id === progress.current))
     const step = steps[index]
-    const stepTitle = weekStepTitle(step, monthWord)
+    const stepTitle = step.title
     const periodLabel = `Week of ${weekStart.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`
     return {
       level: 'week', periodLabel, token, stepId: step.id,
       header: createElement(GuideHeader, {
-        level: 'week', step: stepIn(step, { month: monthWord }), index, total: steps.length,
+        level: 'week', step: step, index, total: steps.length,
       }),
       sessionContext: {
         horizon: 'weekly', periodLabel, stepId: step.id, stepTitle,
@@ -106,8 +100,8 @@ export function useGuidedWeek({ weekStart, count, choose, onFinish, onClose, onP
       threadId: progress.threadId,
       onApplied: () => { void markPlannedOnce() },
     }
-  }, [loading, steps, progress, monthWord, weekStart, count, token, aboveLines, setThreadId, markPlannedOnce])
+  }, [loading, steps, progress, weekStart, count, token, aboveLines, setThreadId, markPlannedOnce])
   useGuidedSessionRegistration(registration)
 
-  return { progress, loading, saveError, count, monthWord, choose, markPlannedOnce, jump, next, done, registration }
+  return { progress, loading, saveError, count, choose, markPlannedOnce, jump, next, done, registration }
 }

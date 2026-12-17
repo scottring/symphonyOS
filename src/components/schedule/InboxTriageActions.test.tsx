@@ -4,14 +4,7 @@ import { InboxView } from './InboxView'
 import { ScheduleActionsProvider, type ScheduleActionsValue } from '@/contexts/ScheduleActionsContext'
 import type { Task } from '@/types/task'
 
-/** Row actions beyond Today / This week / Someday live in the row's More menu. */
-function fromMore(item: string | RegExp, index = 0) {
-  fireEvent.click(screen.getAllByRole('button', { name: /^More actions for/ })[index])
-  fireEvent.click(screen.getByRole('menuitem', { name: item }))
-}
-
-
-// Inbox triage simplified (Scott, 2026-09-22): Today, This week and Someday on
+// Inbox triage simplified (Scott, 2026-09-22): Today, This week and Later on
 // the row; everything else in one More menu; a selection gets a shared toolbar
 // with the same three destinations instead of every row repeating every action.
 
@@ -48,28 +41,21 @@ function renderInbox(tasks: Task[]) {
 }
 
 describe('Inbox row triage', () => {
-  it('shows only Today, This week, Someday and More on a row', () => {
+  it('shows only Today, This week, Later and More on a row', () => {
     renderInbox([capture('t1', 'Fix gate')])
-    for (const name of ['Today', 'This week', 'Someday']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
+    for (const name of ['Today', 'This week', 'Later']) expect(screen.getByRole('button', { name })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'More actions for Fix gate' })).toBeInTheDocument()
     for (const gone of ['Week', 'Month', 'Send to note', 'Send to calendar', 'Delete', 'Context', 'Pick date']) {
       expect(screen.queryByRole('button', { name: gone })).toBeNull()
     }
   })
 
-  it('This week and Someday are one tap', async () => {
+  it('This week and Later are one tap', async () => {
     const { actions } = renderInbox([capture('t1', 'Fix gate'), capture('t2', 'Learn cello')])
     fireEvent.click(screen.getAllByRole('button', { name: 'This week' })[0])
     await waitFor(() => expect(actions.onPushTask).toHaveBeenCalledWith('t1', 'week'))
-    fireEvent.click(screen.getAllByRole('button', { name: 'Someday' })[1])
+    fireEvent.click(screen.getAllByRole('button', { name: 'Later' })[1])
     await waitFor(() => expect(actions.onUpdateTask).toHaveBeenCalledWith('t2', { bucket: 'someday', scheduledFor: undefined }))
-  })
-
-  it('This season from More actually moves the item (it used to write nothing)', async () => {
-    const { actions } = renderInbox([capture('t1', 'Winter tires')])
-    fromMore('This season')
-    await waitFor(() => expect(actions.onPushTask).toHaveBeenCalledWith('t1', 'quarter'))
-    expect(await screen.findByText('Sent to This Season')).toBeInTheDocument()
   })
 
   it('sets the space from More', () => {
@@ -175,8 +161,8 @@ describe('Inbox bulk triage: areas first, real results, whole Undo', () => {
     const { actions } = renderInbox([capture('t1', 'One'), capture('t2', 'Two')])
     ;(actions.onUpdateTask as ReturnType<typeof vi.fn>).mockResolvedValue(false)
     select('One', 'Two')
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Someday' }))
-    await waitFor(() => expect(screen.getByText("Couldn't confirm 2 moves to Someday")).toBeInTheDocument())
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Later' }))
+    await waitFor(() => expect(screen.getByText("Couldn't confirm 2 moves to Later")).toBeInTheDocument())
     expect(toast).not.toHaveBeenCalledWith(expect.stringMatching(/Nothing moved/), expect.anything())
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()
   })
@@ -222,11 +208,11 @@ describe('Inbox bulk triage: areas first, real results, whole Undo', () => {
   it('Undo returns newly classified items to Unsorted along with their placement', async () => {
     const { actions } = renderInbox([capture('u1', 'Buy stamps', { context: null }), capture('u2', 'Call vet', { context: null })])
     select('Buy stamps', 'Call vet')
-    fireEvent.click(within(bar()).getByRole('button', { name: 'Someday' }))
+    fireEvent.click(within(bar()).getByRole('button', { name: 'Later' }))
     const dialog = screen.getByRole('dialog', { name: 'Where do these belong?' })
     fireEvent.click(within(within(dialog).getByRole('group', { name: 'Set all' })).getByRole('button', { name: 'Family' }))
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Send to Someday' }))
-    await waitFor(() => expect(screen.getByText('Sent 2 to Someday')).toBeInTheDocument())
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send to Later' }))
+    await waitFor(() => expect(screen.getByText('Sent 2 to Later')).toBeInTheDocument())
     ;(actions.onUpdateTask as ReturnType<typeof vi.fn>).mockClear()
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     await waitFor(() => expect(actions.onUpdateTask).toHaveBeenCalledTimes(2))
@@ -261,8 +247,8 @@ describe('Single-row moves share the three outcomes', () => {
 
   it('a classified row is never asked and a confirmed move offers Undo without Retry', async () => {
     renderInbox([capture('t1', 'Fix gate')])
-    fireEvent.click(screen.getByRole('button', { name: 'Someday' }))
-    await waitFor(() => expect(screen.getByText('Sent to Someday')).toBeInTheDocument())
+    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
+    await waitFor(() => expect(screen.getByText('Sent to Later')).toBeInTheDocument())
     expect(screen.queryByRole('dialog', { name: 'Which domain?' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })

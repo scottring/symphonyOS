@@ -9,23 +9,8 @@
 // of those surfaces has to say which week it's showing. This is the predicate
 // they all share, so they can't drift apart.
 
-import type { Task, TaskBucket } from '@/types/task'
+import type { Task } from '@/types/task'
 import { localYmd } from '@/lib/cadence/config'
-
-/**
- * The week a bucket change implies. Entering the week bucket means THIS week;
- * every other bucket has no week at all.
- *
- * Extracted because the "no week" half and the "this week" half were each a bug
- * waiting to happen. Without the stamp, "carry it forward" on a move left behind
- * by an earlier week was a NO-OP — the task was already `bucket='week'`, so the
- * write changed nothing and the item came back marked late, forever, from the one
- * control meant to resolve it. Without the clear, something sent to the month
- * kept a secret week and would reappear as a stale placement later.
- */
-export function weekStartForBucket(bucket: TaskBucket, currentWeekStart: Date): Date | undefined {
-  return bucket === 'week' ? currentWeekStart : undefined
-}
 
 /**
  * Where a task sits relative to the week you're looking at.
@@ -109,26 +94,4 @@ export function isStaleWeekPlacement(
   viewedWeekStart: Date,
 ): boolean {
   return weekPlacementState(task, viewedWeekStart) === 'left-behind'
-}
-
-/**
- * Must the weekly review ask about `task`? — the VERDICT question.
- *
- * "Last week's list" means everything in the week bucket that has no explicit
- * claim on the week being planned: the `left-behind` placements AND the
- * `unplaced` rows, which have been sitting in the bucket without ever being
- * given a week. Both need a fate; neither gets to just linger.
- *
- * Excludes `this-week` and `later` — those were deliberately placed for the
- * week being planned or one after it, so asking "carry forward or let go?"
- * about them is noise. Before the cascade this filter was simply
- * `bucket === 'week'`, which now means the month's future placements would show
- * up under "last week's list".
- */
-export function needsWeekVerdict(
-  task: Pick<Task, 'weekStart' | 'bucket' | 'completed'>,
-  viewedWeekStart: Date,
-): boolean {
-  const state = weekPlacementState(task, viewedWeekStart)
-  return state === 'left-behind' || state === 'unplaced'
 }

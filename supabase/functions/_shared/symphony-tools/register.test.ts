@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { PAINTED, townMap } from '../../../../src/lib/town/places.ts'
+import { TOWN_PLACES, mapLine, namedPlaces } from '../townPlaces.ts'
 import { registerSymphonyTools, SYMPHONY_TOOL_NAMES, type ToolContext } from './register.ts'
 
 // A recording stand-in for the supabase client: every query chain is kept as
@@ -39,7 +41,7 @@ describe('registerSymphonyTools', () => {
     const { db } = recordingDb()
     const client = await connect({ db, userId: 'u-1' })
     const { tools } = await client.listTools()
-    expect(SYMPHONY_TOOL_NAMES).toHaveLength(39)
+    expect(SYMPHONY_TOOL_NAMES).toHaveLength(37)
     expect(tools.map((t) => t.name)).toEqual([...SYMPHONY_TOOL_NAMES])
   })
 
@@ -125,23 +127,48 @@ describe('registerSymphonyTools', () => {
     for (const c of taskChains) expect(c.calls).toContainEqual(['is', 'dismissed_at', null])
   })
 
-  it('list_goals shows a year without archived goals unless asked', async () => {
-    const { db, chains } = recordingDb()
-    await (await connect({ db, userId: 'u-1' })).callTool({ name: 'symphony_list_goals', arguments: { year: 2027 } })
-    const calls = chains.find((c) => c.table === 'goals')!.calls
-    expect(calls).toContainEqual(['eq', 'year', 2027])
-    expect(calls).toContainEqual(['neq', 'status', 'archived'])
+  it('has no goal tools and no month or season list', async () => {
+    const { tools } = await (await connect({ db: recordingDb().db, userId: 'u-1' })).listTools()
+    expect(tools.filter((t) => /goal/.test(t.name))).toEqual([])
+    const create = tools.find((t) => t.name === 'symphony_create_task')!.inputSchema.properties as Record<string, { enum?: string[] }>
+    expect(create.bucket.enum).toEqual(['inbox', 'timed', 'week', 'someday'])
   })
 
-  it('create_goal saves a Family goal for the household', async () => {
+  it('the Later list finds rows still saved under month and season', async () => {
     const { db, chains } = recordingDb()
-    await (await connect({ db, userId: 'u-1' })).callTool({ name: 'symphony_create_goal', arguments: { name: 'Calmer mornings', year: 2027, context: 'family' } })
-    expect(insertOf(chains, 'goals')).toMatchObject({ name: 'Calmer mornings', year: 2027, context: 'family', scope: 'compound', user_id: 'u-1', status: 'active' })
+    await (await connect({ db, userId: 'u-1' })).callTool({ name: 'symphony_list_tasks', arguments: { bucket: 'someday' } })
+    expect(chains[0].calls).toContainEqual(['in', 'bucket', ['someday', 'month', 'quarter']])
   })
 
-  it('update_goal archives a goal', async () => {
+  it('hangs a task in a room, moves it, takes it down and finds it there', async () => {
+    const made = recordingDb()
+    await (await connect({ db: made.db, userId: 'u-1' })).callTool({ name: 'symphony_create_task', arguments: { title: 'x', place: 'kitchen' } })
+    expect(insertOf(made.chains)).toMatchObject({ place: 'kitchen' })
+    const gone = recordingDb()
+    await (await connect({ db: gone.db, userId: 'u-1' })).callTool({ name: 'symphony_update_task', arguments: { id: 't-1', place: null } })
+    expect(updateOf(gone.chains)).toMatchObject({ place: null })
+    const found = recordingDb()
+    await (await connect({ db: found.db, userId: 'u-1' })).callTool({ name: 'symphony_list_tasks', arguments: { place: 'bills' } })
+    expect(found.chains[0].calls).toContainEqual(['eq', 'place', 'bills'])
+  })
+
+  it('never writes a place nobody gave, so tasks without one save as before', async () => {
     const { db, chains } = recordingDb()
-    await (await connect({ db, userId: 'u-1' })).callTool({ name: 'symphony_update_goal', arguments: { id: 'g-1', status: 'archived' } })
-    expect(updateOf(chains, 'goals')).toMatchObject({ status: 'archived' })
+    await (await connect({ db, userId: 'u-1' })).callTool({ name: 'symphony_create_task', arguments: { title: 'x' } })
+    expect(insertOf(chains)).not.toHaveProperty('place')
+  })
+
+  it('knows the same rooms as the apps', () => {
+    expect(TOWN_PLACES).toEqual(Object.fromEntries(PAINTED.flatMap((b) => b.rooms.map((r) => [r.id, `${b.name}: ${r.name}`]))))
+  })
+  it('reads a person\'s own names the way the apps do, theirs over the family\'s', () => {
+    const family = { buildings: { school: { name: 'Studio' }, shops: { off: true } }, rooms: { kroom: { name: 'Liam’s room' }, yard: { off: true } } }
+    const own = { rooms: { kroom: { name: 'The boy’s room' }, yard: { off: false } } }
+    const rows = [{ household_id: null, choices: own }, { household_id: 'h', choices: family }]
+    const theirs = townMap(family, own).buildings.flatMap((b) => b.rooms.map((r) => [r.id, `${b.name}: ${r.name}`]))
+    expect(namedPlaces(rows)).toEqual(Object.fromEntries(theirs))
+    expect(mapLine(rows)).toContain('kroom = Home: The boy’s room')
+    expect(mapLine(rows)).toContain('never use: food, wear')
+    expect(mapLine([])).toBe('')
   })
 })

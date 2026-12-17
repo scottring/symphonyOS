@@ -1,16 +1,17 @@
 // src/apps/tasks/TasksApp.tsx
-import { useMemo } from 'react';
+import { Suspense, useMemo } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
-import { HOME_ROUTE } from '@/apps/overview/route';
 import { ListsProvider } from '@/contexts/ListsContext';
 import { NotesProvider } from '@/contexts/NotesContext';
 import { GoalsProvider } from '@/contexts/GoalsContext';
 import { AppShellChromeContext, type AppShellChromeContextValue } from '@/contexts/AppShellChromeContext';
 import { useScratchpadHidden } from '@/hooks/useScratchpadHidden';
 import { HomeViewContainer } from './HomeViewContainer';
-import { InboxViewContainer } from './InboxViewContainer';
+import { lazyPrefetched } from '@/lib/lazyWithRetry';
 import { TaskViewRoute } from './TaskViewRoute';
-import { SomedayPage } from './SomedayPage';
+import { LaterPage } from './LaterPage';
+
+const InboxViewContainer = lazyPrefetched(() => import('./InboxViewContainer').then((m) => ({ default: m.InboxViewContainer })));
 
 // TasksApp is the index app at `/` (after the P4.8 cutover). Its inner
 // Routes handle both:
@@ -44,11 +45,9 @@ export function TasksApp() {
           <NotesProvider>
             <Routes>
             {/* Cutover paths (active when feature flag enabled) */}
-            {/* Signing in, or opening the app at its root, lands on Home (Scott,
-                2026-10-14). Links to a page still go straight to it. */}
-            <Route path="/" element={<Navigate to={HOME_ROUTE} replace />} />
+            <Route path="/" element={<Navigate to="/today" replace />} />
             <Route path="today" element={<HomeViewContainer key="today" />} />
-            <Route path="inbox" element={<InboxViewContainer />} />
+            <Route path="inbox" element={<Suspense fallback={null}><InboxViewContainer /></Suspense>} />
             <Route path="task/:taskId" element={<TaskViewRoute />} />
             {/* The Week BENCH (streamlined vision Phase 1): the provisioning
                 surface — HomeView pinned to its week grid at its own route.
@@ -57,11 +56,15 @@ export function TasksApp() {
             {/* /month, /season and /year are their own apps (apps/plan); the
                 Shell never routes them here. */}
             {/* Someday has a door again: the shelf you can take things back off (2026-09-20). */}
-            <Route path="someday" element={<SomedayPage />} />
+            <Route path="later" element={<LaterPage />} />
+            {/* Goals by month, season and year are gone (2026-12-16): what was
+                open on them is on Later, and old links land there. */}
+            {['someday', 'month', 'season', 'year', 'goals/*'].map((path) => <Route key={path} path={path} element={<Navigate to="/later" replace />} />)}
+            {['overview', 'guide'].map((path) => <Route key={path} path={path} element={<Navigate to="/today" replace />} />)}
             {/* Legacy parallel paths (always available; planned to remove in P5) */}
             <Route path="tasks-new" element={<Navigate to="/tasks-new/today" replace />} />
             <Route path="tasks-new/today" element={<HomeViewContainer key="today" />} />
-            <Route path="tasks-new/inbox" element={<InboxViewContainer />} />
+            <Route path="tasks-new/inbox" element={<Suspense fallback={null}><InboxViewContainer /></Suspense>} />
             <Route path="tasks-new/task/:taskId" element={<TaskViewRoute />} />
             </Routes>
           </NotesProvider>

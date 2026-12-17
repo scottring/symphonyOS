@@ -45,21 +45,6 @@ export async function listOpenThoughts(memberId: string | null, supabase = defau
   return ((data ?? []) as Row[]).map(toThought)
 }
 
-export async function saveThought(
-  input: { householdId: string; memberId: string; text: string; kind: ThoughtKind | null },
-  supabase = defaultSupabase,
-): Promise<KidThought | null> {
-  const text = input.text.trim().slice(0, 500)
-  if (!text) return null
-  const { data, error } = await supabase
-    .from('kid_thoughts')
-    .insert({ household_id: input.householdId, family_member_id: input.memberId, text, kind: input.kind })
-    .select('id, family_member_id, text, kind, created_at, reviewed_at')
-    .single()
-  if (error || !data) return null
-  return toThought(data as Row)
-}
-
 /** A grown-up: this one has been talked over. */
 export async function markThoughtReviewed(id: string, supabase = defaultSupabase): Promise<boolean> {
   const { data: { user } } = await supabase.auth.getUser()

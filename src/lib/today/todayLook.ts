@@ -26,7 +26,7 @@ export function writeTodayLook(look: TodayLook) {
 /** The pages that are pictures (Today 2026-12-04; Week, Month, Season and
  *  Year the same day: "overhaul … commensurate with the today page"). One
  *  switch for all of them. */
-export const PICTURE_PATHS = ['/today', '/week', '/month', '/season', '/year']
+export const PICTURE_PATHS = ['/today', '/week', '/later']
 
 /** The shell's own chrome steps back on a picture page. */
 export function isPicturePage(pathname: string): boolean {

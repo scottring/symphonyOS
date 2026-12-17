@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildRange, presetRange, weekRange, weekRangeFromStartParam, foldWeeksFor, MAX_RANGE_DAYS } from './dateRange'
+import { buildRange, presetRange, weekRange, weekRangeFromStartParam, MAX_RANGE_DAYS } from './dateRange'
 
 const d = (y: number, m: number, day: number) => new Date(y, m, day)
 const ymd = (x: Date) => `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`
@@ -106,22 +106,5 @@ describe('weekRangeFromStartParam', () => {
   it('returns null for a malformed start', () => {
     expect(weekRangeFromStartParam('not-a-date', 0)).toBeNull()
     expect(weekRangeFromStartParam('', 0)).toBeNull()
-  })
-})
-
-describe('foldWeeksFor', () => {
-  // The week list beside the grid is THIS week's plan. A range that reaches
-  // into another week gets that week's placed rows folded beneath — one fold
-  // per week the range touches, never the current week (it is already there).
-  it('is empty when the range sits inside the current week', () => {
-    expect(foldWeeksFor(d(2026, 8, 11), 2, d(2026, 8, 9), 0)).toEqual([])
-  })
-  it('names next week when a weekend range crosses into it', () => {
-    // Sat Sep 12 – Sun Sep 13; Sunday starts the next week.
-    expect(foldWeeksFor(d(2026, 8, 12), 2, d(2026, 8, 9), 0).map(ymd)).toEqual(['2026-9-13'])
-  })
-  it('names every touched week when the range sits wholly in the future', () => {
-    // Sat Jan 9 – Sun Jan 10 2027 touches two weeks, neither current.
-    expect(foldWeeksFor(d(2027, 0, 9), 2, d(2026, 8, 9), 0).map(ymd)).toEqual(['2027-1-3', '2027-1-10'])
   })
 })

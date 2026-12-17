@@ -47,8 +47,7 @@ describe('DenseInboxRow', () => {
     render(<DenseInboxRow {...baseProps} quickActions={INBOX_ACTIONS} />)
     expect(screen.getByRole('button', { name: /^today$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^week$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^month$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^someday$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^later$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^delete$/i })).toBeInTheDocument()
   })
 
@@ -56,7 +55,7 @@ describe('DenseInboxRow', () => {
     render(<DenseInboxRow {...baseProps} quickActions={WEEK_ACTIONS} />)
     expect(screen.getByRole('button', { name: /^today$/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^next week$/i })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^someday$/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^later$/i })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^week$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^month$/i })).not.toBeInTheDocument()
   })

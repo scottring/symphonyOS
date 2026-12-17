@@ -5,20 +5,6 @@ import type { FamilyMember, FamilyMemberColor } from '@/types/family'
 
 // --- Types ---
 
-export interface ScreenTimeBudget {
-  id: string
-  familyMemberId: string
-  dailyMinutes: number
-  dayType: 'all' | 'school-day' | 'weekend'
-}
-
-export interface ScreenTimeEntry {
-  id: string
-  familyMemberId: string
-  date: string
-  minutesUsed: number
-}
-
 export interface ScreenTimeAdjustment {
   id: string
   familyMemberId: string

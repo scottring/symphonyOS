@@ -18,37 +18,12 @@ export interface TourPart {
   text: string
 }
 
-const PLAN_LIST_HINT = 'Tap a row to open it; drag it to order. The last line on the list writes a new one.'
-const FOLD_HINT = 'Open it to read while you write this one in its own words: tap the edge, drag it, or press F.'
-const CAL_HINT = 'Tap the edge, drag it, or press C.'
-
 export const PAGE_TOURS: Record<string, TourPart[]> = {
-  year: [
-    { target: 'period', title: 'This year', text: 'Year is reference: the few goals you want this year to hold. A list for looking, not doing.' },
-    { target: 'above', title: 'Last year, for reference', text: `Last year’s goals still open, folded at the left edge. ${FOLD_HINT}` },
-    { target: 'list', title: 'This year’s goals', text: `One row per year goal, written in its own words. Tap one for Done, Let go and Edit wording. ${PLAN_LIST_HINT}` },
-    { target: 'calendar', title: 'The year’s calendar', text: `The year’s landscape and its months, folded at the right edge, for reading. ${CAL_HINT}` },
-    { target: 'next', title: 'On to the season', text: 'Goes on to the season, the brainstorm list for this stretch of the year.' },
-  ],
-  season: [
-    { target: 'period', title: 'This season', text: 'A brainstorm list for this stretch of the year: what you would like it to hold. A goal here has no date; the season’s calendar is folded at the right edge. The arrows beside the title step to the previous or next season.' },
-    { target: 'above', title: 'The year beside it', text: `This year’s goals, folded at the left edge. ${FOLD_HINT} Tap one to write Fall goals for it, if you like.` },
-    { target: 'list', title: 'Every season goal', text: `One list, written in its own words, gathered under the year goals they are for when you link them. ${PLAN_LIST_HINT}` },
-    { target: 'calendar', title: 'The season’s calendar', text: `What is already on the calendar this season, folded at the right edge, for reading. ${CAL_HINT}` },
-    { target: 'next', title: 'On to the month', text: 'Goes on to the month, where you choose what this month holds.' },
-  ],
-  month: [
-    { target: 'period', title: 'This month', text: 'One question: what do you want to accomplish this month? A goal here has no day; its days come in the week.' },
-    { target: 'above', title: 'The season beside it', text: `The season’s goals, folded at the left edge; nothing on it has to come down. ${FOLD_HINT} Tap one to write this month’s goals for it, if you like.` },
-    { target: 'list', title: 'Every month goal', text: `One list, written in its own words, gathered under the season goals they are for when you link them. ${PLAN_LIST_HINT}` },
-    { target: 'calendar', title: 'The month’s calendar', text: `The month’s days and what is already on them, folded at the right edge, for reading. ${CAL_HINT}` },
-    { target: 'next', title: 'On to the week', text: 'Opens Week. There, tell Symphony what to do this week for a goal.' },
-  ],
   week: [
     { target: 'page-title', title: 'This week', text: 'Week is for doing: this week’s tasks and when they happen.' },
     { target: 'region:The days', title: 'The days', text: 'The picture of the week. Each day shows its events, the kids’ specials, tasks (circles) and routines (rounded squares), and who carries each; the hours with nothing scheduled show once turned on under ⋯. Tick a task to finish it, drag it to move it, tap it to open it. Days gone by are dimmed.' },
-    { target: 'week-facts', title: 'This week’s facts', text: 'How many things were done last week, whether last week was reviewed (Review opens the review), and today’s first event.' },
     { target: 'still-to-place', title: 'Sometime this week', text: 'What is chosen for this week but has no day. Drag one onto a day, or press a phone\'s + to pick its day.' },
+    { target: 'above', title: 'Later', text: 'What has no day and isn’t on this week, folded at the left edge. Open it (tap the edge, drag it, or press F) and put one on this week.' },
     { target: 'plan-chip', title: 'Plan the week', text: 'Starts planning the week, right on this page: a small note for each step points at the part of the week it is about. Done planning marks the week planned.' },
     { target: 'week-options', title: 'Week options', text: 'Show free time, weather, done work and the daily routines in each day, all off until turned on; How this page works; Watch the guide.' },
   ],
@@ -59,10 +34,16 @@ export const PAGE_TOURS: Record<string, TourPart[]> = {
     { target: 'this-week', title: 'This week', text: 'This week’s tasks with no day yet. Drag one onto the day, or press +, to plan it for today.' },
     { target: 'region:Coming up', title: 'Coming up', text: 'The next few dated things after today.' },
   ],
+  later: [
+    { target: 'page-title', title: 'Later', text: 'Everything that isn’t today or this week, in one list. It is for looking; nothing here is counted or chased.' },
+    { target: 'region:New', title: 'New', text: 'Just written down and not placed yet. Do today puts one on today; ⋯ offers Tomorrow, This week and Delete.' },
+    { target: 'region:On a date', title: 'On a date', text: 'What has a day further off. It moves to This week by itself when the day comes near.' },
+    { target: 'region:Someday', title: 'Someday', text: 'Set aside until you want it.' },
+  ],
   // Inbox, Routines and Meals mark only their masthead and a few sections, so
   // their tours are short; the guide (pageGuides.ts) carries the rest.
   inbox: [
-    { target: 'page-title', title: 'Inbox', text: 'What you captured and have not decided about yet. Each row offers Today, This week and Someday; its ⋯ menu has more times, Send to a note or calendar, the Space and Delete. List and Focus at the foot switch between every row and one at a time; Select acts on several together.' },
+    { target: 'page-title', title: 'Inbox', text: 'What you captured and have not decided about yet. Each row offers Today, This week and Later; its ⋯ menu has more times, Send to a note or calendar, the Space and Delete. List and Focus at the foot switch between every row and one at a time; Select acts on several together.' },
     { target: 'region:Needs re-filing', title: 'Needs re-filing', text: 'Captures whose area does not match who can see them. Choose the right area to file each one.' },
     { target: 'region:Waiting on', title: 'Waiting on', text: 'Things you did your part on and are waiting to hear back about.' },
     { target: 'region:Expired', title: 'Expired', text: 'Older unfinished work, folded away until you open it.' },

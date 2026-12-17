@@ -300,12 +300,10 @@ describe('useCommitPage — domain, routines, day-facts, lineage, route', () => 
     expect(mocks.addNote).toHaveBeenCalledWith(expect.objectContaining({ title: 'Mon, Sep 7 · No school – Labor Day' }))
   })
 
-  it('returns the landing route for the altitude', async () => {
+  it('always lands on the week: there is no month, season or year page', async () => {
     const { result } = renderHook(() => useCommitPage())
     const r = await act(() => result.current.commitPage({ items: [], notes: [], domain: 'family', storagePath: null, altitude: 'season', seasonStart: new Date(2026, 8, 1) }))
-    expect(r.route).toBe('/season?start=2026-09-01')
-    const y = await act(() => result.current.commitPage({ items: [], notes: [], domain: 'family', storagePath: null, altitude: 'year' }))
-    expect(y.route).toBe('/year')
+    expect(r.route).toBe('/week')
   })
 
   it('never passes a family_members id as the contact — tasks.contact_id points at contacts', async () => {

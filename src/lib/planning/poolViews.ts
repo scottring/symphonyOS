@@ -145,20 +145,3 @@ export function orderPool(pool: Task[], ctx: PoolCtx): Task[] {
     .sort((a, b) => a.r - b.r || a.i - b.i)
     .map((x) => x.t)
 }
-
-// Conservative on purpose: a false positive buries a real task inside the
-// Meals group; a false negative just leaves one cooking chore loose.
-const MEAL_RE = /\b(cook|dinner|lunch|breakfast|meal|recipe)\b/i
-
-export function isMealTask(t: Task): boolean {
-  return MEAL_RE.test(t.title)
-}
-
-/** Roll the weekly-dinner-seeded chore noise into one group; everything else
- *  stays loose. Order preserved within each half. */
-export function groupPool(pool: Task[]): { meals: Task[]; loose: Task[] } {
-  const meals: Task[] = []
-  const loose: Task[] = []
-  for (const t of pool) (isMealTask(t) ? meals : loose).push(t)
-  return { meals, loose }
-}

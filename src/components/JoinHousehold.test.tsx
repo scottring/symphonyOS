@@ -8,7 +8,6 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 
 const mocks = vi.hoisted(() => ({
   acceptInvitation: vi.fn(),
-  getInvitationByToken: vi.fn(),
   getInvitationPreview: vi.fn(),
   getAuthUser: vi.fn(),
 }))
@@ -17,17 +16,11 @@ vi.mock('@/lib/supabase', () => ({ getAuthUser: mocks.getAuthUser }))
 vi.mock('@/hooks/useHouseholdInvitations', () => ({
   useHouseholdInvitations: () => ({
     acceptInvitation: mocks.acceptInvitation,
-    getInvitationByToken: mocks.getInvitationByToken,
     getInvitationPreview: mocks.getInvitationPreview,
   }),
 }))
 
 import { JoinHousehold } from './JoinHousehold'
-
-const invitation = {
-  id: 'inv1', household_id: 'h1', email: 'new@example.com', invited_by: 'alex-id',
-  token: 'tok', expires_at: '2099-01-01T00:00:00Z', accepted_at: null, created_at: '2026-09-01',
-}
 
 function renderJoin() {
   return render(
@@ -40,7 +33,7 @@ function renderJoin() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.getAuthUser.mockResolvedValue({ data: { user: { id: 'new-user', email: 'new@example.com' } } })
-  mocks.getInvitationByToken.mockResolvedValue(invitation)
+  mocks.getInvitationPreview.mockResolvedValue({ household_name: 'Chen Household', inviter_name: 'Alex', candidates: [] })
   mocks.acceptInvitation.mockResolvedValue({ household_id: 'h1', status: 'joined' })
 })
 
@@ -55,12 +48,11 @@ describe('JoinHousehold preview', () => {
     expect(screen.getByRole('radio', { name: "I'm someone new" })).toBeInTheDocument()
   })
 
-  it('falls back to the plain heading when there is no preview', async () => {
+  it('says so when the link is wrong, used or too old, and offers no way in', async () => {
     mocks.getInvitationPreview.mockResolvedValue(null)
     renderJoin()
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Join household' })).toBeInTheDocument())
-    expect(screen.getByText('Join this household')).toBeInTheDocument()
-    expect(screen.queryByText(/Which one is you/)).not.toBeInTheDocument()
+    expect(await screen.findByText('This invitation is invalid or has expired')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Join household' })).not.toBeInTheDocument()
   })
 
   it('requires a choice before Join is enabled, then passes the chosen member_id', async () => {
@@ -106,7 +98,6 @@ describe('JoinHousehold signed out', () => {
   it('"Sign in to continue" remembers the invitation and returns here after sign-in', async () => {
     localStorage.clear()
     mocks.getAuthUser.mockResolvedValue({ data: { user: null } })
-    mocks.getInvitationPreview.mockResolvedValue(null)
     render(
       <MemoryRouter initialEntries={['/join/tok']}>
         <Routes>
@@ -122,7 +113,6 @@ describe('JoinHousehold signed out', () => {
 
   it('joining clears the remembered invitation', async () => {
     localStorage.setItem('symphony.pendingJoin', JSON.stringify({ token: 'tok', at: Date.now() }))
-    mocks.getInvitationPreview.mockResolvedValue(null)
     renderJoin()
     fireEvent.click(await screen.findByRole('button', { name: /Join/ }))
     await waitFor(() => expect(localStorage.getItem('symphony.pendingJoin')).toBeNull())

@@ -42,14 +42,14 @@ vi.mock('@/hooks/useMobile', () => ({ useMobile: () => phone.on }))
 import { WeekV2, type WeekDeck } from '@/components/plan/v2/WeekV2'
 import { useGuidedWeek } from './useGuidedWeek'
 import type { WeekChoose } from '@/components/home/week/useChooseWeek'
-import type { SessionFold } from './GuidedPeriod'
+import type { SessionFold } from './sessionFold'
 
 const weekStart = new Date(2026, 8, 27) // Sunday
 const onWeek = (id: string, extra = {}) => createMockTask({ id, title: id, bucket: 'week', weekStart, commitments: [{ level: 'week', periodStart: weekStart, status: 'open' }], ...extra })
 
 const makeChoose = (over: Partial<WeekChoose> = {}): WeekChoose => ({
-  monthWord: 'October', notDoneLastWeek: 0,
-  monthLines: [{ id: 'L', title: 'Get the house ready' }],
+  notDoneLastWeek: 0,
+  laterLines: [{ id: 'L', title: 'Get the house ready' }],
   placeItems: [], placedCount: 0,
   ...over,
 })
@@ -155,7 +155,7 @@ describe('GuidedWeek — the Week page while planning', () => {
   })
 
   it('resuming opens on the saved step, and the registration carries it', () => {
-    store.notes = { guide: { current: 'inbox', done: ['look-back', 'read-month', 'calendar'], skipped: [], threadId: 't1' } }
+    store.notes = { guide: { current: 'inbox', done: ['look-back', 'later', 'calendar'], skipped: [], threadId: 't1' } }
     open('/week?plan=1')
     expect(stepNow()).toBe('Clear the inbox')
     expect(panel().getByText('Clear the inbox')).toBeInTheDocument()
@@ -177,7 +177,7 @@ describe('GuidedWeek — the Week page while planning', () => {
     expect(drive()).toEqual({})
     expect(shell.reg?.sessionContext.guide?.counts).toEqual({ label: 'tasks on this week', n: 3, of: 'about 15' })
     await next()
-    expect(stepNow()).toBe('Read October')
+    expect(stepNow()).toBe('Look through Later')
     expect(drive()).toEqual({ above: true })
     await back(); await back()
     expect(shell.reg?.stepId).toBe('look-back')
@@ -208,7 +208,7 @@ describe('GuidedWeek — the Week page while planning', () => {
     fireEvent.change(lookSheet().getByLabelText('What went well'), { target: { value: 'Rested' } })
     await act(async () => { fireEvent.blur(lookSheet().getByLabelText('What went well')) })
     expect(review.finish).toHaveBeenCalledWith({ wentWell: 'Rested', didnt: '' })
-    expect(within(lookSheet().getByRole('listitem', { name: 'Fix the gate' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Next week', 'Someday', 'Let go'])
+    expect(within(lookSheet().getByRole('listitem', { name: 'Fix the gate' })).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Next week', 'Later', 'Let go'])
     expect(lookSheet().queryByRole('button', { name: /^Back to / })).toBeNull()
     await act(async () => { fireEvent.click(lookSheet().getByRole('button', { name: 'Let go: Fix the gate' })) })
     expect(gate.letGo).toHaveBeenCalled()
@@ -305,7 +305,7 @@ describe('GuidedWeek — the Week page while planning', () => {
   })
 
   it('Stop planning closes without finishing and keeps where the session is', async () => {
-    store.notes = { guide: { current: 'calendar', done: ['look-back'], skipped: ['read-month'] } }
+    store.notes = { guide: { current: 'calendar', done: ['look-back'], skipped: ['later'] } }
     const deck = makeDeck()
     open('/week?plan=1', deck)
     fireEvent.click(screen.getByRole('button', { name: 'Stop planning' }))
@@ -314,7 +314,7 @@ describe('GuidedWeek — the Week page while planning', () => {
     expect(screen.getByText('days with the strip')).toBeInTheDocument()
     expect(review.finish).not.toHaveBeenCalled()
     expect(store.patches).toEqual([])
-    expect(store.notes.guide).toEqual({ current: 'calendar', done: ['look-back'], skipped: ['read-month'] })
+    expect(store.notes.guide).toEqual({ current: 'calendar', done: ['look-back'], skipped: ['later'] })
   })
 
   it('?place=1 opens Give them a day on its own, with no session', () => {

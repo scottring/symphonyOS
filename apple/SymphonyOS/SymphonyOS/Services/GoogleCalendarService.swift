@@ -116,7 +116,7 @@ final class GoogleCalendarService {
             isConnected = true
             // Each event with its day, all-day ones included (their timeline
             // item has no start time).
-            byPeriod[key] = (resp.events ?? []).compactMap(\.periodEntry)
+            byPeriod[key] = resp.shown.compactMap(\.periodEntry)
             periodFetchedAt[key] = Date()
             failedPeriods.remove(key)
         } catch {
@@ -199,7 +199,7 @@ final class GoogleCalendarService {
                 options: FunctionInvokeOptions(body: body)
             )
             isConnected = true   // a successful call means a connection exists
-            let items = (resp.events ?? []).map { $0.toTimelineItem() }
+            let items = resp.shown.map { $0.toTimelineItem() }
             byDay[key] = items
             fetchedAt[key] = Date()
             eventItems = items
@@ -217,6 +217,7 @@ final class GoogleCalendarService {
 
 private struct EventsResponse: Decodable {
     let events: [GoogleCalendarEvent]?
+    var shown: [GoogleCalendarEvent] { (events ?? []).filter { !$0.isCallRecord } }
 }
 
 /// Subset of the `google-calendar-events` payload the timeline needs.
@@ -233,6 +234,11 @@ struct GoogleCalendarEvent: Decodable {
     /// (`event_notes` keyed by this instead of the instance id). Nil for a
     /// one-off event.
     let recurringEventId: String?
+    let description: String?
+
+    /// Spark puts the calls it writes notes on into the calendar, titled by what was said
+    /// ("Appointment Scheduled for January 6", today at 12:30). That's a record, not a plan.
+    var isCallRecord: Bool { description?.contains("sparkmailapp.com/features/calendar-and-meeting-notes") ?? false }
 
     enum CodingKeys: String, CodingKey {
         case googleEventId = "google_event_id"
@@ -242,6 +248,7 @@ struct GoogleCalendarEvent: Decodable {
         case allDay = "all_day"
         case location
         case recurringEventId = "recurring_event_id"
+        case description
     }
 
     func toTimelineItem() -> TimelineItem {

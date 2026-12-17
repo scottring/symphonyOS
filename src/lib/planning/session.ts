@@ -129,30 +129,6 @@ function verdictRows(d: SessionDraft, ctx: { open: readonly Task[]; current?: re
 }
 
 /**
- * Goals with steps still open in the previous month that the look-back does
- * NOT show (the domain in view, or a step assigned only to someone else).
- * keepForward carries every open step of a kept goal — the goal keeps its
- * work — so the summary must say it carries more than it lists. `all` is the
- * unfiltered task list; the step rule is keepForward's own.
- */
-export function goalsWithHiddenSteps(all: readonly Task[], shown: readonly Task[], prevStart: Date, level: SessionLevel = 'month', seasons?: Seasons): Set<string> {
-  // A week plans tasks, and a year plans goals: neither carries steps here.
-  if (level === 'week' || level === 'year') return new Set()
-  const shownIds = new Set(shown.map((t) => t.id))
-  const goalIds = new Set(all.filter((t) => t.goalTaskId).map((t) => t.goalTaskId!))
-  const out = new Set<string>()
-  for (const g of goalIds) {
-    const hidden = stepsThatCarryForward(g, all, level).some((st) => {
-      if (shownIds.has(st.id)) return false
-      const c = committedTo(st, level, prevStart, { isCurrent: false, seasons })
-      return c === 'legacy' || (c !== undefined && c.status === 'open')
-    })
-    if (hidden) out.add(g)
-  }
-  return out
-}
-
-/**
  * The draft as the session can SHOW it. A stored draft outlives the rows it
  * names — a task deleted since, or hidden by the domain now in view — and an
  * entry for a row not shown would either fail every Save (an invisible

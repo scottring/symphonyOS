@@ -3,13 +3,10 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, Check } from 'lucide-react'
-import { readSeasons } from '@/lib/cadence/seasons'
 import { useReferenceLists } from '@/components/reference/ReferenceListsContext'
 import { DomainSwitcher } from '@/components/domain/DomainSwitcher'
 import { HeaderPeopleFilter } from './HeaderPeopleFilter'
 import { DesktopCenterContext } from '@/components/layout/DesktopNavigation'
-import { railEntries } from '@/lib/planning/horizonNumerals'
-import { readCadenceConfig } from '@/lib/cadence/config'
 import { markLevelStep } from '@/lib/fold/levelStep'
 
 /** Phone: a page's own header controls (filters, ⋯) join the horizon-tab row
@@ -20,19 +17,10 @@ export function MobilePlanControls({ children }: { children: ReactNode }) {
   return host ? createPortal(children, host) : <>{children}</>
 }
 
-const PERIODS = ['today', 'week', 'month', 'season', 'year'] as const
+const PERIODS = ['today', 'week', 'later'] as const
 export function planPeriodForPath(path: string) {
   if (path === '/' || path.startsWith('/tasks-new')) return 'today'
   return PERIODS.find(period => path === `/${period}` || path.startsWith(`/${period}/`))
-}
-
-/** The horizon on screen. A Year, Season or Month page names its horizon in
- *  the URL (`horizon`), which wins over the path (Season shown from /year). */
-export function shownPeriodFor(path: string, search: string) {
-  const period = planPeriodForPath(path)
-  if (period !== 'month' && period !== 'season' && period !== 'year') return period
-  const h = new URLSearchParams(search).get('horizon')
-  return h && /^[0-2]$/.test(h) ? (['year', 'season', 'month'] as const)[Number(h)] : period
 }
 
 /**
@@ -54,17 +42,12 @@ export function usePlanDestination() {
   return connectedDestination(`/${planPeriodForPath(pathname) ?? 'today'}`, search)
 }
 
-const HORIZON_NAMES: Record<typeof PERIODS[number], string> = {
-  today: 'Today', week: 'Week', month: 'Month', season: 'Season', year: 'Year',
-}
+const HORIZON_NAMES: Record<typeof PERIODS[number], string> = { today: 'Today', week: 'Week', later: 'Later' }
 
 function horizonSubtitle(period: typeof PERIODS[number], now: Date): string {
   if (period === 'today') return now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
   if (period === 'week') return "This week's list and days"
-  if (period === 'month') return "This month's goals"
-  if (period === 'season') return "This season's goals"
-  if (period === 'year') return "This year's goals"
-  return ''
+  return 'Everything else'
 }
 
 /** Phone: one horizon at a time, switched from a compact title menu rather
@@ -82,13 +65,13 @@ function HorizonSwitcher({ period }: { period: typeof PERIODS[number] }) {
   }, [open])
   return <div className="horizon-switcher">
     <button type="button" className="horizon-switcher-title" aria-haspopup="menu" aria-expanded={open}
-      aria-label={`${HORIZON_NAMES[period]}. Switch horizon`} onClick={() => setOpen(o => !o)}>
+      aria-label={`${HORIZON_NAMES[period]}. Switch page`} onClick={() => setOpen(o => !o)}>
       {HORIZON_NAMES[period]}<ChevronDown aria-hidden="true" />
     </button>
     {open && <>
       <button type="button" className="horizon-switcher-scrim" aria-label="Close" onClick={() => setOpen(false)} />
-      <div role="menu" aria-label="Planning horizon" className="horizon-switcher-menu">
-        {RAIL_ORDER.map(value => <button key={value} type="button" role="menuitemradio" aria-checked={period === value}
+      <div role="menu" aria-label="Pages" className="horizon-switcher-menu">
+        {PERIODS.map(value => <button key={value} type="button" role="menuitemradio" aria-checked={period === value}
           onClick={() => { setOpen(false); if (period === value) return; navigate(connectedDestination(`/${value}`, search)) }}>
           <span><strong>{HORIZON_NAMES[value]}</strong><small>{horizonSubtitle(value, now)}</small></span>
           {period === value && <Check aria-hidden="true" />}
@@ -98,45 +81,14 @@ function HorizonSwitcher({ period }: { period: typeof PERIODS[number] }) {
   </div>
 }
 
-// One line of horizons on every page, small to large (Scott, 2026-10-13: the
-// Plan entry and the page's own Year · Season · Month tabs merged into it).
-const RAIL_ORDER = ['today', 'week', 'month', 'season', 'year'] as const
-
-/** The period a rail step opens, in words: "Week 41", "October", "Fall 2026". */
-function railTitle(value: typeof RAIL_ORDER[number], step: { n: string; label: string }): string {
-  if (value === 'today') return 'Today'
-  if (value === 'week') return `Week ${step.n}`
-  return step.label
-}
-
-/** The link for the horizon on screen is "you are here": its own period,
- *  without a narrowed focus. */
-function here(pathname: string, search: string): string {
-  const params = new URLSearchParams(search)
-  params.delete('focus')
-  const query = params.toString()
-  return connectedDestination(query ? `${pathname}?${query}` : pathname, search)
-}
-
+/** Today · Week · Later, on every page. */
 function HorizonRail({ period }: { period?: typeof PERIODS[number] }) {
-  const { pathname, search } = useLocation()
-  // The rail wears the period being SHOWN, big to small — October's page
-  // says "10 October" and its week, not the clock's September. Today is
-  // always today.
-  const params = new URLSearchParams(search)
-  const start = params.get('start') ?? (period === 'week' ? params.get('date') : null)
-  const valid = !!start && /^\d{4}-\d{2}-\d{2}$/.test(start) && (period === 'month' || period === 'season' || period === 'week' || period === 'year')
-  const shown = valid ? (() => { const [y, m, d] = start!.split('-').map(Number); return { period: period as 'year' | 'season' | 'month' | 'week', start: new Date(y, m - 1, d) } })() : null
-  const steps = railEntries(new Date(), shown, readSeasons(), readCadenceConfig().weekStartsOn)
-  return <nav aria-label="Planning period" className="horizon-rail">
-    {RAIL_ORDER.map((value, k) => <span key={value} className={`horizon-rail-step${value === 'month' ? ' is-goals-start' : ''}`}>
+  const { search } = useLocation()
+  return <nav aria-label="Pages" className="horizon-rail">
+    {PERIODS.map((value, k) => <span key={value} className="horizon-rail-step">
       {k > 0 && <span className="horizon-rail-join" aria-hidden="true" />}
-      {/* A plain Link: the current horizon comes from the page shown, not
-          the path (/month can show Year), so NavLink's own matching is off. */}
-      <Link to={period === value && value !== 'today' && value !== 'week' ? here(pathname, search) : connectedDestination(steps[value].to, search)}
-        viewTransition={period !== value} onClick={() => markLevelStep(period, value)}
-        aria-current={period === value ? 'page' : undefined} className={period === value ? 'is-current' : undefined}
-        aria-label={HORIZON_NAMES[value]} title={railTitle(value, steps[value])}>
+      <Link to={connectedDestination(`/${value}`, search)} viewTransition={period !== value} onClick={() => markLevelStep(period, value)}
+        aria-current={period === value ? 'page' : undefined} className={period === value ? 'is-current' : undefined}>
         <span className="horizon-rail-l">{HORIZON_NAMES[value]}</span>
       </Link>
     </span>)}
@@ -149,11 +101,9 @@ export function PlanNavigation({ mobile = false, paused = false, mobileControlsR
   /** Phone only: the slot MobilePlanControls portals into. */
   mobileControlsRef?: (node: HTMLDivElement | null) => void
 }) {
-  const { pathname, search } = useLocation()
-  const period = shownPeriodFor(pathname, search)
+  const { pathname } = useLocation()
+  const period = planPeriodForPath(pathname)
   const references = useReferenceLists()
-  // No ◎ Goals control (Scott, 2026-09-28: "unnecessary") — the Year,
-  // Season and Month pages are where goals are read.
   // No Shelves button on any page (Scott, 2026-10-14): Today's own "This
   // week" column and the Week page's No day yet line hold what it opened. A
   // panel already pinned still closes from its own ×.

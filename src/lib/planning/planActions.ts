@@ -35,7 +35,7 @@ export interface PlanActionDeps {
   findTask: (id: string) => Task | undefined
   /** Gated where it schedules (DomainGate) — pass the gated updater. */
   updateTask: (id: string, updates: Partial<Task> & { endTime?: Date }) => Promise<unknown> | void
-  pushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => Promise<unknown> | void
+  pushTask: (id: string, target: Date | 'week' | 'someday') => Promise<unknown> | void
   setRoutinePlanned: (routineId: string, day: Date, planned: boolean) => Promise<boolean>
   /** One-day override: the occurrence on `fromDay` moves to `when`. */
   rescheduleRoutine: (routineId: string, fromDay: Date, when: Date) => Promise<unknown>
@@ -221,7 +221,7 @@ export function makePlanActions(deps: PlanActionDeps) {
     return result !== false
   }
 
-  async function commitTask(taskId: string, period: 'week' | 'month') {
+  async function commitTask(taskId: string, period: 'week') {
     if (!deps.findTask(taskId)) return
     await deps.pushTask(taskId, period)
   }

@@ -92,6 +92,7 @@ enum RowMapper {
         task.plannedOn = row.date("planned_on")
         task.sortOrder = row.int("sort_order")
         task.dismissedAt = row.date("dismissed_at")
+        task.place = row.string("place")
         task.linkedTo = row.codable("linked_to")
         task.linkType = row.string("link_type")
         let captureMeta: CaptureMeta? = row.codable("capture_meta")

@@ -1,7 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 import {
-  monthStartOf, belongsToMonth, isPlacedOnMonth, belongsToSeason, isPlacedOnSeason,
-  monthStartForBucket, seasonStartForBucket, isPlacement, monthsOfWeek,
+  monthStartOf, belongsToMonth, isPlacedOnMonth, belongsToSeason, isPlacedOnSeason, isPlacement,
 } from './periodPlacement'
 import type { Seasons } from '@/lib/cadence/seasons'
 
@@ -89,27 +88,6 @@ describe('belongsToSeason / isPlacedOnSeason under a moved boundary', () => {
   })
 })
 
-describe('monthStartForBucket / seasonStartForBucket', () => {
-  beforeEach(() => localStorage.clear())
-  const now = new Date(2026, 8, 17)
-
-  // Entering the month bucket means THIS month; every other bucket has no
-  // month. The clear matters as much as the stamp: a task sent from the month
-  // to the week that kept its month_start would come back in September's
-  // look-back as still open.
-  it('stamps this month on entry and clears everywhere else', () => {
-    expect(monthStartForBucket('month', now)?.getTime()).toBe(d(2026, 8, 1).getTime())
-    expect(monthStartForBucket('week', now)).toBeUndefined()
-    expect(monthStartForBucket('quarter', now)).toBeUndefined()
-    expect(monthStartForBucket('timed', now)).toBeUndefined()
-  })
-
-  it('stamps this season (from the configured boundaries) on entry to quarter and clears elsewhere', () => {
-    expect(seasonStartForBucket('quarter', now)?.getTime()).toBe(d(2026, 8, 1).getTime()) // Fall, Sep 1 default
-    expect(seasonStartForBucket('month', now)).toBeUndefined()
-  })
-})
-
 describe('isPlacement', () => {
   it('is true for any write that moves the task in time', () => {
     expect(isPlacement({ bucket: 'week' })).toBe(true)
@@ -123,17 +101,5 @@ describe('isPlacement', () => {
     expect(isPlacement({ completed: true })).toBe(false)
     expect(isPlacement({ notes: 'y', context: 'family' })).toBe(false)
     expect(isPlacement({})).toBe(false)
-  })
-})
-
-describe('monthsOfWeek', () => {
-  it('a week inside one month touches one month', () => {
-    expect(monthsOfWeek(new Date(2026, 9, 3)).map((d) => d.getMonth())).toEqual([9])
-  })
-  it('a week across a month end touches both, earliest first', () => {
-    expect(monthsOfWeek(new Date(2026, 8, 26)).map((d) => [d.getFullYear(), d.getMonth(), d.getDate()])).toEqual([[2026, 8, 1], [2026, 9, 1]])
-  })
-  it('crosses a year end', () => {
-    expect(monthsOfWeek(new Date(2026, 11, 28)).map((d) => [d.getFullYear(), d.getMonth()])).toEqual([[2026, 11], [2027, 0]])
   })
 })

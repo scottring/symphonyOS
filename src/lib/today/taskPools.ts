@@ -1,5 +1,4 @@
 import type { Task } from '@/types/task'
-import { belongsToWeek } from './weekPlacement'
 
 export type Match = (assignedTo: string | null | undefined, assignedToAll?: readonly string[] | null) => boolean
 
@@ -117,44 +116,6 @@ export function selectSlipped(
 ): Task[] {
   return selectOverdue(tasks, isToday, match, now)
     .filter((t) => daysBetween(t.scheduledFor as Date, now) > graceDays)
-}
-
-/** Ports TodaySchedule.inboxTasks (~662-670). */
-export function selectInbox(tasks: Task[], isToday: boolean, match: Match): Task[] {
-  if (!isToday) return []
-  return tasks.filter((task) => {
-    if (task.completed) return false
-    if (task.bucket !== 'inbox') return false
-    if (!match(task.assignedTo, task.assignedToAll)) return false
-    return true
-  })
-}
-
-/** Ports TodaySchedule.weekTasks (~673-681).
- *
- * `weekStart` scopes the strip to the current week — this is Today's "This Week"
- * staging area, so a move placed on a week three weeks out does not belong here.
- * Omitted = any week (pre-cascade behavior). */
-export function selectWeek(tasks: Task[], isToday: boolean, match: Match, weekStart?: Date): Task[] {
-  if (!isToday) return []
-  return tasks.filter((task) => {
-    if (task.completed) return false
-    if (task.bucket !== 'week') return false
-    if (!match(task.assignedTo, task.assignedToAll)) return false
-    if (weekStart && !belongsToWeek(task, weekStart)) return false
-    return true
-  })
-}
-
-/** Month staging pool — mirrors selectWeek for bucket 'month'. */
-export function selectMonth(tasks: Task[], isToday: boolean, match: Match): Task[] {
-  if (!isToday) return []
-  return tasks.filter((task) => {
-    if (task.completed) return false
-    if (task.bucket !== 'month') return false
-    if (!match(task.assignedTo, task.assignedToAll)) return false
-    return true
-  })
 }
 
 /** Ports TodaySchedule.completedInboxTasks (~697-713). */

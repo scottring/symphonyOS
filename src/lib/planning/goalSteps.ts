@@ -14,38 +14,6 @@ import { placementFateOf, type PlacementLevel } from '@/lib/placement/model'
 const byCreation = (a: Task, b: Task) => a.createdAt.getTime() - b.createdAt.getTime()
 
 /**
- * Split one period's rows into the three things a plan page draws: its goals,
- * the steps filed under each, and the loose tasks serving no goal.
- *
- * A step renders ONCE — under its goal, never also in the loose list. A step
- * whose goal is not on this list (deleted, carried forward ahead of it, or
- * filtered away by RLS) falls back to loose rather than vanishing: losing
- * sight of a goal must never lose the work under it.
- *
- * Completed steps stay under their goal. The list is the period's record, and
- * the look-back needs to see what got done, not just what didn't.
- */
-export function splitGoalRows(rows: readonly Task[]): {
-  goals: Task[]
-  stepsByGoal: Map<string, Task[]>
-  loose: Task[]
-} {
-  const goals = rows.filter((r) => r.isGoal === true).sort(byCreation)
-  const goalIds = new Set(goals.map((g) => g.id))
-  const stepsByGoal = new Map<string, Task[]>(goals.map((g) => [g.id, []]))
-  const loose: Task[] = []
-  for (const row of rows) {
-    if (row.isGoal === true) continue
-    const parent = row.goalTaskId
-    if (parent && goalIds.has(parent)) stepsByGoal.get(parent)!.push(row)
-    else loose.push(row)
-  }
-  for (const steps of stepsByGoal.values()) steps.sort(byCreation)
-  loose.sort(byCreation)
-  return { goals, stepsByGoal, loose }
-}
-
-/**
  * The steps that travel with a goal when it is kept into the next period.
  *
  * Open work only. A finished step is this period's record and stays where it

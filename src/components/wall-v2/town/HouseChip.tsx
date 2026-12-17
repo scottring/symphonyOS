@@ -3,10 +3,10 @@
 // A lit room has something this week; the words say which. A tap opens the
 // whole house (HouseStage). Presentation only.
 import { ChevronRight } from 'lucide-react'
-import { TOWN, boxStyle } from '@/lib/town/places'
+import { PAINTED, boxStyle } from '@/lib/town/places'
 import { hotPlaces, isHot, type TownNote } from '@/lib/town/townNotes'
 
-const HOME = TOWN.find((b) => b.id === 'home')!
+const HOME = PAINTED.find((b) => b.id === 'home')!
 const NAMES = 3
 
 export function HouseChip({ notes, onOpen }: { notes: TownNote[]; onOpen: () => void }) {

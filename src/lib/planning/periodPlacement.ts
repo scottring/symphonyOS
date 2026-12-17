@@ -8,25 +8,13 @@
 // Before this, bucket='month' meant "the current month" and nothing more, so a
 // September look-back was impossible — nothing knew what was September's.
 
-import type { Task, TaskBucket } from '@/types/task'
+import type { Task } from '@/types/task'
 import { localYmd } from '@/lib/cadence/config'
-import { readSeasons, seasonStartFor, seasonEndFor, type Seasons } from '@/lib/cadence/seasons'
+import { readSeasons, seasonEndFor, type Seasons } from '@/lib/cadence/seasons'
 
 /** The 1st of `date`'s month, midnight. */
 export function monthStartOf(date: Date): Date {
   return new Date(date.getFullYear(), date.getMonth(), 1)
-}
-
-/**
- * The months a week's seven days touch, earliest first: one month, or two when
- * the week crosses a month end. A Sat Sep 26 – Fri Oct 2 week touches both
- * September and October (2026-09-29: its reference showed only September,
- * finished, while October's open goals were hidden).
- */
-export function monthsOfWeek(weekStart: Date): Date[] {
-  const first = monthStartOf(weekStart)
-  const last = monthStartOf(new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6))
-  return first.getTime() === last.getTime() ? [first] : [first, last]
 }
 
 /**
@@ -69,21 +57,6 @@ export function belongsToSeason(task: { seasonStart?: Date }, seasonStart: Date,
 export function isPlacedOnSeason(task: { seasonStart?: Date }, seasonStart: Date, seasons: Seasons = readSeasons()): boolean {
   if (!task.seasonStart) return false
   return inSeasonRange(task.seasonStart, seasonStart, seasons)
-}
-
-/**
- * The month a bucket change implies. Entering the month bucket means THIS
- * month; every other bucket has no month at all. The clear is as important as
- * the stamp — a task sent from the month to the week that kept its month_start
- * would come back in that month's look-back as still open.
- */
-export function monthStartForBucket(bucket: TaskBucket, now: Date): Date | undefined {
-  return bucket === 'month' ? monthStartOf(now) : undefined
-}
-
-/** Same, for the season bucket, from the household's configured boundaries. */
-export function seasonStartForBucket(bucket: TaskBucket, now: Date): Date | undefined {
-  return bucket === 'quarter' ? seasonStartFor(now, readSeasons()) : undefined
 }
 
 /** Does this write move the task in time? The question the is_goal refusal asks. */

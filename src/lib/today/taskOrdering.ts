@@ -30,30 +30,6 @@ export function compareSortOrder(a: number | null | undefined, b: number | null 
   return 0
 }
 
-/** The sortOrder for a newly appended item. */
-export function nextTaskSortOrder(items: { sortOrder?: number | null }[]): number {
-  const orders = items.map((i) => i.sortOrder).filter((o): o is number => o != null)
-  if (orders.length === 0) return 0
-  return Math.max(...orders) + SORT_ORDER_GAP
-}
-
-/**
- * Ordered items first (by sortOrder), then never-ordered ones oldest-first.
- * A null sortOrder must NOT be read as 0 — 0 is a real first position.
- */
-export function sortByManualOrder<
-  T extends { id: string; sortOrder?: number | null; createdAt: Date },
->(items: T[]): T[] {
-  return [...items].sort((a, b) => {
-    const ao = a.sortOrder ?? null
-    const bo = b.sortOrder ?? null
-    if (ao != null && bo != null) return ao - bo
-    if (ao != null) return -1
-    if (bo != null) return 1
-    return a.createdAt.getTime() - b.createdAt.getTime()
-  })
-}
-
 /** Evenly spaced writes for the whole list, in the given id order. */
 function renormalise(orderedIds: string[]): OrderWrite[] {
   return orderedIds.map((id, i) => ({ id, sortOrder: i * SORT_ORDER_GAP }))

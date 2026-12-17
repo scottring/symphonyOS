@@ -1,5 +1,7 @@
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { DiscussionsApp } from './DiscussionsApp'
+
+const DiscussionsApp = lazyWithRetry(() => import('./DiscussionsApp').then((m) => ({ default: m.DiscussionsApp })))
 
 // The Discussions inbox. No selection kind of its own — a row opens the item
 // through the global ?detail= selection with ?discuss=1 alongside it.

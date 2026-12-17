@@ -202,7 +202,7 @@ export function CameraCaptureModal({ onCapture, onPickFile, onClose, altitude, o
             <X className="w-5 h-5" />
           </button>
         </div>
-        {altitude && onAltitudeChange && (
+        {altitude && onAltitudeChange && PAGE_ALTITUDES.length > 1 && (
           <div role="radiogroup" aria-label="Which page is this" className="flex items-center gap-1.5 px-4 pb-3">
             {PAGE_ALTITUDES.map((a) => {
               const on = a.id === altitude

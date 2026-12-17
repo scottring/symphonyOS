@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EVERYDAY_TALK_RULES, HARD_RULES, MONTH_SEASON_YEAR_NOTE, SESSION_SPINE_PREAMBLE, WEEKLY_PLANNING_SCRIPT } from './sessionScripts'
+import { EVERYDAY_TALK_RULES, HARD_RULES, SESSION_SPINE_PREAMBLE, WEEKLY_PLANNING_SCRIPT } from './sessionScripts'
 
 describe('session scripts', () => {
   it('holds the spine, the hard rules and the seven steps', () => {
@@ -14,6 +14,5 @@ describe('session scripts', () => {
     expect(WEEKLY_PLANNING_SCRIPT).toContain('if three or fewer, name them')
     expect(WEEKLY_PLANNING_SCRIPT).toContain('things-to-talk-about list and leave it without a day')
     expect(EVERYDAY_TALK_RULES).toContain('"this afternoon" → 2pm')
-    expect(MONTH_SEASON_YEAR_NOTE).toContain('never invent them')
   })
 })

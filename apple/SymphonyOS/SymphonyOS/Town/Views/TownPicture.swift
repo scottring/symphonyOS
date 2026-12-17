@@ -1,0 +1,272 @@
+import SwiftUI
+
+/// The painting alone: the town with the lights off, the lit rooms, and one building's close-up.
+/// It is laid out once in the town's own units and moved as a whole, so flying in is one transform.
+struct TownPicture: View {
+    let camera: TownCamera
+    let lit: Set<String>
+    var building: String?
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            around
+            Image("TownOff").resizable().frame(width: 1200, height: 800)
+            ForEach(TownMap.buildings) { b in
+                ForEach(b.rooms) { room in
+                    Image("TownLit").resizable().frame(width: 1200, height: 800)
+                        .offset(x: -room.light.minX, y: -room.light.minY)
+                        .frame(width: room.light.width, height: room.light.height, alignment: .topLeading)
+                        .clipped()
+                        .offset(x: room.light.minX, y: room.light.minY)
+                        .opacity(lit.contains(room.id) ? 1 : 0)
+                }
+            }
+            if let b = building.flatMap({ TownMap.byId[$0] }) {
+                closeUp(b).transition(.opacity)
+            }
+        }
+        .frame(width: 1200, height: 800, alignment: .topLeading)
+        .scaleEffect(camera.scale, anchor: .topLeading)
+        .offset(x: camera.origin.x, y: camera.origin.y)
+        .accessibilityHidden(true)
+    }
+
+    /// Sky above and grass below, where a tall window shows past the picture.
+    private var around: some View {
+        ZStack(alignment: .topLeading) {
+            Image("TownEdge-town").resizable().frame(width: 3600, height: 4000).offset(x: -1200, y: -1600)
+            PaintedOn(name: "town", frame: CGRect(x: 0, y: 0, width: 1200, height: 800))
+        }
+    }
+
+    private func closeUp(_ b: TownMap.Building) -> some View {
+        let c = b.closeUp
+        return ZStack(alignment: .topLeading) {
+            Image("TownEdge-\(b.id)").resizable()
+                .frame(width: c.width * 5, height: c.height * 3)
+                .offset(x: c.minX - c.width * 2, y: c.minY - c.height)
+            PaintedOn(name: b.id, frame: c)
+            Image("TownIn-\(b.id)").resizable().interpolation(.high)
+                .frame(width: c.width, height: c.height)
+                .offset(x: c.minX, y: c.minY)
+        }
+    }
+}
+
+/// The painting's own sky carried on above it and its own grass below, so a tall window has no seam:
+/// small strips cut from the picture's edges, turned over and over to meet themselves.
+private struct PaintedOn: View {
+    let name: String
+    let frame: CGRect
+
+    var body: some View {
+        let h = frame.height * 0.08
+        ForEach(0..<8, id: \.self) { k in
+            strip("TownSky-\(name)", k, h).offset(x: frame.minX, y: frame.minY - h * CGFloat(k + 1) + 0.3)
+            strip("TownGrass-\(name)", k, h).offset(x: frame.minX, y: frame.maxY + h * CGFloat(k) - 0.3)
+        }
+    }
+    private func strip(_ image: String, _ k: Int, _ h: CGFloat) -> some View {
+        Image(image).resizable().frame(width: frame.width, height: h + 0.6).scaleEffect(y: k % 2 == 0 ? -1 : 1)
+    }
+}
+
+/// A room as a small picture: where a thing is, at a glance.
+struct RoomPicture: View {
+    let room: TownMap.Room
+    var side: CGFloat = 46
+
+    var body: some View {
+        Image("Room-\(room.id)").resizable().frame(width: side, height: side)
+            .clipShape(RoundedRectangle(cornerRadius: side * 0.2))
+            .accessibilityHidden(true)
+    }
+}
+
+extension EnvironmentValues {
+    /// Walk to a room from anywhere its picture is shown.
+    @Entry var goToRoom: ((String) -> Void)?
+}
+
+/// The town you can walk about in: tap a building to go in, a room to see what hangs there.
+struct TownView: View {
+    let notes: TownNotes
+    let week: Bool
+    @Binding var building: String?
+    @Binding var room: String?
+    /// What floats over the picture, kept clear of the buildings.
+    var clear: (top: CGFloat, bottom: CGFloat) = (0, 0)
+    var onOpen: (SymphonyTask) -> Void
+    var onDrop: (UUID, String) -> Void = { _, _ in }
+
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.displayScale) private var pixels
+
+    private var here: TownMap.Building? { building.flatMap { TownMap.byId[$0] } }
+
+    var body: some View {
+        GeometryReader { geo in
+            // Beside a thin clock strip (the Duo open) the painting runs on under it. A wide one (the
+            // Duo folded) would hide whole buildings, so there the painting stops and the page begins.
+            let e = geo.safeAreaInsets, sides = e.leading + e.trailing
+            let under = sides <= (geo.size.width + sides) * 0.1
+            let left = under ? e.leading : 0, across = geo.size.width + (under ? sides : 0)
+            let aimed = TownCamera.aim(in: CGSize(width: across, height: geo.size.height), clear: clear, building: here,
+                                       room: here?.rooms.first { $0.id == room }, pixels: pixels)
+            let cam = TownCamera(scale: aimed.scale, origin: CGPoint(x: aimed.origin.x - left, y: aimed.origin.y))
+            ZStack(alignment: .topLeading) {
+                TownPicture(camera: TownCamera(scale: cam.scale, origin: CGPoint(x: cam.origin.x + left, y: cam.origin.y + e.top)),
+                            lit: notes.litRooms(week: week), building: building)
+                    .frame(width: across, height: geo.size.height + e.top + e.bottom, alignment: .topLeading)
+                    .clipped()
+                    .offset(x: -left, y: -e.top)
+                if let here {
+                    if let r = here.rooms.first(where: { $0.id == room }) { spotlight(cam.rect(r.inside), CGRect(x: -left, y: -e.top, width: across, height: geo.size.height + e.top + e.bottom)).transition(.opacity) }
+                    rooms(here, cam)
+                } else { signs(cam) }
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .animation(still ? nil : .smooth(duration: 0.65), value: cam)
+            .animation(.easeInOut(duration: 0.45), value: building)
+            .animation(.easeInOut(duration: 0.35), value: room)
+            .animation(.easeInOut(duration: 0.5), value: notes.litRooms(week: week))
+        }
+    }
+
+    // MARK: The town
+
+    private func signs(_ cam: TownCamera) -> some View {
+        ForEach(TownMap.buildings) { b in
+            let r = cam.rect(b.outline)
+            let count = notes.hot(week: week).filter { TownMap.building(of: $0.place)?.id == b.id }.count
+            Button { building = b.id } label: {
+                Color.clear.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(width: r.width, height: r.height)
+            .overlay(alignment: .top) { sign(b.name, lit: count > 0).fixedSize().offset(y: signDrop(b, cam)).allowsHitTesting(false) }
+            .offset(x: r.minX, y: r.minY)
+            .accessibilityLabel(count > 0 ? "\(b.name), \(count) to look at" : b.name)
+            .accessibilityHint("Goes inside")
+        }
+    }
+
+    private func signDrop(_ b: TownMap.Building, _ cam: TownCamera) -> CGFloat {
+        let units: CGFloat = b.id == "home" ? 6 : b.id == "park" ? 18 : -2
+        return units * cam.scale - 22
+    }
+
+    private func sign(_ name: String, lit: Bool) -> some View {
+        Text(name)
+            .font(.custom("DMSans-SemiBold", size: 13, relativeTo: .footnote))
+            .foregroundStyle(lit ? Color.townNight : .white)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(lit ? Color.white : Color.townNight.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(alignment: .topTrailing) {
+                if lit { Circle().fill(Color.townAlert).frame(width: 11, height: 11).overlay(Circle().stroke(.white, lineWidth: 1.5)).offset(x: 4, y: -4) }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    // MARK: Inside a building
+
+    /// The room you're in stays bright and the rest of the building dims round it.
+    private func spotlight(_ room: CGRect, _ window: CGRect) -> some View {
+        Path { p in
+            p.addRect(window)
+            p.addRoundedRect(in: room, cornerSize: CGSize(width: 4, height: 4))
+        }
+        .fill(Color.townNight.opacity(0.5), style: FillStyle(eoFill: true))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func rooms(_ b: TownMap.Building, _ cam: TownCamera) -> some View {
+        // Inside one room the others lose their labels and notes, but a tap still goes there.
+        ForEach(b.rooms) { r in
+            let box = cam.rect(r.inside), here = notes.inside(room: r.id), plain = room != nil && room != r.id
+            Button { room = room == r.id ? nil : r.id } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .frame(width: box.width, height: box.height)
+                .overlay(alignment: .topTrailing) {
+                    if room == nil { NoteStack(notes: here.filter { $0.when == .today || $0.when == .week }, box: box.size, onOpen: onOpen) { room = r.id }.padding(4) }
+                }
+                .overlay(alignment: .bottomLeading) { if box.width >= 66 && !plain { tag(r.name, count: here.count, tight: box.width < 84) } }
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let id = ids.first.flatMap(UUID.init(uuidString:)) else { return false }
+                    onDrop(id, r.id); return true
+                }
+                .offset(x: box.minX, y: box.minY)
+                .accessibilityLabel(here.isEmpty ? r.name : "\(r.name), \(here.count) \(here.count == 1 ? "note" : "notes")")
+        }
+    }
+
+    private func tag(_ name: String, count: Int, tight: Bool) -> some View {
+        (Text(name) + Text(count > 0 ? "  \(count)" : "").foregroundStyle(Color.townNight.opacity(0.6)))
+            .font(.custom("DMSans-Medium", size: tight ? 9 : 11, relativeTo: .caption2))
+            .foregroundStyle(Color.townNight)
+            .lineLimit(1)
+            .padding(.horizontal, tight ? 3 : 6).padding(.vertical, 2)
+            .background(Color.white.opacity(0.94), in: UnevenRoundedRectangle(topTrailingRadius: 4))
+            .fixedSize()
+            .dynamicTypeSize(...DynamicTypeSize.large)
+            .allowsHitTesting(false)
+    }
+}
+
+/// The yellow notes hanging in a room: only what is due today or this week. Everything else there
+/// is in the list beside the picture.
+private struct NoteStack: View {
+    let notes: [TownNotes.Note]
+    let box: CGSize
+    let onOpen: (SymphonyTask) -> Void
+    let onMore: () -> Void
+
+    var body: some View {
+        let z: CGFloat = box.width > 260 ? 92 : box.width > 120 ? 52 : 30
+        let cols = max(1, Int((box.width * 0.62) / (z + 5))), rows = max(1, Int((box.height - 24) / (z + 5)))
+        let fit = min(cols * rows, 6)
+        let show = z < 40 ? [] : notes.count > fit ? Array(notes.prefix(max(0, fit - 1))) : notes
+        let left = notes.count - show.count
+        if !notes.isEmpty {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(z), spacing: 5), count: min(cols, show.count + (left > 0 ? 1 : 0))), alignment: .trailing, spacing: 5) {
+                ForEach(show) { n in
+                    Button { onOpen(n.task) } label: { paper(n.task.title, z: z) }
+                        .buttonStyle(.plain).draggable(n.task.id.uuidString)
+                }
+                if left > 0 {
+                    Button(action: onMore) {
+                        Text(show.isEmpty ? "\(left)" : "+\(left)")
+                            .font(.custom("DMSans-SemiBold", fixedSize: z < 40 ? 13 : 18))
+                            .foregroundStyle(Color.townNight)
+                            .frame(width: z, height: z)
+                            .background(Color.townNote)
+                            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    private func paper(_ title: String, z: CGFloat) -> some View {
+        Text(title)
+            .font(.custom("DMSans-Medium", fixedSize: z > 80 ? 12 : 7.5))
+            .foregroundStyle(Color.townNight)
+            .lineLimit(z > 80 ? 5 : 4)
+            .multilineTextAlignment(.leading)
+            .padding(z > 80 ? 7 : 4)
+            .frame(width: z, height: z, alignment: .topLeading)
+            .background(Color.townNote)
+            .shadow(color: .black.opacity(0.25), radius: 2, y: 1)
+    }
+}
+
+extension Color {
+    static let townNight = Color(hex: 0x18282D)
+    static let townNote  = Color(hex: 0xFFE58A)
+    static let townAlert = Color(hex: 0xEE5A2C)
+    static let townGreen = Color(hex: 0x15695A)
+}

@@ -2,16 +2,15 @@
 // stays whole all week — done rows stay, struck, sorted last. Renders beside
 // (desktop) or above (narrow) the journal on the Week page.
 
-import { useMemo, useState, type ReactNode } from 'react'
-import { Check, Target } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { Check } from 'lucide-react'
 import type { Task } from '@/types/task'
 import { weekListTasks, weekRowNote, weekRowNoteText } from '@/lib/planning/weekList'
-import { goalTitleMap } from '@/lib/planning/goalSteps'
 import { weekListTitle } from '@/components/reference/DayPlanPanel'
 import { localYmd } from '@/lib/cadence/config'
 import { useMobile } from '@/hooks/useMobile'
 
-export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFiltered = false, onToggle, onSelect, onPlan, onAdd, timingControl, goals = [], goalsLabel }: {
+export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFiltered = false, onToggle, onSelect, onPlan, onAdd, timingControl }: {
   tasks: Task[]
   weekStart: Date
   meId: string | null
@@ -24,14 +23,7 @@ export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFilt
   onSelect: (taskId: string) => void
   /** Opens the week session; shown in the empty state and as a quiet link. */
   onPlan?: () => void
-  /** `goalId` is set when the new task is written as a goal's next action. */
-  onAdd?: (title: string, goalId?: string) => Promise<void>
-  /** The month's open goals this week's work may serve (horizon flows). The
-   *  add box offers them, optionally, so a next action is written with its
-   *  parent from the week itself. */
-  goals?: ReadonlyArray<{ id: string; title: string }>
-  /** "September" — whose goals these are. */
-  goalsLabel?: string
+  onAdd?: (title: string) => Promise<void>
   /** The same timing control the period pages use, supplied by the host so
    *  this list stays presentational. Week and Day are execution views of the
    *  same work, so the control has to be the same one (connected planning,
@@ -41,38 +33,10 @@ export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFilt
   const [adding, setAdding] = useState(false)
   const mobile = useMobile()
   const [titleInput, setTitleInput] = useState('')
-  const [goalInput, setGoalInput] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
   const todayYmd = localYmd(new Date())
-  // Which broader commitment a row is serving. The grid and the journal have
-  // shown this on DATED rows for a while, but the week's list — where work
-  // with no day lives — never did, so a week could not be read as "this
-  // serves October, that is just this week" (Scott, 2026-09-23: "none of the
-  // three weeks coming up say antying about the october goal").
-  const goalTitles = useMemo(() => goalTitleMap(tasks), [tasks])
   const rows = weekListTasks(tasks, weekStart, meId, { isCurrent })
-  // The goals this week actually serves — those with an open action on this
-  // list — kept compact: the week is for doing (Codex, 2026-09-27). The
-  // month's whole goal list is a separate, labelled disclosure below it.
-  // Both read the caller's filtered list, so no hidden goal is named.
-  const servedGoals = useMemo(() => {
-    const byId = new Map<string, { id: string; title: string; open: number }>()
-    for (const t of rows) {
-      if (t.completed || !t.goalTaskId) continue
-      const title = goalTitles.get(t.goalTaskId)
-      if (!title) continue
-      const g = byId.get(t.goalTaskId) ?? { id: t.goalTaskId, title, open: 0 }
-      g.open += 1
-      byId.set(t.goalTaskId, g)
-    }
-    return [...byId.values()].sort((a, b) => b.open - a.open)
-  }, [rows, goalTitles])
-  const openOnWeek = (goalId: string) => rows.filter((t) => !t.completed && t.goalTaskId === goalId).length
-  const [allServed, setAllServed] = useState(false)
-  // Two on a phone, where each title can take a line of its own.
-  const SERVED_SHOWN = mobile ? 2 : 3
-  const servedShown = allServed ? servedGoals : servedGoals.slice(0, SERVED_SHOWN)
   const open = rows.filter((t) => !t.completed)
   const done = rows.filter((t) => t.completed)
   const [showDone, setShowDone] = useState(false)
@@ -107,42 +71,6 @@ export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFilt
       <h2 className="font-display text-lg text-neutral-800">
         {heading}
       </h2>
-      {servedGoals.length > 0 && (
-        <p className="week-served-goals mb-1 text-[12.5px] leading-snug text-neutral-500">
-          <span className="mr-1">This week serves:</span>
-          {servedShown.map((g, i) => (
-            <span key={g.id}>
-              {i > 0 && <span aria-hidden="true"> · </span>}
-              <button type="button" onClick={() => onSelect(g.id)} className="inline text-left text-neutral-700 underline decoration-neutral-300 underline-offset-2 hover:text-primary-700">
-                {g.title}
-              </button>
-              <span className="text-neutral-400"> ({g.open})</span>
-            </span>
-          ))}
-          {servedGoals.length > SERVED_SHOWN && (
-            <button type="button" aria-expanded={allServed} onClick={() => setAllServed((v) => !v)}
-              className="ml-1.5 text-primary-700 hover:underline">
-              {allServed ? 'Show fewer' : `+${servedGoals.length - SERVED_SHOWN} more`}
-            </button>
-          )}
-        </p>
-      )}
-      {goals.length > 0 && (
-        <details className="week-month-goals mb-2 text-[12.5px] text-neutral-500">
-          <summary className="cursor-pointer select-none">All {goalsLabel ?? 'month'} goals · {goals.length}</summary>
-          <ul className="mt-1 max-h-64 overflow-y-auto pl-1">
-            {goals.map((g) => {
-              const n = openOnWeek(g.id)
-              return (
-                <li key={g.id} className="py-0.5">
-                  <button type="button" onClick={() => onSelect(g.id)} className="text-left text-neutral-700 hover:text-primary-700 hover:underline">{g.title}</button>
-                  <span className="text-neutral-400"> {n ? `· ${n} this week` : '· nothing this week'}</span>
-                </li>
-              )
-            })}
-          </ul>
-        </details>
-      )}
       {ordered.length === 0 ? (
         <p className="text-sm text-neutral-500">
           {/* It blamed a people filter on every empty week, filter or not:
@@ -188,12 +116,6 @@ export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFilt
                       {task.title}
                     </span>
                   </button>
-                  {task.goalTaskId && goalTitles.get(task.goalTaskId) && (
-                    <span className="block text-[11.5px] text-neutral-500">
-                      <Target className="mr-1 inline h-3 w-3 align-[-1px]" aria-hidden="true" />
-                      {goalTitles.get(task.goalTaskId)}
-                    </span>
-                  )}
                   {note && <span className="block text-[11.5px] text-neutral-500">{note}</span>}
                   {/* Under the title on a phone: trailing, the chip left the
                       title ~30px — a word a line (390px check, 2026-09-25). */}
@@ -221,20 +143,11 @@ export function WeekList({ tasks, weekStart, meId, userId, isCurrent, peopleFilt
           // Stay open for the next one, and clear only what was sent: the
           // field closed on every Enter, and clearing it when the save landed
           // erased whatever had been typed meanwhile (walkthrough 2026-09-25).
-          // The goal choice sticks for the next one: a run of next actions
-          // usually serves the same goal.
-          try { await (goals.some((g) => g.id === goalInput) ? onAdd(submitted, goalInput) : onAdd(submitted)); setTitleInput((v) => (v.trim() === submitted ? '' : v)) }
+          try { await onAdd(submitted); setTitleInput((v) => (v.trim() === submitted ? '' : v)) }
           catch { setError(true) }
           finally { setSaving(false) }
         }}>
           <input autoFocus aria-label="New week task" placeholder="What will you work on?" value={titleInput} onChange={(event) => setTitleInput(event.target.value)} className="min-w-0 flex-1 rounded border border-neutral-200 px-3 py-2 text-sm" />
-          {goals.length > 0 && (
-            <select aria-label={`Toward a goal for ${goalsLabel ?? 'the month'} (optional)`} value={goalInput} onChange={(event) => setGoalInput(event.target.value)}
-              className="min-w-0 max-w-full rounded border border-neutral-200 bg-white px-2 py-2 text-sm text-neutral-700">
-              <option value="">{`Toward a goal for ${goalsLabel ?? 'the month'}? (optional)`}</option>
-              {goals.map((g) => <option key={g.id} value={g.id}>{g.title}</option>)}
-            </select>
-          )}
           <button type="submit" disabled={saving || !titleInput.trim()} className="text-sm text-primary-700 disabled:opacity-50">{saving ? 'Adding…' : 'Add'}</button>
           <button type="button" disabled={saving} onClick={() => setAdding(false)} className="text-sm text-neutral-500">Cancel</button>
           {error && <p role="alert" className="w-full text-sm text-red-600">Could not add the task. Try again.</p>}

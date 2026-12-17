@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isMissedPlacement, isRecentMiss, missedLabel, MISSED_WINDOW_DAYS } from './missedPlacement'
+import { isMissedPlacement, isRecentMiss, MISSED_WINDOW_DAYS } from './missedPlacement'
 
 const now = new Date(2026, 8, 10, 14, 0) // Thu Sep 10 2026, 2pm
 
@@ -23,16 +23,6 @@ describe('isMissedPlacement', () => {
   it('is false with no date at all', () => {
     expect(isMissedPlacement(null, false, now)).toBe(false)
     expect(isMissedPlacement(undefined, false, now)).toBe(false)
-  })
-})
-
-describe('missedLabel', () => {
-  it('names the weekday inside the last week', () => {
-    expect(missedLabel(new Date(2026, 8, 9, 10, 30), now)).toBe("Didn't happen · Wed")
-  })
-
-  it('falls back to a date once the weekday would be ambiguous', () => {
-    expect(missedLabel(new Date(2026, 8, 2, 10, 30), now)).toBe("Didn't happen · Sep 2")
   })
 })
 

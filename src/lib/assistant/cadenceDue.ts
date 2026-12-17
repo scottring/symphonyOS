@@ -12,7 +12,6 @@
 
 import type { CadenceConfig, SessionHorizon } from '@/lib/cadence/config'
 import { weekStartAnchor, weekToken } from '@/lib/cadence/config'
-import { readSeasons, seasonStartFor, seasonToken } from '@/lib/cadence/seasons'
 
 export interface CadenceOverdue {
   kind: SessionHorizon
@@ -92,50 +91,12 @@ function wholeWeeksSince(anchor: Date, now: Date): number {
  * seasonToken, "2026-fall") and its start date. Used to be the meteorological
  * four; now the household's own boundaries.
  */
-function seasonAnchor(now: Date): { token: string; start: Date } {
-  const seasons = readSeasons()
-  return { token: seasonToken(now, seasons), start: seasonStartFor(now, seasons) }
-}
-
-/**
- * Priority year → season → month → week, so the bigger unplanned ritual wins —
- * matching getDueSession's precedence. Returns null when every ritual for the
- * current periods is already recorded.
- */
+/** Returns null when this week's ritual is already recorded, or nudges are off. */
 export function computeCadenceOverdue(
   config: CadenceConfig,
   now: Date,
   completedTokens: Set<string>,
 ): CadenceOverdue | null {
-  const yearToken = `${now.getFullYear()}`
-  if (!completedTokens.has(`year:${yearToken}`)) {
-    // Annual anchor is September 1 (see config.ts getDueSession). Before it, the
-    // year's ritual isn't yet owed.
-    const anchor = new Date(now.getFullYear(), 8, 1)
-    if (now >= anchor) {
-      return {
-        kind: 'year', token: yearToken, label: 'the year',
-        weeksLate: wholeWeeksSince(anchor, now),
-      }
-    }
-  }
-
-  const season = seasonAnchor(now)
-  if (!completedTokens.has(`season:${season.token}`)) {
-    return {
-      kind: 'season', token: season.token, label: 'the season',
-      weeksLate: wholeWeeksSince(season.start, now),
-    }
-  }
-
-  const monthToken = `${now.getFullYear()}-${now.getMonth() + 1}`
-  if (!completedTokens.has(`month:${monthToken}`)) {
-    return {
-      kind: 'month', token: monthToken, label: 'the month',
-      weeksLate: wholeWeeksSince(new Date(now.getFullYear(), now.getMonth(), 1), now),
-    }
-  }
-
   if (config.weeklyNudgeEnabled) {
     const wToken = weekToken(now, config.weekStartsOn)
     if (!completedTokens.has(`week:${wToken}`)) {

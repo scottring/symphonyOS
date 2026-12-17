@@ -20,7 +20,6 @@ import { ROW_SHELL, ROW_GRID, LANE, MARK, UNDER_TITLE } from './todayRowGrid'
 import { useMobile } from '@/hooks/useMobile'
 import { TaskCheckbox } from './TaskCheckbox'
 import { ExpandingPanel } from './ExpandingPanel'
-import { DOMAIN_COLORS } from '@/lib/domainColors'
 import { rowSubtitle } from '@/lib/rowSubtitle'
 import { TimelineSpine } from './TimelineSpine'
 import { locationLink } from '@/lib/locationLink'
@@ -49,7 +48,7 @@ interface ScheduleItemProps {
    *  callers pass the same task-completion handler the parent row uses. */
   onToggleSubtask?: (subtaskId: string) => void
   onToggleWaiting?: () => void
-  onPush?: (target: Date | 'week' | 'month' | 'quarter') => void
+  onPush?: (target: Date | 'week' | 'someday') => void
   onSchedule?: (date: Date, isAllDay: boolean) => void
   onSkip?: () => void
   contactName?: string
@@ -112,9 +111,6 @@ const overdueColors = {
   warning500: 'hsl(35 45% 55%)',
   warning600: 'hsl(32 40% 52%)',
 }
-
-// Domain context colors - shared utility (kept for future use)
-const _contextColors: Record<string, { dot: string; bg: string }> = DOMAIN_COLORS
 
 export const ScheduleItem = memo(function ScheduleItem({
   item,

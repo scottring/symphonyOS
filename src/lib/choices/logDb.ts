@@ -4,10 +4,7 @@ import {
   LOG_KIND_LABEL, dbLogEntryToEntry,
   type DbLogEntry, type LogEntry, type LogKind, type PlannedEvent,
 } from '@/types/goalLog'
-import { deleteFollowUp, type Db } from './db'
-
-/** Same task delete as follow-ups: only a returned row counts. */
-export const deletePlannedEvent = deleteFollowUp
+import { type Db } from './db'
 
 const goalKey = (goal: GoalRef) => (goal.kind === 'task' ? 'goal_task_id' : 'goal_id')
 

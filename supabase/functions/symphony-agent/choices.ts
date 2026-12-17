@@ -87,7 +87,7 @@ export function parseCell(kind: ColumnKind, raw: string): CellValue | undefined 
 
 export const READ_CHOICES_TOOL = {
   name: 'symphony_read_choices' as const,
-  description: 'Read the choices on goals: options being compared (contractors, schools, camps), with each option\'s status, contact, values by column, priced lines, and the price for the selected work and for all the work (null when its lines do not cover exactly that work), who is waiting since when, and follow-up dates. With no input: every open choice the person can see. goal_id: the choices on that goal (a month or season goal task id, or a year goal id, from symphony_read_plan), decided ones too. choice_id: that one choice. Use it before answering a question about a choice and before proposing changes to one.',
+  description: 'Read the choices on tasks: options being compared (contractors, schools, camps), with each option\'s status, contact, values by column, priced lines, and the price for the selected work and for all the work (null when its lines do not cover exactly that work), who is waiting since when, and follow-up dates. With no input: every open choice the person can see. goal_id: the choices on that task, decided ones too. choice_id: that one choice. Use it before answering a question about a choice and before proposing changes to one.',
   input_schema: {
     type: 'object',
     properties: {
@@ -99,7 +99,7 @@ export const READ_CHOICES_TOOL = {
 
 export const PROPOSE_CHOICE_CHANGES_TOOL = {
   name: 'symphony_propose_choice_changes' as const,
-  description: 'Propose ONE list of changes to choices (options compared on a goal), shown as a change card in chat. Nothing is saved until the person saves it. Every change to a choice goes here, even a single one; never on symphony_propose_changes. Name an existing choice by choice_id and an existing option by option_id (from symphony_read_choices); name one added earlier in this same list by its choice_title or option_name. Ops: choice_add (goal_id from symphony_read_plan, choice_title), option_add (name; contact_id when the person names someone already in their contacts, found with symphony_list_contacts, else an optional phone), option_status (status; never chosen: choosing is choice_choose), option_set (column_label, value as the person said it: money like "$19,750", a date YYYY-MM-DD, yes or no, or text; an empty value clears it), price_line (work_labels: the pieces of work this one price covers, together; amount in dollars; optional note), column_add (column_label, kind), work_set (work_labels: [one piece], optional description; an existing piece gets the new description), choice_choose (the option chosen, optional note: the reason in their words), choice_reopen, follow_up (the option, date YYYY-MM-DD), event_log (something that already happened, date today or earlier: log_kind, date, optional time, summary in their words), event_plan (a future visit, call or meeting, date after today, that goes on the calendar: the same fields). For event_log and event_plan name an option (option_id or option_name, with choice_id) or the goal alone (goal_id: the month or season goal task id or the year goal id, as for choice_add). Use the person\'s words; never add a column, value or price they did not give. Each call replaces the card: send the whole list so far.',
+  description: 'Propose ONE list of changes to choices (options compared on a task), shown as a change card in chat. Nothing is saved until the person saves it. Every change to a choice goes here, even a single one; never on symphony_propose_changes. Name an existing choice by choice_id and an existing option by option_id (from symphony_read_choices); name one added earlier in this same list by its choice_title or option_name. Ops: choice_add (goal_id: the task it hangs on, choice_title), option_add (name; contact_id when the person names someone already in their contacts, found with symphony_list_contacts, else an optional phone), option_status (status; never chosen: choosing is choice_choose), option_set (column_label, value as the person said it: money like "$19,750", a date YYYY-MM-DD, yes or no, or text; an empty value clears it), price_line (work_labels: the pieces of work this one price covers, together; amount in dollars; optional note), column_add (column_label, kind), work_set (work_labels: [one piece], optional description; an existing piece gets the new description), choice_choose (the option chosen, optional note: the reason in their words), choice_reopen, follow_up (the option, date YYYY-MM-DD), event_log (something that already happened, date today or earlier: log_kind, date, optional time, summary in their words), event_plan (a future visit, call or meeting, date after today, that goes on the calendar: the same fields). For event_log and event_plan name an option (option_id or option_name, with choice_id) or the goal alone (goal_id: the month or season goal task id or the year goal id, as for choice_add). Use the person\'s words; never add a column, value or price they did not give. Each call replaces the card: send the whole list so far.',
   input_schema: {
     type: 'object',
     properties: {
@@ -110,7 +110,7 @@ export const PROPOSE_CHOICE_CHANGES_TOOL = {
           type: 'object',
           properties: {
             op: { type: 'string', enum: [...CHOICE_OP_KINDS] },
-            goal_id: { type: 'string', description: 'choice_add: the goal it goes under; event_log / event_plan about the goal alone (no option): that goal. A month or season goal task id or a year goal id, from symphony_read_plan' },
+            goal_id: { type: 'string', description: 'choice_add: the task it goes under; event_log / event_plan about the task alone (no option): that task. Its id comes from symphony_read_choices or symphony_list_tasks' },
             choice_id: { type: 'string', description: 'An existing choice id (from symphony_read_choices)' },
             choice_title: { type: 'string', description: 'choice_add: the new choice\'s title (e.g. "Contractor"). Other ops: the title of a choice_add earlier in this list' },
             option_id: { type: 'string', description: 'An existing option id (from symphony_read_choices)' },
@@ -256,7 +256,7 @@ export async function readChoices(db: Db, input: { goal_id?: unknown; choice_id?
     if (!isId(input.choice_id)) throw new Error('choice_id must be a choice id from symphony_read_choices')
     found = rows(await db.from('choices').select(CHOICE_COLS).eq('id', input.choice_id), 'the choice')
   } else if (input.goal_id !== undefined && input.goal_id !== null) {
-    if (!isId(input.goal_id)) throw new Error('goal_id must be a goal id from symphony_read_plan')
+    if (!isId(input.goal_id)) throw new Error('goal_id must be the id of the task or goal the choice hangs on (symphony_read_choices)')
     const [a, b] = await Promise.all([
       db.from('choices').select(CHOICE_COLS).eq('goal_task_id', input.goal_id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }).limit(MAX_CHOICES),
       db.from('choices').select(CHOICE_COLS).eq('goal_id', input.goal_id).order('sort_order', { ascending: true }).order('created_at', { ascending: true }).limit(MAX_CHOICES),
@@ -414,7 +414,7 @@ export function choiceSetFromInput(input: Record<string, unknown>, key: string, 
       const aboutOption = o.choice_id != null || o.choice_title != null || o.option_id != null || o.option_name != null
       if (o.goal_id != null) {
         if (aboutOption) return { error: `${at}: name either the goal (goal_id) or an option (option_id or option_name, with choice_id), not both` }
-        if (!isId(o.goal_id)) return { error: `${at}: goal_id must be a goal id from symphony_read_plan` }
+        if (!isId(o.goal_id)) return { error: `${at}: goal_id must be the id of the task or goal the choice hangs on (symphony_read_choices)` }
         base.goalId = o.goal_id
         ops.push(base)
         continue
@@ -423,7 +423,7 @@ export function choiceSetFromInput(input: Record<string, unknown>, key: string, 
     }
 
     if (op === 'choice_add') {
-      if (!isId(o.goal_id)) return { error: `${at}: choice_add needs goal_id, a goal id from symphony_read_plan` }
+      if (!isId(o.goal_id)) return { error: `${at}: choice_add needs goal_id, the id of the task or goal the choice hangs on (symphony_read_choices)` }
       const title = text(o.choice_title, MAX_NAME)
       if (!title) return { error: `${at}: choice_add needs choice_title, e.g. "Contractor"` }
       base.goalId = o.goal_id
@@ -583,7 +583,7 @@ export function resolveChoiceRefs(set: ChangeSet, refs: ChoiceRefs): { set: Chan
     const next: ChangeOp = { ...op }
     if (op.op === 'choice_add') {
       const goal = goals.get(op.goalId!)
-      if (!goal) return { error: `No goal ${op.goalId} that this person can see. Read the plan (symphony_read_plan) and use its ids.` }
+      if (!goal) return { error: `No goal ${op.goalId} that this person can see. Read the choices (symphony_read_choices) and use its ids.` }
       const title = op.choiceTitle!
       if (newByTitle.has(fold(title))) return { error: `Two new choices are titled "${title}". Give each its own title.` }
       delete next.goalId
@@ -600,7 +600,7 @@ export function resolveChoiceRefs(set: ChangeSet, refs: ChoiceRefs): { set: Chan
     // A log op about the goal alone: the goal, as a choice_add names it.
     if (EVENT_OPS.has(op.op as ChoiceOpKind) && op.goalId && !op.choiceId && !op.choiceKey && !op.choiceTitle) {
       const goal = goals.get(op.goalId)
-      if (!goal) return { error: `No goal ${op.goalId} that this person can see. Read the plan (symphony_read_plan) and use its ids.` }
+      if (!goal) return { error: `No goal ${op.goalId} that this person can see. Read the choices (symphony_read_choices) and use its ids.` }
       delete next.goalId
       if (goal.kind === 'task') next.goalTaskId = goal.id
       else next.goalId = goal.id

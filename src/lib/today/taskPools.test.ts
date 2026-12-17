@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  selectOverdue, selectInbox, selectWeek, selectCompletedInbox, selectTimed,
-  selectCarriedOver, selectSlipped, graceFloor,
+  selectOverdue, selectCompletedInbox, selectTimed, selectCarriedOver, selectSlipped, graceFloor,
 } from './taskPools'
 import type { Task } from '@/types/task'
 
@@ -36,24 +35,6 @@ describe('taskPools', () => {
     const parent = task({ id: 'p', bucket: 'timed', scheduledFor: new Date('2026-05-19'),
       subtasks: [task({ id: 's', scheduledFor: new Date('2026-05-10') })] as Task[] })
     expect(selectOverdue([parent], true, all, TODAY).map(x => x.id)).toContain('s')
-  })
-  it('selectInbox: only bucket=inbox, incomplete, when today', () => {
-    const i = task({ id: 'i', bucket: 'inbox' })
-    const done = task({ id: 'd', bucket: 'inbox', completed: true })
-    expect(selectInbox([i, done], true, all).map(x => x.id)).toEqual(['i'])
-    expect(selectInbox([i], false, all)).toEqual([])
-  })
-  it('selectWeek: only bucket=week, incomplete, when today', () => {
-    const w = task({ id: 'w', bucket: 'week' })
-    expect(selectWeek([w], true, all).map(x => x.id)).toEqual(['w'])
-    expect(selectWeek([w], false, all)).toEqual([])
-  })
-  it('selectWeek: scoped to the current week — a later week\'s placement stays off Today', () => {
-    const thisWeek = task({ id: 'now', bucket: 'week', weekStart: new Date(2026, 6, 19) })
-    const laterWeek = task({ id: 'later', bucket: 'week', weekStart: new Date(2026, 7, 9) })
-    const legacy = task({ id: 'legacy', bucket: 'week' })
-    const ids = selectWeek([thisWeek, laterWeek, legacy], true, all, new Date(2026, 6, 19)).map(x => x.id)
-    expect(ids).toEqual(['now', 'legacy'])
   })
   it('selectCompletedInbox: completed non-timed updated on viewed date', () => {
     const c = task({ id: 'c', bucket: 'inbox', completed: true, updatedAt: new Date('2026-05-19T10:00:00') })

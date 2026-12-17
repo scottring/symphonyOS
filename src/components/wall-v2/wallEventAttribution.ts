@@ -125,11 +125,6 @@ export function attributeEvent(
   return [HOUSEHOLD_ID];
 }
 
-/** The synthetic member the household lane renders from. */
-export function householdMember(): FamilyMember {
-  return { id: HOUSEHOLD_ID, name: 'Everyone', initials: 'ALL' } as FamilyMember;
-}
-
 /**
  * Separators a family actually types between one person's part and the next.
  *

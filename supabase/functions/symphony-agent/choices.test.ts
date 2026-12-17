@@ -161,7 +161,7 @@ describe('resolveChoiceRefs', () => {
     const r = resolveChoiceRefs(parse([{ op: 'choice_reopen', choice_id: C2 }]), REFS)
     expect(r).toEqual({ error: expect.stringContaining('symphony_read_choices') })
     const goal = resolveChoiceRefs(parse([{ op: 'choice_add', goal_id: C2, choice_title: 'Camp' }]), REFS)
-    expect(goal).toEqual({ error: expect.stringContaining('symphony_read_plan') })
+    expect(goal).toEqual({ error: expect.stringContaining('symphony_read_choices') })
     const title = resolveChoiceRefs(parse([{ op: 'choice_reopen', choice_title: 'Contractor' }]), REFS)
     expect(title).toEqual({ error: 'No choice "Contractor" in this list or on the goal. Read the choices again (symphony_read_choices) and use their ids.' })
     // An option of another choice, or one not added yet, is not this choice's.
@@ -600,7 +600,7 @@ describe('log events', () => {
     expect(r.set.ops[1].goalTaskId).toBeUndefined()
     for (const o of r.set.ops) expect(o.choiceId ?? o.choiceKey ?? o.optionId ?? o.optionKey).toBeUndefined()
     const hidden = resolveChoiceRefs(parse([{ op: 'event_plan', goal_id: C2, log_kind: 'visit', date: LATER, summary: 'x' }]), REFS)
-    expect(hidden).toEqual({ error: expect.stringContaining('symphony_read_plan') })
+    expect(hidden).toEqual({ error: expect.stringContaining('symphony_read_choices') })
   })
 
   it('the app applies the log and plan ops Symphony resolves', async () => {

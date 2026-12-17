@@ -311,5 +311,3 @@ export function useChoiceEditing(detail: ChoiceDetail, w: ChoicePageWriters, log
     },
   }
 }
-
-export type ChoiceEditing = ReturnType<typeof useChoiceEditing>

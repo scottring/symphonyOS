@@ -1,5 +1,7 @@
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { ListsApp } from './ListsApp'
+
+const ListsApp = lazyWithRetry(() => import('./ListsApp').then((m) => ({ default: m.ListsApp })))
 
 export const listsAppDef: AppDef = {
   id: 'lists',

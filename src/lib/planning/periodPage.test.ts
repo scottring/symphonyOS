@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { isUndatedLegacyDone, periodBounds, isCurrentPeriod, selectPeriodTasks, intoMonthChoices, selectDatedInPeriod, actionsFor, railLevel, planningPeriod, offerableFromAbove } from './periodPage'
+import { isUndatedLegacyDone, periodBounds, isCurrentPeriod, selectPeriodTasks, intoMonthChoices, planningPeriod, offerableFromAbove } from './periodPage'
 import { DEFAULT_SEASONS } from '@/lib/cadence/seasons'
 import type { Task } from '@/types/task'
 
@@ -76,71 +76,6 @@ describe('selectPeriodTasks', () => {
   })
 })
 
-describe('selectDatedInPeriod', () => {
-  const bounds = periodBounds('month', d(2026, 8, 17), DEFAULT_SEASONS) // September 2026
-
-  it('returns timed, non-completed rows inside the period, sorted by date (all-day first on a tied day)', () => {
-    const later = task({ scheduledFor: d(2026, 8, 20), title: 'Later this month' })
-    const timed = task({ scheduledFor: new Date(2026, 8, 15, 18, 30), title: 'Back to school night' })
-    const allDaySameDate = task({ scheduledFor: d(2026, 8, 15), isAllDay: true, title: 'Picture day' })
-    const outOfRange = task({ scheduledFor: d(2026, 7, 30), title: 'August' })
-    const doneOne = task({ scheduledFor: d(2026, 8, 10), completed: true, title: 'Done already' })
-    const noDate = task({ title: 'No date' })
-    const ids = selectDatedInPeriod([later, timed, allDaySameDate, outOfRange, doneOne, noDate], bounds).map((t) => t.id)
-    expect(ids).toEqual([allDaySameDate.id, timed.id, later.id])
-  })
-})
-
-describe('actionsFor', () => {
-  // The verbs a row offers, by fate × kind × whether the period is over.
-  it('an open task in the current period can be TRIAGED, not just ticked', () => {
-    // Referencing this list to choose the week's work is the motion the whole
-    // cadence rests on, and the page had no way to do it (Scott, 2026-09-13).
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, level: 'month' }))
-      .toEqual(['complete', 'to-lower', 'today', 'drop'])
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, level: 'season' }))
-      .toEqual(['complete', 'to-lower', 'today', 'drop'])
-    // A year row has no rung below it on this page.
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, level: 'year' }))
-      .toEqual(['complete', 'drop'])
-  })
-  it('a GOAL is never offered a rung — every placement writer refuses it', () => {
-    expect(actionsFor({ fate: 'open', isGoal: true, isPast: false, level: 'month' }))
-      .toEqual(['complete', 'drop'])
-  })
-  it('an open task in a PAST period: the look-back verbs', () => {
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: true })).toEqual(['complete', 'keep', 'someday', 'drop'])
-  })
-  // A goal is an outcome, not a thing you postpone: no Someday.
-  it('an open goal in a PAST period: keep, make it a task, drop — never someday', () => {
-    expect(actionsFor({ fate: 'open', isGoal: true, isPast: true })).toEqual(['complete', 'keep', 'drop'])
-  })
-  // You write "call the roofer" and only then realise it is porch work.
-  it('offers "under a goal" to a loose task only when the period has goals', () => {
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, level: 'month', hasGoals: true }))
-      .toEqual(['complete', 'to-lower', 'today', 'under-goal', 'drop'])
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, level: 'month', hasGoals: false }))
-      .not.toContain('under-goal')
-  })
-  it('never offers "under a goal" to a goal — one level only', () => {
-    expect(actionsFor({ fate: 'open', isGoal: true, isPast: false, level: 'month', hasGoals: true }))
-      .not.toContain('under-goal')
-  })
-  // A look-back is read, not re-filed.
-  it('never offers "under a goal" in a past period', () => {
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: true, hasGoals: true }))
-      .not.toContain('under-goal')
-  })
-  it('done and placed-done rows are the win column: nothing to do', () => {
-    expect(actionsFor({ fate: 'done', isGoal: false, isPast: true })).toEqual([])
-    expect(actionsFor({ fate: 'placed-done', isGoal: false, isPast: true })).toEqual([])
-  })
-  it('a placed-open row can still be kept or dropped in a look-back, not re-placed', () => {
-    expect(actionsFor({ fate: 'placed-open', isGoal: false, isPast: true })).toEqual(['keep', 'drop'])
-    expect(actionsFor({ fate: 'placed-open', isGoal: false, isPast: false })).toEqual(['complete'])
-  })
-})
-
 describe('planningPeriod', () => {
   const seasons = DEFAULT_SEASONS
   it('an explicit start wins', () => {
@@ -163,14 +98,6 @@ describe('planningPeriod', () => {
   })
   it('the year level never looks ahead', () => {
     expect(planningPeriod({ level: 'year', today: new Date(2026, 11, 28), seasons })).toEqual({ start: new Date(2026, 0, 1), lookingAhead: false })
-  })
-})
-
-describe('railLevel', () => {
-  it('each page looks at the level above; the year looks at nothing', () => {
-    expect(railLevel('month')).toBe('season')
-    expect(railLevel('season')).toBe('year')
-    expect(railLevel('year')).toBeNull()
   })
 })
 

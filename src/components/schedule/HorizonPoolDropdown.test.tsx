@@ -190,14 +190,14 @@ describe('HorizonPoolDropdown — the pools live up here, never in the review', 
       offer={['today', 'week', 'someday']} placedFor={() => 'placed-open'} />)
     await user.click(screen.getByRole('button', { name: /Month/ }))
     expect(screen.getByText('→ placed')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /^Today$|^This wk$|^Someday$/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Today$|^This wk$|^Later$/ })).not.toBeInTheDocument()
   })
 
   // Step 4 of the planning lists: the dropdown is a LIST to plan today from,
   // not a pool to drain. The row leads with the one verb the daily gesture
   // needs; the rest wait behind ⋯.
   describe('lead verb', () => {
-    it('the week list leads with "Do today"; Tomorrow · Someday · Delete sit behind ⋯', async () => {
+    it('the week list leads with "Do today"; Tomorrow · Later · Delete sit behind ⋯', async () => {
       const onPushTask = vi.fn()
       const onDeleteTask = vi.fn()
       const { user } = render(<HorizonPoolDropdown {...base} label="This week" lead="today"
@@ -210,7 +210,7 @@ describe('HorizonPoolDropdown — the pools live up here, never in the review', 
       expect(within(row).queryByRole('button', { name: /Delete/ })).toBeNull()
       await user.click(within(row).getByRole('button', { name: 'More' }))
       expect(within(row).getByRole('button', { name: 'Tomorrow' })).toBeInTheDocument()
-      expect(within(row).getByRole('button', { name: 'Someday' })).toBeInTheDocument()
+      expect(within(row).getByRole('button', { name: 'Later' })).toBeInTheDocument()
       expect(within(row).getByRole('button', { name: 'Delete "Call the plumber"' })).toBeInTheDocument()
       await user.click(within(row).getByRole('button', { name: 'Do today' }))
       expect(onPushTask).toHaveBeenCalledWith('w1', expect.any(Date))
@@ -226,21 +226,6 @@ describe('HorizonPoolDropdown — the pools live up here, never in the review', 
       const row = screen.getByText('Repaint the porch').closest('li')!
       await user.click(within(row).getByRole('button', { name: 'This week' }))
       expect(onPushTask).toHaveBeenCalledWith('m1', 'week')
-    })
-
-    // A goal is what the month is for. It is ticked, never placed: badge, checkbox, no verbs.
-    it('a goal is badged and offers no verbs — only the checkbox', async () => {
-      const onCompleteTask = vi.fn()
-      const { user } = render(<HorizonPoolDropdown {...base} label="This month" lead="week"
-        offer={['week', 'today', 'someday', 'deleted']} onCompleteTask={onCompleteTask}
-        tasks={[task({ id: 'g1', title: 'Read more', bucket: 'month', isGoal: true })]} />)
-      await user.click(screen.getByRole('button', { name: /This month/ }))
-      const row = screen.getByText('Read more').closest('li')!
-      expect(within(row).getByLabelText('Goal')).toBeInTheDocument()
-      expect(within(row).queryByRole('button', { name: 'This week' })).toBeNull()
-      expect(within(row).queryByRole('button', { name: 'More' })).toBeNull()
-      await user.click(within(row).getByRole('button', { name: 'Complete "Read more"' }))
-      expect(onCompleteTask).toHaveBeenCalledWith('g1')
     })
 
     it('says what an empty list is, in the list\'s own words', async () => {

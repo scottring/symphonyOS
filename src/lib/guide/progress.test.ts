@@ -45,7 +45,7 @@ describe('guide progress', () => {
   })
 
   it('goNext skips steps already done', () => {
-    const p = goNext({ current: 'look-back', done: ['read-month', 'calendar'], skipped: [] }, 'week')
+    const p = goNext({ current: 'look-back', done: ['later', 'calendar'], skipped: [] }, 'week')
     expect(p.current).toBe('inbox')
   })
 

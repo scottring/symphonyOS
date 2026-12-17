@@ -56,7 +56,7 @@ export function ChatTaskActionsProvider({ tasks, toggleTask, updateTask, routine
   const { markDone, undoDone, skip, getInstance } = useActionableInstances()
   const value = useMemo<ChatTaskActionsValue>(() => {
     // Goals live on lists above the week; the conversation acts on tasks.
-    const actionable = tasks.filter((t) => !t.isGoal)
+    const actionable = tasks
     // A routine's steps are done inside it, not named on their own.
     const whole = routines.filter((r) => !r.parent_routine_id)
     const today = () => startOfDay(new Date())

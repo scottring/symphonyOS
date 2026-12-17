@@ -29,7 +29,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/\b(flight|trip|travel|airport)\b/i, Plane],
   [/\b(application|apply|send|email|draft|report|proposal)\b/i, FileText],
   [/\b(grand(ma|pa|pappa|mother|father)|grampappa|visit|family)\b/i, Heart],
-  [/\b(sappi|stacks|client|work)\b/i, Briefcase],
+  [/\b(stacks|client|work)\b/i, Briefcase],
   [/\b(meeting|sync|standup|1:1)\b/i, Users],
 ]
 

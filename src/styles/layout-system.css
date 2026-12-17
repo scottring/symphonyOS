@@ -104,13 +104,10 @@
 /* The control row folded into the masthead (PlanToolbarStatus / Controls):
    the plan's status as the subline, the views and "Plan <period>" at the
    title's right. Rendered on desktop only, so these apply at every width. */
-.pv2-mstatus { margin-right: 0; flex-wrap: wrap; font-size: var(--ds-text-body); color: var(--color-neutral-500); }
-.pv2-mstatus .pv2-hint { font-size: inherit; }
 .pv2-mslot:empty { display: none; }
 .pv2-mcontrols { display: flex; align-items: center; gap: 8px; }
 .pv2-mcontrols button:disabled { opacity: .5; cursor: not-allowed; }
 .daybook-masthead-controls:has(.pv2-mcontrols) { align-self: flex-end; padding-bottom: 2px; }
-.guide-slot:has(.guide-bar) ~ * .pv2-mcontrols > .pv2-btn { background: var(--color-bg-elevated); color: var(--color-neutral-700); border: 1px solid var(--color-neutral-200); box-shadow: none; }
 
 /* Phones keep the planning pages' quiet hint where the empty sentence is
    (.ds-empty-body) — the native app anchors phone type. */
@@ -120,7 +117,6 @@
 
 @media (min-width: 768px) {
   /* One section heading: every column's heading is SectionHeading's. */
-  :is(.pv2-week, .pv2-page) .pv2-colh,
   .week-days-heading {
     display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px;
     min-height: 0; margin: 0 0 6px; padding-bottom: 8px;
@@ -129,9 +125,6 @@
     font-size: var(--ds-text-section); line-height: 1.2; letter-spacing: -0.01em;
     color: var(--color-neutral-950);
   }
-  :is(.pv2-week, .pv2-page) .pv2-colh small,
-  :is(.pv2-week, .pv2-page) .pv2-colh .pv2-paper { font-size: 13px; letter-spacing: 0; color: var(--color-neutral-500); }
-  :is(.pv2-week, .pv2-page) .pv2-colh .pv2-paper:hover { color: var(--color-primary-700); }
 
   /* One group label: groups inside a section ("Any day", "Carried to …",
      "Someday") are GroupLabel's small caps, no rule. */
@@ -141,34 +134,12 @@
     letter-spacing: 0.08em; text-transform: uppercase; font-style: normal;
     color: var(--color-neutral-500);
   }
-  .pv2-week .pv2-wl .pv2-wl-h:first-of-type { margin-top: 4px; }
-
-  /* One row: 16px titles, 12px meta, 7–8px vertical padding, no rules
-     between rows, the hover tint every row wears. The box bleeds 12px past
-     the column (1px of it the border) so the words sit on the column's
-     edge; in these multi-column pages there is no margin lane. */
-  :is(.pv2-week, .pv2-page) .pv2-line-main {
-    margin: 0 -12px; padding: 6px 11px; border: 1px solid transparent; border-radius: 12px;
-    transition: background-color .12s, border-color .12s;
-  }
-  :is(.pv2-week, .pv2-page) .pv2-line-main:hover,
-  :is(.pv2-week, .pv2-page) .pv2-line.is-open > .pv2-line-main {
-    background: color-mix(in srgb, var(--color-primary-50) 50%, transparent);
-    border-color: var(--color-primary-100);
-  }
-  :is(.pv2-week, .pv2-page) .pv2-line.is-draft > .pv2-line-main { border: 1px dashed var(--color-primary-300); background: var(--color-bg-elevated); }
-  /* The grip keeps its place beside the words (the box grew 4px). */
-  :is(.pv2-week, .pv2-page) .pv2-linegrip { left: -10px; }
   /* A goal keeps its serif line (18px): it is the outcome, not a row. */
-  :is(.pv2-week, .pv2-page) .pv2-line-text:not(.is-goal) { font-size: var(--ds-text-row); line-height: 1.4; }
   :is(.pv2-week, .pv2-page) :is(.pv2-line-draft, .pv2-wl-draft, .pv2-write input) { font-size: var(--ds-text-row); }
-  :is(.pv2-week, .pv2-page) .pv2-line-parent { font-size: var(--ds-text-meta); }
 
   /* The week's list: a 20px completion circle, 16px titles. Rows that
      can't be dragged are plain rows; the cards — the things you move onto a
      day — keep their raised box. */
-  .pv2-week .pv2-wl-check { width: 20px; height: 20px; margin-top: 1px; }
-  .pv2-week .pv2-wl-title { font-size: var(--ds-text-row); line-height: 1.4; }
   .pv2-week .pv2-wl-row:not(.is-card) {
     margin: 0 -12px; padding: 7px 11px; border: 1px solid transparent; border-radius: 12px;
     transition: background-color .12s, border-color .12s;
@@ -189,7 +160,6 @@
      .planning-page (PLANNING_PAGE_CLASS), and the shell's frame — header,
      page, guide — widens with it. */
   :root:has(.planning-page) { --frame-max: 1712px; }
-  .pv2-page.planning-page { max-width: 1712px; }
 }
 
 /* The page scroller always reserves its scrollbar, so a page long enough to
@@ -211,7 +181,6 @@
   .is-colscroll { align-items: stretch; }
   /* The columns end above the landscape themselves; the page's trailing
      room (there for one long page scroll) would only add a scroll. */
-  .pv2-page:has(> .is-colscroll) { padding-bottom: 0; }
   :is(.pv2-wgrid.is-colscroll > :is(.pv2-days, .pv2-wside),
       :is(.pv2-grid2, .pv2-grid3).is-colscroll > :is(.pv2-dropcol, .pv2-ref)) {
     /* Relative, so absolutely placed bits inside (drag announcements, row
@@ -224,29 +193,6 @@
        neighbouring columns never overlap. */
     margin: 0 -14px 0 -22px; padding: 0 14px 0 22px;
   }
-  .is-colscroll > :is(.pv2-days, .pv2-wside, .pv2-dropcol) .pv2-colh,
-  :is(.pv2-grid2, .pv2-grid3).is-colscroll > .pv2-ref :is(.pv2-refsec > .pv2-colh, .pv2-refshelf > summary) {
-    position: sticky; top: 0; z-index: 2;
-    background: var(--pv2-colh-bg); background-attachment: fixed;
-  }
-  :is(.pv2-grid2, .pv2-grid3).is-colscroll > .pv2-ref .pv2-refshelf > summary { padding: 4px 0 6px; }
-  /* The drop outline hugs the list, inside the column's scroll box. */
-  .is-colscroll > .pv2-dropcol.is-over { outline-offset: -4px; }
-}
-@media (min-width: 1061px) {
-  .pv2-wgrid.is-colscroll > .pv2-ref {
-    position: relative; top: auto; max-height: var(--pv2-col-h, none);
-    overflow-y: auto; scrollbar-width: thin;
-    margin: 0 -14px 0 -22px; padding: 0 14px 0 22px;
-  }
-  /* Each section's heading — a month, then the shelves below ("Earlier, not
-     done", routines) — holds the top until its own list ends, and the next
-     heading pushes it off: sticky inside its own section. */
-  .pv2-wgrid.is-colscroll > .pv2-ref :is(.pv2-refmonth .pv2-colh, .pv2-refshelf > summary) {
-    position: sticky; top: 0; z-index: 2;
-    background: var(--pv2-colh-bg); background-attachment: fixed;
-  }
-  .pv2-wgrid.is-colscroll > .pv2-ref .pv2-refshelf > summary { padding: 4px 0 6px; }
 }
 
 /* ── The Week row (WeekRow, 2026-10-03) ─────────────────────────────────
@@ -291,9 +237,6 @@
 @media (max-width: 768px) {
   .wk-check { position: relative; min-width: 0; min-height: 0; }
   .wk-check::before { content: ""; position: absolute; inset: -12px -6px -12px -14px; }
-  .wk-forbtn { min-width: 0; min-height: 0; padding: 5px 0; }
-  .wk-addaction { min-height: 32px; min-width: 0; }
-  .wk-takein { min-height: 32px; min-width: 0; }
 }
 .wk-check.is-on { border-color: var(--color-primary-600); background: var(--color-primary-600); color: #fff; }
 /* Three kinds, told apart (Scott, 2026-10-04): an event is a blue bar on a
@@ -317,11 +260,10 @@
 .wk-trailing { display: flex; align-items: flex-start; gap: 6px; }
 @media (hover: hover) {
   /* Pickers and month-line actions come up with the pointer or focus. */
-  .wk-row .wk-tools, .wk-row .pv2-refacts { display: none; }
-  .wk-row:hover .wk-tools, .wk-row:focus-within .wk-tools,
-  .wk-row:hover .pv2-refacts, .wk-row:focus-within .pv2-refacts, .wk-row.is-linked .pv2-refacts { display: flex; }
+  .wk-row .wk-tools { display: none; }
+  .wk-row:hover .wk-tools,
+  .wk-row:focus-within .wk-tools { display: flex; }
 }
-.wk-row .pv2-refacts { position: static; opacity: 1; padding: 0; background: none; gap: 8px; pointer-events: auto; }
 /* A month line lit by the week row it fed (hover), and flashed when shown. */
 .wk-row.is-linked { background: color-mix(in srgb, var(--color-primary-100) 70%, transparent); border-color: var(--color-primary-100); }
 .wk-row.is-flash { animation: pv2-flash 1.2s ease-out; }
@@ -333,104 +275,16 @@
    at the left when it is open. Above the days, what happens every day is
    written once (the rhythm); each day keeps only what is particular to it,
    and says how much of it is free. */
-.wk-page { display: flex; flex-direction: column; gap: 28px; }
-.wk-clear { display: grid; flex-direction: initial; grid-template-columns: minmax(250px, 300px) minmax(0, 1fr); gap: 28px; align-items: start; }
-.wk-clear.has-ref { grid-template-columns: minmax(210px, 260px) minmax(250px, 300px) minmax(0, 1fr); }
-.wk-listcol { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; min-width: 0; max-height: calc(100vh - 100px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
-  /* Its rows bleed 12px (their grip 17px) past the column's edge; room for
-     that inside the column, so nothing overflows it — a hidden overflow still
-     scrolls sideways when a row takes focus, and the column's left edge was
-     cut off (Scott, 2026-10-07). */
-  margin-inline: -18px; padding-inline: 18px; }
-.pv2-week .wk-ref { position: sticky; top: 76px; min-width: 0; max-height: calc(100vh - 100px); overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
-.pv2-week .wk-ref .wk-row[data-done="true"] .wk-title { color: var(--color-neutral-400); }
-.wk-listhint { margin: -2px 0 10px; font-size: 13px; line-height: 1.4; color: var(--color-neutral-500); }
-.wk-reflink { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 0 0; border-top: 1px solid var(--color-neutral-200); font-size: 13.5px; font-weight: 500; color: var(--color-primary-700); text-align: left; }
-.wk-reflink small { font-size: 12px; font-weight: 400; color: var(--color-neutral-500); }
-.wk-reflink:hover span { text-decoration: underline; }
-.wk-reflink.is-inline { width: auto; justify-content: flex-start; padding: 0 0 10px; border-top: 0; }
-.wk-refhide { margin-left: auto; font: 500 12.5px var(--font-family-sans); letter-spacing: 0; text-transform: none; }
 .wk-days { min-width: 0; container: wk-days / inline-size; }
-.wk-write { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(260px, 1fr); gap: 44px; align-items: start; max-width: 1240px; }
-
-.wk-rhythm { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--color-neutral-200); border-radius: 12px; background: color-mix(in srgb, var(--color-bg-elevated) 55%, transparent); }
 .wk-rhythm-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 10px; align-items: baseline; }
-.wk-rhythm-label { font: 600 11px var(--font-family-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-500); }
-.wk-rhythm ul { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0; padding: 0; list-style: none; }
-.wk-rhythm li button { font-size: 13.5px; line-height: 1.5; color: var(--color-neutral-800); text-align: left; }
-.wk-rhythm li button:hover { color: var(--color-neutral-950); text-decoration: underline; }
-.wk-rhythm-time { margin-right: 4px; font-size: 12px; color: var(--color-neutral-500); font-variant-numeric: tabular-nums; }
-.wk-daysbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 0 0 12px; }
-.wk-key { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--color-neutral-600); }
-.wk-key li { display: inline-flex; align-items: center; gap: 7px; }
-.wk-key .wk-check { width: 15px; height: 15px; cursor: default; }
-.wk-key .wk-glyph.is-event { margin: 0; height: 14px; }
-.wk-daily { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--color-neutral-700); }
-.wk-daily button { height: 30px; padding: 0 12px; border: 1px solid var(--color-neutral-300); background: var(--color-bg-elevated); font-size: 12.5px; font-weight: 500; color: var(--color-neutral-700); }
-.wk-daily button:first-of-type { border-radius: 8px 0 0 8px; }
-.wk-daily button:last-of-type { border-left: 0; border-radius: 0 8px 8px 0; }
-.wk-daily button.is-on { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
 .wk-for { display: block; margin-top: 2px; font-size: 12px; line-height: 1.35; color: hsl(150 32% 30%); }
-.wk-passed { display: block; margin: 2px 0; font-size: 12px; color: hsl(35 70% 32%); }
-.wk-did { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: hsl(150 32% 30%); }
-.pv2-line-did { padding-left: 22px; }
-.wk-did .is-done { color: var(--color-neutral-400); text-decoration: line-through; }
 .wk-check.is-line { border-radius: 4px; border-color: var(--color-neutral-400); }
-/* Under the add box: which month line new actions are for. Once chosen it
-   stays — shown in words, its source row lit in the month beside — so a run
-   of actions for one line is type, Enter, type, Enter (2026-10-08). */
-.wk-forpick { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0 0 30px; font-size: 12.5px; color: var(--color-neutral-600); }
-.wk-forpick.is-set { padding: 5px 8px; margin-left: 22px; border-radius: 8px; background: color-mix(in srgb, var(--color-primary-50) 80%, transparent); border: 1px solid var(--color-primary-100); }
-.wk-foractive { flex: 1 1 100%; min-width: 0; line-height: 1.4; }
-.wk-foractive b { font-weight: 600; color: hsl(150 32% 24%); }
-.wk-forpick select { max-width: 100%; min-width: 0; flex: 1 1 10rem; padding: 3px 6px; border: 1px dashed var(--color-neutral-300); border-radius: 6px; background: transparent; font-size: 12.5px; color: var(--color-neutral-700); }
-.wk-addsaving { margin: 2px 0 0 30px; font-size: 12px; color: var(--color-neutral-500); }
-.wk-addfail { margin: 4px 0 0 30px; font-size: 12.5px; color: var(--color-danger-600); }
-/* The month line a week item is for, as a control: tap it to change or
-   remove it; an item with none offers the link on hover or focus. */
-.wk-forbtn { display: block; max-width: 100%; padding: 0; text-align: left; background: none; border: 0; cursor: pointer; }
-.wk-forbtn:hover, .wk-forbtn:focus-visible { text-decoration: underline; }
-.wk-forbtn:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; border-radius: 3px; }
-.wk-forbtn.is-empty { color: var(--color-neutral-500); }
-@media (hover: hover) {
-  .wk-row .wk-forbtn.is-empty { opacity: 0; }
-  .wk-row:hover .wk-forbtn.is-empty, .wk-row:focus-within .wk-forbtn.is-empty { opacity: 1; }
-}
 /* In a day's cell: one line, cut short; the whole text is its label and title. */
 .wk-for.is-compact { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* The month-line menu: as wide as its longest line, up to a comfortable
-   30rem, never wider than the screen less 8px a side; long lines WRAP — the
-   one column and each item shrink to it (minmax(0,1fr), min-width: 0), so
-   nothing scrolls sideways and nothing is cut (2026-10-08 review). It scrolls
-   up and down only, inside the height menuPlacement gives it. */
-.pv2-menu.is-floating.wk-formenu {
-  width: max-content; min-width: min(17rem, calc(100vw - 16px)); max-width: min(30rem, calc(100vw - 16px));
-  grid-template-columns: minmax(0, 1fr); overflow-x: visible; overflow-y: auto; overscroll-behavior: contain;
-}
-.wk-formenu > * { min-width: 0; }
-.pv2-menu.wk-formenu > button { align-items: flex-start; width: 100%; min-width: 0; white-space: normal; line-height: 1.35; }
-.wk-formenu-label { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
-.wk-formenu-tick { flex: none; margin-top: 2px; margin-left: auto; }
-.wk-formenu .pv2-mhead { white-space: normal; }
 /* A month line's own action: write the weekly actions that move it. Always
    shown (it is the planning task); "put it on the week as is" stays quiet. */
-.wk-refacts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 5px; }
-.wk-addaction { padding: 3px 9px; border: 1px solid var(--color-primary-200); border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--color-primary-700); white-space: nowrap; background: var(--color-bg-elevated); }
-.wk-addaction:hover { background: var(--color-primary-50); }
-.wk-addaction:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
-.wk-addaction.is-on { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
-.wk-takein { font-size: 11.5px; white-space: nowrap; }
-@media (hover: hover) {
-  .wk-row .wk-takein { display: none; }
-  .wk-row:hover .wk-takein, .wk-row:focus-within .wk-takein { display: inline; }
-}
 .wk-row.is-chosen { background: color-mix(in srgb, var(--color-primary-50) 90%, transparent); border-color: var(--color-primary-200); box-shadow: inset 3px 0 0 var(--color-primary-600); }
 /* What happens to unfinished work, and the next step (2026-10-08). */
-.wk-openwork { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-neutral-200); font-size: 13px; line-height: 1.45; color: var(--color-neutral-600); }
-.wk-openwork-due { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, hsl(35 90% 92%) 70%, transparent); color: hsl(35 60% 24%); }
-.wk-openwork-more summary { cursor: pointer; font-weight: 500; color: var(--color-neutral-700); }
-.wk-openwork-more p { margin: 6px 0 0; }
-.wk-onward { align-self: flex-start; font-weight: 500; }
 .wk-cell.is-past { opacity: .62; }
 .wk-cell.is-today { background: color-mix(in srgb, var(--color-primary-50) 70%, transparent); border-radius: 10px; }
 .wk-free { margin: 8px 0 0; padding-top: 6px; border-top: 1px dashed var(--color-neutral-200); font-size: 11.5px; font-weight: 500; line-height: 1.35; color: hsl(150 40% 28%); }
@@ -494,13 +348,6 @@ p.wk-dayhint { margin: 8px 0 0; }
 .wk-notes { margin: 2px 0 4px; font-size: 13px; line-height: 1.35; color: var(--color-neutral-600); }
 .wk-dinner { margin: 6px 0 0; font-size: 12.5px; color: var(--color-neutral-500); }
 .wk-empty { margin: 4px 0 0; font-size: 13px; color: var(--color-neutral-500); }
-
-@media (max-width: 1100px) {
-  .wk-clear, .wk-clear.has-ref, .wk-write { grid-template-columns: minmax(0, 1fr); }
-  .wk-listcol, .pv2-week .wk-ref { position: static; max-height: none; overflow: visible; }
-  /* Not scrolling on its own here, so no overflow to make room for. */
-  .wk-listcol { margin-inline: 0; padding-inline: 0; }
-}
 @media (max-width: 860px) {
   /* One column: this week's list, the rhythm, the weekend, the weekdays. */
   .wk-weekend-cells, .wk-weekdays { grid-template-columns: minmax(0, 1fr); }
@@ -510,7 +357,6 @@ p.wk-dayhint { margin: 8px 0 0; }
 }
 /* The journal's big day numeral rule (header > span:first-child) must not
    reach a header whose first word is a label (Sometime this weekend). */
-.pv2-days [data-testid="week-journal"] .wk-dayhead > .wk-dayname { font: 500 11px var(--font-family-sans); letter-spacing: .1em; }
 .wk-glyph.is-line { height: 1px; }
 /* Fixed points (a planning step) leaves "Sometime" out: the weekend's two
    days share the band rather than leave an empty third. */
@@ -522,33 +368,6 @@ p.wk-dayhint { margin: 8px 0 0; }
    A step's own list at the left, the week filling up at the right (the
    strip); the last step shows the week's shape — free time and who
    carries what. */
-.wk-step { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 36px; align-items: start; }
-.wk-step-main { min-width: 0; }
-.wk-step-side { position: sticky; top: 76px; min-width: 0; }
-.wk-step-title { margin: 0 0 2px; font: 400 26px/1.2 var(--font-family-display); color: var(--color-neutral-900); }
-.wk-step-ask { margin: 0 0 14px; font-size: 14px; color: var(--color-neutral-600); }
-.wk-group { padding: 14px 0 16px; border-top: 1px solid var(--color-neutral-200); }
-.wk-group-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.wk-group-title { font: 500 19px var(--font-family-display); color: var(--color-neutral-900); }
-.wk-group-meta { font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-500); }
-.wk-group-ask { margin: 2px 0 8px; font-size: 13.5px; color: var(--color-neutral-600); }
-.wk-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0; font-size: 15px; color: var(--color-neutral-900); }
-.wk-item small { display: block; font-size: 12px; color: var(--color-neutral-500); }
-.wk-item-title { text-align: left; color: inherit; }
-.wk-item-title:hover { color: var(--color-neutral-950); text-decoration: underline; }
-.wk-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
-.wk-act { border: 1px solid var(--color-neutral-300); background: var(--color-bg-elevated); border-radius: 8px; padding: 5px 10px; font-size: 12.5px; font-weight: 500; color: var(--color-neutral-800); cursor: pointer; }
-.wk-act:hover { border-color: var(--color-neutral-400); }
-.wk-act-icon { display: inline-grid; place-items: center; padding: 5px 8px; color: var(--color-neutral-600); }
-.wk-act-icon:hover { color: var(--color-danger-600); border-color: var(--color-danger-500); }
-.wk-act.is-on { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
-.wk-act-link { border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 500; color: var(--color-primary-700); cursor: pointer; }
-.wk-seg { display: inline-flex; border: 1px solid var(--color-neutral-300); border-radius: 8px; overflow: hidden; }
-.wk-seg button { border: 0; border-left: 1px solid var(--color-neutral-200); background: var(--color-bg-elevated); padding: 5px 9px; font-size: 12.5px; font-weight: 500; color: var(--color-neutral-700); cursor: pointer; }
-.wk-seg button:first-child { border-left: 0; }
-.wk-seg button.is-on { background: var(--color-primary-700); color: #fff; }
-.wk-none { margin: 2px 0; font: italic 400 14px var(--font-family-display); color: var(--color-neutral-500); }
-.wk-is-skipped { opacity: .45; }
 
 .wk-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--color-neutral-300); border-radius: 12px; background: color-mix(in srgb, var(--color-bg-elevated) 45%, transparent); }
 .wk-strip-day { min-width: 0; padding: 10px 9px 12px; border-left: 1px solid var(--color-neutral-200); }
@@ -571,11 +390,6 @@ p.wk-dayhint { margin: 8px 0 0; }
 .wk-strip-day li[data-mark="routine"] .wk-strip-title { color: var(--color-neutral-700); }
 .wk-strip-day li.is-done .wk-strip-title { color: var(--color-neutral-400); text-decoration: line-through; }
 .wk-strip-free, .wk-shape-free { margin: 6px 0 0; font-size: 11.5px; font-weight: 500; line-height: 1.35; color: hsl(150 40% 28%); }
-
-.wk-focus { display: block; margin: 0 0 18px; }
-.wk-focus span { display: block; margin-bottom: 6px; font: 400 24px var(--font-family-display); color: var(--color-neutral-900); }
-.wk-focus input { box-sizing: border-box; width: 100%; max-width: 760px; padding: 10px 12px; border: 1px solid var(--color-neutral-300); border-radius: 10px; background: var(--color-bg-elevated); font-size: 16px; color: var(--color-neutral-900); }
-.wk-people-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .wk-chip { border: 1px solid var(--color-neutral-300); background: var(--color-bg-elevated); border-radius: 999px; padding: 6px 12px; font-size: 12.5px; font-weight: 500; color: var(--color-neutral-700); cursor: pointer; }
 .wk-chip.is-on { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
 .wk-shape { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--color-neutral-300); border-radius: 12px; background: color-mix(in srgb, var(--color-bg-elevated) 45%, transparent); }
@@ -592,8 +406,6 @@ p.wk-dayhint { margin: 8px 0 0; }
 .wk-shape-time { font-size: 11.5px; color: var(--color-neutral-500); padding-top: 1px; font-variant-numeric: tabular-nums; }
 .wk-shape-people { display: flex; gap: 1px; }
 @media (max-width: 1060px) {
-  .wk-step { grid-template-columns: minmax(0, 1fr); }
-  .wk-step-side { position: static; }
   .wk-strip, .wk-shape { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
@@ -609,63 +421,7 @@ p.wk-dayhint { margin: 8px 0 0; }
    Scott: "larger fonts and maybe some graphical components for the season
    and year pages". The season's months as a band, the year as a ribbon of
    seasons, and the lists in large type with what the level below wrote. */
-.ps-band { margin: 6px 0 28px; }
-.ps-band-track, .ps-ribbon-track { position: relative; height: 84px; border-radius: 14px; overflow: hidden; background: var(--color-neutral-100); }
-.ps-band-month { position: absolute; top: 0; height: 100%; box-sizing: border-box; padding: 10px 12px; border-left: 1px solid rgba(255, 255, 255, .7); font: 600 11px var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase; color: hsl(28 30% 30%); }
-.ps-band-month:first-child { border-left: 0; }
-.ps-lived { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(31, 39, 51, .09); pointer-events: none; }
-.ps-today { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--color-neutral-800); }
-.ps-today span { position: absolute; left: 6px; bottom: 8px; font: 600 11px var(--font-family-sans); color: var(--color-neutral-800); white-space: nowrap; }
-.ps-pins { position: relative; margin-top: 8px; }
-.ps-pin { position: absolute; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); font-size: 12px; color: var(--color-neutral-700); white-space: nowrap; }
-.ps-pin i { width: 8px; height: 8px; margin-bottom: 4px; border-radius: 50%; background: hsl(22 55% 50%); }
-.ps-ribbon { margin: 6px 0 30px; }
-.ps-ribbon-seasons { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-bottom: 6px; }
-.ps-ribbon-seasons span { padding: 0 8px; font: 600 11px var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--color-neutral-600); }
-.ps-ribbon-track { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); height: 64px; }
-.ps-ribbon-month { display: flex; align-items: flex-end; padding: 8px; border-left: 1px solid rgba(255, 255, 255, .7); font: 500 12px var(--font-family-sans); color: var(--color-neutral-700); }
-.ps-ribbon-month:first-child { border-left: 0; }
-.ps-ribbon-month.is-now { font-weight: 700; color: var(--color-neutral-900); }
-
-.ps-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 4px 0 14px; padding: 0; list-style: none; }
-.ps-board.is-narrow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ps-yearlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 56px; margin: 0 0 14px; padding: 0; list-style: none; }
-.ps-line.is-card { display: flex; flex-direction: column; gap: 8px; min-height: 84px; padding: 16px 16px 14px; border: 1px solid var(--color-neutral-200); border-radius: 14px; background: var(--color-bg-elevated); }
-.ps-line.is-row { padding: 14px 0; border-bottom: 1px solid var(--color-neutral-200); }
-.ps-line-main { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; }
-.ps-tick { display: grid; place-items: center; width: 20px; height: 20px; margin-top: 4px; border: 1.5px solid var(--color-neutral-400); border-radius: 5px; background: var(--color-bg-elevated); color: transparent; cursor: pointer; }
-.ps-tick.is-on { border-color: var(--color-neutral-600); background: var(--color-neutral-600); color: #fff; }
-.ps-line-title { text-align: left; font: 400 22px/1.22 var(--font-family-display); color: var(--color-neutral-900); overflow-wrap: anywhere; }
-.ps-line.is-row .ps-line-title { font-size: 26px; }
-.ps-line-title:hover { color: var(--color-neutral-950); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
-.ps-line.is-done .ps-line-title { color: var(--color-neutral-400); text-decoration: line-through; }
-.ps-line.is-muted { opacity: .6; }
-.ps-line-tools { display: flex; align-items: center; gap: 6px; padding-top: 2px; }
 .ps-line-menu { opacity: .35; transition: opacity .12s; }
-.ps-note { display: block; margin: 0 0 0 32px; padding: 0; text-align: left; white-space: pre-line; font-size: 14px; line-height: 1.45; color: var(--color-neutral-700); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-.ps-note:hover { color: var(--color-neutral-900); }
-.ps-note-add { align-self: flex-start; margin-left: 32px; padding: 0; font-size: 13px; color: var(--color-neutral-500); opacity: 0; transition: opacity .12s; }
-.ps-line:hover .ps-note-add, .ps-note-add:focus-visible { opacity: 1; }
-@media (hover: none) { .ps-note-add { opacity: 1; } }
-.ps-note-edit { box-sizing: border-box; width: calc(100% - 32px); margin-left: 32px; padding: 6px 8px; border: 1px solid var(--color-neutral-300); border-radius: 8px; background: var(--color-bg-elevated); font: 14px/1.45 var(--font-family-sans); color: var(--color-neutral-900); resize: vertical; }
-.ps-line:hover .ps-line-menu, .ps-line:focus-within .ps-line-menu { opacity: 1; }
-.ps-line-from { margin: 0 0 0 32px; font-size: 12px; color: var(--color-neutral-500); }
-.ps-did { display: flex; flex-direction: column; gap: 2px; margin: 0 0 0 32px; font-size: 12.5px; line-height: 1.45; color: hsl(150 32% 30%); }
-.ps-did b { margin-right: 8px; font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: hsl(30 50% 36%); }
-.ps-did .is-done { color: var(--color-neutral-400); text-decoration: line-through; }
-.pv2-page:is(.is-season, .is-year) .pv2-write input { font: 400 20px var(--font-family-display); }
-@media (max-width: 1100px) { .ps-board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 760px) {
-  .ps-board, .ps-board.is-narrow, .ps-yearlist { grid-template-columns: minmax(0, 1fr); }
-  .ps-band-track { height: 64px; }
-  .ps-ribbon-month { font-size: 10px; padding: 6px 3px; }
-  .ps-ribbon-seasons span { font-size: 9.5px; padding: 0 3px; }
-}
-/* The ribbon's month names sit at the bottom; its "today" reads at the top. */
-.ps-ribbon-track .ps-today span { top: 6px; bottom: auto; }
-/* The band's month names sit at the top; its "today" line starts below them,
-   so it never runs through a name (2026-10-04: "OCTO|BER"). */
-.ps-band-track .ps-today { top: 30px; }
 
 /* ── Open journal (2026-10-08) ─────────────────────────────────────────────
    Each line of the period above on the left, what this period writes for it
@@ -673,76 +429,18 @@ p.wk-dayhint { margin: 8px 0 0; }
    serif for the line above, a warm eyebrow. Phones: the line above stands
    over its entries. */
 .oj { min-width: 0; }
-.oj-intro { display: flex; flex-direction: column; gap: 8px; padding: 0 0 14px; border-bottom: 1px solid var(--color-neutral-200); }
-.oj-lede { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-neutral-600); max-width: 46em; }
-.oj-intro-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; color: var(--color-neutral-600); }
-.oj-area { display: inline-flex; align-items: center; gap: 6px; }
-.oj-section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 0 28px; padding: 22px 0; border-bottom: 1px solid var(--color-neutral-200); }
-.oj-section.is-general .oj-title { color: var(--color-neutral-700); }
-.oj-parent { min-width: 0; }
-.oj-eyebrow { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--color-review-600); }
-.oj-title { margin: 6px 0 8px; font: 400 21px/1.3 var(--font-family-display); color: var(--color-neutral-900); overflow-wrap: anywhere; }
-.oj-section.is-done .oj-title { color: var(--color-neutral-500); text-decoration: line-through; text-decoration-thickness: 1px; }
-.oj-done { margin-left: 8px; font: 500 12px var(--font-family-sans); color: var(--color-neutral-500); text-decoration: none; display: inline-block; }
-.oj-parentcheck { font-size: 12.5px; color: var(--color-neutral-500); padding: 2px 0; text-align: left; }
-.oj-parentcheck:hover { color: var(--color-neutral-900); text-decoration: underline; }
-.oj-linked { min-width: 0; padding-left: 24px; border-left: 1px solid var(--color-neutral-200); }
-.oj-rows { margin: 0 0 4px; }
-.oj-empty { margin: 4px 0 6px; font-size: 13.5px; font-style: italic; color: var(--color-neutral-500); }
-.oj-compose { margin-top: 10px; }
-.oj-compose-label { display: block; margin: 0 0 6px; font-size: 13px; color: var(--color-neutral-600); }
 .oj-compose-row { display: flex; gap: 8px; align-items: center; }
 .oj-compose-row input { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border: 1px solid var(--color-neutral-300); border-radius: 10px; background: var(--color-bg-elevated); font-size: 15px; color: var(--color-neutral-900); }
 .oj-compose-row input:focus { outline: none; border-color: var(--color-primary-500); box-shadow: 0 0 0 3px var(--color-primary-100); }
 .oj-compose-row input::placeholder { color: var(--color-neutral-400); }
-.oj-add { display: inline-flex; align-items: center; gap: 4px; flex: none; min-height: 42px; padding: 0 14px; border: 1px solid var(--color-primary-300); border-radius: 10px; background: var(--color-bg-elevated); font-size: 14px; font-weight: 500; color: var(--color-primary-700); }
-.oj-add:hover { background: var(--color-primary-50); }
-.oj-add:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; }
-.oj-add[aria-busy="true"] { color: var(--color-neutral-500); border-color: var(--color-neutral-300); }
-.oj-compose-note { margin: 6px 0 0; font-size: 12px; color: var(--color-neutral-500); }
-.oj-compose-fail { margin: 6px 0 0; font-size: 12.5px; color: var(--color-danger-600); }
-.oj-footer { display: flex; flex-direction: column; gap: 12px; padding: 18px 0 4px; }
-.oj-untouched { margin: 0; font-size: 13.5px; color: var(--color-neutral-600); }
-.oj-switch { display: inline-flex; align-items: center; gap: 0; margin: 0 0 14px; font-size: 12.5px; color: var(--color-neutral-600); }
-.oj-switch > span { margin-right: 8px; }
-.oj-switch button { height: 30px; padding: 0 12px; border: 1px solid var(--color-neutral-300); background: var(--color-bg-elevated); font-weight: 500; color: var(--color-neutral-700); }
-.oj-switch button:first-of-type { border-radius: 8px 0 0 8px; }
-.oj-switch button:last-of-type { border-left: 0; border-radius: 0 8px 8px 0; }
-.oj-switch button.is-on { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
-.pv2-line-extra { padding-left: 22px; margin-top: 1px; }
-.wk-itself { display: block; margin-top: 2px; font-size: 12px; color: var(--color-review-600); }
-.wk-journal-page { display: flex; flex-direction: column; gap: 28px; }
 /* Wide screens: the journal and the days side by side, each scrolling on its
    own to the landscape (--pv2-col-h, useColumnsFitWindow), each a readable
    width — the journal never under ~26rem; the days take the rest and lay
    themselves out by their own width. Narrower: one page, journal first. */
 @media (min-width: 1100px) {
-  .wk-journal-page.is-colscroll { display: grid; grid-template-columns: minmax(26rem, 0.95fr) minmax(0, 1.05fr); gap: 0 40px; align-items: stretch; }
-  .wk-journal-page.is-colscroll > :is(.wk-journal-col, .wk-journal-days) {
-    position: relative; min-width: 0; max-height: var(--pv2-col-h, none); overflow-y: auto; scrollbar-width: thin; overscroll-behavior: contain;
-    margin: 0 -14px 0 -22px; padding: 0 14px 0 22px;
-  }
-  .pv2-page:has(.wk-journal-page.is-colscroll), .pv2-week:has(.wk-journal-page.is-colscroll) { padding-bottom: 0; }
+  .pv2-week:has(.wk-journal-page.is-colscroll) { padding-bottom: 0; }
 }
 :is(.wk-journal-col, .wk-journal-days, .pv2-journalgrid > .pv2-dropcol):focus-visible { outline: 2px solid var(--color-primary-400); outline-offset: 2px; border-radius: 8px; }
-/* A line's words wrap, a long unbroken one too, in the lists and in an open
-   line's fold — never running under the row's controls (2026-10-08 review:
-   a 466px token in a 147px box on a phone). */
-.pv2-line-text, .pv2-fold, .pv2-fact { overflow-wrap: anywhere; }
-.pv2-line-main > * { min-width: 0; }
-.pv2-line-main > .pv2-rail { flex: none; }
-@media (max-width: 760px) {
-  /* In the journal's narrow column the row keeps inside its column: no bleed. */
-  .oj :is(.pv2-week, .pv2-page) .pv2-line-main, :is(.pv2-week, .pv2-page) .oj .pv2-line-main { margin-inline: 0; padding-inline: 4px; }
-  .oj .pv2-line-extra { padding-left: 18px; }
-  .oj-section { grid-template-columns: minmax(0, 1fr); padding: 18px 0; }
-  .oj-linked { padding-left: 14px; margin-left: 2px; }
-  .oj-title { font-size: 19px; margin-bottom: 10px; }
-}
-@media (max-width: 768px) {
-  .oj-add { min-height: 44px; }
-  .oj-switch button { min-height: 36px; height: auto; }
-}
 
 /* Longer numerals (2026, 09–11) shrink to the lane at every width. */
 .daybook-masthead .masthead-numeral[data-len="3"] { font-size: 46px; }

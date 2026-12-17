@@ -154,13 +154,6 @@ export function existingActionCandidates(
 }
 
 
-/** An action linked to this goal that is not on the page's own list — say where it lives. */
-export function offPeriodSteps(goalId: string, tasks: readonly Task[], onPage: ReadonlySet<string>): Task[] {
-  return tasks
-    .filter((t) => t.goalTaskId === goalId && !t.isGoal && !onPage.has(t.id))
-    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-}
-
 export { whereOf as actionWhereLabel }
 
 /**
@@ -196,12 +189,4 @@ export function linkOutcome(
   if (reread.goalTaskId === target) return { status: 'ok' }
   if (reread.goalTaskId !== expected) return { status: 'conflict', currentGoalId: reread.goalTaskId }
   return { status: 'failed' }
-}
-
-/** What to say after "Remove from goal", from what the database says happened. */
-export function removeOutcomeToast(title: string, out: LinkOutcome): [string, 'success' | 'error' | 'warning'] {
-  if (out.status === 'ok') return [`“${title}” is no longer a task for that goal. The task itself is unchanged.`, 'success']
-  if (out.status === 'conflict') return [`Not changed: someone else moved “${title}” to ${out.currentGoalId === null ? 'no goal' : 'another goal'} meanwhile.`, 'warning']
-  if (out.status === 'unknown') return [`Couldn’t confirm whether “${title}” was removed from its goal — the connection dropped.`, 'warning']
-  return [`Could not remove “${title}” from its goal. Nothing was changed.`, 'error']
 }

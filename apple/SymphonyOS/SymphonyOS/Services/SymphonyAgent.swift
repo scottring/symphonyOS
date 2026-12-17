@@ -6,9 +6,39 @@ import Supabase
 /// says `cards: false` and the agent saves what it is told with its ordinary
 /// writers (supabase/functions/symphony-agent/directMode.ts).
 enum SymphonyAgent {
-    struct Message: Codable, Equatable {
+    struct Message: Encodable, Equatable {
         let role: String
         let content: String
+        /// Said to the agent with the words, not shown: how to treat them (`TownAsk.hint`).
+        var hint: String?
+        /// A JPEG (`AskPicture.prepared`).
+        var picture: Data?
+
+        private enum Key: String, CodingKey { case role, content }
+        private struct Block: Encodable {
+            struct Source: Encodable { let type = "base64"; let media_type = "image/jpeg"; let data: String }
+            let type: String
+            var text: String?
+            var source: Source?
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var box = encoder.container(keyedBy: Key.self)
+            try box.encode(role, forKey: .role)
+            let words = [content.isEmpty ? "Sort out what's in this picture." : content, hint].compactMap { $0 }.joined(separator: "\n\n")
+            if let picture {
+                try box.encode([Block(type: "image", source: .init(data: picture.base64EncodedString())), Block(type: "text", text: words)], forKey: .content)
+            } else { try box.encode(words, forKey: .content) }
+        }
+    }
+
+    /// A long talk keeps only its last two pictures: each is sent again with every turn.
+    static func light(_ messages: [Message]) -> [Message] {
+        let old = Set(messages.indices.filter { messages[$0].picture != nil }.dropLast(2))
+        return messages.enumerated().map { i, m in
+            guard old.contains(i) else { return m }
+            return Message(role: m.role, content: m.content.isEmpty ? "(an earlier picture)" : m.content, hint: m.hint)
+        }
     }
 
     /// How a turn ended, in words to show and whether anything was written.
@@ -79,7 +109,7 @@ enum SymphonyAgent {
             let turnId: String
             let workspaceContext: Page
         }
-        return try JSONEncoder().encode(Body(messages: messages, currentMemberId: memberId?.uuidString.lowercased(),
+        return try JSONEncoder().encode(Body(messages: light(messages), currentMemberId: memberId?.uuidString.lowercased(),
                                              turnId: turnId.uuidString.lowercased(),
                                              workspaceContext: Page(date: PlanCalendar.ymd(date))))
     }

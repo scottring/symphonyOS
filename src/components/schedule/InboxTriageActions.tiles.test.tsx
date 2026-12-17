@@ -12,9 +12,9 @@ describe('InboxTriageActions — one look for the whole menu', () => {
     return props
   }
 
-  it('later periods and sending are tiles, like the dates above them', () => {
+  it('sending places are tiles, like the dates above them', () => {
     open()
-    for (const name of ['Next month', 'This season', 'To a note…', 'To calendar…']) {
+    for (const name of ['To a note…', 'To calendar…']) {
       expect(screen.getByRole('menuitem', { name }).getAttribute('data-tile')).toBe('true')
     }
   })

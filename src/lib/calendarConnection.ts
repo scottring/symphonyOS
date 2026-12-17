@@ -26,11 +26,6 @@ export function getCalendarConnected(): boolean | null {
   return connected
 }
 
-export function onCalendarConnectionChanged(cb: (v: boolean | null) => void): () => void {
-  listeners.add(cb)
-  return () => { listeners.delete(cb) }
-}
-
 /** Test-only. */
 export function __resetCalendarConnection(): void {
   connected = null

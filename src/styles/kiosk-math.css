@@ -158,21 +158,6 @@
 .kiosk-canvas .km-btn:active { transform: scale(.97); }
 .kiosk-canvas .km-btn:disabled { opacity: .4; }
 
-/* Home: a kid's math button under their after-school steps. */
-.kiosk-canvas .kw-math {
-  display: flex; align-items: center; gap: calc(12 * var(--p)); width: 100%; min-height: calc(88 * var(--p));
-  margin-top: calc(14 * var(--p)); padding: 0 calc(22 * var(--p)); border-radius: calc(18 * var(--p));
-  border: calc(1.5 * var(--p)) solid var(--kw-line); background: var(--kw-surface); color: var(--kw-ink);
-  font: 600 calc(26 * var(--p)) var(--kw-sans); text-align: left;
-}
-.kiosk-canvas .kw-math:active { transform: scale(.98); background: var(--kw-sym-tint); }
-.kiosk-canvas .kw-math svg { width: calc(34 * var(--p)); height: calc(34 * var(--p)); color: var(--kw-sym); stroke-width: 1.7; flex: none; }
-.kiosk-canvas .kw-math .kw-math-grow { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.kiosk-canvas .kw-math > span { white-space: nowrap; }
-.kiosk-canvas .kw-math .kw-math-star { color: var(--kw-now); }
-.kiosk-canvas .kw-math .kw-math-state { font-size: calc(22 * var(--p)); color: var(--kw-muted); }
-.kiosk-canvas .kw-math.is-solved .kw-math-state { color: var(--kw-done); }
-
 /* The kids' row shares its line with the Grown-ups button. */
 .kiosk-canvas .km-top { display: flex; align-items: center; justify-content: space-between; gap: calc(16 * var(--p)); min-width: 0; }
 .kiosk-canvas .km-top .km-row { flex: none; }

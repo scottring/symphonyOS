@@ -26,42 +26,6 @@ export function partitionSeason(tasks: readonly Task[]): { picks: Task[]; shelf:
   return { picks, shelf }
 }
 
-/** Month-level partition, one altitude down: this month's open moves filed
- *  under the pick each one serves, plus the shelf (month items serving no
- *  pick). A move lands under exactly ONE pick even when picks share a goal —
- *  sourceId (precise attribution) wins, then the first pick with that goalId —
- *  so nothing renders twice. Pick order is the caller's (pickedAt). */
-export function partitionMonth(
-  picks: readonly Task[],
-  tasks: readonly Task[],
-): { byPick: Map<string, Task[]>; shelf: Task[] } {
-  const byPick = new Map<string, Task[]>(picks.map((p) => [p.id, []]))
-  const shelf: Task[] = []
-  for (const t of tasks) {
-    if (t.completed || t.bucket !== 'month') continue
-    const owner =
-      picks.find((p) => t.sourceId === p.id) ??
-      picks.find((p) => !!p.goalId && t.goalId === p.goalId)
-    if (owner) byPick.get(owner.id)!.push(t)
-    else shelf.push(t)
-  }
-  return { byPick, shelf }
-}
-
-/** Completed picks from the CURRENT season only — a pick doesn't vanish from
- *  /season the moment it's won; it stays visible (won styling) through the
- *  season it was picked in. Scoped by pickedAt's season; a NaN date
- *  (malformed row) is excluded rather than crashing seasonStart. */
-export function wonPicks(tasks: readonly Task[], now: Date = new Date()): Task[] {
-  const currentSeason = seasonStart(now).getTime()
-  return tasks.filter((t) => {
-    if (!t.completed || t.bucket !== 'quarter' || !t.pickedAt) return false
-    const picked = new Date(t.pickedAt)
-    if (Number.isNaN(picked.getTime())) return false
-    return seasonStart(picked).getTime() === currentSeason
-  })
-}
-
 /** A task "threads to" a pick when it is its copy-down child (sourceId) or
  *  serves the same goal (goalId) — the same lineage stamps copy-down writes. */
 export function threadsToBet(bet: Task, t: Task): boolean {
@@ -105,12 +69,6 @@ export function betPulse(bet: Task, tasks: readonly Task[], now: Date = new Date
     return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth()
   })]
   return { months, starving: !bet.completed && !!current && !current.hasMoves }
-}
-
-export function servingCount(tasks: readonly Task[], now: Date = new Date()): { serving: number; total: number } {
-  const { picks } = partitionSeason(tasks)
-  const serving = picks.filter((b) => !betPulse(b, tasks, now).starving).length
-  return { serving, total: picks.length }
 }
 
 /** The goal's story across seasons — one row per PICK that served it, labeled

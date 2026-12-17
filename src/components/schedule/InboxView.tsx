@@ -51,13 +51,13 @@ import { WaitingSection } from './WaitingSection'
 import { selectWaiting } from '@/lib/today/waiting'
 
 const INBOX_ACTIONS: QuickAction[] = [
-  { kind: 'today' }, { kind: 'week' }, { kind: 'month' }, { kind: 'someday' }, { kind: 'note' }, { kind: 'delete' }
+  { kind: 'today' }, { kind: 'week' }, { kind: 'someday' }, { kind: 'note' }, { kind: 'delete' }
 ]
 
 type BulkWhen = 'today' | 'this-week' | 'someday'
 /** Where a move sends a row: a day/time, a period, Someday, Today (dated +
  *  chosen), or Completed. */
-type MoveTarget = Date | 'today' | 'week' | 'month' | 'quarter' | 'someday' | 'complete'
+type MoveTarget = Date | 'today' | 'week' | 'someday' | 'complete'
 type Move = { task: Task; target: MoveTarget; area?: DomainId; previous: Partial<Task> }
 
 type UndoEntry = {
@@ -492,7 +492,7 @@ export function InboxView({
       ok = onUpdateTask ? await wasWritten(onUpdateTask(task.id, { completed: true })) : false
     } else if (area || dest === 'someday') {
       // Same placement fields pushTask writes, with the answer in one write.
-      const placement: Partial<Task> = dest === 'someday' || dest === 'week' || dest === 'month' || dest === 'quarter'
+      const placement: Partial<Task> = dest === 'someday' || dest === 'week'
         ? { bucket: dest, scheduledFor: undefined }
         : { bucket: 'timed', scheduledFor: dest, isAllDay: dest.getHours() === 0 && dest.getMinutes() === 0 }
       ok = onUpdateTask ? await wasWritten(onUpdateTask(task.id, area ? { context: area, ...placement } : placement)) : false
@@ -564,8 +564,8 @@ export function InboxView({
       return
     }
     const byKind: Partial<Record<QuickAction['kind'], [MoveTarget, string]>> = {
-      today: ['today', 'Today'], week: ['week', 'This Week'], month: ['month', 'This Month'],
-      someday: ['someday', 'Someday'], complete: ['complete', 'Completed'],
+      today: ['today', 'Today'], week: ['week', 'This Week'],
+      someday: ['someday', 'Later'], complete: ['complete', 'Completed'],
     }
     const spec = byKind[action.kind]
     if (spec) moveRow(task, spec[0], spec[1])
@@ -573,7 +573,6 @@ export function InboxView({
 
   // Fan-out triage: route an inbox item to a specific WHEN.
   const applyWhen = useCallback((task: Task, when: TriageWhen) => {
-    const d = new Date()
     const specs: Record<TriageWhen, [MoveTarget, string]> = {
       'today': ['today', 'Today'],
       'tonight': [getThisEvening(), 'Tonight'],
@@ -582,11 +581,8 @@ export function InboxView({
       'next-week': [getNextMonday(), 'Next Week'],
       'this-weekend': [getNextWeekend(), 'This Weekend'],
       'next-weekend': [getWeekendAfterNext(), 'Next Weekend'],
-      'this-month': ['month', 'This Month'],
-      'next-month': [new Date(d.getFullYear(), d.getMonth() + 1, 1), 'Next Month'],
       // Was offered but never handled: it wrote nothing and still offered Undo.
-      'this-season': ['quarter', 'This Season'],
-      'someday': ['someday', 'Someday'],
+      'someday': ['someday', 'Later'],
     }
     const [target, label] = specs[when]
     moveRow(task, target, label)
@@ -610,7 +606,7 @@ export function InboxView({
     const moves: Move[] = []
     // Areas were collected up front (BulkAreaDialog), so nothing here can cancel.
     for (const t of rows) { const m = await startMove(t, target, areas.get(t.id)); if (m) moves.push(m) }
-    await runMoves(when === 'today' ? 'Today' : when === 'this-week' ? 'This Week' : 'Someday', moves)
+    await runMoves(when === 'today' ? 'Today' : when === 'this-week' ? 'This Week' : 'Later', moves)
   }, [exitSelection, startMove, runMoves])
 
   const handleBulkWhen = useCallback((when: BulkWhen) => {
@@ -658,15 +654,12 @@ export function InboxView({
     setUndo(next)
   }, [undo, undoBusy, onUpdateTask])
 
-  const handleFocusTriage = useCallback((taskId: string, bucket: 'today' | 'week' | 'month' | 'quarter') => {
+  const handleFocusTriage = useCallback((taskId: string, bucket: 'today' | 'week' | 'someday') => {
     const task = filteredTasks.find((t) => t.id === taskId)
     if (!task) return
-    // Route through applyWhen so "Someday" lands in the real `someday` bucket
-    // (not the legacy `quarter`) — consistent with the list-mode fan-out.
     const when: TriageWhen =
       bucket === 'today' ? 'today'
       : bucket === 'week' ? 'this-week'
-      : bucket === 'month' ? 'this-month'
       : 'someday'
     applyWhen(task, when)
   }, [filteredTasks, applyWhen])
@@ -952,7 +945,7 @@ export function InboxView({
 
       {bulkAsk && (
         <BulkAreaDialog
-          destination={bulkAsk.when === 'today' ? 'Today' : bulkAsk.when === 'this-week' ? 'This week' : 'Someday'}
+          destination={bulkAsk.when === 'today' ? 'Today' : bulkAsk.when === 'this-week' ? 'This week' : 'Later'}
           items={bulkAsk.unclassified.map((t) => ({ id: t.id, title: t.title }))}
           classifiedCount={bulkAsk.rows.length - bulkAsk.unclassified.length}
           onCancel={() => setBulkAsk(null)}
@@ -973,7 +966,7 @@ export function InboxView({
           <span className="text-neutral-500" aria-hidden="true">·</span>
           <button type="button" onClick={() => handleBulkWhen('today')} className="text-sm px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-medium">Today</button>
           <button type="button" onClick={() => handleBulkWhen('this-week')} className="text-sm px-2 py-1 rounded-lg hover:bg-white/10">This week</button>
-          <button type="button" onClick={() => handleBulkWhen('someday')} className="text-sm px-2 py-1 rounded-lg hover:bg-white/10">Someday</button>
+          <button type="button" onClick={() => handleBulkWhen('someday')} className="text-sm px-2 py-1 rounded-lg hover:bg-white/10">Later</button>
           <span className="text-neutral-600 mx-1" aria-hidden="true">|</span>
           <label className="flex items-center gap-1 text-xs text-neutral-400">
             Area

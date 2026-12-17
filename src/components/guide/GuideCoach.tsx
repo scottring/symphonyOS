@@ -451,19 +451,3 @@ export function GuideCoach({ level, current, word, titleFor, onNext, onBack, onF
     document.body,
   )
 }
-
-/** Done planning: "Planned" with the day, stamped on the sheet with a soft
- *  thump. */
-export function PlannedStamp({ at }: { at: Date }) {
-  useEffect(() => {
-    const t = setTimeout(() => { paperSound.stamp(); buzz() }, 120)
-    return () => clearTimeout(t)
-  }, [])
-  const day = at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  return (
-    <div className="plan-stamp" role="img" aria-label={`Planned ${day}`}>
-      <span>Planned</span>
-      <span>{day}</span>
-    </div>
-  )
-}

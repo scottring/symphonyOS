@@ -115,7 +115,7 @@ describe('useDeckActions', () => {
   }) as Partial<Task>
 
   it.each([
-    ['this-month', 'month'], ['this-season', 'quarter'], ['someday', 'someday'],
+    ['someday', 'someday'],
   ] as const)('later %s sets the bucket; undo restores commitments when the task has them', async (when, bucket) => {
     const { deps, a } = setup()
     const c = card('last-week', withMonth())
@@ -131,17 +131,6 @@ describe('useDeckActions', () => {
     await a.later(c, 'someday')
     await runs[0].undo!()
     expect(deps.onUpdateTask).toHaveBeenCalledWith('t1', placementOf(c.task))
-  })
-
-  it('later next-month commits to the month via keepForward, no date on the 1st', async () => {
-    const { deps, a } = setup()
-    const c = card('this-week', withMonth())
-    await a.later(c, 'next-month')
-    const now = new Date()
-    expect(deps.keepForward).toHaveBeenCalledWith('t1', { monthStart: new Date(now.getFullYear(), now.getMonth() + 1, 1) }, weekAnchor)
-    expect(deps.gated.pushTask).not.toHaveBeenCalled()
-    await runs[0].undo!()
-    expect(deps.updateTask).toHaveBeenLastCalledWith('t1', expect.objectContaining({ commitments: expect.any(Array) }))
   })
 
   it('laterOnDate pushes to the date', async () => {
@@ -191,7 +180,7 @@ describe('useDeckActions', () => {
     const c = card(source, { bucket: 'week', scheduledFor: new Date(2026, 9, 6), commitments })
     expect(await a.someday(c)).toBe('someday')
     expect(deps.gated.setBucket).toHaveBeenCalledWith('t1', 'someday')
-    expect(runs[0].label).toBe('Someday: “Fix gate”')
+    expect(runs[0].label).toBe('Later: “Fix gate”')
     expect(deps.updateTask).not.toHaveBeenCalled()
     await runs[0].undo!()
     expect(deps.updateTask).toHaveBeenLastCalledWith('t1', timingRemoval(c.task, 'all').previous)
@@ -211,7 +200,7 @@ describe('useDeckActions', () => {
     const { deps, a } = setup()
     expect(await a.someday(card('inbox', { bucket: 'inbox' }))).toBe('someday')
     expect(deps.gated.setBucket).toHaveBeenCalledWith('t1', 'someday')
-    expect(runs[0].label).toBe('Someday: “Fix gate”')
+    expect(runs[0].label).toBe('Later: “Fix gate”')
   })
 
   it('someday that did not save resolves false', async () => {

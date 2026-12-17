@@ -102,14 +102,16 @@ export function validatePageResult(
   // validation so it sees the same title/goal shape the sheet will show.
   const items = validatePlanItems(raw, windowDates, memberIds, altitude).map((item) => {
     const decision = decideAssignment(item.title, item.assigneeId, members, item.placement.kind === 'goal' || !!item.goal)
-    return { ...item, title: decision.title, assigneeId: decision.assigneeId, contactMemberId: decision.contactMemberId }
+    const list = item.placement.kind === 'month' || item.placement.kind === 'season' || item.placement.kind === 'goal'
+    // A goal, or a line for a month or season list, is a task in Later.
+    return { ...item, goal: undefined, placement: list ? { kind: 'someday' as const } : item.placement, title: decision.title, assigneeId: decision.assigneeId, contactMemberId: decision.contactMemberId }
   })
   return {
     items,
     notes: validateNotes(r.notes),
     unclear: validateUnclear(r.unclear),
     windowDates,
-    altitude,
+    altitude: 'week',
     storagePath: typeof r.storagePath === 'string' ? r.storagePath : null,
     pageTitle,
     titlePeriod: periodFromTitle(pageTitle, new Date(), readSeasons()),

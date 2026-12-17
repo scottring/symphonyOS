@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import AppIntents
 import Supabase
+import CoreText
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -13,6 +14,14 @@ struct SymphonyApp: App {
     #endif
     @State private var authService = AuthService()
     @State private var appState = AppState()
+
+    init() {
+        #if os(macOS)
+        // UIAppFonts is the iPhone's key; the Mac registers the same bundled files itself.
+        let fonts = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+        CTFontManagerRegisterFontURLs(fonts as CFArray, .process, true, nil)
+        #endif
+    }
 
     var body: some Scene {
         WindowGroup {

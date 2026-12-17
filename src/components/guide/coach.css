@@ -4,7 +4,7 @@
    (docs/superpowers/specs/2026-11-04-paper-fold-prototype.html: .plan-chip,
    .coach, .lit, .stamp) onto the app's tokens. */
 
-.plan-chip, .coach, .plan-stamp {
+.plan-chip, .coach {
   --coach-paper: color-mix(in srgb, var(--color-bg-elevated) 93%, hsl(38 48% 62%));
   --coach-ink: var(--color-neutral-900);
   --coach-ink-soft: var(--color-neutral-600);
@@ -119,21 +119,8 @@ button.plan-chip:disabled { opacity: .5; cursor: default; }
   border-radius: 6px; transition: box-shadow .3s;
 }
 
-/* ---- Done planning: "Planned" stamped on the sheet ---- */
-.plan-sheet:has(> .plan-stamp) { position: relative; }
-.plan-stamp {
-  position: absolute; top: 26px; right: 104px; width: 92px; height: 92px; border-radius: 50%;
-  display: grid; place-items: center; align-content: center; text-align: center; z-index: 3;
-  border: 2px solid var(--coach-sage); color: var(--coach-sage);
-  font: 600 10px/1.25 var(--font-family-sans); letter-spacing: .14em; text-transform: uppercase;
-  transform: rotate(-12deg) scale(1); opacity: .82; pointer-events: none;
-  animation: plan-stamp .42s cubic-bezier(.2,1.6,.4,1);
-}
-@keyframes plan-stamp { from { transform: rotate(-12deg) scale(1.6); opacity: 0; } }
-@media (max-width: 760px) { .plan-stamp { top: 12px; right: 16px; width: 74px; height: 74px; } }
-
 @media (prefers-reduced-motion: reduce) {
-  .coach.is-in, .plan-stamp, .plan-chip-pip { animation: none; }
+  .coach.is-in, .plan-chip-pip { animation: none; }
   [data-guide-lit] { transition: none; }
 }
 

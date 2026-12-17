@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { htmlToPlainText, notesAsText, stripHtml } from './htmlUtils'
+import { htmlToPlainText, stripHtml } from './htmlUtils'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -7,11 +7,6 @@ afterEach(() => vi.restoreAllMocks())
 // them through a live-document element loads <img> and runs onerror; an inert
 // DOMParser document does not.
 describe('notes as text', () => {
-  it('reads editor HTML as text, line by line', () => {
-    expect(notesAsText('<ul><li><p>Called and left vm for Melinda</p></li><li><p>called Barr</p></li></ul>')).toBe('Called and left vm for Melinda\ncalled Barr')
-    expect(notesAsText('plain words')).toBe('plain words')
-    expect(notesAsText(undefined)).toBe('')
-  })
 
   it('never parses notes in the live document', () => {
     const create = vi.spyOn(document, 'createElement')

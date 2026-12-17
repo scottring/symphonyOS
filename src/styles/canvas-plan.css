@@ -5,174 +5,46 @@
  * existing theme tokens only.
  */
 
-.plan-canvas {
-  padding-bottom: 40px;
-  color: var(--color-neutral-800); background: transparent;
-  font-family: var(--font-family-sans);
-}
-
 /* ---- Header: horizon switch, then the period by name (approved board) ---- */
 /* Calm pass (approved mockup 2026-10-18): "‹ October 2026 ›" over one quiet
    fact line, then one primary button and ⋯ (wk-* in index.css, as on Week). */
-.plan-head { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; margin: 12px 0 20px; }
-.plan-head-main { display: flex; flex-direction: column; gap: 6px; flex: 1 1 16rem; min-width: 0; }
-.plan-head-main > .plan-facts { margin-left: 2px; }
-.plan-head-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.plan-primary:disabled { opacity: .5; cursor: default; }
-@media (hover: none), (pointer: coarse) { .plan-primary { min-height: 44px; } }
-.plan-step {
-  display: inline-grid; place-items: center; width: 34px; height: 34px; flex: none;
-  border: 1px solid var(--color-neutral-200); border-radius: var(--radius-md);
-  background: var(--color-bg-elevated); color: var(--color-neutral-600);
-}
-.plan-step:hover { color: var(--color-neutral-900); background: var(--color-neutral-50); }
-.plan-stepper {
-  display: inline-flex; align-self: flex-start; align-items: center; gap: 2px; flex-wrap: wrap;
-  padding: 3px; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-full);
-  background: var(--color-bg-elevated);
-}
-.plan-stepper > button, .plan-stepper-week {
-  min-height: 34px; padding: 0 16px; border: 0; border-radius: var(--radius-full); background: none;
-  font-size: 13.5px; font-weight: 600; color: var(--color-neutral-700); text-decoration: none;
-  display: inline-flex; align-items: center; white-space: nowrap;
-}
-.plan-stepper > button:hover, .plan-stepper-week:hover { background: var(--color-neutral-100); color: var(--color-neutral-900); }
-.plan-stepper > button[aria-current] { background: var(--color-primary-700); color: #fff; }
-.plan-stepper-week { color: var(--color-primary-700); font-weight: 500; }
-
-.plan-period { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; min-width: 0; }
-.plan-period h1 {
-  margin: 0; min-width: 0; font-family: var(--font-family-display); font-weight: 400;
-  font-size: clamp(28px, 3vw, 40px); line-height: 1.15; color: var(--color-neutral-900);
-}
-.plan-period .canvas-icon { font-size: 22px; line-height: 1; }
-
-.plan-head-actions { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
-.plan-walk, .plan-next {
+.plan-next {
   display: inline-flex; align-items: center; min-height: 36px; padding: 0 16px;
   border: 1.5px solid var(--color-primary-600); border-radius: var(--radius-full);
   background: var(--color-bg-elevated); color: var(--color-primary-800);
   font-size: 13.5px; font-weight: 600; text-decoration: none;
 }
-.plan-walk:hover, .plan-next:hover { background: var(--color-primary-50); }
-
-.plan-status { font-size: 14px; color: var(--color-neutral-600); margin: 8px 0 16px; }
-
-/* ---- Focus ---------------------------------------------------------------- */
-.plan-focus-bar {
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 0 0 12px; font-size: 13px; color: var(--color-neutral-600);
-}
-
-/* ---- Groups ----------------------------------------------------------------- */
-.plan-groups {
-  list-style: none; margin: 0; padding: 0;
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; align-items: start;
-}
-.plan-groups.is-year { grid-template-columns: minmax(0, 760px); }
+.plan-next:hover { background: var(--color-primary-50); }
 /* Season and Month pack their cards in columns, as the approved board does,
    so a short card never leaves a hole beside a long one. */
-@media (min-width: 768px) {
-  .plan-groups:not(.is-year):not(.is-focused):not(.is-loose):not(.plan-source-grid) { display: block; columns: 4 260px; column-gap: 16px; }
-  .plan-groups:not(.is-year):not(.is-focused):not(.is-loose):not(.plan-source-grid) > .plan-group-slot { break-inside: avoid; margin-bottom: 16px; }
-}
-.plan-groups.is-focused { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .plan-group-slot { min-width: 0; }
-.plan-group { padding: 10px 14px 10px; }
-.plan-group .canvas-group-head { align-items: center; }
-.plan-group .canvas-group-title { margin: 0; flex: 1; font-family: var(--font-family-display); font-size: 19px; font-weight: 500; color: var(--color-neutral-900); line-height: 1.25; }
-.plan-group.is-unlinked .canvas-group-title { font-family: var(--font-family-sans); font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--color-neutral-600); }
 .plan-group-focus { all: unset; cursor: pointer; border-radius: var(--radius-sm); overflow-wrap: anywhere; }
 .plan-group-focus:hover { text-decoration: underline; text-underline-offset: 3px; }
 .plan-group-focus[aria-pressed="true"] { color: var(--color-primary-800); }
 .plan-group-crumb { margin: 0 0 2px; font-size: 11.5px; color: var(--color-neutral-500); overflow-wrap: anywhere; }
-.plan-group.is-drop-ok { border-color: var(--color-primary-300); }
-.plan-group.is-drop { border-color: var(--color-primary-600); box-shadow: 0 0 0 2px var(--color-primary-100); }
 
 .plan-group-folded {
   display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
   padding: 8px 14px; font-size: 14px; color: var(--color-neutral-700); cursor: pointer;
 }
-.plan-group-folded .canvas-group-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .plan-group-folded:hover { opacity: .85; }
 
 /* Parents holding nothing this period, folded to one line (2026-10-11). */
-.plan-empty-fold {
-  display: flex; align-items: baseline; gap: 12px; width: 100%; margin-top: 16px; text-align: left;
-  padding: 12px 16px; font-size: 14px; color: var(--color-neutral-600); cursor: pointer;
-}
-.plan-empty-fold b { font-weight: 600; color: var(--color-neutral-900); white-space: nowrap; }
-.plan-empty-fold-names { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plan-empty-fold + .plan-groups { margin-top: 12px; }
-.plan-suggest-links { display: block; margin-top: 6px; }
-@media (max-width: 640px) {
-  .plan-empty-fold { flex-wrap: wrap; min-height: 44px; }
-  .plan-empty-fold-names { flex-basis: 100%; order: 3; }
-}
 
 .plan-items { list-style: none; margin: 0; padding: 0; }
-.plan-empty { margin: 6px 0 2px; font-size: 13px; color: var(--color-neutral-500); }
 
 /* ---- Items ------------------------------------------------------------------ */
-.plan-item { padding: 4px 0 6px; border-bottom: 1px solid var(--color-neutral-100); }
-.plan-item:last-child { border-bottom: 0; }
-.plan-item[draggable="true"] > .canvas-item { cursor: grab; }
-.plan-item-title {
-  all: unset; cursor: pointer; flex: 1; min-width: 0; overflow-wrap: anywhere;
-  font-size: 15px; line-height: 1.35; color: var(--color-neutral-900);
-}
-.plan-item > .canvas-item { position: relative; border-radius: var(--radius-md); transition: background-color .12s; }
-.plan-item > .canvas-item:hover { background: var(--color-neutral-50); }
 .canvas-item.is-selected { border-color: var(--color-primary-400); background: var(--color-primary-50); }
-.canvas-item.is-done .plan-item-title { color: var(--color-neutral-500); text-decoration: line-through; }
-/* Moved on to a later period: kept as the record, quiet, not struck (not done). */
-.canvas-item.is-moved .plan-item-title { color: var(--color-neutral-500); }
-.plan-item-more { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0 2px; }
-/* An open row and its options read as one panel, not as more rows (2026-10-12). */
-.plan-item.is-open > .canvas-item { background: var(--color-neutral-50); border-radius: var(--radius-md) var(--radius-md) 0 0; }
-.plan-item.is-open > .plan-item-more { background: var(--color-neutral-50); border-radius: 0 0 var(--radius-md) var(--radius-md); padding: 2px 10px 10px; }
-.plan-count { flex: none; font-size: 12px; color: var(--color-neutral-500); white-space: nowrap; }
-.plan-item-meta { margin: 0; flex-basis: 100%; font-size: 12.5px; color: var(--color-neutral-600); }
-.plan-proposal-reason { padding: 2px 0 0; }
-
-/* Inline add / edit */
-.plan-composer { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; flex: 1; min-width: 0; padding: 4px 0; }
-.plan-composer input {
-  flex: 1 1 180px; min-width: 0; height: 36px; padding: 0 10px;
-  border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md);
-  background: var(--color-bg-base); color: var(--color-neutral-900); font-size: 15px;
-}
-.plan-composer input:focus { outline: 2px solid var(--color-primary-500); outline-offset: 0; }
-.plan-composer.is-failed input { border-color: var(--color-warning-500); }
-.plan-composer-error { flex-basis: 100%; margin: 2px 0 0; font-size: 12.5px; color: var(--color-neutral-800); }
-
-/* ---- Footer ------------------------------------------------------------------- */
-.plan-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
-.plan-composer .pv2-addarea { flex: none; }
-
 
 /* ---- Focus rings -------------------------------------------------------------- */
-.plan-canvas button:focus-visible, .plan-canvas a:focus-visible, .plan-group-focus:focus-visible, .plan-item-title:focus-visible {
+.plan-group-focus:focus-visible {
   outline: 2px solid var(--color-primary-600); outline-offset: 2px;
 }
 
 /* ---- Phone -------------------------------------------------------------------- */
 @media (max-width: 767px) {
-  .plan-canvas { padding: 16px 16px 32px; }
-  .plan-stepper { align-self: stretch; justify-content: space-between; }
-  .plan-stepper > button, .plan-stepper-week { min-height: 44px; padding: 0 12px; flex: 1; justify-content: center; }
-  .plan-groups, .plan-groups.is-year { grid-template-columns: minmax(0, 1fr); }
-  .plan-group .canvas-group-head { position: sticky; top: 0; z-index: 2; background: var(--color-bg-elevated); }
-  .plan-group.is-unlinked .canvas-group-head { background: var(--color-bg-base); }
   .plan-group-folded { min-height: 44px; }
-  .plan-step { width: 44px; height: 44px; }
-  .plan-period h1 { font-size: 28px; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .plan-canvas * { scroll-behavior: auto !important; }
-}
-
 
 /* ---- Prepared to act: "What you'll need" ----------------------------------- */
 .prep { display: flex; flex-direction: column; gap: 6px; font-family: var(--font-family-sans); }
@@ -201,333 +73,21 @@
 .prep-list.is-inherited .prep-row { font-size: 13.5px; color: var(--color-neutral-700); min-height: 26px; }
 
 /* Readiness at a glance on a row */
-.prep-icons { display: inline-flex; align-items: center; gap: 6px; flex: none; color: var(--color-neutral-400); }
-.prep-icons-one { display: inline-flex; align-items: center; gap: 1px; }
-.prep-icons-one small { font-size: 11px; color: var(--color-neutral-500); }
-.prep-summary { flex-basis: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
-.prep-summary-from { color: var(--color-neutral-500); }
 
 @media (max-width: 767px) {
   .prep-tools .canvas-link, .prep-ask, .prep-add .canvas-chip { min-height: 44px; }
   .prep-steps label { min-height: 40px; align-items: center; }
 }
-
-.plan-toolbar { display: flex; justify-content: flex-end; gap: 12px; min-height: 8px; margin: -8px 0 8px; }
-
-/* ---- Season and Month in two labelled parts (2026-10-12): the cards under
-   a parent, then what is under none, full width with its rows in columns. -- */
-.plan-board { min-width: 0; }
-.plan-section-head {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px;
-  margin: 0 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--color-neutral-200);
-}
-.plan-section-head h2 { margin: 0; font-family: var(--font-family-display); font-size: 21px; font-weight: 500; line-height: 1.25; color: var(--color-neutral-900); }
-.plan-section-head p { margin: 0; font-size: 13px; color: var(--color-neutral-500); }
-.plan-section.is-loose { margin-top: 28px; }
-.plan-groups.is-loose { display: block; columns: auto; }
-@media (min-width: 768px) {
-  .plan-groups.is-loose .plan-items { columns: 4 240px; column-gap: 28px; }
-  .plan-groups.is-loose .plan-items > li { break-inside: avoid; }
-}
-
-/* ---- Month: "What do you want to accomplish this month?" (2026-10-12) ------
-   One complete collection of the month's goals, linked or not, is the main
-   subject; the season's goals sit beside it as a hideable source. Selecting
-   a season goal highlights its month goals, never filters them away. */
-.plan-month-board { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
-.plan-month-source { min-width: 0; }
-.plan-month-source[hidden] { display: none; }
-.plan-month-goals { min-width: 0; }
-.plan-month .plan-toolbar { justify-content: flex-start; flex-wrap: wrap; margin-top: -4px; }
-.plan-source-toggle { margin-right: auto; }
-
-/* The source: one compact card per season goal, its border clearer than
-   the month goals' own cards. */
-.plan-groups.plan-source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-items: stretch; }
-.plan-source {
-  height: 100%; padding: 10px 12px 8px;
-  border: 1px solid var(--color-primary-200); border-top: 3px solid var(--color-primary-500);
-  background: color-mix(in srgb, var(--color-primary-50) 65%, var(--color-bg-elevated));
-}
-.plan-source .canvas-group-head { border-color: var(--color-primary-100); padding-bottom: 4px; }
-.plan-source .plan-group-crumb { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plan-source .canvas-group-title { margin: 0; font-size: 17px; }
-.plan-source-count { margin: 6px 0 0; font-size: 12.5px; color: var(--color-neutral-600); }
-.plan-source.is-selected { border-color: var(--color-primary-600); box-shadow: 0 0 0 2px var(--color-primary-200); background: var(--color-bg-elevated); }
-.plan-source-preview {
-  list-style: none; margin: 8px 0 2px; padding: 2px 0 2px 10px; display: flex; flex-direction: column; gap: 4px;
-  border-left: 2px solid var(--color-primary-300); font-size: 13.5px; line-height: 1.35; color: var(--color-neutral-800);
-}
-.plan-source-preview > li { overflow-wrap: anywhere; }
-.plan-source-preview > li.is-done { color: var(--color-neutral-500); text-decoration: line-through; }
-.plan-source .plan-add { margin-top: 6px; font-size: 13px; }
-.plan-source .plan-composer input { font-size: 14px; }
-
-/* The month: the question, then every month goal as one quiet card. */
-.plan-month-intro { margin: 0 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--color-neutral-200); }
-.plan-month-intro h2 {
-  margin: 0; font-family: var(--font-family-display); font-weight: 500;
-  font-size: clamp(23px, 2.2vw, 29px); line-height: 1.2; color: var(--color-neutral-900);
-}
-.plan-month-intro p { margin: 4px 0 0; font-size: 14px; color: var(--color-neutral-600); }
-.plan-month-selection {
-  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 0 0 10px;
-  font-size: 13px; color: var(--color-primary-800);
-}
-.plan-items.plan-month-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.plan-month-list > .plan-item, .plan-month-list > .plan-item:last-child {
-  display: flex; flex-direction: column; padding: 0; min-width: 0;
-  border: 1px solid var(--color-neutral-200); border-radius: var(--radius-md); background: var(--color-bg-elevated);
-  transition: border-color var(--transition-base), box-shadow var(--transition-base), background-color var(--transition-base);
-}
-.plan-month-list > .plan-item > .canvas-item { margin: 0; padding: 8px 8px 6px 12px; }
-.plan-month-list > .plan-item.is-open > .plan-item-more { padding: 2px 12px 10px; }
-.plan-month-list > .plan-item > .plan-item-tools, .plan-month-list > .plan-item > .plan-proposal-reason { padding: 0 12px 8px; }
-.plan-month-list > .plan-item:has(> .canvas-item.is-proposed) { border: 1.5px dashed var(--color-primary-500); }
-.plan-month-list > .plan-item > .canvas-item.is-proposed { border: 0; background: transparent; }
-.plan-month-list > .plan-item.is-related { border-color: var(--color-primary-500); box-shadow: inset 3px 0 0 var(--color-primary-500); background: var(--color-primary-50); }
-.plan-month-goals > .plan-add { display: inline-flex; margin-top: 12px; }
-.plan-month-goals > .plan-composer { margin-top: 10px; }
-.plan-month-goals > .plan-empty { margin: 4px 0 2px; font-size: 14px; }
-.plan-month-next { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--color-neutral-200); }
-.plan-month-next > span { font-size: 13px; color: var(--color-neutral-600); }
-
-/* A link just made: its season card lights up, then settles. */
-.plan-source.is-linked { animation: plan-linked 1.8s ease-out; }
-@keyframes plan-linked {
-  0%, 30% { box-shadow: 0 0 0 3px var(--color-primary-300); }
-  100% { box-shadow: 0 0 0 0 transparent; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .plan-source.is-linked { animation: none; box-shadow: 0 0 0 3px var(--color-primary-300); }
-  .plan-month-list > .plan-item { transition: none; }
-}
-
-/* Side by side once there is room: the source narrower, the month wider,
-   each scrolling on its own down to the landscape (--pv2-col-h). */
-@media (min-width: 1024px) {
-  .plan-month-board { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); gap: 32px; }
-  .plan-month-board > .plan-month-source { grid-column: 1; grid-row: 1; }
-  .plan-month-board > .plan-month-goals { grid-column: 2; grid-row: 1; }
-  .plan-month-board.is-source-hidden { grid-template-columns: minmax(0, 1fr); }
-  .plan-month-board.is-source-hidden > .plan-month-goals { grid-column: 1; }
-  .plan-canvas.plan-month { padding-bottom: 0; }
-  .plan-month-source, .plan-month-goals {
-    max-height: var(--pv2-col-h, none); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-    /* Room for a card's drop ring and focus outline inside the scroller. */
-    padding: 3px 8px 16px 3px; margin: -3px 0 0 -3px;
-  }
-  .plan-month-source { padding-right: 20px; border-right: 1px solid var(--color-neutral-200); }
-}
-@media (max-width: 767px) {
-  .plan-items.plan-month-list { grid-template-columns: minmax(0, 1fr); }
-  .plan-source-toggle, .plan-month-goals > .plan-add, .plan-source .plan-add { min-height: 44px; }
-  .plan-source .canvas-group-head { position: static; background: transparent; }
-}
-
-
-/* ---- Year, Season, Month: one plain list (2026-10-13) ----------------------
-   The period's goals as one list, drawn one way; the level above folded into
-   one line, like Week's "Still to place". No cards, no counts. */
-.plan-horizon .plan-period h1 { font-size: 34px; margin: 0 2px; }
-/* The title's arrows: round, as on Week's "‹ Oct 17 – 23 ›". */
-.plan-horizon .plan-step { width: 30px; height: 30px; border-radius: 9999px; }
-@media (max-width: 767px) { .plan-horizon .plan-step { width: 44px; height: 44px; } }
-.plan-above { max-width: 46rem; margin: 6px 0 14px; border-top: 1px solid var(--color-neutral-200); border-bottom: 1px solid var(--color-neutral-200); }
-.plan-above-line {
-  all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
-  width: 100%; padding: 10px 2px; font-family: var(--font-family-sans);
-}
-.plan-above-line:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; border-radius: var(--radius-md); }
-.plan-above-title { font-family: var(--font-family-display); font-size: 18px; font-weight: 500; color: var(--color-neutral-900); }
-.plan-above-what { font-size: 13px; color: var(--color-neutral-500); }
-.plan-above-go { margin-left: auto; font-size: 13px; }
-/* Calm pass (mockup approved 2026-10-18): the list is a compact card that
-   never runs off the page, and the level above a lighter card beside it —
-   under it on narrow screens. Shown, the card carries its own title and
-   Hide, so the line above steps aside. */
-.plan-horizon-body { display: grid; grid-template-columns: minmax(0, 46rem); gap: 14px 18px; align-items: start; }
-.plan-card {
-  min-width: 0; padding: 14px 18px 16px; border: 1px solid var(--color-neutral-200); border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--color-bg-elevated) 85%, transparent);
-}
-.plan-card.plan-side { background: color-mix(in srgb, var(--color-bg-elevated) 55%, transparent); }
-.plan-above.is-open { display: none; }
-.plan-above-panel { min-width: 0; margin: 0; }
-.plan-above-panel-head { display: flex; align-items: baseline; gap: 4px 12px; flex-wrap: wrap; margin: 0 0 6px; }
-.plan-above-panel-title { margin: 0; font-family: var(--font-family-display); font-size: 17px; font-weight: 500; color: var(--color-neutral-900); }
-.plan-above-hide { margin-left: auto; font-size: 13px; }
-.plan-above-list { list-style: none; margin: 0; padding: 0; }
-.plan-above-list > li {
-  display: flex; align-items: baseline; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--color-neutral-100);
-  font-family: var(--font-family-display); font-size: 15px; line-height: 1.3; color: var(--color-neutral-700);
-}
-.plan-above-list > li:last-child { border-bottom: 0; }
-/* "in October": this period has a line under it. */
-.plan-above-here { margin-left: auto; font-family: var(--font-family-sans); font-size: 10.5px; font-style: normal; font-weight: 500; color: var(--color-primary-700); white-space: nowrap; }
-.plan-above-none { margin: 0; padding: 2px 2px 12px; font-family: var(--font-family-display); font-style: italic; font-size: 15px; color: var(--color-neutral-600); }
-@media (min-width: 1100px) {
-  .plan-horizon-body.has-above { grid-template-columns: minmax(0, 46rem) minmax(15rem, 24rem); }
-  .plan-horizon-body.has-above > .plan-list { grid-column: 1; grid-row: 1; }
-  .plan-above-panel {
-    /* Clear of the pinned top bar, as the other reference panels sit
-       (.pv2-ref), and of the docked bar at the foot. */
-    grid-column: 2; grid-row: 1; position: sticky; top: 64px;
-    max-height: calc(100vh - 150px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
-  }
-}
-
-.plan-list { max-width: 46rem; min-width: 0; }
-/* Paper-style horizons (2026-11-04): the period's sheet with the level above
-   folded beside it (PaperFold). The spread takes the page's full width, so
-   the fold sizes itself from a width it does not feed (never shrink-to-fit);
-   the cards under it keep the list's measure. */
-.plan-horizon-body.is-sheet { grid-template-columns: minmax(0, 1fr); }
-.plan-horizon .plan-horizon-body.is-sheet > :not(.plan-sheet-spread) { grid-column: 1; grid-row: auto; width: 100%; max-width: 46rem; justify-self: center; }
-.plan-sheet-spread { display: block; width: 100%; min-width: 0; }
-.plan-sheet { max-width: none; }
-.plan-sheet .plan-goal-list > .plan-item { padding: 6px 0 7px; border-bottom-color: var(--color-neutral-200); }
-.plan-sheet .plan-goal-list > .plan-item:last-child { border-bottom: 1px solid var(--color-neutral-200); }
-.plan-sheet .plan-goal-list .plan-item-title { font-size: 18.5px; line-height: 1.35; }
-.plan-sheet .plan-empty { margin: 4px 0; font-family: var(--font-family-display); font-style: italic; font-size: 17px; color: var(--color-neutral-400); }
-.plan-sheet > .plan-done-fold { margin-top: 14px; }
-.plan-goal-list > .plan-item { padding: 5px 0 6px; border-bottom: 1px solid var(--color-neutral-100); }
-.plan-goal-list > .plan-item:last-child { border-bottom: 0; }
-.plan-goal-list .plan-item-title { font-family: var(--font-family-display); font-size: 17px; line-height: 1.25; }
-/* Drag to order: a grip on hover, out in the left gutter so the title stays
-   flush with the lines under it; the gap it would land in is a line; on
-   touch the held line stays put, dimmed, and a chip follows the finger. */
-.plan-grip { position: absolute; left: -8px; top: 8px; width: 10px; font-size: 12px; letter-spacing: -2px; color: var(--color-neutral-400); opacity: 0; cursor: grab; user-select: none; }
-.plan-item:hover > .canvas-item > .plan-grip { opacity: 1; }
-.plan-goal-list > .plan-item.is-gap-above { box-shadow: inset 0 2px 0 var(--color-primary-500); }
-.plan-goal-list > .plan-item.is-gap-below { box-shadow: inset 0 -2px 0 var(--color-primary-500); }
-.plan-goal-list > .plan-item.is-lifted { opacity: 0.4; }
-@media (hover: none), (pointer: coarse) {
-  .plan-grip { display: none; }
-  .plan-goal-list > .plan-item[data-order-id] { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
-}
-.plan-goal-list > .plan-item:has(> .canvas-item.is-proposed) { border-bottom-style: dashed; }
-.plan-list > .plan-composer { margin-top: 8px; }
-.plan-list > .plan-composer input { font-family: var(--font-family-display); font-size: 18px; }
-.plan-list-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 12px; }
-.plan-list-foot > .plan-next { margin-left: auto; }
-@media (max-width: 767px) {
-  .plan-horizon .plan-period h1 { font-size: 28px; }
-  .plan-card { padding: 10px 12px 12px; }
-  .plan-above-line, .plan-list-foot > .canvas-link { min-height: 44px; }
-  .plan-list-foot > .plan-next { margin-left: 0; }
-}
-
-/* ---- Talk-first (spec 2026-10-14, "The pages") ----------------------------
-   A list to look at: the header's one sentence, done folded into one line,
-   a pending change card drawn dashed (Week's look: teal arrives or changes
-   here, grey leaves), and the coming period opened beside while the card
-   adds to it. */
-.plan-done-fold {
-  all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: baseline; gap: 10px;
-  width: 100%; max-width: 100%; min-width: 0; margin-top: 8px; padding: 6px 2px;
-  font-family: var(--font-family-sans); font-size: 13px; color: var(--color-neutral-600);
-}
-.plan-done-fold-text { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plan-done-fold-go { flex: none; }
-.plan-done-fold:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; border-radius: var(--radius-md); }
-.plan-goal-list > .plan-item.is-preview { border-radius: 6px; margin: 3px -8px; padding: 5px 8px; }
-.plan-goal-list > .plan-item.is-preview.is-proposed { border: 1.5px dashed #1b6a64; background: #eef6f3; color: #123f3b; }
-.plan-goal-list > .plan-item.is-preview.is-leaving { border: 1.5px dashed #9aa3a0; color: #7a7f7d; }
-.plan-item.is-preview.is-struck .plan-item-title { text-decoration: line-through; }
-.plan-item.is-preview.is-leaving .plan-item-title { color: #7a7f7d; }
-.plan-item.is-preview.is-leaving .plan-preview-note { color: #4a4f4d; }
-.plan-item.is-preview .plan-item-title { color: inherit; }
-.plan-preview-row .plan-item-title { cursor: default; }
-.plan-preview-note { padding: 0 6px; }
-.dark .plan-goal-list > .plan-item.is-preview.is-proposed { border-color: #6cc4b9; background: #182b29; color: #d7efe9; }
-.dark .plan-goal-list > .plan-item.is-preview.is-leaving { border-color: #5b6461; color: #a5aca9; }
-.dark .plan-item.is-preview.is-leaving .plan-item-title, .dark .plan-item.is-preview.is-leaving .plan-preview-note { color: #a5aca9; }
-.plan-next-list { margin-top: 18px; }
-.plan-next-list-title { margin: 0 0 4px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #1b6a64; }
-.dark .plan-next-list-title { color: #6cc4b9; }
 /* A life area's name above its lines (Month, Season, Year), in the coming list's label style. */
 .plan-goal-list > .plan-area-head { margin: 10px 0 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #1b6a64; }
 .plan-goal-list > .plan-area-head:first-child { margin-top: 0; }
 .dark .plan-goal-list > .plan-area-head { color: #6cc4b9; }
-@media (min-width: 1100px) {
-  /* The coming list sits beside this one; the level above, when open, after it. */
-  .plan-horizon-body.has-next { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 72rem; }
-  .plan-horizon-body.has-next.has-above { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(13rem, 18rem); }
-  .plan-horizon-body.has-next > .plan-list { grid-row: 1; grid-column: 1; }
-  .plan-horizon-body.has-next > .plan-next-list { grid-row: 1; grid-column: 2; margin-top: 0; }
-  .plan-horizon-body.has-next > .plan-above-panel { grid-column: 3; }
-}
 /* The task panel opened from a Month or Season page: what it serves. */
 /* Today's header line: the Month / Season / Year talk, on schedule
    (PlanTalkChip.tsx). One quiet chip; wraps rather than scrolling sideways. */
 .plan-talk-chip { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; max-width: 100%; vertical-align: baseline; font-family: var(--font-family-sans); }
-.plan-talk-chip-go {
-  all: unset; box-sizing: border-box; cursor: pointer; max-width: 100%; padding: 3px 10px; border: 1px solid #cfe3dc; border-radius: 999px;
-  background: #eef6f3; color: #123f3b; font-size: 14px; line-height: 1.35; overflow-wrap: anywhere;
-}
-.plan-talk-chip-go:hover { border-color: #1b6a64; }
-.plan-talk-chip-quiet {
-  all: unset; box-sizing: border-box; cursor: pointer; font-size: 13px; color: var(--color-neutral-500);
-  text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px;
-}
-.plan-talk-chip-quiet:hover { color: var(--color-neutral-800); text-decoration-color: currentColor; }
-.plan-talk-chip-go:focus-visible, .plan-talk-chip-quiet:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; border-radius: 999px; }
-.dark .plan-talk-chip-go { border-color: #2f5550; background: #182b29; color: #d7efe9; }
-@media (max-width: 767px) {
-  .plan-talk-chip-quiet { min-height: 32px; display: inline-flex; align-items: center; }
-}
-
-/* The title keeps room to read; short of it, its tags wrap to their own line. */
-.plan-goal-list .plan-item > .canvas-item { flex-wrap: wrap; }
-.plan-goal-list .plan-item > .canvas-item > .plan-item-title { flex: 1 1 14rem; }
 
 /* ---- The review by hand (PeriodReview, 2026-10-17) -------------------------
    Week, Month, Season and Year alike: open lines with their verbs always in
    view (no hover), what was decided, two notes, one Finish. */
-.plan-review { display: flex; flex-direction: column; gap: 22px; max-width: 46rem; min-width: 0; padding-bottom: 32px; }
-.plan-review-head { display: flex; flex-direction: column; gap: 6px; }
 .plan-review-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
-.plan-review-title { margin: 0; font-family: var(--font-family-display); font-size: 24px; font-weight: 500; color: var(--color-neutral-900); }
-.plan-review-was { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; color: var(--color-neutral-600); }
-.plan-review-sentence { margin: 0; font-family: var(--font-family-display); font-size: 18px; line-height: 1.35; color: var(--color-neutral-700); }
-.plan-review-step { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.plan-review-step-title { margin: 0; font-size: 11.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-500); }
-.plan-review-hint, .plan-review-empty { margin: 0; font-size: 13.5px; color: var(--color-neutral-600); }
-.plan-review-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.plan-review-line { display: flex; flex-direction: column; gap: 6px; padding: 12px 0; border-top: 1px solid var(--color-neutral-200); min-width: 0; }
-.plan-review-line:last-child { border-bottom: 1px solid var(--color-neutral-200); }
-.plan-review-line.is-saving { opacity: .6; }
-.plan-review-line-title { margin: 0; font-size: 16px; color: var(--color-neutral-900); overflow-wrap: anywhere; }
-.plan-review-line-note { margin: -2px 0 0; font-size: 12.5px; color: var(--color-neutral-500); overflow-wrap: anywhere; }
-.plan-review-verbs { display: flex; flex-wrap: wrap; gap: 6px; }
-.plan-review-verb {
-  all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px;
-  border: 1px solid var(--color-neutral-300); border-radius: var(--radius-full); background: var(--color-bg-elevated);
-  font-family: var(--font-family-sans); font-size: 13px; font-weight: 500; color: var(--color-neutral-700); white-space: nowrap;
-}
-.plan-review-verb:hover { border-color: var(--color-primary-500); color: var(--color-primary-800); background: var(--color-primary-50); }
-.plan-review-verb:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
-.plan-review-verb:disabled { opacity: .5; cursor: default; }
-@media (hover: none), (pointer: coarse) { .plan-review-verb { min-height: 44px; padding: 0 14px; font-size: 14px; } }
-.plan-review-line-status { margin: 0; font-size: 12.5px; color: var(--color-neutral-500); }
-.plan-review-line-status.is-failed { color: var(--color-danger-700, #9b3412); }
-.plan-review-decided { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.plan-review-decided li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--color-neutral-600); min-width: 0; }
-.plan-review-decided li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.plan-review-verdict { flex: none; font-size: 12.5px; color: var(--color-neutral-500); }
-.plan-review-done { margin-top: -10px; }
-.plan-review-note { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--color-neutral-700); }
-.plan-review-note textarea {
-  box-sizing: border-box; width: 100%; min-height: 60px; padding: 8px 10px; resize: vertical;
-  border: 1px solid var(--color-neutral-300); border-radius: var(--radius-md); background: var(--color-bg-elevated);
-  font: inherit; font-size: 15px; color: var(--color-neutral-900);
-}
-.plan-review-note textarea:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 1px; }
-.plan-review-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
-.plan-review-finish:disabled { opacity: .55; cursor: default; }
-.plan-review-finish.is-next { background: var(--color-primary-700); border-color: var(--color-primary-700); color: #fff; }
-.plan-review-finish.is-next:hover { background: var(--color-primary-800); }
-.plan-review-finished { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; color: var(--color-neutral-800); }
-.plan-review-onward { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
-@media (hover: none), (pointer: coarse) { .plan-review-finish { min-height: 44px; } }

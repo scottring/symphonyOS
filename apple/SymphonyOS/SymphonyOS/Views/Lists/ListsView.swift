@@ -33,7 +33,9 @@ struct ListsView: View {
             }
         }
         .navigationTitle("Lists")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.large)
+        #endif
     }
 }
 
@@ -133,7 +135,9 @@ struct ListDetailView: View {
             .scrollContentBackground(.hidden)
         }
         .navigationTitle(list.title)
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
         .overlay(alignment: .bottom) { bridgeNotice }
     }
 

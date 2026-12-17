@@ -6,7 +6,7 @@
 
 ## What Symphony Is
 
-A personal operating system for organizing your life. Desktop for planning, mobile for capture and execution. Covers work, personal, and family — not just family.
+A map of a person's mind, or of the mind a family shares: a painted town whose buildings are the parts of life and whose rooms are the things in them (2026-12-16). People choose and name the buildings. Formerly described as a personal operating system for organizing your life. Desktop for planning, mobile for capture and execution. Covers work, personal, and family — not just family.
 
 **Core insight:** The problem isn't lack of features. It's that captured information doesn't surface at the right time with the right context.
 

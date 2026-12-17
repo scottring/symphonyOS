@@ -8,7 +8,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
-import { TOWN, type Box, type TownBuilding } from '@/lib/town/places'
+import { type Box, type TownBuilding } from '@/lib/town/places'
+import { useTown } from '@/hooks/useTown'
 import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
 import { schoolTodo, type DigestLine, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
@@ -122,6 +123,7 @@ function SchoolList({ p, rows, digest, night }: { p: KioskHomeV1Props; rows: Sch
 
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { notes, digest, onOpen } = p.town!
+  const town = useTown().buildings
   const { lead, rest, dinner } = dayCards(p, night)
   const school = schoolTodo({ kids: p.kids, notes, ahead: p.board?.school ?? [], loose: p.schoolLoose, now: p.now })
   const big = lead ?? rest[0] ?? null
@@ -137,11 +139,11 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   return (
     <div className="th" data-home={night ? 'night' : 'day'}>
       <section className="th-town" aria-label="The town">
-        {TOWN.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
+        {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
           const b = on(r.light)
           return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(-b[1])}` }} />
         })}
-        {TOWN.map((b) => {
+        {town.map((b) => {
           const s = sign(b, notes, school, !!digest?.bad, planned ? `Dinner at ${dinner!.time}` : null)
           const [x, y] = SIGN[b.id]
           return (

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import type { Task } from '@/types/task'
 import type { FamilyMember } from '@/types/family'
-import { boardWaits, boardNews, digestCards, pageOf, wallHome } from './wallBoard'
+import { boardWaits, boardNews, pageOf, wallHome } from './wallBoard'
 import type { KioskScreen } from './kioskScreen'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 
@@ -97,18 +97,6 @@ describe('wallHome: which of the three screens leads — today first', () => {
   it('from midnight to the morning routine it is today again, not the day after', () => {
     expect(wallHome(pick('night'), at(0, 5))).toBe('day')
     expect(wallHome(pick('night'), at(6, 30))).toBe('day')
-  })
-})
-
-describe('digestCards: a digest as cards, one thing each', () => {
-  it('each to-do, then each thing to know, with where it came from', () => {
-    const cards = digestCards({ id: 'd', date: '2026-11-06', label: 'Fri, Nov 6', toDoCount: 1, createdAt: now, sections: [
-      { source: 'PTO', toDo: [{ title: 'Craft fair', when: 'Dec 10', details: 'Help wanted' }], goodToKnow: ['No school Friday'], chatter: 'Nothing else.' },
-    ] })
-    expect(cards).toEqual([
-      { source: 'PTO', title: 'Craft fair', when: 'Dec 10', details: 'Help wanted' },
-      { source: 'PTO', title: 'No school Friday', when: null, details: null },
-    ])
   })
 })
 

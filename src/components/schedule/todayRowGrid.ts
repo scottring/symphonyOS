@@ -34,10 +34,6 @@ export const MARK = 'w-5 shrink-0'
 /** Lines under the row that align with the TITLE (lane + gap + mark + gap). */
 export const UNDER_TITLE = 'ml-[5.75rem] md:ml-[6.75rem]'
 
-/** Where the bulk-select box sits: the row's left edge on a phone, hanging
- *  in the page gutter on desktop. */
-export const BULK_BOX_X = 'left-1.5 md:-left-5'
-
 /** The timeline spine runs through the centre of the mark column. */
 export const SPINE_X = 'left-[106px] md:left-[86px]'
 

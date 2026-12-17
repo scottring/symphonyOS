@@ -46,7 +46,7 @@ export function TellSymphonyPill({ tell: t }: { tell: TellSymphony }) {
         type="button"
         className={`kc-voice ${isListening ? 'is-listening' : ''}`}
         aria-pressed={open || isListening}
-        aria-label={`Tell Symphony — ${isListening ? 'Listening' : isThinking ? 'Thinking' : stateLabel}`}
+        aria-label={`Talk to Symphony — ${isListening ? 'Listening' : isThinking ? 'Thinking' : stateLabel}`}
         onClick={onPill}
       >
         <span className="kc-voice-m" aria-hidden="true">{(live ? !listener.muted : voiceOn && supported) ? <Mic /> : <MicOff />}</span>
@@ -57,7 +57,7 @@ export function TellSymphonyPill({ tell: t }: { tell: TellSymphony }) {
               ? <><i>{heard ? `Heard: “${heard}”` : 'One moment'}</i><b>Thinking…</b></>
               : !open && feedback
                 ? <><i>{heard ? `Heard: “${heard}”` : 'Done'}</i><b>{feedback}</b></>
-                : <><i>{stateLabel}</i><b>Tell Symphony</b></>}
+                : <><i>{stateLabel}</i><b>Talk to Symphony</b></>}
         </span>
       </button>
       {live && undo && !open && (
@@ -81,9 +81,9 @@ export function TellSymphonyPill({ tell: t }: { tell: TellSymphony }) {
       )}
 
       {open && (
-        <div className="kc-tell-panel" role="dialog" aria-label="Tell Symphony">
+        <div className="kc-tell-panel" role="dialog" aria-label="Talk to Symphony">
           <div className="kc-tell-head">
-            <h2>Tell Symphony</h2>
+            <h2>Talk to Symphony</h2>
             <button type="button" className="kc-btn kc-icon-btn" aria-label="Close commands" onClick={() => { stopListening(); setOpen(false) }}><X /></button>
           </div>
           {listening && (

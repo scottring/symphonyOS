@@ -1,12 +1,10 @@
-// What the Week's planning needs from the page's own lists (paper-style
-// horizons, 2026-11-04): October's lines for the guide to read, last week's
+// What the Week's planning needs from the page's own lists: what waits in
+// Later, for the guide to read, last week's
 // leftovers with their four calls for the look back, and this week's tasks
 // with no day for "Place them" (Give them a day). Each call is the deck's
 // writer (useDeckActions), run through the canvas activity, so it saves,
 // shows a receipt and offers Undo.
 //
-// Nothing here commits a month line to the week or sends a week item up to
-// the month: the week is written in its own words, on the week itself.
 // Last week's leftover is Done, Next week, Someday (last week's commitment
 // only) or Let go (not ever, letGo.ts).
 
@@ -22,9 +20,8 @@ import type { LooseEnd } from '@/components/plan/guided/week/WeekLookBack'
 /** What the week's planning needs. Bound by useChooseWeek; drawn by the
  *  guided session and Place them. */
 export interface WeekChoose {
-  monthWord: string
-  /** October's open lines, for the guide to read (never to pick from). */
-  monthLines: readonly { id: string; title: string }[]
+  /** What waits in Later, for the guide to read. */
+  laterLines: readonly { id: string; title: string }[]
   placeItems: PlaceItem[]
   placedCount: number
   /** Last week's still open (Looking back's count). */
@@ -34,8 +31,8 @@ export interface WeekChoose {
 }
 
 export interface ChooseWeekDeps {
-  /** October's lines (already filtered for privacy, area and people). */
-  lines: Task[]
+  /** What waits in Later (already filtered for privacy, area and people). */
+  later: Task[]
   /** Every row the planner may show: the page's scoped tasks. */
   pool: Task[]
   weekAnchor: Date
@@ -46,12 +43,10 @@ export interface ChooseWeekDeps {
 }
 
 export function useChooseWeek(d: ChooseWeekDeps): WeekChoose {
-  const monthWord = d.monthStart.toLocaleDateString('en-US', { month: 'long' })
-
   return useMemo(() => {
     const tree = buildChooseTree({
-      lines: d.lines, pool: d.pool, level: 'week', periodStart: d.weekAnchor, prevStart: d.lastWeekStart,
-      isCurrent: d.isCurrent, hereWord: 'this week', lastWord: 'last week', aboveWord: monthWord, includeInbox: true, aboveStart: d.monthStart,
+      lines: [], pool: d.pool, level: 'week', periodStart: d.weekAnchor, prevStart: d.lastWeekStart,
+      isCurrent: d.isCurrent, hereWord: 'this week', lastWord: 'last week', aboveWord: 'Later', includeInbox: true, aboveStart: d.monthStart,
     })
     const card = (t: Task, source: DeckSource): DeckCard => ({ key: t.id, task: t, source, facts: '' })
 
@@ -86,13 +81,12 @@ export function useChooseWeek(d: ChooseWeekDeps): WeekChoose {
     })
 
     return {
-      monthWord,
-      monthLines: tree.lines.map((l) => ({ id: l.task.id, title: l.task.title })),
+      laterLines: d.later.map((t) => ({ id: t.id, title: t.title })),
       placeItems,
       placedCount,
       /** How many of last week's are still open (Looking back's count). */
       notDoneLastWeek: unanswered.length,
       looseEnds,
     }
-  }, [d, monthWord])
+  }, [d])
 }

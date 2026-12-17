@@ -5,7 +5,8 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, Check } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
-import { CLOSE_UP, TOWN, boxStyle, placeLabel, whereIs } from '@/lib/town/places'
+import { CLOSE_UP, PAINTED, boxStyle, placeLabel, whereIs } from '@/lib/town/places'
+import { useTown } from '@/hooks/useTown'
 import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
 
 export interface HouseStageProps {
@@ -20,6 +21,8 @@ export interface HouseStageProps {
 const PICTURE = [0, 0, CLOSE_UP.w, CLOSE_UP.h] as const
 /** These stand in the town, but what's in them is never shown on the wall. */
 const PRIVATE: Record<string, string> = { clinic: 'Health things stay on phones and computers, not here.', bank: 'Bills and papers stay on phones and computers, not here.', stacks: 'Work stays on phones and computers, not here.' }
+const PAINTED_NAME = Object.fromEntries(PAINTED.map((b) => [b.id, b.name]))
+const KEPT_OFF = 'These stay on phones and computers, not here.'
 const GROUPS = [{ id: 'today', name: 'Today' }, { id: 'week', name: 'This week' }, { id: 'later', name: 'Later' }] as const
 const groupOf = (n: TownNote) => (n.when === 'none' ? 'later' : n.when)
 
@@ -29,6 +32,7 @@ const when = (n: TownNote) =>
     : null
 
 export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: HouseStageProps) {
+  const town = useTown()
   const [buildingId, setBuilding] = useState(start)
   const [roomId, setRoom] = useState<string | null>(null)
   // Ticked here: the row stays, struck through, until the house is left, so
@@ -36,9 +40,9 @@ export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: H
   const [ticked, setTicked] = useState<ReadonlyMap<string, TownNote>>(new Map())
   const all = useMemo(() => [...notes, ...[...ticked.values()].filter((t) => !notes.some((n) => n.id === t.id))], [notes, ticked])
   const open = all.filter((n) => !ticked.has(n.id))
-  const building = TOWN.find((b) => b.id === buildingId)!
+  const building = town.buildings.find((b) => b.id === buildingId) ?? town.buildings[0]
   const room = building.rooms.find((r) => r.id === roomId) ?? null
-  const buildings = TOWN.filter((b) => b.id === 'home' || b.id === buildingId || inBuilding(all, b.id).length)
+  const buildings = town.buildings.filter((b) => b.id === 'home' || b.id === buildingId || inBuilding(all, b.id).length)
     .sort((a, b) => Number(b.id === 'home') - Number(a.id === 'home'))
   const here = all.filter((n) => (room ? n.place === room.id : whereIs(n.place)?.building.id === building.id))
   const go = (id: string) => { setBuilding(id); setRoom(null) }
@@ -102,7 +106,7 @@ export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: H
               </div>
             )
           })}
-          {!here.length && <p>{PRIVATE[building.id] ?? (room ? 'Nothing here.' : 'Nothing for the family here right now.')}</p>}
+          {!here.length && <p>{town.offWall.has(building.id) ? (building.name === PAINTED_NAME[building.id] && PRIVATE[building.id]) || KEPT_OFF : (room ? 'Nothing here.' : 'Nothing for the family here right now.')}</p>}
         </div>
       </section>
     </div>

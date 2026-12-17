@@ -9,16 +9,12 @@ if (import.meta.env.PROD && import.meta.env.VITE_SENTRY_DSN) {
     dsn: import.meta.env.VITE_SENTRY_DSN,
     integrations: [
       Sentry.browserTracingIntegration(),
-      Sentry.replayIntegration({
-        maskAllText: true,
-        blockAllMedia: true,
-      }),
     ],
     // Performance Monitoring — sample 20% of transactions (errors are still
     // captured at 100% regardless; this only trims performance-trace volume/cost
     // ahead of opening the app up beyond the household).
     tracesSampleRate: 0.2,
-    // Session Replay
+    // Session Replay: the integration itself joins after first paint (lib/sentryReplay)
     replaysSessionSampleRate: 0.1, // 10% of sessions
     replaysOnErrorSampleRate: 1.0, // 100% of sessions with errors
     environment: import.meta.env.MODE,
@@ -64,46 +60,17 @@ window.addEventListener('vite:preloadError', (e) => {
   e.preventDefault()
 })
 
-// One design system. "Your place" (Settings) is the only theme choice; the
-// old Appearance switch (Kinetic Clarity) was retired 2026-09-23, so a saved
-// 'kinetic' preference no longer strands anyone on a look they can't leave.
-await import('./index.css')
-// The layout system's shared shapes, after index.css so they settle it
-// (docs/design-system/LAYOUT-SYSTEM.md).
-await import('./styles/layout-system.css')
-// The conversational canvas's shared forms, drawn on the same tokens.
-await import('./styles/canvas.css')
-await import('./styles/canvas-today.css')
-// Today as an open journal (board A, 2026-11-11), over canvas-today.css.
-await import('./styles/today-journal.css')
-// The shell in the same look: the pane as a card, the Tell Symphony bar.
-await import('./styles/journal-chrome.css')
-await import('./styles/canvas-plan.css')
-// The deck: one card at a time (Friday session).
-await import('./styles/deck.css')
-await import('./styles/choose.css')
-await import('./styles/canvas-kiosk.css')
-await import('./styles/kiosk-v1.css')
-// Math of the day's stage, with the wall's other styles (a component-level
-// import shipped as its own file, which the kitchen wall never applied).
-await import('./styles/kiosk-math.css')
-// The house's power (the wall's Energy stage).
-await import('./styles/kiosk-energy.css')
-// All of today · This weekend on the wall.
-await import('./styles/kiosk-agenda.css')
-// The kept school digest on the wall (More → School digest).
-await import('./styles/kiosk-digest.css')
-// The kids' jobs on the wall: the board, Jax's comics, the job on Home.
-await import('./styles/kiosk-jobs.css')
-// The house on the kitchen wall.
-await import('./styles/kiosk-house.css')
-// Relish at the table: tonight's question and dinnertime games.
-await import('./styles/kiosk-relish.css')
-// A kid's tablet (/kid).
-await import('./styles/kid-kiosk.css')
-await import('./styles/canvas-routines.css')
-// Discussions with someone: the top-bar count, the phone's Waiting on you.
-await import('./styles/discussions.css')
+// Styles come as two sheets, each in one request, loaded before first paint:
+// the app's, and the kitchen wall's and kids' tablets', which only they fetch.
+// On those screens both are asked for here, app first, so the order the rules
+// apply in never changes. They are asked for with import() and not linked from
+// index.html on purpose: the kitchen wall's browser once ignored a sheet that
+// was (2026-10-14).
+const onWallOrTablet = /^\/(wall|kid|kiosk|morning|bedtime)/.test(window.location.pathname)
+await Promise.all([
+  import('./styles/app'),
+  onWallOrTablet ? import('./styles/wall') : null,
+])
 
 // Apply the cached place theme before first paint so there's no color flash;
 // PlaceProvider owns it (and syncs with the DB) once React mounts.
@@ -120,11 +87,11 @@ try {
   if (localStorage.getItem('symphony-large-text') === 'true') document.documentElement.classList.add('large-text')
 } catch { /* storage unavailable: default size */ }
 
+// First, so these sheets keep their place ahead of styles/app.
+import './styles/components'
 import { Suspense, lazy } from 'react'
-import { CalendarCallback } from './pages/CalendarCallback'
 import { isDesktopShell } from './lib/desktop'
 import { startRealtimeKeepAlive } from './lib/realtime/keepAlive'
-import { JoinHousehold } from './components/JoinHousehold'
 import { GoogleCalendarProvider } from './hooks/useGoogleCalendar'
 import { DomainProvider } from './hooks/useDomain'
 import { DomainGateProvider } from './components/domain/DomainGate'
@@ -146,9 +113,13 @@ window.addEventListener('vite:preloadError', (event) => {
 import { FirstRunGate } from './components/setup/FirstRunGate'
 import { EditionGate } from './components/edition/EditionGate'
 import { EditionGateIfSignedIn } from './components/edition/EditionGateIfSignedIn'
-import { OnboardingFlow } from './components/setup/OnboardingFlow'
+import { lazyWithRetry, prefetchLazyParts } from './lib/lazyWithRetry'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
+// Seen once, or only on their own address.
+const OnboardingFlow = lazyWithRetry(() => import('./components/setup/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow })))
+const CalendarCallback = lazyWithRetry(() => import('./pages/CalendarCallback').then((m) => ({ default: m.CalendarCallback })))
+const JoinHousehold = lazyWithRetry(() => import('./components/JoinHousehold').then((m) => ({ default: m.JoinHousehold })))
 // Quick-capture window for the Mac shell (desktop/): a frameless Tauri window
 // loads /capture via the global hotkey. Lazy — browsers never fetch it.
 const CapturePage = lazy(() => import('./desktop/CapturePage').then((m) => ({ default: m.CapturePage })))
@@ -159,7 +130,7 @@ const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').
 // (e2e/kiosk/kiosk-overflow.spec.ts).
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
 const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
-const KidKiosk = lazy(() => import('./components/kids/KidKioskRoute'))
+const KidKiosk = lazy(() => Promise.all([import('./components/kids/KidKioskRoute'), import('./styles/wall')]).then(([m]) => m))
 const OAuthConsentPage = lazy(() => import('./pages/OAuthConsentPage').then((m) => ({ default: m.OAuthConsentPage })))
 
 // Cutover complete (2026-06): the Shell owns the entire app. App.tsx is retired.
@@ -193,7 +164,7 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <GoogleCalendarProvider>
             <Routes>
-              <Route path="/getting-started" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><OnboardingFlow key={user.id} user={user} /></EditionGate>}</AuthGate>} />
+              <Route path="/getting-started" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><OnboardingFlow key={user.id} user={user} /></Suspense></EditionGate>}</AuthGate>} />
               {/* /, /today, /inbox, /task/:id are served by the Shell via the
                   /* catch-all below (explicit routes here win by specificity). */}
               {/* Claude's sign-in to the hosted connector (supabase/functions/symphony-mcp).
@@ -255,12 +226,12 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/lists/*" element={cutoverShell} />
               <Route path="/quick-add" element={<Suspense fallback={null}><QuickAddPage /></Suspense>} />
               <Route path="/capture" element={<Suspense fallback={null}><CapturePage /></Suspense>} />
-              <Route path="/join/:token" element={<JoinHousehold />} />
+              <Route path="/join/:token" element={<Suspense fallback={null}><JoinHousehold /></Suspense>} />
               <Route
                 path="/paper/phone/:id"
                 element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><PhonePaperPage user={user} /></Suspense></EditionGate>}</AuthGate>}
               />
-              <Route path="/calendar-callback" element={<CalendarCallback />} />
+              <Route path="/calendar-callback" element={<Suspense fallback={null}><CalendarCallback /></Suspense>} />
               {/* The Shell owns the cutover paths (/, /today, /inbox, /task/:id)
                   and any unmatched path. Explicit routes above win by specificity. */}
               <Route path="/*" element={cutoverShell} />
@@ -273,3 +244,7 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>,
 )
+
+// The page is drawing: now fetch what it did not need to start.
+if (Sentry.getClient()) void import('./lib/sentryReplay')
+prefetchLazyParts()

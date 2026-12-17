@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { DomainProvider } from '@/hooks/useDomain'
 import { DomainGateProvider } from '@/components/domain/DomainGate'
 import { DesktopPageControls } from '@/components/layout/DesktopNavigation'
-import { pageOwnsFilterChrome, ShellLayout } from './ShellLayout'
+import { ShellLayout } from './ShellLayout'
 import { useEffect, useMemo } from 'react'
 import { useGuidedSessionRegistration, type GuidedSessionRegistration } from '@/contexts/GuidedSessionContext'
 import { useConversationWalk } from '@/components/canvas/conversationWalk'
@@ -17,7 +17,7 @@ import { AssistantLaunchProvider, useAssistantLauncher } from '@/contexts/Assist
 const todayLook = vi.hoisted(() => ({ picture: false }))
 vi.mock('@/lib/today/todayLook', () => ({
   isPictureToday: (pathname: string) => pathname === '/today' && todayLook.picture,
-  isPicturePage: (pathname: string) => ['/today', '/week', '/month', '/season', '/year'].includes(pathname) && todayLook.picture,
+  isPicturePage: (pathname: string) => ['/today', '/week', '/later'].includes(pathname) && todayLook.picture,
   readTodayLook: () => (todayLook.picture ? 'picture' : 'classic'),
   writeTodayLook: () => {},
 }))
@@ -25,19 +25,6 @@ vi.mock('@/lib/today/todayLook', () => ({
 vi.mock('@/lib/canvas/reviewedChange', async () => {
   const {applyChangeSet} = await import('@/lib/canvas/applyChangeSet')
   return {createReviewedWriter:()=>({client:undefined}),applyReviewedChange:applyChangeSet}
-})
-
-describe('pageOwnsFilterChrome', () => {
-  it('leaves filters to pages whose masthead renders them', () => {
-    for (const p of ['/', '/today', '/week', '/month', '/season', '/year', '/inbox', '/discussions', '/task/abc']) {
-      expect(pageOwnsFilterChrome(p)).toBe(true)
-    }
-  })
-  it('gives every other page the nav domain switcher — Someday filters by domain', () => {
-    for (const p of ['/someday', '/notes', '/lists', '/history', '/documents', '/routines', '/contacts', '/weekly']) {
-      expect(pageOwnsFilterChrome(p)).toBe(false)
-    }
-  })
 })
 
 // ---------------------------------------------------------------------------
@@ -148,7 +135,6 @@ describe('ShellLayout domain switcher', () => {
   })
 })
 
-
 // The brief: a task detail or the assistant takes precedence over the pinned
 // reference panels, and the pins come BACK when that panel closes.
 describe('References and the side panels', () => {
@@ -176,21 +162,17 @@ describe('References and the side panels', () => {
 })
 
 describe('Phone execution chrome', () => {
-  it('carries Home, Today and Plan in the phone dock, with the current one marked', () => {
+  it('carries Today, Week and Later in the phone dock, with the current one marked', () => {
     mobileState.isMobile = true
-    localStorage.removeItem('symphony-plan-period')
     renderAt('/today')
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(nav).getByRole('button', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
-    // Plan opens the week; its title menu reaches the other horizons.
-    fireEvent.click(within(nav).getByRole('button', { name: 'Plan' }))
-    expect(screen.getByRole('button', { name: 'Week. Switch horizon' })).toBeInTheDocument()
-    expect(within(nav).getByRole('button', { name: 'Plan' })).toHaveAttribute('aria-current', 'page')
-    fireEvent.click(within(nav).getByRole('button', { name: 'Home' }))
-    expect(within(nav).getByRole('button', { name: 'Home' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('button', { name: 'Plan' })).not.toHaveAttribute('aria-current')
-    fireEvent.click(within(nav).getByRole('button', { name: 'Today' }))
-    expect(screen.getByRole('button', { name: 'Today. Switch horizon' })).toBeInTheDocument()
+    const current = () => [...nav.querySelectorAll('[aria-current="page"]')].map((b) => b.textContent)
+    expect(current()).toEqual(['Today'])
+    for (const name of ['Week', 'Later', 'Today']) {
+      fireEvent.click(within(nav).getByRole('button', { name }))
+      expect(screen.getByRole('button', { name: `${name}. Switch page` })).toBeInTheDocument()
+      expect(current()).toEqual([name])
+    }
   })
 
   it('keeps references off the phone even when desktop lists were pinned', () => {
@@ -199,13 +181,12 @@ describe('Phone execution chrome', () => {
     renderAt('/today')
     expect(screen.queryByRole('complementary', { name: 'Pinned reference lists' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pin month list' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Today. Switch horizon' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Today. Switch page' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^More/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Month' })).not.toBeInTheDocument()
     sessionStorage.clear(); localStorage.removeItem('symphony-plan-period')
   })
 })
-
 
 describe('Phone AI beside Details', () => {
   afterEach(() => { selectionState.selection = null; mobileState.isMobile = false })
@@ -253,10 +234,10 @@ describe('Consolidated desktop navigation', () => {
     renderAt('/notes')
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Planner' })).not.toBeInTheDocument()
-    const rail = screen.getByRole('navigation', { name: 'Planning period' })
+    const rail = screen.getByRole('navigation', { name: 'Pages' })
     expect(rail.querySelector('[aria-current="page"]')).toBeNull()
-    fireEvent.click(screen.getByRole('link', { name: 'Season' }))
-    expect(screen.getByRole('link', { name: 'Season' })).toHaveAttribute('aria-current', 'page')
+    fireEvent.click(screen.getByRole('link', { name: 'Later' }))
+    expect(screen.getByRole('link', { name: 'Later' })).toHaveAttribute('aria-current', 'page')
     fireEvent.click(screen.getByRole('link', { name: 'Today' }))
     expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page')
     // Routines is on the bar, after the rail, not under More (2026-10-24).
@@ -264,7 +245,6 @@ describe('Consolidated desktop navigation', () => {
     expect(within(main).getByRole('link', { name: 'Routines' })).toHaveAttribute('href', expect.stringMatching(/^\/routines/))
     fireEvent.click(screen.getByRole('button', { name: /^More/ }))
     expect(screen.queryByRole('button', { name: 'Routines' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Someday' })).toBeInTheDocument()
     fireEvent.click(within(main).getByRole('link', { name: 'Routines' }))
     expect(within(main).getByRole('link', { name: 'Routines' })).toHaveAttribute('aria-current', 'page')
   })
@@ -339,7 +319,7 @@ describe('Place scenery', () => {
   afterEach(() => { mobileState.isMobile = false })
 
   for (const phone of [false, true]) {
-    for (const path of ['/today', '/week', '/month', '/season', '/year']) {
+    for (const path of ['/today', '/week', '/later']) {
       it(`${path} has no landscape at its foot: the print is in its heading (Scott, 2026-11-13/14; ${phone ? 'phone' : 'desktop'})`, () => {
         mobileState.isMobile = phone
         renderAt(path)
@@ -392,24 +372,25 @@ describe('Place scenery', () => {
 describe('Grouped More menu and desktop capture', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; sessionStorage.clear(); localStorage.removeItem('symphony-plan-period') })
 
-  it('groups More into Organize, Home, and Reference with Plan from paper on its own line', () => {
+  it('groups More into Home and Reference, with no empty group and Plan from paper on its own line', () => {
     renderAt('/today')
     fireEvent.click(screen.getByRole('button', { name: /^More/ }))
-    const plan = screen.getByRole('group', { name: 'Organize' })
-    expect(plan).toContainElement(screen.getByRole('button', { name: 'Someday' }))
-    expect(screen.getByRole('group', { name: 'Home' })).toContainElement(screen.getByRole('button', { name: 'Meals' }))
+    // Routines has its own place on the bar, so Organize would be empty here.
+    expect(screen.queryByRole('group', { name: 'Organize' })).not.toBeInTheDocument()
+    const home = screen.getByRole('group', { name: 'Home' })
+    expect(home).toContainElement(screen.getByRole('button', { name: 'Meals' }))
     expect(screen.getByRole('group', { name: 'Reference' })).toContainElement(screen.getByRole('button', { name: 'History' }))
-    expect(plan).not.toContainElement(screen.getByRole('button', { name: 'Plan from paper' }))
+    expect(home).not.toContainElement(screen.getByRole('button', { name: 'Plan from paper' }))
   })
 
-  // Desktop adds from the Tell Symphony bar's + on the planning pages
+  // Desktop adds from the Talk to Symphony bar's + on the planning pages
   // (Scott, 2026-11-11: one bar replaces the pill and the round +); phones
   // add from the dock's +.
-  it('desktop adds from the Tell Symphony bar; phones add from the dock + with no floating button', () => {
+  it('desktop adds from the Talk to Symphony bar; phones add from the dock + with no floating button', () => {
     const desktop = renderAt('/today')
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'false')
     expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument()
-    fireEvent.click(within(screen.getByRole('form', { name: 'Tell Symphony' })).getByRole('button', { name: 'Add something' }))
+    fireEvent.click(within(screen.getByRole('form', { name: 'Talk to Symphony' })).getByRole('button', { name: 'Add something' }))
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-open', 'true')
     desktop.unmount()
     mobileState.isMobile = true
@@ -417,7 +398,7 @@ describe('Grouped More menu and desktop capture', () => {
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'false')
     const nav = screen.getByRole('navigation', { name: 'Main' })
     expect([...nav.querySelectorAll('button')].map((b) => b.textContent || b.getAttribute('aria-label')))
-      .toEqual(['Home', 'Today', 'Add', 'Plan', 'More'])
+      .toEqual(['Today', 'Week', 'Add', 'Later', 'More'])
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-open', 'true')
   })
@@ -448,17 +429,16 @@ describe('Pinned lists on the left', () => {
   })
 })
 
-
 describe('Capture and the Today pin from every desktop page', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; sessionStorage.clear(); localStorage.removeItem('symphony-plan-period') })
 
   // Scott, 2026-09-29: no "+ Add ⌘K" in the top bar. The planning pages add
-  // from the Tell Symphony bar's + (2026-11-11); the others keep the round +.
-  it.each([['/today', false], ['/week', false], ['/month', false], ['/notes', true], ['/inbox', true]] as const)('%s has no Add button in the top bar (round + shown: %s)', (path, fab) => {
+  // from the Talk to Symphony bar's + (2026-11-11); the others keep the round +.
+  it.each([['/today', false], ['/week', false], ['/later', false], ['/notes', true], ['/inbox', true]] as const)('%s has no Add button in the top bar (round + shown: %s)', (path, fab) => {
     renderAt(path)
     expect(screen.queryByRole('button', { name: 'Add — ⌘K' })).not.toBeInTheDocument()
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', String(fab))
-    expect(!!screen.queryByRole('form', { name: 'Tell Symphony' })).toBe(!fab)
+    expect(!!screen.queryByRole('form', { name: 'Talk to Symphony' })).toBe(!fab)
   })
 
   it('⌘K still toggles the same capture', () => {
@@ -487,7 +467,7 @@ describe('Capture and the Today pin from every desktop page', () => {
 describe('Conversation beside the plan', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; aiState.hidden = false; sessionStorage.clear() })
   afterEach(() => { aiState.hidden = true })
-  it.each(['/season?view=constellation&horizon=1', '/today?view=alongside', '/week?view=alongside', '/routines'])('gives %s a full-height conversation instead of a footer', path => {
+  it.each(['/today?view=alongside', '/week?view=alongside', '/routines'])('gives %s a full-height conversation instead of a footer', path => {
     renderAt(path)
     const conversation = screen.getByRole('region', { name: 'Chat with Symphony' })
     expect(conversation).toHaveClass('is-panel')
@@ -497,18 +477,18 @@ describe('Conversation beside the plan', () => {
     expect(screen.getByRole('tab', { name: 'Chat' })).toBeInTheDocument()
     expect(screen.getAllByLabelText('Message Symphony')).toHaveLength(1)
   })
-  it('keeps the page clear and offers the Tell Symphony bar when the panel is closed', () => {
+  it('keeps the page clear and offers the Talk to Symphony bar when the panel is closed', () => {
     aiState.hidden = true
     renderAt('/week?view=alongside')
     expect(screen.queryByRole('region', { name: 'Chat with Symphony' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Chat with Symphony' })).not.toBeInTheDocument()
-    expect(screen.getByRole('form', { name: 'Tell Symphony' })).toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Talk to Symphony' })).toBeInTheDocument()
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-right-inset', '0')
   })
   it('steps the bar aside while the Chat card is in front: its composer is the bar', () => {
     renderAt('/week?view=alongside')
     expect(screen.getByRole('region', { name: 'Chat with Symphony' })).toBeInTheDocument()
-    expect(screen.queryByRole('form', { name: 'Tell Symphony' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Talk to Symphony' })).not.toBeInTheDocument()
   })
 })
 
@@ -747,23 +727,23 @@ describe('The picture Today (2026-12-04)', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; todayLook.picture = true })
   afterEach(() => { todayLook.picture = false })
 
-  it('drops the top bar, the chat pane and the round + on /today: changes go through Claude', () => {
+  it('drops the top bar and the chat pane on /today and keeps the round +', () => {
     renderAt('/today')
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Chat with/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'false')
+    expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'true')
     expect(screen.getByTestId('app-content')).toBeInTheDocument()
   })
 
-  it('drops the phone dock’s + on /today and keeps the dock itself', () => {
+  it('keeps the phone dock and its + on /today', () => {
     mobileState.isMobile = true
     renderAt('/today')
     const dock = screen.getByRole('navigation', { name: 'Main' })
-    expect(within(dock).queryByRole('button', { name: /^Add/ })).not.toBeInTheDocument()
+    expect(within(dock).getByRole('button', { name: /^Add/ })).toBeInTheDocument()
     expect(within(dock).getByRole('button', { name: /Today/ })).toBeInTheDocument()
   })
 
-  it('steps back on the other picture pages too: Week, Month, Season, Year', () => {
+  it('steps back on the other picture pages too: Week and Later', () => {
     renderAt('/week')
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
   })

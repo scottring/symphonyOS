@@ -583,35 +583,6 @@ describe('useSupabaseTasks', () => {
   describe('period moves on the one enduring row', () => {
     beforeEach(() => localStorage.clear())
 
-    it('pushTask week → month releases the week and commits to this month', async () => {
-      mockSupabaseData.push(createMockDbTask({ id: 'task-1', title: 'Task', bucket: 'week', week_start: '2026-09-06' }))
-      const { result } = renderHook(() => useSupabaseTasks())
-      await waitFor(() => expect(result.current.tasks).toHaveLength(1))
-      await act(async () => { await result.current.pushTask('task-1', 'month') })
-      const now = new Date()
-      const first = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
-      expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({
-        bucket: 'month', month_start: first, week_start: null, season_start: null,
-      }))
-      expect(mockRecordWrites).toContainEqual(expect.objectContaining({ table: 'task_commitments', op: 'update', data: expect.objectContaining({ status: 'removed' }) }))
-      expect(mockUpsert).toHaveBeenCalledWith('task_commitments', expect.objectContaining({ level: 'month', period_start: first, status: 'open' }))
-      expect(result.current.tasks[0].commitments).toEqual([
-        expect.objectContaining({ level: 'week', status: 'removed' }),
-        expect.objectContaining({ level: 'month', status: 'open' }),
-      ])
-    })
-
-    it('pushTask month → quarter releases the month and commits to this season', async () => {
-      mockSupabaseData.push(createMockDbTask({ id: 'task-1', title: 'Task', bucket: 'month', month_start: '2026-09-01' }))
-      const { result } = renderHook(() => useSupabaseTasks())
-      await waitFor(() => expect(result.current.tasks).toHaveLength(1))
-      await act(async () => { await result.current.pushTask('task-1', 'quarter') })
-      const call = mockUpdate.mock.calls.at(-1)![0] as Record<string, unknown>
-      expect(call.bucket).toBe('quarter')
-      expect(call.month_start).toBeNull()
-      expect(typeof call.season_start).toBe('string')
-    })
-
     // Descending KEEPS the higher commitment: the month look-back still sees
     // the row, marked "→ this week". Nothing is copied.
     it('setBucket month → week keeps the month commitment and adds the week', async () => {
@@ -834,19 +805,6 @@ describe('useSupabaseTasks', () => {
       expect(result.current.tasks[0].commitments).toEqual([expect.objectContaining({ level: 'month', status: 'open' })])
     })
 
-    it('a season task taken into the month keeps its season', async () => {
-      mockSupabaseData.push(createMockDbTask({ id: 'q1', title: 'Fall trips', bucket: 'quarter', season_start: '2026-09-01' }))
-      const { result } = renderHook(() => useSupabaseTasks())
-      await waitFor(() => expect(result.current.tasks).toHaveLength(1))
-      mockInsert.mockClear()
-      await act(async () => { await result.current.pushTask('q1', 'month') })
-      expect(mockInsert).not.toHaveBeenCalled()
-      const call = mockUpdate.mock.calls.at(-1)![0] as Record<string, unknown>
-      expect(call.bucket).toBe('month')
-      expect(typeof call.month_start).toBe('string')
-      expect(call.season_start).toBe('2026-09-01')
-    })
-
     // A goal never descends — the refusal still wins.
     it('a goal is refused', async () => {
       mockSupabaseData.push(createMockDbTask({ id: 'g1', title: 'Read more', bucket: 'month', is_goal: true }))
@@ -856,27 +814,6 @@ describe('useSupabaseTasks', () => {
       await act(async () => { await result.current.pushTask('g1', 'week') })
       expect(mockInsert).not.toHaveBeenCalled()
       expect(mockUpdate).not.toHaveBeenCalled()
-    })
-
-    // Upward and sideways: month→quarter releases the month; week→week
-    // supersedes this week's placement with the next.
-    it('month→quarter and week→week update in place', async () => {
-      mockSupabaseData.push(
-        createMockDbTask({ id: 'm1', title: 'A', bucket: 'month' }),
-        createMockDbTask({ id: 'w1', title: 'B', bucket: 'week', week_start: '2026-08-30' }),
-      )
-      const { result } = renderHook(() => useSupabaseTasks())
-      await waitFor(() => expect(result.current.tasks).toHaveLength(2))
-      mockInsert.mockClear()
-      await act(async () => {
-        await result.current.pushTask('m1', 'quarter')
-        await result.current.updateTask('w1', { bucket: 'week', weekStart: new Date(2026, 8, 6) })
-      })
-      expect(mockInsert).not.toHaveBeenCalled()
-      expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ bucket: 'quarter' }))
-      expect(mockUpdate).toHaveBeenCalledWith(expect.objectContaining({ bucket: 'week', week_start: '2026-09-06' }))
-      const w1 = result.current.tasks.find((t) => t.id === 'w1')!
-      expect(w1.commitments?.map((c) => [c.status, c.periodStart.getDate()])).toEqual([['removed', 30], ['open', 6]])
     })
 
     it('updateTasksBulk places each row through the one funnel', async () => {

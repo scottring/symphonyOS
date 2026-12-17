@@ -3,7 +3,7 @@ import { keepsWeekView } from '@/lib/week/keepsWeekView'
 import { currentWeekCleanup, weekRangeFromParams, weekStartParam } from '@/lib/week/weekStartParam'
 import { useWeekRollover } from '@/hooks/useWeekRollover'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { useState, useMemo, useCallback, useEffect, useRef, type ReactNode } from 'react'
+import { Suspense, useState, useMemo, useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useCadenceConfig, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config'
 import { HomeChromeControls } from './HomeChromeControls'
@@ -23,9 +23,13 @@ import { useUndo } from '@/hooks/useUndo'
 import { useDomain } from '@/hooks/useDomain'
 import { useAssigneeFilter } from '@/hooks/useAssigneeFilter'
 import { makeAssigneeFilter } from '@/lib/today/assigneeFilter'
-import { WeekView } from './WeekView'
-import { WeekViewV2 } from './week/WeekViewV2'
-import { MonthView } from './MonthView'
+import { lazyPrefetched, lazyWithRetry } from '@/lib/lazyWithRetry'
+
+// Today is the page people open; the others come just after it.
+const WeekViewV2 = lazyPrefetched(() => import('./week/WeekViewV2').then((m) => ({ default: m.WeekViewV2 })))
+const CascadingRiverView = lazyPrefetched(() => import('./CascadingRiverView').then((m) => ({ default: m.CascadingRiverView })))
+const WeekView = lazyWithRetry(() => import('./WeekView').then((m) => ({ default: m.WeekView })))
+const MonthView = lazyWithRetry(() => import('./MonthView').then((m) => ({ default: m.MonthView })))
 
 const WEEK_V2_FLAG = 'symphony-week-v2'
 function isWeekV2Enabled(): boolean {
@@ -39,7 +43,6 @@ function isWeekV2Enabled(): boolean {
 import { mondayOfWeek } from '@/lib/workweekHelpers'
 import { findTaskById } from '@/lib/findTaskById'
 import { sundayOfWeek } from '@/lib/weekHelpers'
-import { CascadingRiverView } from './CascadingRiverView'
 import { TodayView } from '@/components/schedule/TodayView'
 import { PAGE_GUTTER_X } from '@/components/layout/pageLayout'
 import { UndoToast } from '@/components/undo/UndoToast'
@@ -680,13 +683,13 @@ export function HomeView({
           </div>
         )}
         {currentView === 'today' || showRiverView || pictureWeek
-          ? renderContent()
+          ? <Suspense fallback={null}>{renderContent()}</Suspense>
           : (
             // Week/month/workweek draw no column of their own — they used to
             // start flush against the content edge, 56px left of their own
             // masthead card. One gutter, one left edge (Scott, 2026-09-07).
             <div className={`${PAGE_GUTTER_X}${weekColumn}`}>
-              <PlanMastheadSlotsContext.Provider value={planSlots}><WeekMastheadHostContext.Provider value={!isMobile && currentView === 'week' ? setWeekMastheadHost : null}>{renderContent()}</WeekMastheadHostContext.Provider></PlanMastheadSlotsContext.Provider>
+              <PlanMastheadSlotsContext.Provider value={planSlots}><WeekMastheadHostContext.Provider value={!isMobile && currentView === 'week' ? setWeekMastheadHost : null}><Suspense fallback={null}>{renderContent()}</Suspense></WeekMastheadHostContext.Provider></PlanMastheadSlotsContext.Provider>
             </div>
           )}
       </div>

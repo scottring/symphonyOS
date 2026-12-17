@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '@/lib/supabase'
+import { loadTown } from './useTown'
 import type { TownTask } from '@/lib/town/townNotes'
 
 interface Row {
@@ -23,6 +24,7 @@ export const houseTask = (r: Row): TownTask => ({
 export function useHouseNotes(refreshKey: unknown) {
   const [tasks, setTasks] = useState<TownTask[] | null>(null)
   const refresh = useCallback(async () => {
+    await loadTown(true).catch(() => {}) // the names first, so the notes land in the right rooms
     const { data, error } = await supabase
       .from('tasks')
       .select('id, title, place, scheduled_for, bucket, week_start, assigned_to, assigned_to_all, created_at')

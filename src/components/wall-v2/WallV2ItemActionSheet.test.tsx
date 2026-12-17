@@ -26,7 +26,7 @@ describe('WallV2ItemActionSheet', () => {
     expect(onSkip).toHaveBeenCalledWith('event-9', 'event')
   })
 
-  it('task: renders Mark complete + 6 push presets + Cancel; no Skip today', () => {
+  it('task: renders Mark complete + 5 push presets + Cancel; no Skip today', () => {
     const task: WallV2TimelineEvent = {
       id: 'task-od-1', icon: Calendar, tint: 'honey',
       title: 'Pay water bill', subtitle: 'Was due 3 days ago',
@@ -49,8 +49,7 @@ describe('WallV2ItemActionSheet', () => {
     expect(screen.getByText('This weekend')).toBeInTheDocument()
     expect(screen.getByText('Next week')).toBeInTheDocument()
     expect(screen.getByText('Next weekend')).toBeInTheDocument()
-    expect(screen.getByText('Next month')).toBeInTheDocument()
-    expect(screen.getByText('Someday')).toBeInTheDocument()
+    expect(screen.getByText('Later')).toBeInTheDocument()
     expect(screen.getByText('Cancel')).toBeInTheDocument()
 
     // Task variant must NOT render the routine/event "Skip today" button.
@@ -81,8 +80,7 @@ describe('WallV2ItemActionSheet', () => {
     ['This weekend', 'this-weekend'],
     ['Next week',    'next-week'],
     ['Next weekend', 'next-weekend'],
-    ['Next month',   'next-month'],
-    ['Someday',      'someday'],
+    ['Later',      'someday'],
   ])('task: tapping %s fires onPushTask with preset %s', (label, preset) => {
     const task: WallV2TimelineEvent = { id: 'task-od-1', icon: Calendar, tint: 'honey', title: 'Pay water bill', kind: 'task' }
     const onPushTask = vi.fn()
@@ -111,7 +109,7 @@ describe('WallV2ItemActionSheet', () => {
         onClose={onClose}
       />
     )
-    fireEvent.click(screen.getByText('Next month'))
+    fireEvent.click(screen.getByText('Later'))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
@@ -163,7 +161,7 @@ describe('WallV2ItemActionSheet', () => {
     // Wed Oct 21 2026, weeks starting Saturday.
     const targets = pushTargets(new Date(2026, 9, 21, 15), 6)
     render(<WallV2ItemActionSheet event={task} onSkip={vi.fn()} onMarkDone={vi.fn()} onPushTask={vi.fn()} pushTargets={targets} onClose={vi.fn()} />)
-    for (const sub of ['Sat, Oct 17 – Fri, Oct 23', 'Sat, Oct 24 – Fri, Oct 30', 'Sat, Oct 24', 'Sat, Oct 31', 'November', 'No date']) {
+    for (const sub of ['Sat, Oct 17 – Fri, Oct 23', 'Sat, Oct 24 – Fri, Oct 30', 'Sat, Oct 24', 'Sat, Oct 31', 'No date']) {
       expect(screen.getByText(sub)).toBeInTheDocument()
     }
   })

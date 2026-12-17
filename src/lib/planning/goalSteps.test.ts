@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitGoalRows, stepsThatCarryForward, goalTitleMap } from './goalSteps'
+import { stepsThatCarryForward, goalTitleMap } from './goalSteps'
 import type { Task } from '@/types/task'
 
 let n = 0
@@ -9,52 +9,6 @@ const task = (over: Partial<Task> = {}): Task => ({
 } as Task)
 
 const porch = () => task({ id: 'g1', title: 'Transform the porch', isGoal: true })
-
-describe('splitGoalRows', () => {
-  it('files a step under its goal and keeps it out of the loose list', () => {
-    const goal = porch()
-    const step = task({ id: 's1', title: 'Hang plants', goalTaskId: 'g1' })
-    const loose = task({ id: 'l1', title: 'Renew car registration' })
-    const { goals, stepsByGoal, loose: rest } = splitGoalRows([goal, step, loose])
-    expect(goals.map((g) => g.id)).toEqual(['g1'])
-    expect(stepsByGoal.get('g1')?.map((s) => s.id)).toEqual(['s1'])
-    expect(rest.map((r) => r.id)).toEqual(['l1'])
-  })
-
-  // Losing sight of a goal must never lose the work under it.
-  it('falls back to loose when the goal is not on this list', () => {
-    const goal = porch()
-    const orphan = task({ id: 's2', title: 'Buy chairs', goalTaskId: 'gone' })
-    const { stepsByGoal, loose: rest } = splitGoalRows([goal, orphan])
-    expect(stepsByGoal.get('g1')).toEqual([])
-    expect(rest.map((r) => r.id)).toEqual(['s2'])
-  })
-
-  it('never nests a step under a step', () => {
-    const goal = porch()
-    const step = task({ id: 's1', title: 'Hang plants', goalTaskId: 'g1' })
-    const nested = task({ id: 's3', title: 'Nested', goalTaskId: 's1' })
-    const { stepsByGoal, loose: rest } = splitGoalRows([goal, step, nested])
-    expect(stepsByGoal.has('s1')).toBe(false)
-    expect(rest.map((r) => r.id)).toEqual(['s3'])
-  })
-
-  it('orders steps oldest first', () => {
-    const goal = porch()
-    const later = task({ id: 's1', title: 'Later', goalTaskId: 'g1', createdAt: new Date(2026, 8, 9) })
-    const older = task({ id: 's0', title: 'Older', goalTaskId: 'g1', createdAt: new Date(2026, 7, 1) })
-    const { stepsByGoal } = splitGoalRows([goal, later, older])
-    expect(stepsByGoal.get('g1')?.map((s) => s.id)).toEqual(['s0', 's1'])
-  })
-
-  it('keeps a completed step under its goal — the list is the record', () => {
-    const goal = porch()
-    const done = task({ id: 's4', title: 'Painted', goalTaskId: 'g1', completed: true })
-    const { stepsByGoal, loose: rest } = splitGoalRows([goal, done])
-    expect(stepsByGoal.get('g1')?.map((s) => s.id)).toEqual(['s4'])
-    expect(rest).toEqual([])
-  })
-})
 
 describe('stepsThatCarryForward', () => {
   it('takes open steps and leaves finished ones behind', () => {

@@ -156,18 +156,6 @@ export function getDueSession(config: CadenceConfig, now: Date): DueSession | nu
 // stored. Written by the banner's ✕ AND by finishing that period's guided
 // session — completing the ritual is the answer to the nudge.
 
-const NUDGE_DISMISS_KEY = 'symphony-rhythm-nudge-dismissed'
-export const NUDGE_DISMISS_EVENT = 'symphony:rhythm-nudge-dismissed'
-
-export function readDismissedNudgeToken(): string | null {
-  try { return localStorage.getItem(NUDGE_DISMISS_KEY) } catch { return null }
-}
-
-export function dismissNudgeForToken(token: string): void {
-  try { localStorage.setItem(NUDGE_DISMISS_KEY, token) } catch { /* ignore */ }
-  try { window.dispatchEvent(new Event(NUDGE_DISMISS_EVENT)) } catch { /* ignore */ }
-}
-
 /** Mirror the household's week start into this device's config, and tell
  *  every open reader (useCadenceConfig) it changed. */
 export function applyWeekStart(weekStartsOn: WeekStart): void {

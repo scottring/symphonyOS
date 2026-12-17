@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FamilyMember } from '@/types/family'
-import { TOWN } from '@/lib/town/places'
+import { PAINTED } from '@/lib/town/places'
 import { townNotes } from '@/lib/town/townNotes'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
 import { TownHome } from './TownHome'
@@ -24,7 +24,7 @@ describe("the kitchen wall's town", () => {
   it('has every building, and a tap goes in', () => {
     const p = props()
     const { container } = render(<TownHome p={p} night={false} />)
-    for (const b of TOWN) expect(screen.getByRole('button', { name: new RegExp(`^${b.name}`) })).toBeTruthy()
+    for (const b of PAINTED) expect(screen.getByRole('button', { name: new RegExp(`^${b.name}`) })).toBeTruthy()
     expect(container.querySelector('[data-lit="kitchen"]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Shops/ }))
     expect(p.town!.onOpen).toHaveBeenCalledWith('shops')

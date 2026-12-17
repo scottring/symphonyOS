@@ -97,8 +97,7 @@ describe('WhenPicker', () => {
       expect(screen.getByText('Today')).toBeInTheDocument()
       expect(screen.getByText('Tomorrow')).toBeInTheDocument()
       expect(screen.getByText('This Week')).toBeInTheDocument()
-      expect(screen.getByText('This Month')).toBeInTheDocument()
-      expect(screen.getByText('This Quarter')).toBeInTheDocument()
+      expect(screen.getByText('Later')).toBeInTheDocument()
       expect(screen.getByText('Pick date...')).toBeInTheDocument()
     })
 
@@ -141,24 +140,6 @@ describe('WhenPicker', () => {
       fireEvent.click(screen.getByText('This Week'))
 
       expect(mockOnChange).toHaveBeenCalledWith('week', undefined)
-    })
-
-    it('selecting This Month calls onChange with "month" bucket', () => {
-      render(<WhenPicker onChange={mockOnChange} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Set when' }))
-      fireEvent.click(screen.getByText('This Month'))
-
-      expect(mockOnChange).toHaveBeenCalledWith('month', undefined)
-    })
-
-    it('selecting This Quarter calls onChange with "quarter" bucket', () => {
-      render(<WhenPicker onChange={mockOnChange} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Set when' }))
-      fireEvent.click(screen.getByText('This Quarter'))
-
-      expect(mockOnChange).toHaveBeenCalledWith('quarter', undefined)
     })
 
     it('closes popover after bucket selection', () => {

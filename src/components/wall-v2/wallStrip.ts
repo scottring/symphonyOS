@@ -8,7 +8,6 @@
 // hoping `overflow-hidden` catches it. A row the wall silently clips is worse
 // than a row it never promised.
 
-import type { MealDayRecipe } from '@/lib/mealDayRecipes';
 import type { WallDayData } from '@/hooks/useWallData';
 import type { TimelineItem } from '@/types/timeline';
 import type { FamilyMember } from '@/types/family';
@@ -18,39 +17,7 @@ import { ownersOf } from './wallLanes';
 /** Rows a 200px-tall card can show at eight feet without shrinking type. */
 export const STRIP_ROWS = 5;
 
-export interface MealRow {
-  dateKey: string;
-  /** "Today" / "Tue" — never a bare date; the wall already says what today is. */
-  dayLabel: string;
-  title: string | null;
-  isToday: boolean;
-  /** Nothing planned. The wall calls this out rather than printing a blank. */
-  isGap: boolean;
-}
-
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-/**
- * The week of dinners, starting today. A day with no plan is a GAP and says
- * so — that is the one genuinely useful thing this card does, and it is why
- * it leads with today rather than with Monday.
- */
-export function adaptMealRows(days: MealDayRecipe[], todayKey: string): MealRow[] {
-  return days
-    .filter((d) => d.dateKey >= todayKey)
-    .slice(0, STRIP_ROWS + 2)
-    .map((d) => {
-      const isToday = d.dateKey === todayKey;
-      const title = d.title?.trim() ? d.title.trim() : null;
-      return {
-        dateKey: d.dateKey,
-        dayLabel: isToday ? 'Today' : DAY_NAMES[d.date.getDay()],
-        title,
-        isToday,
-        isGap: !title,
-      };
-    });
-}
 
 export interface DueRow {
   id: string;

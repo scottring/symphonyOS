@@ -96,19 +96,6 @@ function cleanUrl(url: string): string {
 }
 
 /**
- * Check if a URL is from a known recipe website
- */
-export function isRecipeDomain(url: string): boolean {
-  try {
-    const parsed = new URL(url)
-    const hostname = parsed.hostname.replace(/^www\./, '')
-    return RECIPE_DOMAINS.some(domain => hostname.includes(domain))
-  } catch {
-    return false
-  }
-}
-
-/**
  * Split a meal title that has a recipe link pasted into it.
  *
  * `meal_plan_entries` has no URL column, so an ad-hoc meal (no recipe row) has

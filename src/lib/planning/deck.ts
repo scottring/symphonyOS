@@ -24,8 +24,6 @@ export interface DeckCard {
   serves?: string
 }
 
-export const HAND_SIZE = 5
-
 export type DeckMode = 'full' | 'place'
 
 /** Which deck the Week's URL asks for: Review and Plan (?review=1, ?plan=1)

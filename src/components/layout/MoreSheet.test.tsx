@@ -8,7 +8,7 @@ const renderSheet = (path = '/today', close = vi.fn()) =>
   render(<MemoryRouter initialEntries={[path]}><MoreSheet isOpen onClose={close} /><Location /></MemoryRouter>)
 
 describe('Phone secondary destinations', () => {
-  it.each([['Someday', '/someday'], ['Notes', '/notes'], ['Documents', '/documents'], ['House', '/home'], ['Meal shelf', '/meals/shelf'], ['Settings', '/settings']])(
+  it.each([['Notes', '/notes'], ['Documents', '/documents'], ['House', '/home'], ['Meal shelf', '/meals/shelf'], ['Settings', '/settings']])(
     'opens %s from More and closes the sheet', (label, route) => {
       const close = vi.fn()
       renderSheet('/today', close)
@@ -39,7 +39,7 @@ describe('Phone secondary destinations', () => {
   it('marks the current page, including pages the old highlight missed', () => {
     renderSheet('/notes')
     expect(screen.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('button', { name: 'Someday' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('button', { name: 'Documents' })).not.toHaveAttribute('aria-current')
   })
 
   it('announces unread discussions in the button name', () => {

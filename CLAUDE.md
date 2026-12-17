@@ -30,15 +30,16 @@
 Symphony connects what matters in life with what needs doing today,
 including the information needed to do it.
 
-Planning connects year, custom season, month, week, and Today.
-Users can capture urgent work directly; the cascade is not mandatory.
+Symphony is the household's one task manager. It has no goals and no Year,
+Season or Month lists (taken out December 2026).
 
-- Inbox is for unprocessed captures.
-- Lists above the week are for looking; the week and the day are for doing.
-  Year is reference, a season is a brainstorm list, a month is a plain list
-  written with its season beside it. No goal/task split above the week.
-- Names: Year, Season and Month hold goals; Week and Day hold tasks.
-- Planning a task for today should preserve its broader commitments.
+- A task is on a day, on this week's list, or in Later. Inbox is for
+  unprocessed captures. Old month, season and someday rows read as Later.
+- Later is for looking; the week and the day are for doing.
+- A task can name a room of the town (`tasks.place`), so every screen shows it
+  in the same place. iPhone and folded Duo show your day, Mac and unfolded Duo
+  the whole town, the kitchen wall the house with family things only.
+- Routines done under 5 times a week show on Today; the rest stay hidden.
 - Weeks and other periods have explicit dates.
 - Routines are repeating patterns; occurrences are individual commitments.
 - Reviews preserve history and make carry-forward decisions deliberate.

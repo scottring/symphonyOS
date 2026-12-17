@@ -32,7 +32,6 @@ describe('pushTargets', () => {
     expect(t['next-week'].sub).toBe('Sat, Oct 24 – Fri, Oct 30')
     expect(t['this-weekend'].sub).toBe('Sat, Oct 24')
     expect(t['next-weekend'].sub).toBe('Sat, Oct 31')
-    expect(t['next-month'].sub).toBe('November')
     expect(t.someday.sub).toBe('No date')
   })
 
@@ -44,11 +43,6 @@ describe('pushTargets', () => {
     expect(t['next-week'].updates.scheduledFor).toBeUndefined()
   })
 
-  it('moves a task into next month by its first day', () => {
-    expect(t['next-month'].updates.bucket).toBe('month')
-    expect(localYmd(t['next-month'].updates.monthStart!)).toBe('2026-11-01')
-  })
-
   it('puts a weekend task on that Saturday, all day', () => {
     expect(localYmd(t['this-weekend'].updates.scheduledFor!)).toBe('2026-10-24')
     expect(t['this-weekend'].updates.isAllDay).toBe(true)
@@ -58,8 +52,8 @@ describe('pushTargets', () => {
   it('says where a task went, with the dates', () => {
     expect(t['next-week'].flash).toBe('Moved to next week · Sat, Oct 24 – Fri, Oct 30')
     expect(t['this-weekend'].flash).toBe('Moved to this weekend · Sat, Oct 24')
-    expect(t['next-month'].flash).toBe('Moved to next month · November')
-    expect(t.someday.flash).toBe('Moved to Someday')
+    expect(t.someday.updates.bucket).toBe('someday')
+    expect(t.someday.flash).toBe('Moved to Later')
   })
 
   it('follows the week start it is given', () => {

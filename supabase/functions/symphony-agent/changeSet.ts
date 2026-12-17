@@ -733,7 +733,7 @@ export function changeCardNote(raw: unknown): string {
 
 export const PROPOSE_CHANGES_TOOL = {
   name: 'symphony_propose_changes',
-  description: 'Propose ONE list of changes to the person\'s tasks, routines and goals, shown as a change card and as dashed rows on the page. Nothing is saved until they press Approve. Use this whenever a request changes MORE THAN ONE task, for any routine change, and always at the end of a planning conversation. Never call write tools for the same changes. Nothing is deleted. Task ops (one per task): place (give it a day, optionally a time), unplace (take its day away), add (a new task; for a child\'s school homework, thing to bring or form to return, set school and assign the child), someday (not now: it waits on Someday; on a Month or Season look back it comes off that period only, and goes to Someday when that was its last list), assign (one household member), done (mark it finished), merge (task_id is the one kept, from_task_id the duplicate that closes into it, notes kept), talk (to talk about with someone before deciding; note like "with Iris"). Routine ops for this week only, on one day\'s occurrence (date = that occurrence\'s day; the routine itself is untouched): routine_skip, routine_move (to_date, optional time), routine_who (assignee). Routine ops from now on: routine_change (any of name, time or null for any time, days, assignees), routine_rest (stops it, optional until), routine_add (name, days, time, assignees, context). One lasting op per routine, one this-week op per routine and day. Routine ids come from symphony_read_week. Plan ops, for goals on the Month, Season and Year lists (ids and period starts come from symphony_read_plan; a month starts YYYY-MM-01, a year YYYY-01-01, a season on the household\'s boundary): plan_add (level, period_start, title in the person\'s words, optional parent_id: a season goal for a month goal, a year goal for a season goal), plan_carry (item_id, to_period_start, a later period; optional new_title when they reword it), plan_let_go (item_id; not ever: a month or season item comes off every list and Someday, a year goal is set aside; nothing deleted, search still finds it), plan_done (item_id; a year goal is marked met). Send level with an item only when it is on both a season and a month list. One op per goal or task. Month and season goals are tasks too: merge and someday work on them. Each call replaces the list on the page: while planning, call it again with the whole list so far after each answer, and whenever the person asks for a change.',
+  description: 'Propose ONE list of changes to the person\'s tasks and routines, shown as a change card and as dashed rows on the page. Nothing is saved until they press Approve. Use this whenever a request changes MORE THAN ONE task, for any routine change, and always at the end of a planning conversation. Never call write tools for the same changes. Nothing is deleted. Task ops (one per task): place (give it a day, optionally a time), unplace (take its day away), add (a new task; for a child\'s school homework, thing to bring or form to return, set school and assign the child), someday (not now: it waits in Later), assign (one household member), done (mark it finished), merge (task_id is the one kept, from_task_id the duplicate that closes into it, notes kept), talk (to talk about with someone before deciding; note like "with Iris"). Routine ops for this week only, on one day\'s occurrence (date = that occurrence\'s day; the routine itself is untouched): routine_skip, routine_move (to_date, optional time), routine_who (assignee). Routine ops from now on: routine_change (any of name, time or null for any time, days, assignees), routine_rest (stops it, optional until), routine_add (name, days, time, assignees, context). One lasting op per routine, one this-week op per routine and day. Routine ids come from symphony_read_week. Each call replaces the list on the page: while planning, call it again with the whole list so far after each answer, and whenever the person asks for a change.',
   input_schema: {
     type: 'object',
     properties: {
@@ -744,11 +744,11 @@ export const PROPOSE_CHANGES_TOOL = {
         items: {
           type: 'object',
           properties: {
-            op: { type: 'string', enum: [...OP_KINDS] },
+            op: { type: 'string', enum: OP_KINDS.filter((k) => !k.startsWith('plan_')) },
             task_id: { type: 'string', description: 'Existing task id (task ops except add; for merge, the task kept)' },
             from_task_id: { type: 'string', description: 'merge: the duplicate task that closes into task_id' },
             note: { type: 'string', description: 'talk: a short line, e.g. "with Iris" (at most 120 characters). routine_add: the person’s timing cues or details, such as "Sunday evening, whenever he gets home" (at most 1000 characters).' },
-            title: { type: 'string', description: 'New task title (add), or the new goal in the person\'s words (plan_add)' },
+            title: { type: 'string', description: 'New task title (add), in the person\'s words' },
             routine_id: { type: 'string', description: 'Existing routine id (routine ops except routine_add)' },
             name: { type: 'string', description: 'routine_add: the name; routine_change: a new name' },
             date: { type: 'string', description: 'YYYY-MM-DD: place; optional for add; routine_skip/move/who: the occurrence\'s day' },
@@ -766,16 +766,9 @@ export const PROPOSE_CHANGES_TOOL = {
             background: { type: 'boolean', description: 'routine_add/routine_change: true = no row on Today, the kiosk or the tablets, while its time still counts against the hours open (e.g. sleep, school hours).' },
             keep_until_done: { type: 'boolean', description: 'routine_add/routine_change: "Keep it until it\'s done". true = if an occurrence is missed it stays on Today ("from Nov 10") until ticked off or skipped, for infrequent, important routines like paying a bill; false (default) = a missed occurrence stays on its own day.' },
             until: { type: 'string', description: 'routine_rest: YYYY-MM-DD it wakes (omit to rest with no date)' },
-            context: { type: 'string', enum: ['family', 'personal', 'work'], description: 'The space. routine_add: default family; add: optional; plan_add: optional (defaults to its parent\'s, or its life area\'s)' },
-            area_id: { type: 'string', description: 'add, plan_add, optional: the id of the life area it is filed under (one of the life areas you were given; never invent one)' },
-            question: { type: 'string', description: 'Any op, optional: one short question for the person when something about this row is unclear (which day, which goal it serves, booking or going). The card shows it on the row and Apply leaves this row unsaved until it is answered.' },
-            goal_id: { type: 'string', description: 'Month goal the new task serves (add only, optional)' },
-            level: { type: 'string', enum: ['month', 'season', 'year'], description: 'plan_add: the list it goes on; other plan ops: only for an item on both a season and a month list' },
-            period_start: { type: 'string', description: 'plan_add: YYYY-MM-DD start of the period (from symphony_read_plan)' },
-            to_period_start: { type: 'string', description: 'plan_carry: YYYY-MM-DD start of the later period it goes to' },
-            item_id: { type: 'string', description: 'plan_carry, plan_let_go, plan_done: the goal\'s id (a month or season item, or a year goal) from symphony_read_plan' },
-            parent_id: { type: 'string', description: 'plan_add, optional: the goal it serves (a season item for a month goal, a year goal for a season goal)' },
-            new_title: { type: 'string', description: 'plan_carry, optional: the new wording' },
+            context: { type: 'string', enum: ['family', 'personal', 'work'], description: 'The space. routine_add: default family; add: optional' },
+            area_id: { type: 'string', description: 'add, optional: the id of the life area it is filed under (one of the life areas you were given; never invent one)' },
+            question: { type: 'string', description: 'Any op, optional: one short question for the person when something about this row is unclear (which day, booking or going). The card shows it on the row and Apply leaves this row unsaved until it is answered.' },
           },
           required: ['op'],
         },
@@ -783,25 +776,4 @@ export const PROPOSE_CHANGES_TOOL = {
     },
     required: ['ops'],
   },
-}
-
-/** The change card as a guided session offers it: a session places items by
- *  list, period, life area and day, never under another item, so the ties
- *  (parent_id, goal_id) are not in its schema or description and the model
- *  is never invited to send what changeSetFromInput would refuse. */
-export function guideProposeChangesTool(): typeof PROPOSE_CHANGES_TOOL {
-  const items = PROPOSE_CHANGES_TOOL.input_schema.properties.ops.items
-  const { parent_id: _parent, goal_id: _goal, ...properties } = items.properties
-  return {
-    ...PROPOSE_CHANGES_TOOL,
-    description: PROPOSE_CHANGES_TOOL.description
-      .replace(', optional parent_id: a season goal for a month goal, a year goal for a season goal', ''),
-    input_schema: {
-      ...PROPOSE_CHANGES_TOOL.input_schema,
-      properties: {
-        ...PROPOSE_CHANGES_TOOL.input_schema.properties,
-        ops: { ...PROPOSE_CHANGES_TOOL.input_schema.properties.ops, items: { ...items, properties: properties as typeof items.properties } },
-      },
-    },
-  }
 }

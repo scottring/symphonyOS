@@ -5,7 +5,7 @@ import { SchedulePopover } from '@/components/triage'
 import type { Task } from '@/types/task'
 import type { FamilyMember } from '@/types/family'
 
-type FocusBucket = 'today' | 'week' | 'month' | 'quarter'
+type FocusBucket = 'today' | 'week' | 'someday'
 
 // The project chip is gone (2026-09-02 — see the note in appRegistry.ts): Projects
 // are hidden from the product, so a triage card no longer names one.
@@ -30,8 +30,7 @@ interface FocusInboxCardProps {
 const WHEN_BUTTONS: Array<{ key: string; bucket: FocusBucket; label: string; sub: string }> = [
   { key: '1', bucket: 'today', label: 'Today', sub: 'Do it now' },
   { key: '2', bucket: 'week', label: 'This Week', sub: 'Soon' },
-  { key: '3', bucket: 'month', label: 'This Month', sub: 'Eventually' },
-  { key: '4', bucket: 'quarter', label: 'Someday', sub: 'No rush' },
+  { key: '3', bucket: 'someday', label: 'Later', sub: 'No rush' },
 ]
 
 export function FocusInboxCard({
@@ -119,8 +118,7 @@ export function FocusInboxCard({
       switch (e.key) {
         case '1': triage('today'); break
         case '2': triage('week'); break
-        case '3': triage('month'); break
-        case '4': triage('quarter'); break
+        case '3': triage('someday'); break
         case 'c':
         case 'C': complete(); break
         case 'd':

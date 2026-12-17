@@ -143,33 +143,6 @@ export function getTimeSection(item: TimelineItem, now: Date = getCurrentTime())
 }
 
 /**
- * Group timeline items by time section.
- */
-export function groupByTimeSection(
-  items: TimelineItem[],
-  now: Date = getCurrentTime()
-): Record<TimeSection, TimelineItem[]> {
-  const groups: Record<TimeSection, TimelineItem[]> = {
-    now: [],
-    soon: [],
-    later: [],
-    unscheduled: [],
-  }
-
-  for (const item of items) {
-    const section = getTimeSection(item, now)
-    groups[section].push(item)
-  }
-
-  // Sort scheduled sections by start time
-  groups.now.sort((a, b) => (a.startTime?.getTime() ?? 0) - (b.startTime?.getTime() ?? 0))
-  groups.soon.sort((a, b) => (a.startTime?.getTime() ?? 0) - (b.startTime?.getTime() ?? 0))
-  groups.later.sort((a, b) => (a.startTime?.getTime() ?? 0) - (b.startTime?.getTime() ?? 0))
-
-  return groups
-}
-
-/**
  * Check if a Date object is valid.
  */
 export function isValidDate(date: Date): boolean {
@@ -194,16 +167,6 @@ export function formatTime(date: Date): string {
 }
 
 /**
- * Format a time range for display.
- * Returns { start, end } for stacked display, or { display } for single-line.
- */
-export function formatTimeRange(start: Date, end: Date, allDay?: boolean): string {
-  if (allDay) return 'All day'
-  if (!isValidDate(start) || !isValidDate(end)) return ''
-  return `${formatTime(start)}|${formatTime(end)}`
-}
-
-/**
  * Format a time for display in long form: "1:00 PM" / "5:30 PM".
  * Use for surfaces that want calm, calendar-app typography.
  * For compact lists/badges, prefer `formatTime` ("1p" / "5:30p").
@@ -225,55 +188,6 @@ export function formatTimeRangeLong(start: Date, end: Date, allDay?: boolean): s
   if (allDay) return 'All day'
   if (!isValidDate(start) || !isValidDate(end)) return ''
   return `${formatTimeLong(start)}|${formatTimeLong(end)}`
-}
-
-/**
- * Format a time range with date context for display.
- * Shows relative context like formatTimeWithDate but for ranges:
- * - "Today 1p|3p"
- * - "Tomorrow 9a|12p"
- * - "Mon 2p|4p" (for this week)
- * - "Dec 15 1p|3p" (for further out)
- */
-export function formatTimeRangeWithDate(start: Date, end: Date, allDay?: boolean): string {
-  if (allDay) return 'All day'
-  if (!isValidDate(start) || !isValidDate(end)) return ''
-
-  const now = getCurrentTime()
-  const today = new Date(now)
-  today.setHours(0, 0, 0, 0)
-
-  const tomorrow = new Date(today)
-  tomorrow.setDate(tomorrow.getDate() + 1)
-
-  const dateStart = new Date(start)
-  dateStart.setHours(0, 0, 0, 0)
-
-  const timeRange = `${formatTime(start)}|${formatTime(end)}`
-
-  // Today
-  if (dateStart.getTime() === today.getTime()) {
-    return `Today ${timeRange}`
-  }
-
-  // Tomorrow
-  if (dateStart.getTime() === tomorrow.getTime()) {
-    return `Tomorrow ${timeRange}`
-  }
-
-  // Calculate days difference
-  const diffMs = dateStart.getTime() - today.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-  // Within this week (next 6 days) - show day name
-  if (diffDays > 0 && diffDays <= 6) {
-    const dayName = start.toLocaleDateString('en-US', { weekday: 'short' })
-    return `${dayName} ${timeRange}`
-  }
-
-  // Past or further out - show short date
-  const shortDate = start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  return `${shortDate} ${timeRange}`
 }
 
 /**
@@ -452,41 +366,6 @@ export function getDaySectionLabel(section: DaySection): string {
       return bound ? bound.label : 'Unscheduled'
     }
   }
-}
-
-/**
- * Format an overdue date for display.
- * Returns "Yesterday", "X days ago", "Last week", or a short date.
- */
-export function formatOverdueDate(date: Date): string {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const taskDate = new Date(date)
-  taskDate.setHours(0, 0, 0, 0)
-
-  const diffMs = today.getTime() - taskDate.getTime()
-  const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-
-  if (diffDays === 1) return 'Yesterday'
-  if (diffDays < 7) return `${diffDays} days ago`
-  if (diffDays < 14) return 'Last week'
-  return taskDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-}
-
-/**
- * Calculate days overdue for a task.
- * Returns 0 if not overdue.
- */
-export function getDaysOverdue(date: Date): number {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const taskDate = new Date(date)
-  taskDate.setHours(0, 0, 0, 0)
-
-  const diffMs = today.getTime() - taskDate.getTime()
-  return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)))
 }
 
 /**

@@ -44,7 +44,7 @@ describe('page-written tours', () => {
       <section aria-label="The days">days</section>
     </div>`
     const steps = tourFor('week')
-    expect(steps.map((s) => s.targets[0])).toEqual(['page-title', 'region:The days', 'week-facts', 'still-to-place', 'plan-chip', 'week-options'])
+    expect(steps.map((s) => s.targets[0])).toEqual(['page-title', 'region:The days', 'still-to-place', 'plan-chip', 'week-options'])
     const words = [PAGE_GUIDES.week, ...(PAGE_TOURS.week ?? []).map((p) => p.text)].join(' ')
     for (const gone of [/eight steps/i, /Show opens/, /Days and Hours/, /Still to place/, /planning session/i, /Help me plan/, /happy with this week/, /sentence/i]) expect(words).not.toMatch(gone)
     expect(PAGE_GUIDES.week).toMatch(/"Calendar clear"[^.]*off until/)
@@ -52,21 +52,10 @@ describe('page-written tours', () => {
     expect(PAGE_GUIDES.week).toContain('⋯')
   })
 
-  // Final review (2026-11-04): the "above" steps pointed at nothing, and
-  // Month said "Nothing here is on a calendar yet." beside its calendar.
-  it('Year, Season and Month point at the fold edges, the level above and the calendar', () => {
-    for (const page of ['year', 'season', 'month']) {
-      document.body.innerHTML = `<div data-explain-root>
-        <h1 data-explain="period">November</h1>
-        <button class="paper-fold-edge" data-explain="above">Fall</button>
-        <button class="paper-fold-edge" data-explain="calendar">November calendar</button>
-      </div>`
-      const targets = tourFor(page).map((s) => s.targets[0])
-      expect(targets, page).toEqual(['period', 'above', 'calendar'])
-    }
-    const words = ['year', 'season', 'month'].flatMap((p) => [PAGE_GUIDES[p], ...(PAGE_TOURS[p] ?? []).map((x) => x.text)]).join(' ')
-    expect(words).not.toMatch(/Nothing here is on a calendar/)
-    for (const p of ['year', 'season', 'month']) expect(PAGE_GUIDES[p]).toContain('press C')
+  it('nothing it explains is a goal, or a Month, Season or Year page', () => {
+    expect(Object.keys(PAGE_GUIDES)).not.toEqual(expect.arrayContaining(['month']))
+    const words = [...Object.values(PAGE_GUIDES), ...Object.values(PAGE_TOURS).flat().map((x) => x.text)].join(' ')
+    expect(words).not.toMatch(/goal|season|next month/i)
   })
 
   it('never shows the same part twice, and a page without a tour gets none', () => {
@@ -82,16 +71,5 @@ describe('page-written tours', () => {
       expect(parts.length).toBeLessThanOrEqual(6)
       for (const p of parts) expect(p.title && p.text).toBeTruthy()
     }
-  })
-})
-
-// Final review 2026-10-14 #7: Week no longer has a box where month goals
-// become tasks; you ask Symphony there.
-describe('Month points at asking Symphony on Week', () => {
-  it('no guide or tour promises the removed box', () => {
-    const month = [PAGE_GUIDES.month, ...PAGE_TOURS.month.map((s) => s.text)].join(' ')
-    expect(month).not.toMatch(/month goals become this week/)
-    expect(PAGE_GUIDES.month).toContain('tell Symphony what to do this week for a goal')
-    expect(PAGE_TOURS.month.find((s) => s.target === 'next')?.text).toContain('tell Symphony what to do this week for a goal')
   })
 })

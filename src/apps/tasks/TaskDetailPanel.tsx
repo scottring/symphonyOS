@@ -38,12 +38,6 @@ import { useContacts } from '@/hooks/useContacts';
 import { useProjects } from '@/hooks/useProjects';
 import { TaskTimingMenu } from '@/components/plan/TaskTimingMenu';
 import { DueByControl } from '@/components/plan/DueByControl';
-import { makeTaskAGoal } from '@/components/plan/MakeGoalControl';
-import { goalConversion } from '@/lib/planning/goalConversion';
-import { PartOfGoalControl } from '@/components/plan/PartOfGoalControl';
-import { useDomain } from '@/hooks/useDomain';
-import { filterTasksForLayers } from '@/lib/today/domainFilter';
-import { useHouseholdSeasons } from '@/hooks/useHouseholdSeasons';
 import { weekStartAnchor, readCadenceConfig } from '@/lib/cadence/config';
 import { useGoogleCalendar, CalendarReconnectError, type GoogleCalendarInfo, type CalendarEvent } from '@/hooks/useGoogleCalendar';
 import { eventMoveErrorMessage } from '@/lib/calendar/moveEvent';
@@ -52,7 +46,6 @@ import { isEventFree, freeKeyFor, seriesKey } from '@/lib/today/eventFree';
 import { useEventDiscussionFlags } from '@/hooks/useEventDiscussionFlags';
 import { useActionableInstances } from '@/hooks/useActionableInstances';
 import { useRoutines } from '@/hooks/useRoutines';
-import { useGoals } from '@/hooks/useGoals';
 import { useFamilyMembers } from '@/hooks/useFamilyMembers';
 import { memberForAuthUser } from '@/lib/scope';
 import { useListsContext } from '@/contexts/ListsContext';
@@ -61,7 +54,6 @@ import { usePinnedItems } from '@/hooks/usePinnedItems';
 import { useMealEventsForDate } from '@/shell/providers/MealEventsProvider';
 import { removeFromGroup, ungroupTasks, deleteTaskGroup } from '@/lib/today/groupTasks';
 import { TapContextPanel } from '@/components/surface/TapContextPanel';
-import { useHorizonPanel } from '@/components/plan/constellation/horizonPanel';
 import { TapRoutinePanel } from '@/components/surface/TapRoutinePanel';
 import { TapStepPanel } from '@/components/surface/TapStepPanel';
 import { groupRoutineSteps } from '@/lib/today/routineCollections';
@@ -216,13 +208,9 @@ function TaskPanelBody({ id }: { id: string }) {
   const { clearSelection } = useSelection();
   const navigate = useNavigate();
 
-  const { tasks, letGoTasks, addTask, addSubtask, deleteTask, toggleTask, updateTask: rawUpdateTask, updateTasksBulk, pushTask, setBucket, setGoal, setGoalLink, refetch, keepForward, dropCommitment } = useSupabaseTasks();
+  const { tasks, letGoTasks, addTask, addSubtask, deleteTask, toggleTask, updateTask: rawUpdateTask, updateTasksBulk, pushTask, setBucket, refetch } = useSupabaseTasks();
   // Lists get live tasks only; a let-go item opened from search is found here.
   const findAny = useCallback((tid: string) => findTask(tasks, tid) ?? findTask(letGoTasks ?? [], tid), [tasks, letGoTasks]);
-  // "Part of…" offers the goals in the life areas in view — the same lens
-  // every list applies (useDomain layers).
-  const { layers } = useDomain();
-  const goalCandidates = useMemo(() => filterTasksForLayers(tasks, layers), [tasks, layers]);
   const { contacts, addContact, searchContacts } = useContacts();
   // The "To buy" conversion the row's strip used to offer on Today. The task
   // is deleted when it moves (an item lives in one place), so the panel
@@ -233,9 +221,6 @@ function TaskPanelBody({ id }: { id: string }) {
   const { events } = useGoogleCalendar();
   const { members: familyMembers } = useFamilyMembers();
   const pinnedItems = usePinnedItems();
-  const { seasons } = useHouseholdSeasons();
-  // Yearly intentions, so What you'll need can show resources from the top of the plan.
-  const { goals } = useGoals();
 
   // Iris's rule: any process on an Unsorted item has to involve giving it a
   // domain — this panel is the other global mutation surface besides
@@ -270,10 +255,6 @@ function TaskPanelBody({ id }: { id: string }) {
   const dateParam = searchParams.get('date');
   const viewedDay = useMemo(() => viewedDayFromParam(dateParam), [dateParam]);
   const { run } = useCanvasActivity();
-  // Opened over a Month or Season page: Later / Let go for that period only
-  // (paper-style horizons, 2026-11-04).
-  const horizon = useHorizonPanel(task, { tasks, seasons, updateTask, keepForward, dropCommitment });
-
   if (!task) return <PanelLoading />;
 
   const dayName = isSameDay(viewedDay, new Date())
@@ -285,7 +266,6 @@ function TaskPanelBody({ id }: { id: string }) {
   return (
     <TapContextPanel
       task={task}
-      goals={goals}
       contacts={contacts}
       projects={projects}
       events={eventsWithMeals}
@@ -313,31 +293,7 @@ function TaskPanelBody({ id }: { id: string }) {
       onEmailChange={(v) => updateTask(task.id, { email: v })}
       // onSaveNoteToVault intentionally omitted (vault integration removed)
       onToggleComplete={() => toggleTask(task.id)}
-      // What the task is FOR — the connected-planning contract: details lead
-      // with the goal it serves, then its when. "Part of…" says which goal
-      // and changes it (walkthrough 2026-10-02, #26); it is the Goal row's
-      // value now (detail pane standard, 2026-10-19).
-      purpose={task.isGoal ? undefined : (
-        <PartOfGoalControl
-          compact
-          task={task}
-          tasks={tasks}
-          choiceTasks={goalCandidates}
-          seasons={seasons}
-          setGoalLink={setGoalLink}
-          onOpenGoal={(gid) => navigate(`/task/${gid}`)}
-        />
-      )}
-      // "Make it a goal" changes the same row into a goal, and says why when
-      // it cannot (Scott, 2026-09-25) — offered in the ⋯ rather than as a
-      // link beside the goal it would stop being part of.
-      onMakeGoal={task.isGoal || task.completed ? undefined : () => {
-        const check = goalConversion(task, tasks);
-        if (check.ok) void makeTaskAGoal(task, setGoal);
-        else showToast(check.reason, 'info', 6000);
-      }}
-      // A goal is not scheduled, so it gets no timing control.
-      timingControl={task.isGoal ? undefined : (
+      timingControl={(
         <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
           <TaskTimingMenu
             task={task}
@@ -465,7 +421,6 @@ function TaskPanelBody({ id }: { id: string }) {
       neededToday={isNeededOn(task, viewedDay)}
       onToggleNeededToday={() => updateTask(task.id, neededTodayToggle(task, viewedDay))}
       removeFromDayLabel={`Remove from ${dayName}`}
-      periodActions={horizon.actions}
       // Let go is kept, never shown; opened from search it can come back —
       // to the periods and place it had, with Undo.
       onBringBack={task.dismissedAt && task.category !== 'paper' ? () => bringBack(task, updateTask, run) : undefined}

@@ -1,7 +1,9 @@
 // src/apps/tasks/index.ts
 import type { AppDef } from '@/shell/types';
 import { TasksApp } from './TasksApp';
-import { TaskDetailPanel } from './TaskDetailPanel';
+import { lazyPrefetched } from '@/lib/lazyWithRetry';
+
+const TaskDetailPanel = lazyPrefetched(() => import('./TaskDetailPanel').then((m) => ({ default: m.TaskDetailPanel })));
 
 export const tasksAppDef: AppDef = {
   id: 'tasks',

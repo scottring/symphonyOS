@@ -3,7 +3,7 @@ import type { Task } from '@/types/task'
 import type { Goal } from '@/types/goal'
 import type { Layer } from '@/lib/domains'
 import { DEFAULT_SEASONS } from '@/lib/cadence/seasons'
-import { emptyDraft, lookBackRows, verdictOptions, summarize, isEmptyDraft, pruneDraft, goalsWithHiddenSteps, goalAsRow, yearLookBack, type SessionDraft } from './session'
+import { emptyDraft, lookBackRows, verdictOptions, summarize, isEmptyDraft, pruneDraft, goalAsRow, yearLookBack, type SessionDraft } from './session'
 
 const sep = new Date(2026, 8, 1), oct = new Date(2026, 9, 1)
 const t = (over: Partial<Task>): Task => ({ id: 'x', title: 'X', completed: false, createdAt: sep, updatedAt: sep, bucket: 'month', ...over } as Task)
@@ -171,13 +171,6 @@ describe('steps a kept goal carries that the view does not show', () => {
   const on = [{ level: 'month' as const, periodStart: sep, status: 'open' as const }]
   const goal = t({ id: 'g', title: 'Porch', isGoal: true, commitments: on })
   const shown = t({ id: 's1', title: 'Buy chairs', goalTaskId: 'g', commitments: on })
-  const hidden = t({ id: 's2', title: 'Partner step', goalTaskId: 'g', commitments: on, assignedTo: 'partner' })
-  const doneHidden = t({ id: 's3', title: 'Done', goalTaskId: 'g', completed: true, commitments: [{ level: 'month', periodStart: sep, status: 'done' }] })
-
-  it('finds goals with open source-month steps outside the shown list', () => {
-    expect([...goalsWithHiddenSteps([goal, shown, hidden, doneHidden], [goal, shown], sep)]).toEqual(['g'])
-    expect([...goalsWithHiddenSteps([goal, shown, doneHidden], [goal, shown], sep)]).toEqual([])
-  })
 
   it('adds one line for a KEPT goal that carries hidden steps', () => {
     const ctx = { open: [goal, shown], above: [], aboveGoals: [], hiddenStepGoals: new Set(['g']), periodLabel: 'October', prevLabel: 'September', aboveLabel: 'the season' }
@@ -241,9 +234,6 @@ describe('week sessions', () => {
     ])
   })
 
-  it('goalsWithHiddenSteps is empty at the week level', () => {
-    expect(goalsWithHiddenSteps([onLast({ id: 'g', isGoal: true })], [], LAST, 'week').size).toBe(0)
-  })
 })
 
 describe('season and year sessions', () => {

@@ -104,40 +104,6 @@ export function dayIsInCommittedWeek(t: TaskTiming): boolean {
   return !!t.day && !!t.week && localYmd(anchorOf(t.day)) === localYmd(t.week)
 }
 
-export interface BroaderCommitment {
-  level: 'month' | 'season'
-  periodStart: Date
-  /** "October", "the season from September" — what survives a removal. */
-  label: string
-}
-
-/**
- * The period commitment a task still has above the week, or null.
- *
- * Read through the same records/legacy contract as `committedWeekOf`, because
- * removal text must describe what actually survives. Reading the cached
- * `monthStart` instead would keep naming a month whose commitment was removed
- * (Codex review, 2026-09-24). A goal link is NOT a period commitment and is
- * never consulted here: work can serve a goal without being committed to that
- * goal's month.
- */
-export function broaderCommitment(
-  task: Pick<Task, 'commitments' | 'monthStart' | 'seasonStart'>,
-): BroaderCommitment | null {
-  const monthLabel = (d: Date) => d.toLocaleDateString('en-US', { month: 'long' })
-  const seasonLabel = (d: Date) => `the season from ${d.toLocaleDateString('en-US', { month: 'long' })}`
-  if ((task.commitments?.length ?? 0) > 0) {
-    const month = openCommitment(task, 'month')?.periodStart
-    if (month) return { level: 'month', periodStart: month, label: monthLabel(month) }
-    const season = openCommitment(task, 'season')?.periodStart
-    if (season) return { level: 'season', periodStart: season, label: seasonLabel(season) }
-    return null
-  }
-  if (task.monthStart) return { level: 'month', periodStart: task.monthStart, label: monthLabel(task.monthStart) }
-  if (task.seasonStart) return { level: 'season', periodStart: task.seasonStart, label: seasonLabel(task.seasonStart) }
-  return null
-}
-
 const dayLabel = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
 
 /**
@@ -192,16 +158,16 @@ export function removeDayOutcome(t: TaskTiming, periodLabel: string | null): str
   if (t.weekend) return `Keeps it on the weekend of ${weekendRangeLabel(t.weekend)}, either day${periodLabel ? `, and in ${periodLabel}` : ''}.`
   const week = t.week ? `Keeps it in ${formatWeekRange(t.week)}` : null
   if (week) return periodLabel ? `${week} and in ${periodLabel}.` : `${week}.`
-  if (periodLabel) return `Keeps it in ${periodLabel}. No week is chosen, so it will not appear on a week’s list.`
+  if (periodLabel) return `Keeps it in ${periodLabel}. No week is chosen, so it stays in Later.`
   // Nothing above it to name. Saying "keeps it in …" here would invent a
   // destination, which is the one thing the brief forbids.
-  return 'No week or period is chosen for it, so it will not appear on a week or a month list.'
+  return 'No week or day is chosen for it, so it stays in Later.'
 }
 
 export function removeAllOutcome(t: TaskTiming, periodLabel: string | null): string {
   return periodLabel
     ? `Keeps it in ${periodLabel}, under anything it supports. No day or week will be chosen.`
-    : 'Keeps it under anything it supports. No day, week or period will be chosen.'
+    : 'Keeps it in Later. No day or week will be chosen.'
 }
 
 /** True when there is anything to remove at all. */

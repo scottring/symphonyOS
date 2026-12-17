@@ -27,7 +27,7 @@ export interface PlanDragPayload {
 export type PlanTarget =
   | { type: 'day'; day: Date }
   | { type: 'time'; when: Date }
-  | { type: 'period'; period: 'week' | 'month' }
+  | { type: 'period'; period: 'week' }
 
 export function writePlanDrag(dt: DataTransfer, payload: PlanDragPayload): void {
   dt.setData(PLAN_MIME, JSON.stringify(payload))

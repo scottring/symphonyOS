@@ -21,10 +21,9 @@ import { ReferenceListsProvider, useReferenceLists } from '@/components/referenc
 import { ReferenceListsDock } from '@/components/reference/ReferenceLists';
 import { pinIsOnPage } from '@/components/reference/periodsOnPage';
 // src/shell/ShellLayout.tsx
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, MoreHorizontal, Plus, Sun, Map, Home as HomeIcon } from 'lucide-react';
-import { HOME_ROUTE } from '@/apps/overview/route';
+import { Sparkles, MoreHorizontal, Plus, Sun, Map, Archive } from 'lucide-react';
 import { useTextEntryActive } from '@/hooks/useKeyboardInset';
 import { MoreSheet } from '@/components/layout/MoreSheet';
 import { QuickCapture } from '@/components/layout/QuickCapture';
@@ -61,7 +60,6 @@ import { useAssistantLaunchRequests, useAssistantLauncher } from '@/contexts/Ass
 import { GuidedSessionProvider, useGuidedSession } from '@/contexts/GuidedSessionContext';
 import { useShellChrome } from './useShellChrome';
 import { addScratchpadNote, ownMemberId } from '@/lib/wall/addScratchpadNote';
-import { SchoolPaperCapture } from '@/components/capture/SchoolPaperCapture';
 import { localYmd } from '@/lib/cadence/config';
 import { useSelection } from './providers/SelectionProvider';
 import { MOBILE_TAB_BAR_HEIGHT } from './mobileChrome';
@@ -69,7 +67,7 @@ import { SideColumn, SIDE_COLUMN_WIDTH, type SidePane } from './SideColumn';
 import { TellSymphonyBar } from './TellSymphonyBar';
 import { SceneryDial } from './SceneryDial';
 import { PhonePaneSwitch } from './PhonePaneSwitch';
-import { NoteViewer } from '@/components/chat/NoteViewer';
+import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { useSceneryPreferences } from '@/hooks/useSceneryPreferences';
 import { PlaceScenery } from '@/components/place/PlaceScenery';
 import { planV2Enabled } from '@/lib/planning/v2/planV2';
@@ -85,6 +83,10 @@ import { LearnPageContext } from '@/components/learn/LearnVideoChip';
 import { EXPLAIN_LABEL, EXPLAIN_MESSAGE, hasPageGuide } from '@/lib/explain/pageGuides';
 import { tourFor } from '@/lib/explain/pageTours';
 import { requestShow } from '@/lib/explain/showSignal';
+
+// Opened on request, from a message or the add menu.
+const NoteViewer = lazyWithRetry(() => import('@/components/chat/NoteViewer').then((m) => ({ default: m.NoteViewer })));
+const SchoolPaperCapture = lazyWithRetry(() => import('@/components/capture/SchoolPaperCapture').then((m) => ({ default: m.SchoolPaperCapture })));
 
 /**
  * ShellLayout wraps Shell-mounted apps with the Symphony app chrome — the
@@ -137,13 +139,8 @@ function useViewportWidth() {
 /** Pages that carry the print in their heading (HeadingPrint) and so show
  * no landscape at their foot: one picture per page (Scott, 2026-11-13 for
  * Today, 2026-11-14 for every horizon). */
-const PRINT_IN_HEADING_PATHS = ['/today', '/week', '/month', '/season', '/year']
+const PRINT_IN_HEADING_PATHS = ['/today', '/week', '/later']
 const printInHeading = (pathname: string) => PRINT_IN_HEADING_PATHS.includes(pathname)
-const OWN_CHROME_PATHS = ['/', '/today', '/week', '/month', '/season', '/year', '/inbox', '/discussions', '/tasks-new'];
-export function pageOwnsFilterChrome(pathname: string): boolean {
-  return OWN_CHROME_PATHS.some((p) => pathname === p || (p !== '/' && pathname.startsWith(`${p}/`)))
-    || pathname.startsWith('/task/');
-}
 
 interface Props {
   children: ReactNode;
@@ -296,13 +293,9 @@ function ShellLayoutInner({ children }: Props) {
   // goes with every turn, its header tops the conversation, its own thread.
   const guided = useGuidedSession();
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
-  const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: (saved) => {
+  const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {
     void refetch();
     window.dispatchEvent(new Event('symphony-plan-updated'));
-    if (connectedWorkspace && !document.querySelector('dialog[open]') && Number.isInteger(saved.level) && saved.level >= 0 && saved.level <= 3 && /^\d{4}-\d{2}-\d{2}$/.test(saved.date)) {
-      const query = new URLSearchParams({ view: 'constellation', start: saved.date, horizon: String(saved.level), focus: `${saved.level}:${saved.id}` });
-      navigate(`/year?${query}`, { replace: true });
-    }
   }, onWorkspace: (page,date) => { if (connectedWorkspace) { const url=workspaceDestination(page,date); if(url) navigate(url); } }, taskContext: conversationContext.taskContext, sessionContext: guided?.sessionContext, workspaceContext: connectedWorkspace ? screenContext : undefined, onMutate: () => { void refetch(); window.dispatchEvent(new Event('symphony-plan-updated')); }, turnObserver });
   const { hidden: aiHidden, setHidden: setAiHidden } = useScratchpadHidden();
   const [phoneChatOpen, setPhoneChatOpen] = useState(false);
@@ -611,7 +604,7 @@ function ShellLayoutInner({ children }: Props) {
 
         {isMobile ? (
           <div className="scenery-page">
-            <PhoneBack isRoot={location.pathname === HOME_ROUTE || !!planPeriodForPath(location.pathname)} />
+            <PhoneBack isRoot={!!planPeriodForPath(location.pathname)} />
             {!pictureToday && <PlanNavigation mobile mobileControlsRef={setMobilePlanControls} />}
             {location.pathname !== '/discussions' && (
               <WaitingOnYouBanner rows={discussionRows}
@@ -690,7 +683,7 @@ function ShellLayoutInner({ children }: Props) {
         {/* Today and the horizons carry the print in their heading instead
             (HeadingPrint): one picture per page (Scott, 2026-11-13/14). */}
         {!printInHeading(location.pathname) && (
-          <PlaceScenery scroller={pageScroller} right={isMobile ? 0 : paneWidth} floor={sceneryFloor} vivid={location.pathname === HOME_ROUTE} />
+          <PlaceScenery scroller={pageScroller} right={isMobile ? 0 : paneWidth} floor={sceneryFloor} />
         )}
       </div>
 
@@ -703,7 +696,7 @@ function ShellLayoutInner({ children }: Props) {
           // ⌘K add box as the shortcut. Phones add
           // through the dock's + (and the capture bar) instead.
           // The Tell Symphony bar carries the + where it shows (2026-11-11).
-          showFab={!isMobile && !dockedBar && !pictureToday}
+          showFab={!isMobile && !dockedBar}
           rightInset={isMobile ? 0 : paneWidth}
           onAdd={tracked(chrome.onQuickAdd)}
           onAddRich={tracked(chrome.onQuickAddRich)}
@@ -761,42 +754,39 @@ function ShellLayoutInner({ children }: Props) {
         </div>
       )}
 
-      {/* The native dock: Home · Today · + · Plan · More. Home is where you
-          come back to for your bearings (2026-10-11); Plan opens the week, and
-          its title menu (and Home's "Where you are") reach Month, Season and
-          Year. While a text field has focus the keyboard owns the bottom
-          edge, so the dock steps aside and the capture bar sits on the
-          keyboard (as on iOS). */}
+      {/* The dock: Today · Week · + · Later · More. While a text field has
+          focus the keyboard owns the bottom edge, so the dock steps aside and
+          the capture bar sits on the keyboard (as on iOS). */}
       {isMobile && !typing && (
         <nav className="phone-dock scenery-page" aria-label="Main">
           <div className="phone-dock-row">
-            <button type="button" className="phone-dock-tab"
-              onClick={() => navigate(connectedDestination(HOME_ROUTE, ''))}
-              aria-current={location.pathname === HOME_ROUTE ? 'page' : undefined}>
-              <HomeIcon aria-hidden="true" />
-              <span>Home</span>
-            </button>
             <button type="button" className="phone-dock-tab"
               onClick={() => navigate(connectedDestination('/today', ''))}
               aria-current={planPeriodForPath(location.pathname) === 'today' ? 'page' : undefined}>
               <Sun aria-hidden="true" />
               <span>Today</span>
             </button>
+            <button type="button" className="phone-dock-tab"
+              onClick={() => navigate(connectedDestination('/week', ''))}
+              aria-current={planPeriodForPath(location.pathname) === 'week' ? 'page' : undefined}>
+              <Map aria-hidden="true" />
+              <span>Week</span>
+            </button>
             <div className="phone-dock-add-slot">
-              {!pictureToday && <button type="button" className="phone-dock-add" {...addPressHandlers}
+              <button type="button" className="phone-dock-add" {...addPressHandlers}
                 onClick={() => { if (addPress.current.fired) { addPress.current.fired = false; return; } setQuickAddOpen(true); }}
                 aria-label={voiceEnabled ? 'Add (press and hold to talk to Symphony)' : 'Add'}>
                 <Plus aria-hidden="true" />
-              </button>}
+              </button>
             </div>
             <button
               type="button"
               className="phone-dock-tab"
-              onClick={() => navigate(connectedDestination('/week', ''))}
-              aria-current={['week', 'month', 'season', 'year'].includes(planPeriodForPath(location.pathname) ?? '') ? 'page' : undefined}
+              onClick={() => navigate(connectedDestination('/later', ''))}
+              aria-current={planPeriodForPath(location.pathname) === 'later' ? 'page' : undefined}
             >
-              <Map aria-hidden="true" />
-              <span>Plan</span>
+              <Archive aria-hidden="true" />
+              <span>Later</span>
             </button>
             <button
               type="button"
@@ -830,7 +820,7 @@ function ShellLayoutInner({ children }: Props) {
       )}
 
       {activeNoteId && (
-        <NoteViewer key={activeNoteId} noteId={activeNoteId} onClose={() => setActiveNoteId(null)} />
+        <Suspense fallback={null}><NoteViewer key={activeNoteId} noteId={activeNoteId} onClose={() => setActiveNoteId(null)} /></Suspense>
       )}
 
       {/* Always mounted, so toast text is announced to screen readers. */}
@@ -852,13 +842,13 @@ function ShellLayoutInner({ children }: Props) {
         />
       )}
       {schoolPaperHolder !== null && user && (
-        <SchoolPaperCapture
+        <Suspense fallback={null}><SchoolPaperCapture
           userId={user.id}
           holderId={schoolPaperHolder}
           kids={chrome.familyKids}
           today={localYmd(new Date())}
           onClose={() => setSchoolPaperHolder(null)}
-        />
+        /></Suspense>
       )}
     </div>
     </ConversationWalkContext.Provider>

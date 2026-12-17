@@ -2,15 +2,12 @@ import { describe, it, expect } from 'vitest'
 import { GUIDE_STEPS, HORIZON_OF, choosingStep, stepIn, stepsFor, wordsIn, type GuideLevel } from './steps'
 import { dayWords } from './dayTarget'
 
-const LEVELS: GuideLevel[] = ['day', 'week', 'month', 'season', 'year']
+const LEVELS: GuideLevel[] = ['day', 'week']
 
 describe('guide step catalog', () => {
   it('has the expected step counts', () => {
     expect(stepsFor('day')).toHaveLength(5)
     expect(stepsFor('week')).toHaveLength(7)
-    expect(stepsFor('month')).toHaveLength(6)
-    expect(stepsFor('season')).toHaveLength(7)
-    expect(stepsFor('year')).toHaveLength(7)
   })
 
   it.each(LEVELS)('%s: ids unique, exactly one choosing step, all copy present', level => {
@@ -26,9 +23,6 @@ describe('guide step catalog', () => {
   it('names the choosing step per level', () => {
     expect(choosingStep('day').id).toBe('pick')
     expect(choosingStep('week').id).toBe('choose')
-    expect(choosingStep('month').id).toBe('by-area')
-    expect(choosingStep('season').id).toBe('by-area')
-    expect(choosingStep('year').id).toBe('brain-dump')
   })
 
   it('every more is 2-3 sentences with no digits (the guide never supplies specifics)', () => {
@@ -45,11 +39,7 @@ describe('guide step catalog', () => {
   // The planning ribbon (2026-11-04): each step drives the page's folds.
   it('says what each step opens on the page', () => {
     const drives = (level: GuideLevel) => Object.fromEntries(stepsFor(level).map((s) => [s.id, { ...s.drives }]))
-    expect(drives('month')).toEqual({
-      'fresh-start': {}, 'look-back': { above: true, look: true }, 'read-season': { above: true },
-      'next-weeks': { calendar: true }, 'by-area': { above: true, write: true }, 'upkeep-fun': { calendar: true },
-    })
-    for (const level of ['week', 'month', 'season', 'year'] as const) {
+    for (const level of ['week'] as const) {
       expect(stepsFor(level).find((s) => s.id === 'look-back')?.drives).toEqual({ above: true, look: true })
       expect(choosingStep(level).drives).toEqual({ above: true, write: true })
     }
@@ -65,17 +55,14 @@ describe('guide step catalog', () => {
   it('says where each step’s tooltip points', () => {
     const at = (level: GuideLevel) => Object.fromEntries(stepsFor(level).map((s) => [s.id, s.at]))
     expect(at('day')).toEqual({ 'look-back': 'leftovers', calendar: 'day', energy: 'energy', pick: 'left', habits: 'routines' })
-    expect(at('week')).toEqual({ 'look-back': 'left', calendar: 'day', 'read-month': 'left', inbox: 'inbox', choose: 'write', ops: 'dinner', family: 'family' })
-    expect(at('month')).toEqual({ 'fresh-start': 'menu', 'look-back': 'left', 'read-season': 'left', 'next-weeks': 'right', 'by-area': 'write', 'upkeep-fun': 'routines' })
-    expect(at('season')).toEqual({ 'look-back': 'left', 'from-year': 'left', calendar: 'right', energy: 'energy', 'by-area': 'write', 'ideal-week': 'ideal-week', 'wild-cards': 'wild-cards' })
-    expect(at('year')).toEqual({ 'look-back': 'left', vision: 'vision', landscape: 'landscape', areas: 'areas', 'brain-dump': 'write', refine: 'list', 'share-book': 'list' })
+    expect(at('week')).toEqual({ 'look-back': 'left', calendar: 'day', 'later': 'left', inbox: 'inbox', choose: 'write', ops: 'dinner', family: 'family' })
     // With no leftovers on the week sheet the look back points at the
     // week's fold, not the page title (Task 4).
     expect(stepsFor('day').find((s) => s.id === 'look-back')?.fallback).toBe('left')
     // A step that opens the calendar points at it, or at its routines
     // (Month's Maintenance and fun; Year's landscape at its own section); a
     // writing step at the write line.
-    for (const level of ['day', 'week', 'month', 'season', 'year'] as const) {
+    for (const level of LEVELS) {
       for (const s of stepsFor(level)) {
         if (s.drives?.calendar && s.id !== 'landscape') expect(['right', 'routines']).toContain(s.at)
         if (s.drives?.write) expect(s.at).toBe('write')
@@ -91,7 +78,7 @@ describe('guide step catalog', () => {
   })
 
   it('maps levels to horizons', () => {
-    expect(HORIZON_OF).toEqual({ day: 'daily', week: 'weekly', month: 'monthly', season: 'seasonal', year: 'annual' })
+    expect(HORIZON_OF).toEqual({ day: 'daily', week: 'weekly' })
   })
 
   it('has no emojis in copy', () => {
@@ -104,21 +91,17 @@ describe('guide step catalog', () => {
   it('says where the small facts are asked, and how leftovers are planned', () => {
     const step = (level: GuideLevel, id: string) => stepsFor(level).find((s) => s.id === id)!
     expect(wordsIn(step('day', 'look-back').you, dayWords(false))).toBe('Leftovers are at the top of the week sheet on the left, marked with their day. Tap + to plan one for today, or leave it on the week.')
-    for (const level of ['day', 'season'] as const) expect(step(level, 'energy').you).not.toMatch(/chip/i)
-    expect(step('month', 'upkeep-fun').you).toMatch(/then write at least one fun thing on \{this\}'s list\.$/)
+    for (const level of ['day'] as const) expect(step(level, 'energy').you).not.toMatch(/chip/i)
   })
 
   // Scott, 2026-11-05: each tooltip says what its step is for, what is on the
   // screen and what each call does, naming the real periods.
   it('names the periods, and says what each look back call means', () => {
-    const month = stepIn(stepsFor('month').find((s) => s.id === 'look-back')!, { this: 'November', prev: 'October', above: 'Fall' })
-    expect(month.title).toBe('Look back at October')
-    expect(month.you).toContain('Done (it finished, just wasn’t checked off)'.replace('’', "'"))
-    expect(month.you).toContain('To November (carry it forward), Someday (not now), or Let go (not ever)')
-    expect(month.you).not.toMatch(/energy/i)
+    const week = stepIn(stepsFor('week').find((s) => s.id === 'look-back')!, { this: 'this week', prev: 'last week', above: 'Later' })
+    expect(week.title).toMatch(/last week/i)
     expect(wordsIn('Read {above}', { above: 'Fall' })).toBe('Read Fall')
     expect(wordsIn('Read {above}')).toBe('Read {above}')
-    for (const level of ['day', 'week', 'month', 'season', 'year'] as const) {
+    for (const level of LEVELS) {
       for (const s of stepsFor(level)) expect(s.why.length + s.you.length, `${level}/${s.id}`).toBeGreaterThan(40)
     }
   })

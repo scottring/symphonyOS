@@ -5,7 +5,7 @@
 // question on a row instead of guessing, and its change card is kept inside
 // the step: an op the step does not allow is dropped here and the card says so.
 
-import { areaSpace, guideProposeChangesTool, PROPOSE_CHANGES_TOOL, type ChangeOp, type ChangeOpKind, type ChangeSet, type PlanLevel } from './changeSet.ts'
+import { areaSpace, PROPOSE_CHANGES_TOOL, type ChangeOp, type ChangeOpKind, type ChangeSet, type PlanLevel } from './changeSet.ts'
 
 export type GuideLevel = 'day' | 'week' | 'month' | 'season' | 'year'
 
@@ -63,18 +63,6 @@ export const OPS_FOR_STEP: Readonly<Record<string, ChangeOpKind[]>> = {
   // Each look back also gives an item a day ("Today", or a day this week).
   'day:look-back': [...TRIAGE_OPS, 'place'],
   'week:look-back': [...TRIAGE_OPS, 'place'],
-  'month:look-back': [...TRIAGE_OPS, 'place'],
-  'season:look-back': [...TRIAGE_OPS, 'place'],
-  'year:look-back': [...TRIAGE_OPS, 'place'],
-  // A season goal written in the person's words (nothing is committed from
-  // the year list). A bare add would land on this week.
-  'season:from-year': ['plan_add'],
-  // The month's goals, never a bare add (that lands on this week).
-  'month:by-area': ['plan_add'],
-  'season:by-area': ['plan_add'],
-  // Areas are edited in the step's own editor; the card writes nothing.
-  'year:areas': [],
-  'year:brain-dump': ['plan_add'],
 }
 
 /** The lists a plan_add may go on at each step: the level being planned,
@@ -160,9 +148,7 @@ export function guideForTurn(rawSession: unknown): { guide: GuideTurnContext; pe
  *  and the guide never supplies. */
 export const GUIDE_READ_TOOLS: ReadonlySet<string> = new Set([
   'symphony_read_week',
-  'symphony_read_plan',
   'symphony_read_choices',
-  'symphony_list_intentions',
   'symphony_list_tasks',
   'symphony_list_routines',
   'symphony_list_events',
@@ -187,10 +173,7 @@ export function guideToolAllowed(name: string, guide: GuideTurnContext): boolean
 /** The Symphony tools a guided turn is offered (all of them outside a guide). */
 export function toolsForGuide<T extends { name?: string }>(tools: readonly T[], guide: GuideTurnContext | null): readonly T[] {
   if (!guide) return tools
-  // The change card without its ties (parent_id, goal_id): a session never
-  // places an item under another.
   return tools.filter((t) => !!t.name && guideToolAllowed(t.name, guide))
-    .map((t) => (t.name === PROPOSE_CHANGES_TOOL.name ? guideProposeChangesTool() as unknown as T : t))
 }
 
 /** The ops these writes allow by default, in order, without repeats. */

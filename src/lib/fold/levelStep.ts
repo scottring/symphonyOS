@@ -6,7 +6,7 @@
 // says which way the step goes, so the sheets that leave and arrive slide the
 // right way: down (to a smaller period) moves left, up moves right.
 
-export const LEVEL_ORDER = ['today', 'week', 'month', 'season', 'year'] as const
+export const LEVEL_ORDER = ['today', 'week', 'later'] as const
 export type LevelName = typeof LEVEL_ORDER[number]
 
 export function markLevelStep(from: LevelName | undefined, to: LevelName): void {

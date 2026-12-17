@@ -83,3 +83,38 @@ export function lazyWithRetry<T extends ComponentType<any>>(
 ) {
   return lazy(createRetryingImport(factory))
 }
+
+/** What to fetch once the first page is up, registered by lazyPrefetched. */
+const fetchLater: (() => Promise<unknown>)[] = []
+
+/**
+ * lazyWithRetry for parts people reach in one tap (an open task, the week):
+ * left out of the first load, then fetched by prefetchLazyParts once the page
+ * is up. A part that has already arrived draws in the same frame as its
+ * parent, as if it had never been split out — React.lazy alone would show an
+ * empty frame first, even for a module that is already here.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyPrefetched<T extends ComponentType<any>>(
+  factory: () => Promise<{ default: T }>
+) {
+  let arrived: { default: T } | undefined
+  fetchLater.push(() => factory().then((mod) => { arrived = mod }))
+  const load = createRetryingImport(factory)
+  return lazy(() => {
+    if (!arrived) return load()
+    const mod = arrived
+    // React reads a thenable that answers at once without suspending.
+    return { then: (done: (m: { default: T }) => void) => done(mod) } as unknown as Promise<{ default: T }>
+  })
+}
+
+/** Fetch every lazyPrefetched part, when the browser has nothing better to do. */
+export function prefetchLazyParts() {
+  const start = () => {
+    // A failure here is quiet: opening the part tries again.
+    for (const fetchPart of fetchLater.splice(0)) fetchPart().catch(() => {})
+  }
+  if ('requestIdleCallback' in window) window.requestIdleCallback(start, { timeout: 3000 })
+  else setTimeout(start, 1000)
+}

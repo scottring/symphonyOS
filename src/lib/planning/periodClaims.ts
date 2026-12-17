@@ -172,15 +172,3 @@ export function claimDays(c: Claim, start: Date, end: Date): string[] {
   }
   return out
 }
-
-/** At most this many weekly series are named; the rest are counted. */
-export const RHYTHM_MAX = 4
-
-/** "Every week: Boxing Tue & Thu · Marta Tue · Coppermine Tue", or null when
- *  nothing weekly was left out. */
-export function rhythmLine(rhythm: readonly Rhythm[], max = RHYTHM_MAX): string | null {
-  if (rhythm.length === 0) return null
-  const named = rhythm.slice(0, max).map((r) => `${r.title} ${r.days}`).join(' · ')
-  const more = rhythm.length - Math.min(max, rhythm.length)
-  return `Every week: ${named}${more > 0 ? ` and ${more} more` : ''}`
-}

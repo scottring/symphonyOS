@@ -44,24 +44,24 @@ describe('WeekLookBack — step 1, look back at last week', () => {
   it('each loose end offers exactly Done, Next week, Someday and Let go, and each runs its own write', async () => {
     const p = setup()
     for (const t of ['Fix the gate', 'Call the bank']) {
-      expect(row(t).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Next week', 'Someday', 'Let go'])
+      expect(row(t).getAllByRole('button').map((b) => b.textContent)).toEqual(['Done', 'Next week', 'Later', 'Let go'])
     }
     expect(screen.queryByText(/Back to|Smaller|Hand off/)).toBeNull()
     await act(async () => { fireEvent.click(row('Fix the gate').getByRole('button', { name: 'Next week: Fix the gate' })) })
     expect(p.looseEnds[0].nextWeek).toHaveBeenCalledTimes(1)
-    await act(async () => { fireEvent.click(row('Call the bank').getByRole('button', { name: 'Someday: Call the bank' })) })
+    await act(async () => { fireEvent.click(row('Call the bank').getByRole('button', { name: 'Later: Call the bank' })) })
     expect(p.looseEnds[1].someday).toHaveBeenCalledTimes(1)
     expect(p.looseEnds[0].someday).not.toHaveBeenCalled()
   })
 
-  // Fix round 1 (Task 7): Someday says what it did — into Someday, or only
+  // Fix round 1 (Task 7): Someday says what it did — into Later, or only
   // off last week while a month still holds it.
-  it('Someday says on its row whether the item went to Someday or only came off last week', async () => {
+  it('Someday says on its row whether the item went to Later or only came off last week', async () => {
     setup({ looseEnds: [end('Fix the gate', { someday: vi.fn(async () => 'kept' as const) }), end('Call the bank')] })
-    await act(async () => { fireEvent.click(row('Fix the gate').getByRole('button', { name: 'Someday: Fix the gate' })) })
+    await act(async () => { fireEvent.click(row('Fix the gate').getByRole('button', { name: 'Later: Fix the gate' })) })
     expect(row('Fix the gate').getByText('Off last week')).toBeInTheDocument()
-    await act(async () => { fireEvent.click(row('Call the bank').getByRole('button', { name: 'Someday: Call the bank' })) })
-    expect(row('Call the bank').getByText('Moved to Someday')).toBeInTheDocument()
+    await act(async () => { fireEvent.click(row('Call the bank').getByRole('button', { name: 'Later: Call the bank' })) })
+    expect(row('Call the bank').getByText('Moved to Later')).toBeInTheDocument()
   })
 
   it('Let go and Done say what happened on the row', async () => {
@@ -76,7 +76,7 @@ describe('WeekLookBack — step 1, look back at last week', () => {
 
   it('a write that did not save says so on its row', async () => {
     setup({ looseEnds: [end('Fix the gate', { someday: vi.fn(async () => false as const) })] })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Someday: Fix the gate' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Later: Fix the gate' })) })
     expect(row('Fix the gate').getByRole('alert')).toHaveTextContent('Didn’t save. Try again.')
   })
 
@@ -84,21 +84,21 @@ describe('WeekLookBack — step 1, look back at last week', () => {
     let finish!: (ok: boolean) => void
     setup({ looseEnds: [end('Fix the gate', { nextWeek: vi.fn(() => new Promise<boolean>((r) => { finish = r })) })] })
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Next week: Fix the gate' })) })
-    for (const v of ['Done', 'Someday', 'Let go']) expect(screen.getByRole('button', { name: `${v}: Fix the gate` })).toBeDisabled()
+    for (const v of ['Done', 'Later', 'Let go']) expect(screen.getByRole('button', { name: `${v}: Fix the gate` })).toBeDisabled()
     await act(async () => { finish(true) })
     // Saved: the row says so in place, and Change brings the calls back.
     expect(screen.getByText('On next week')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Change' }))
-    expect(screen.getByRole('button', { name: 'Someday: Fix the gate' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Later: Fix the gate' })).toBeEnabled()
   })
 
   it('a row the call took off the list stays in its place as what happened', async () => {
     const p = setup({ looseEnds: [end('Fix the gate'), end('Call the bank')] })
-    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Someday: Fix the gate' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Later: Fix the gate' })) })
     p.rerender([end('Call the bank')])
     const rows = within(screen.getByRole('list', { name: 'Not done last week' })).getAllByRole('listitem')
     expect(rows[0]).toHaveTextContent('Fix the gate')
-    expect(rows[0]).toHaveTextContent('Moved to Someday')
+    expect(rows[0]).toHaveTextContent('Moved to Later')
     expect(within(rows[0]).queryByRole('button', { name: 'Change' })).toBeNull()
     expect(rows[1]).toHaveTextContent('Call the bank')
   })

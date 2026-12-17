@@ -10,7 +10,6 @@ import { PlacePicker } from './PlacePicker'
 import { useTextSize } from '@/hooks/useTextSize'
 import { HomeAddressSettings } from './HomeAddressSettings'
 import { PlanningRhythmSettings } from './PlanningRhythmSettings'
-import { SeasonsSettings } from './SeasonsSettings'
 import { SchoolMailCard } from './SchoolMailCard'
 import { SchoolFeedsCard } from './SchoolFeedsCard'
 import { DisplaysSection } from './DisplaysSection'
@@ -347,8 +346,6 @@ export function SettingsPage({
             {/* Planning Rhythm (W4 — cadence config) */}
             <PlanningRhythmSettings />
 
-            {/* Seasons — the household's own boundaries; every "season" in the app follows them */}
-            <SeasonsSettings />
 
             {/* People Section */}
             <section>
@@ -572,7 +569,7 @@ export function SettingsPage({
               <div className="mt-6">
                 <GroupLabel as="div">Invite partner</GroupLabel>
                 <p className="text-[14px] text-neutral-500 mb-3">
-                  Invite someone with their own account to share tasks, events, and routines.
+                  Invite someone to share your family’s map: its tasks, events and routines. Each of you keeps a private map of your own too.
                 </p>
 
                 {isInviting ? (

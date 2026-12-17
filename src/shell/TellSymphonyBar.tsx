@@ -35,19 +35,19 @@ export function TellSymphonyBar({ onSend, onAdd, onTalk, right = 0, busy = false
   }
   return (
     <div className="tell-bar-dock" style={{ right }}>
-      <form className="tell-bar" onSubmit={submit} aria-label="Tell Symphony">
+      <form className="tell-bar" onSubmit={submit} aria-label="Talk to Symphony">
         <button type="button" className="tell-bar-icon tell-bar-add" onClick={onAdd} aria-label="Add something" title="Add a task, event or note (⌘K)">
           <Plus size={18} aria-hidden="true" />
         </button>
         <Sparkles className="tell-bar-mark" size={17} aria-hidden="true" />
-        <label htmlFor={inputId} className="sr-only">Tell Symphony what changed</label>
+        <label htmlFor={inputId} className="sr-only">What’s on your mind</label>
         <input
           id={inputId}
           className="tell-bar-field"
           type="text"
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          placeholder="Tell Symphony what changed, or ask…"
+          placeholder="Talk to Symphony"
           autoComplete="off"
         />
         {onTalk

@@ -35,13 +35,13 @@ describe('DesktopNavigation — one bar on every page (2026-09-29)', () => {
     expect(talk.textContent).toBe('1')
   })
 
-  it('the app mark anchors the corner and goes Home (2026-10-11)', () => {
+  it('the app mark anchors the corner and goes to Today', () => {
     render(<MemoryRouter initialEntries={['/week']}>
       <DesktopNavigation inboxCount={0} discussionsUnread={0} onSearch={vi.fn()} onSignOut={vi.fn()} paused={false} controlsRef={() => {}} />
     </MemoryRouter>)
     const nav = screen.getByRole('navigation', { name: 'Main navigation' })
-    const mark = within(nav).getByRole('link', { name: 'Symphony, go to Home' })
-    expect(mark).toHaveAttribute('href', '/overview?workspace=1')
+    const mark = within(nav).getByRole('link', { name: 'Symphony, go to Today' })
+    expect(mark).toHaveAttribute('href', '/today?view=alongside')
     expect(nav.querySelector('.page-navigation-left')?.firstElementChild).toBe(mark)
   })
 })

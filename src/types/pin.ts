@@ -71,11 +71,3 @@ export const pinnableEntityIcons: Record<PinnableEntityType, string> = {
   routine: 'repeat',
   list: 'list',
 }
-
-export const pinnableEntityLabels: Record<PinnableEntityType, string> = {
-  task: 'Task',
-  project: 'Project',
-  contact: 'Contact',
-  routine: 'Routine',
-  list: 'List',
-}

@@ -4,7 +4,7 @@
 // defaulting to true and no caller supplying it, so the unknown state could
 // never appear live and an isolated prop test would have passed anyway. This
 // renders the real HomeView on its week view and checks the whole hop.
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@/test/test-utils'
 import { HomeView } from './HomeView'
 import { ScheduleActionsProvider } from '@/contexts/ScheduleActionsContext'
@@ -76,12 +76,14 @@ const show = (props: Partial<Parameters<typeof HomeView>[0]> = {}) =>
 
 // The phone's No day yet chip: its "+" opens the day picker, which says what
 // each day already holds.
-const openTiming = () => {
-  fireEvent.click(screen.getByRole('button', { name: 'Give Call the plumber a day' }))
+const openTiming = async () => {
+  fireEvent.click(await screen.findByRole('button', { name: 'Give Call the plumber a day' }))
   return within(screen.getByRole('group', { name: /Give it a day: Call the plumber/ }))
 }
 
 describe('HomeView hands the week its source status', () => {
+  // The week is fetched apart from Today; have it here before the clock starts.
+  beforeAll(async () => { await import('./week/WeekViewV2') })
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -89,7 +91,7 @@ describe('HomeView hands the week its source status', () => {
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('a paged week, whose events are still last week’s, is UNKNOWN not quiet', () => {
+  it('a paged week, whose events are still last week’s, is UNKNOWN not quiet', async () => {
     // Exactly what the container derives while a fetch is in flight.
     const sources = densitySourcesFor({
       tasksLoading: false, routinesLoading: false,
@@ -99,41 +101,41 @@ describe('HomeView hands the week its source status', () => {
     })
     expect(sources.events).toBe('stale')
     show({ densitySources: sources })
-    const picker = openTiming()
+    const picker = await openTiming()
     const wed = picker.getByRole('button', { name: /Wednesday, September 16/ })
     expect(wed).toHaveAccessibleName(/still loading/)
     expect(wed).not.toHaveAccessibleName(/nothing on it yet/)
   })
 
-  it('no calendar connected reads as complete, and says so without crying failure', () => {
+  it('no calendar connected reads as complete, and says so without crying failure', async () => {
     const sources = densitySourcesFor({
       tasksLoading: false, routinesLoading: false,
       calendar: { connected: false, loading: false, fetching: false, error: null },
       heldRange: null, neededRange: null,
     })
     show({ densitySources: sources })
-    const picker = openTiming()
+    const picker = await openTiming()
     const wed = picker.getByRole('button', { name: /Wednesday, September 16/ })
     expect(wed).toHaveAccessibleName(/nothing on it yet · no calendar connected/)
     expect(wed.getAttribute('aria-label')).not.toMatch(/error|couldn|fail|loading/i)
   })
 
-  it('a failed calendar read is an error, and is not drawn as an empty day', () => {
+  it('a failed calendar read is an error, and is not drawn as an empty day', async () => {
     const sources = densitySourcesFor({
       tasksLoading: false, routinesLoading: false,
       calendar: { connected: true, loading: false, fetching: false, error: 'Google returned 503' },
       heldRange: { start: 0, end: 10 }, neededRange: null,
     })
     show({ densitySources: sources })
-    const picker = openTiming()
+    const picker = await openTiming()
     expect(picker.getByRole('button', { name: /Wednesday, September 16/ }))
       .toHaveAccessibleName(/the calendar couldn’t be read/)
   })
 
   // The regression that matters: a parent that forgets to pass it at all.
-  it('with nothing passed, the days read as counted — the old, always-ready shape', () => {
+  it('with nothing passed, the days read as counted — the old, always-ready shape', async () => {
     show()
-    const picker = openTiming()
+    const picker = await openTiming()
     expect(picker.getByRole('button', { name: /Wednesday, September 16/ })).toHaveAccessibleName(/nothing on it yet/)
     expect(picker.getByRole('button', { name: /Monday, September 14/ })).toHaveAccessibleName(/1 task already/)
   })

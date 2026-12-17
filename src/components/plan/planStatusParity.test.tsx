@@ -1,6 +1,6 @@
 // src/components/plan/planStatusParity.test.tsx
 //
-// The list and the reference rails must say the SAME thing about the same
+// Every list must say the SAME thing about the same
 // task. They drifted once: the month list started reading a placed-and-done
 // row as finished while the rail still read only the row's own completion, so
 // /month and /week disagreed about whether the porch was painted (review
@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest'
 import { rowIsDone, rowOwnsCompletion } from './PlanRow'
-import type { PlacementFate } from '@/lib/planning/lineage'
+import type { PlacementFate } from '@/lib/placement/model'
 
 const FATES: PlacementFate[] = ['open', 'placed-open', 'placed-done', 'done']
 
@@ -40,7 +40,6 @@ describe('plan row status parity', () => {
     // body is of course where the comparison belongs.
     const cases = [
       { mod: './PlanRow.tsx?raw', from: 'export function PlanRow(' },
-      { mod: './PlanRail.tsx?raw', from: 'export function PlanRail(' },
     ] as const
     for (const { mod, from } of cases) {
       const src = (await import(/* @vite-ignore */ mod)).default as string

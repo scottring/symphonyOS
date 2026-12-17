@@ -20,7 +20,7 @@ import type { EventNote } from '@/hooks/useEventNotes'
 import { resolveEventContext } from '@/lib/today/eventContext'
 import { PlanWeekMenu } from '@/components/plan/PlanWeekMenu'
 import { timeOnDay } from '@/lib/planning/clockText'
-import { taskTiming, hasTiming, broaderCommitment, removeDayOutcome, removeAllOutcome } from '@/lib/planning/taskTiming'
+import { taskTiming, hasTiming, removeDayOutcome, removeAllOutcome } from '@/lib/planning/taskTiming'
 import { timingRemoval } from '@/lib/planning/planActions'
 import { placementOf } from '@/lib/planning/placement'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
@@ -45,6 +45,7 @@ import { routineMoveKind } from '@/lib/week/routineMove'
 import type { DensitySources } from '@/lib/planning/dayDensity'
 import { formatWeekRange } from '@/lib/dateHelpers'
 import { WeekList } from './WeekList'
+import { laterSections } from '@/lib/town/later'
 import { monthStartOf } from '@/lib/planning/periodPlacement'
 import { makePlanActions } from '@/lib/planning/planActions'
 import { sameDay } from '@/lib/placement/model'
@@ -68,18 +69,14 @@ import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import { useAssigneeFilter } from '@/hooks/useAssigneeFilter'
 import { planPeopleLens } from '@/lib/planning/peopleLens'
 import { weekListTasks, weekShownTasks } from '@/lib/planning/weekList'
-import { selectPeriodTasks, isUndatedLegacyDone } from '@/lib/planning/periodPage'
-import { readSeasons } from '@/lib/cadence/seasons'
-import { planNodes } from '@/components/plan/constellation/model'
-import { toggleLinkPatch, newLinkFields } from '@/components/plan/constellation/connections'
+import { isUndatedLegacyDone } from '@/lib/planning/periodPage'
 import { weekRhythm, rhythmLines } from '@/lib/week/weekRhythm'
 import { densityDescription } from '@/lib/planning/dayDensity'
 import { dayFreeWindows, formatFree } from '@/lib/week/dayShape'
 import { parseSpecials } from '@/lib/today/specials'
 import { unhomedRoutines } from '@/lib/week/unhomedRoutines'
 import { buildShelf, type ShelfGroup } from '@/components/canvas/week/weekShelf'
-import { periodRange } from '@/components/canvas/plan/planGroups'
-import { WeekCanvas, type CanvasDay, type CanvasDayItem, type WeekCanvasWriters, type WeekMonthSheet } from '@/components/canvas/week/WeekCanvas'
+import { WeekCanvas, type CanvasDay, type CanvasDayItem, type WeekCanvasWriters, type WeekLaterSheet } from '@/components/canvas/week/WeekCanvas'
 import { DayWeather } from './WeekJournal'
 import { weekReviewState } from '@/lib/planning/periodReview'
 import type { WeekDeck } from '@/components/plan/v2/WeekV2'
@@ -94,7 +91,7 @@ import { filterTasksForLayers } from '@/lib/today/domainFilter'
 import type { StripDay } from '@/components/plan/deck/WeekStrip'
 import { useDeckActions } from './useDeckActions'
 import { usePlannedDinners } from '@/hooks/usePlannedDinners'
-import type { SessionFold } from '@/components/plan/guided/GuidedPeriod'
+import type { SessionFold } from '@/components/plan/guided/sessionFold'
 import { applyTriageWhen, describeTriageWhen } from '@/lib/triage/applyWhen'
 import { plannedMealHref, type PlannedMeal } from '@/lib/mealDayRecipes'
 import { useCalendarPermissions } from '@/hooks/useCalendarPermissions'
@@ -646,13 +643,9 @@ export function WeekViewV2(props: WeekViewV2Props) {
 
   const weekTimingControl = useCallback((task: Task) => {
     const t = taskTiming(task)
-    // What actually survives a removal, read from commitments — not from the
-    // cached monthStart, which outlives a commitment that was removed, and
-    // never from the goal link, which is not a period commitment at all.
-    const broader = broaderCommitment(task)
     const removeTiming = (scope: 'day' | 'all') => {
       const { updates, previous } = timingRemoval(task, scope)
-      const kept = scope === 'day' ? removeDayOutcome(t, broader?.label ?? null) : removeAllOutcome(t, broader?.label ?? null)
+      const kept = scope === 'day' ? removeDayOutcome(t, null) : removeAllOutcome(t, null)
       const what = scope === 'day'
         ? `Removed ${t.day!.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} from “${task.title}”.`
         : `Removed ${t.day ? 'the day and the week' : 'the week'} from “${task.title}”.`
@@ -668,7 +661,6 @@ export function WeekViewV2(props: WeekViewV2Props) {
         size="sm"
         title={task.title}
         periodStart={weekAnchor}
-        periodLabel={broader?.label ?? undefined}
         timing={t}
         currentWeekStart={t.week}
         // The days of the week in VIEW, never today's: choosing from a
@@ -694,18 +686,6 @@ export function WeekViewV2(props: WeekViewV2Props) {
     )
   }, [weekAnchor, onUpdateTask, dayChoices, navigate])
 
-  /** The month's open goals, for the week's add box: the month this week
-   *  mostly lives in, as the week session reads it. */
-  const weekGoals = useMemo(() => {
-    const month = monthStartOf(new Date(weekAnchor.getTime() + 3 * 86_400_000))
-    return {
-      label: month.toLocaleDateString('en-US', { month: 'long' }),
-      goals: tasks
-        .filter((t) => t.isGoal && !t.completed && t.bucket === 'month' && t.monthStart && localYmd(t.monthStart) === localYmd(month))
-        .map((t) => ({ id: t.id, title: t.title })),
-    }
-  }, [tasks, weekAnchor])
-
   const weekListFor = () => (
     <WeekList
       key={localYmd(weekAnchor)}
@@ -717,20 +697,14 @@ export function WeekViewV2(props: WeekViewV2Props) {
       peopleFiltered={Array.isArray(selectedAssignees) ? selectedAssignees.length > 0 : !!selectedAssignees}
       onToggle={(task) => handleJournalToggle({ id: `task-${task.id}`, kind: 'task', title: task.title, completed: task.completed, task }, journalDays[0])}
       onSelect={(id) => onSelectItem(`task-${id}`)}
-      goals={weekGoals.goals}
-      goalsLabel={weekGoals.label}
-      onAdd={async (title, goalId) => {
-        // Toward a goal: its next action, born in the goal's life area (the
-        // rule the month page's next-action box follows). The goal stays on
-        // its month; only the action is on the week.
-        const goal = goalId ? tasks.find((t) => t.id === goalId) : undefined
-        const id = await addTask(title, undefined, undefined, undefined, { bucket: 'week', weekStart: weekAnchor, assignedTo: meId ?? undefined, goalTaskId: goal?.id, context: goal?.context ?? undefined })
+      onAdd={async (title) => {
+        const id = await addTask(title, undefined, undefined, undefined, { bucket: 'week', weekStart: weekAnchor, assignedTo: meId ?? undefined })
         if (!id) throw new Error('Task creation failed')
-        const hidden = goal?.context ? !layers.has(goal.context) : !layers.has('unsorted')
+        const hidden = !layers.has('unsorted')
         // ONE notification per add (S3-12): the Undo carries what the old
         // second toast said. A row the current view hides still warns on its
         // own, because that is news the Undo line does not give.
-        const where = goal ? `to the week · toward “${goal.title}”` : 'to the week · Unsorted · only you'
+        const where = 'to the week · Unsorted · only you'
         if (pushAction) pushAction(`Added "${title}" ${where}`, () => { void deleteTask(id) })
         else showToast(`Added ${where}`, 'success')
         if (hidden) showToast('Hidden by your current view — turn on Unsorted to see it', 'warning', 8000)
@@ -789,66 +763,29 @@ export function WeekViewV2(props: WeekViewV2Props) {
   // successful writes reach it through the shared task hooks.
 
   const layerTasks = useMemo(() => filterTasksForLayers(tasks, layers), [tasks, layers])
-  const planMonth = useMemo(() => monthStartOf(new Date(weekAnchor.getTime() + 3 * 86_400_000)), [weekAnchor])
-  const planLines = useMemo(() => selectPeriodTasks(layerTasks.filter(lens.keep), 'month', planMonth,
-    planMonth.getTime() === monthStartOf(new Date()).getTime(), lens.scopeId, readSeasons()), [layerTasks, lens, planMonth])
-  // Linked goals (Scott, 2026-11-29): the month lines selected on the sheet
-  // beside the week — one, or several (2026-11-30); every task written while
-  // they are selected is for them. Held with the week they were picked on, so
-  // they never carry to another week. The first tapped is the first link.
-  const [forPick, setForPick] = useState<{ week: string; ids: string[] } | null>(null)
-  const weekKeyNow = localYmd(weekAnchor)
-  const forLines = useMemo(() => forPick && forPick.week === weekKeyNow
-    ? forPick.ids.flatMap((id) => planLines.filter((t) => t.id === id && !t.completed)) : [], [forPick, weekKeyNow, planLines])
-  // The month, folded beside the days (paper-style horizons, 2026-11-04): its
-  // open lines, titles only, through the same filters — each one a choice to
-  // write for, with what this week holds for it.
-  const monthSheet = useMemo<WeekMonthSheet>(() => {
-    const monthEnd = new Date(planMonth.getFullYear(), planMonth.getMonth() + 1, 1)
-    const byId = new Map(planLines.map((t) => [t.id, t]))
-    // A task carried from the month (the same record) is that line itself;
-    // otherwise the lines it names: the first (source_id, older rows
-    // goal_task_id), then also_for — only those the reader can see.
-    const linesOf = (t: Task) => {
-      if (byId.has(t.id)) return [{ id: t.id, title: t.title }]
-      const ids = [t.sourceId ?? t.goalTaskId, ...(t.alsoFor ?? [])].filter((id, i, a): id is string => !!id && id !== t.id && a.indexOf(id) === i)
-      return ids.flatMap((id) => { const line = byId.get(id); return line ? [{ id: line.id, title: line.title }] : [] })
-    }
-    const open = planLines.filter((t) => !t.completed)
-    const word = planMonth.toLocaleDateString('en-US', { month: 'long' })
-    return {
-      word,
-      kicker: `Month · ${periodRange(planMonth, monthEnd)}`,
-      rows: open.map((line) => {
-        const k = weekShown.filter((t) => !t.completed && t.id !== line.id && linesOf(t).some((l) => l.id === line.id)).length
-        return { id: line.id, title: line.title, ...(k ? { count: `${k} ${k === 1 ? 'task' : 'tasks'} this week` } : {}) }
-      }),
-      doneCount: planLines.filter((t) => t.completed).length,
-      selectedIds: forLines.map((l) => l.id),
-      onSelect: (id: string) => setForPick((cur) => {
-        const ids = cur && cur.week === weekKeyNow ? cur.ids : []
-        const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]
-        return next.length ? { week: weekKeyNow, ids: next } : null
-      }),
-      forLabel: forLines.length === 0 ? null : forLines.length === 1 ? `For ${word}: ${forLines[0].title}`
-        : forLines.length === 2 ? `For ${word}: ${forLines[0].title} + ${forLines[1].title}` : `For ${forLines.length} ${word} goals`,
-      onClearFor: () => setForPick(null),
-      linesOf,
-      // Tick or untick a month line for a task, with Undo (connections.ts:
-      // the first link stays in source_id, the rest go in also_for).
-      toggleLink: (t: Task, lineId: string) => {
-        const nodes = planNodes([], [[], planLines, [t]])
-        const child = nodes.find((n) => n.level === 3 && n.id === t.id)
-        const parent = nodes.find((n) => n.level === 2 && n.id === lineId)
-        const patch = child && parent && toggleLinkPatch(nodes, child, parent)
-        if (!patch) return
-        const was = linesOf(t).some((l) => l.id === lineId)
-        const label = was ? `“${t.title}” no longer for “${parent.title}”` : `“${t.title}” for “${parent.title}”`
-        void activity.run(label, async () => (await onUpdateTask(t.id, patch.after)) !== false,
-          { ids: [t.id], undo: async () => (await onUpdateTask(t.id, patch.before)) !== false })
-      },
-    }
-  }, [planLines, planMonth, weekShown, forLines, weekKeyNow, activity, onUpdateTask])
+  const laterTasks = useMemo(() => {
+    if (weekAnchor < weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn)) return []
+    const { fresh, dated, rest } = laterSections(layerTasks.filter(lens.keep), new Date())
+    // What is already on the week in view (a week ahead has its own list) is
+    // that week's, not Later's.
+    const here = new Set(weekListTasks(layerTasks, weekAnchor, null, { isCurrent: weekIsCurrentFor(weekAnchor) }).map((t) => t.id))
+    return [...dated, ...rest, ...fresh].filter((t) => !here.has(t.id))
+  }, [layerTasks, lens, weekAnchor])
+  // Later, folded beside the days: a + puts one on this week, with Undo.
+  const laterSheet = useMemo<WeekLaterSheet>(() => ({
+    rows: laterTasks.map((t) => ({
+      id: t.id, title: t.title,
+      ...(t.scheduledFor ? { mark: t.scheduledFor.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) } : {}),
+    })),
+    onPick: (id) => {
+      const t = laterTasks.find((x) => x.id === id)
+      if (!t) return
+      const before: Partial<Task> = { ...placementOf(t) }
+      void activity.run(`This week: “${t.title}”`, async () => (await onUpdateTask(id, { bucket: 'week', weekStart: weekAnchor, scheduledFor: undefined, isAllDay: undefined })) !== false,
+        { ids: [id], undo: async () => (await onUpdateTask(id, before)) !== false })
+    },
+    onOpen: (id) => onSelectItem(`task-${id}`),
+  }), [laterTasks, activity, onUpdateTask, weekAnchor, onSelectItem])
   // A guided session listening for the canvas's saved writes (WeekV2's
   // session marks the week planned when one lands on its choosing step).
   const canvasWriteListener = useRef<(() => void) | null>(null)
@@ -964,8 +901,6 @@ export function WeekViewV2(props: WeekViewV2Props) {
           id, assignedTo: people[0] ?? meId ?? undefined, assignedToAll: people.length > 1 ? people : undefined,
           location: parse.location, context: parse.quick.context,
           ...(at ? { isAllDay: !parse.hasTime } : { bucket: 'week' as const, weekStart: weekAnchor }),
-          // Linked goals: written while a month line is selected, it is for it.
-          ...newLinkFields(planNodes([], [[], forLines]).filter((n) => n.level === 2)),
         })), { ids: [id], undo: async () => { await deleteTask(id) } })
         if (ok && !layers.has(parse.quick.context ?? 'unsorted')) showToast('Added, but hidden by your current view', 'warning', 8000)
         return ok !== false
@@ -1017,7 +952,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
     }
     // handleSelectBlock is a plain function of onSelectItem.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, onUpdateTask, onUpdateEvent, toggleTask, writeOrders, markDone, undoDone, setPlanned, moveRoutineToDay, tasks, weekAnchor, planActions, onSelectItem, gated, addTask, deleteTask, meId, layers, familyMembers, onUpdateEventContext, onAssignEventAll, eventContextOverrides, forLines])
+  }, [activity, onUpdateTask, onUpdateEvent, toggleTask, writeOrders, markDone, undoDone, setPlanned, moveRoutineToDay, tasks, weekAnchor, planActions, onSelectItem, gated, addTask, deleteTask, meId, layers, familyMembers, onUpdateEventContext, onAssignEventAll, eventContextOverrides])
   const canvasSpans = useMemo(() => toCanvasSpans(journalSpans, journalDays), [journalSpans, journalDays])
   const canvasDayDescriptions = useMemo(() => Object.fromEntries((dayChoices ?? []).map((c) => [
     localYmd(c.date), densityDescription(c.density, c.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })),
@@ -1029,7 +964,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
       rhythm={canvasDays.lines} isCurrent={weekIsCurrentFor(weekAnchor)} writers={canvasWriters}
       spans={canvasSpans} dayDescriptions={canvasDayDescriptions} members={familyMembers} viewerId={meId ?? undefined}
       pointing={activity.pointing} fold={opts?.fold}
-      onPlaceUnplaced={deckAvailable ? openPlace : undefined} unplacedCount={placeCount} month={monthSheet} />
+      onPlaceUnplaced={deckAvailable ? openPlace : undefined} unplacedCount={placeCount} later={weekAnchor < weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn) ? undefined : laterSheet} />
   )
   const todayLine = null
 
@@ -1061,19 +996,10 @@ export function WeekViewV2(props: WeekViewV2Props) {
   // Not knowing who is looking, only unassigned tasks move.
   const drainable = useCallback((t: Task) => doableBy(t, meId ?? ''), [meId])
   const deckActions = useDeckActions({ toggleTask, updateTask, onUpdateTask, keepForward, gated, weekAnchor, lastWeekStart, nextWeekStart })
-  // What each card serves, one level up: "For October · {goal title}".
-  const servesOf = useCallback((t: Task) => {
-    const parentId = t.goalTaskId ?? t.sourceId
-    // Looked up within the layers too: a goal the view hides is never named.
-    const parent = parentId ? layerTasks.find((p) => p.id === parentId) : undefined
-    if (!parent || parent.bucket !== 'month') return undefined
-    const month = (parent.monthStart ?? monthStartOf(new Date())).toLocaleDateString('en-US', { month: 'long' })
-    return `For ${month} · ${parent.title}`
-  }, [layerTasks])
   const deckCards = useMemo(() => buildDeck({
-    tasks: deckTasks, weekStart: weekAnchor, lastWeekStart, isCurrent: weekIsCurrent, servesOf,
+    tasks: deckTasks, weekStart: weekAnchor, lastWeekStart, isCurrent: weekIsCurrent,
     only: deckMode === 'place' ? 'this-week' : undefined,
-  }), [deckTasks, weekAnchor, lastWeekStart, weekIsCurrent, servesOf, deckMode])
+  }), [deckTasks, weekAnchor, lastWeekStart, weekIsCurrent, deckMode])
   // "{n} without a day" counts exactly what "Place them" deals.
   const placeCount = useMemo(() => buildDeck({
     tasks: deckTasks, weekStart: weekAnchor, lastWeekStart, isCurrent: weekIsCurrent, only: 'this-week',
@@ -1159,15 +1085,9 @@ export function WeekViewV2(props: WeekViewV2Props) {
       more: Math.max(0, items.length - 3),
     }
   }), [weekAnchor, events, scopedTasks])
-  // ── Plan this week (spec 2026-10-19): Choose from the month, then days ──
-  // October's lines from the same scoped rows (areas and the people lens),
-  // the month this week mostly lives in.
-  const planPool = useMemo(() => {
-    const ids = new Set(deckTasks.map((t) => t.id))
-    return [...deckTasks, ...planLines.filter((t) => !ids.has(t.id))]
-  }, [deckTasks, planLines])
+  // ── Plan this week: what the planning steps read ──
   const chooseWeek = useChooseWeek({
-    lines: planLines, pool: planPool, weekAnchor, lastWeekStart, monthStart: planMonth, isCurrent: weekIsCurrent,
+    later: laterTasks, pool: deckTasks, weekAnchor, lastWeekStart, monthStart: monthStartOf(new Date(weekAnchor.getTime() + 3 * 86_400_000)), isCurrent: weekIsCurrent,
     actions: deckActions,
   })
   const deck: WeekDeck = {
@@ -1175,7 +1095,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
     openTask: (id) => onSelectItem(`task-${id}`),
     cards: deckCards, doneLastWeek, plannedLastWeek, doneThisWeek, onThisWeek, aged, actions: deckActions, stripDays,
     loading: !tasksLoaded, lastReview,
-    onSeeAged: () => navigate('/someday'),
+    onSeeAged: () => navigate('/later'),
     choose: chooseWeek,
     tasks: deckTasks,
     listenCanvasWrites,

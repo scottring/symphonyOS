@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Target, ArrowRight, ArrowUpRight, ArrowDownRight, Sun, CalendarDays, Archive, Trash2, Repeat, ChevronRight, ChevronDown, Plus, Unlink, ListPlus } from 'lucide-react'
-import type { PlacementFate } from '@/lib/planning/lineage'
+import type { PlacementFate } from '@/lib/placement/model'
 import { useMobile } from '@/hooks/useMobile'
 import type { RowAction } from '@/lib/planning/periodPage'
 import { stepCounts, countsLabel, type StepCounts } from '@/lib/planning/goalListView'
@@ -77,7 +77,7 @@ export function rowOwnsCompletion(fate: PlacementFate): boolean {
 
 const ACTION_LABEL: Record<Exclude<RowAction, 'complete'>, string> = {
   keep: 'Keep',
-  someday: 'Someday',
+  someday: 'Later',
   drop: 'Drop',
   'make-goal': 'Make it a goal',
   'make-task': 'Make it a single task',

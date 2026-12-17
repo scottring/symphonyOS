@@ -109,7 +109,7 @@ export function WeekLookBack({ review, draft, onDraft, done, outOf, notDone, loo
             <span className="gw-row-acts" role="group" aria-label={`Decide ${e.title}`}>
               {verb('Done', e.done, 'Marked done')}
               {verb('Next week', e.nextWeek, 'On next week', false)}
-              {verb('Someday', e.someday, (r) => r === 'kept' ? 'Off last week' : 'Moved to Someday')}
+              {verb('Later', e.someday, (r) => r === 'kept' ? 'Off last week' : 'Moved to Later')}
               {verb('Let go', e.letGo, 'Let go')}
             </span>
             {pending === e.key && <p className="choose-status" role="status">Saving…</p>}

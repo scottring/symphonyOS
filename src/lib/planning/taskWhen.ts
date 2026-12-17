@@ -66,14 +66,5 @@ export function taskWhenParts(task: WhenTask, now: Date = new Date()): string[] 
     if (week) parts.push(`Week of ${short(week)}`)
   }
 
-  if (task.monthStart) parts.push(task.monthStart.toLocaleDateString('en-US', { month: 'long' }))
-  if (task.seasonStart) parts.push(task.seasonStart.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))
-
   return parts
-}
-
-/** The same answer as one line, with "No date yet" when there is nothing to say. */
-export function taskWhenLabel(task: WhenTask, now: Date = new Date()): string {
-  const parts = taskWhenParts(task, now)
-  return parts.length ? parts.join(' · ') : 'No date yet'
 }

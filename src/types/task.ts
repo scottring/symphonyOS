@@ -137,6 +137,8 @@ export interface Task {
   linkedTo?: LinkedActivity
   linkType?: LinkType
   estimatedDuration?: number // Duration in minutes (default 30 in UI)
+  /** Where in the town it hangs (lib/town/places): "kitchen", "bills". */
+  place?: string | null
   location?: string // Address or place name for location-based tasks
   locationPlaceId?: string // Google Place ID for precise directions
   directions?: TaskDirections // Persisted route: starting point + stops + travel mode

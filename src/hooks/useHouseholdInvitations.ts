@@ -104,18 +104,6 @@ export function useHouseholdInvitations() {
     return data as { household_id: string; status: string }
   }, [])
 
-  const getInvitationByToken = useCallback(async (token: string): Promise<HouseholdInvitation | null> => {
-    const { data, error } = await supabase
-      .from('household_invitations')
-      .select('*')
-      .eq('token', token)
-      .is('accepted_at', null)
-      .single()
-
-    if (error) return null
-    return data
-  }, [])
-
   /** The join page's pre-membership look: household name, inviter's first
    *  name, and the inviter's unlinked adult rows to choose from. Null when
    *  the invitation is gone or already accepted. */
@@ -131,7 +119,6 @@ export function useHouseholdInvitations() {
     createInvitation,
     deleteInvitation,
     acceptInvitation,
-    getInvitationByToken,
     getInvitationPreview,
     refetch: fetchInvitations,
   }

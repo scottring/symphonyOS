@@ -33,7 +33,7 @@ export function ExpiredSection({
    *  lands here (#expired) meaning to work the list, not to find the fold. */
   defaultOpen?: boolean
   onUpdateTask: (id: string, updates: Partial<Task>) => void | Promise<void | boolean>
-  onPushTask?: (id: string, target: Date | 'week' | 'month' | 'quarter') => void | Promise<void | boolean>
+  onPushTask?: (id: string, target: Date | 'week' | 'someday') => void | Promise<void | boolean>
   onDeleteTask?: (id: string) => void
   /** Ticking off work you already did. The single most common truth about a
    *  three-week-old row, and the one fate rescheduling and deleting both get

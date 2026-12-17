@@ -2,7 +2,7 @@
 // and which rooms have their light on. The same rules as the app's
 // TownNotes.swift and the map on the Mac.
 
-import { whereIs } from './places'
+import { currentTown, whereIs } from './places'
 import { localYmd, parseLocalYmd, readCadenceConfig, weekOf, type WeekStart } from '@/lib/cadence/config'
 
 export type TownWhen = 'today' | 'week' | 'later' | 'none'
@@ -67,12 +67,11 @@ export function hotPlaces(notes: TownNote[]): string[] {
 }
 
 /** What the kitchen wall may show: anyone walks past it, the kids and guests
- *  included. Health (the Clinic) and money and legal things (Administrative), and work, never
- *  do, though their buildings stand in its town, even when the whole family can see them in the app; away from home,
- *  only what is for today or this week. */
-const NEVER_ON_WALL = new Set(['clinic', 'bank', 'stacks'])
+ *  included. A building the family keeps off the wall (health, money and work
+ *  until they say otherwise) never does, though it stands in the town; away
+ *  from home, only what is for today or this week. */
 export function onKitchenWall(n: TownNote): boolean {
   const building = whereIs(n.place)?.building.id
-  if (!building || NEVER_ON_WALL.has(building)) return false
+  if (!building || currentTown().offWall.has(building)) return false
   return building === 'home' || isHot(n)
 }

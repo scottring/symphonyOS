@@ -103,7 +103,7 @@ describe('PaperPlanFlow', () => {
     const [second] = writePlanRows.mock.calls[1]
     expect(second.tasks.map((t: { id: string }) => t.id)).toEqual(first.tasks.map((t: { id: string }) => t.id))
     expect(second.notes[0].id).toBe(first.notes[0].id)
-    expect(first.tasks[0]).toMatchObject({ bucket: 'quarter', scheduled_for: null })
+    expect(first.tasks[0]).toMatchObject({ bucket: 'someday', scheduled_for: null })
     // Saved imports are cleared, so the next open starts fresh.
     expect(loadImport(USER)).toBeNull()
   })
@@ -124,7 +124,7 @@ describe('PaperPlanFlow', () => {
 
     expect(await screen.findByText('Moved it to the month.')).toBeInTheDocument()
     expect(analyzePages).toHaveBeenCalledTimes(1)
-    await waitFor(() => expect(loadImport(USER)?.analysis?.items[0].placement.level).toBe('month'))
+    await waitFor(() => expect(loadImport(USER)?.analysis?.items[0].placement.level).toBe('someday'))
   })
 
   it('offers the shared “What is this?” types (no Appointment — nothing lands on a day) and saves an Activity as one', async () => {
@@ -135,7 +135,7 @@ describe('PaperPlanFlow', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Read my pages' }))
     const picker = (await screen.findAllByRole('combobox', { name: 'What is this?' }))[0] as HTMLSelectElement
-    expect([...picker.options].map((o) => o.text)).toEqual(['Goal or project', 'Action / task', 'Activity', 'Routine', 'Note'])
+    expect([...picker.options].map((o) => o.text)).toEqual(['Task', 'Activity', 'Routine', 'Note'])
     fireEvent.change(picker, { target: { value: 'activity' } })
     expect((screen.getAllByRole('combobox', { name: 'What is this?' })[0] as HTMLSelectElement).value).toBe('activity')
 

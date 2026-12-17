@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canUndo, describeChanges, diffSnapshots } from './changeSet'
+import { describeChanges, diffSnapshots } from './changeSet'
 import type { Task } from '@/types/task'
 import type { Goal } from '@/types/goal'
 
@@ -46,15 +46,6 @@ describe('diffSnapshots', () => {
     const before = { tasks: [task('a')], goals: [] }
     const after = { tasks: [task('a', { title: 'Elsewhere', updatedAt: t0 })], goals: [] }
     expect(diffSnapshots(before, after, t1.getTime())).toEqual([])
-  })
-})
-
-describe('canUndo', () => {
-  it('allows creations and fully restorable edits, refuses removals and partial ones', () => {
-    expect(canUndo({ entity: 'task', kind: 'created', id: 'x', title: 'x' })).toBe(true)
-    expect(canUndo({ entity: 'task', kind: 'removed', id: 'x', title: 'x' })).toBe(false)
-    expect(canUndo({ entity: 'task', kind: 'updated', id: 'x', title: 'x', fields: ['sourceId'], before: { sourceId: null } })).toBe(true)
-    expect(canUndo({ entity: 'task', kind: 'updated', id: 'x', title: 'x', fields: ['bucket', 'title'], before: { title: 'old' } })).toBe(false)
   })
 })
 

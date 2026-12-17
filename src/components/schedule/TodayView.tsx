@@ -69,8 +69,6 @@ import { SECTIONS_ORDER } from '@/lib/today/types'
 import { usePlannedDinners } from '@/hooks/usePlannedDinners'
 import { plannedMealHref } from '@/lib/mealDayRecipes'
 import { useDiscussionInbox } from '@/hooks/useDiscussionInbox'
-import { useInProgressGoals } from '@/hooks/useChoices'
-import { matchesLayers } from '@/lib/today/domainFilter'
 import { WaitingOnYouBanner } from '@/components/discussion/WaitingOnYouBanner'
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { ALL_LAYERS } from '@/lib/domains'
@@ -98,10 +96,8 @@ import { selectUpNext, formatUpNextStatus } from '@/lib/today/upNext'
 import { comingUp } from '@/lib/today/forwardLook'
 import { NeedsYourOK } from './NeedsYourOK'
 import { selectHorizonPool } from '@/lib/today/horizons'
-import { monthStartOf } from '@/lib/planning/periodPlacement'
 import { doableBy } from '@/lib/planning/poolViews'
 import { useFamilyMembers } from '@/hooks/useFamilyMembers'
-import { placementFate } from '@/lib/planning/lineage'
 import { makeAssigneeFilter } from '@/lib/today/assigneeFilter'
 import { weekStartAnchor, readCadenceConfig } from '@/lib/cadence/config'
 import { formatWeekRangeShort } from '@/lib/dateHelpers'
@@ -127,7 +123,6 @@ import { LoadFailedNotice } from '@/components/common/LoadFailedNotice'
 import { daySentence, type DaySentenceItem } from '@/lib/today/daySentence'
 import { displayTitle } from '@/lib/today/displayTitle'
 import { effectiveStartTime, formatTimeLong } from '@/lib/timeUtils'
-import { PlanTalkChip } from './PlanTalkChip'
 import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import { todayPreview, markForRow, type TodayPreview } from './todayPreview'
@@ -537,13 +532,6 @@ export function TodayView({
     () => selectHorizonPool(tasks, 'week', poolMatchMine, currentWeekStart),
     [tasks, poolMatchMine, currentWeekStart],
   )
-  // The month list is THIS month's (a legacy NULL month_start row is this
-  // month's too); next month's rows wait their turn.
-  const monthPool = useMemo(
-    () => selectHorizonPool(tasks, 'month', poolMatchMine, undefined, monthStartOf(viewedDate)),
-    [tasks, poolMatchMine, viewedDate],
-  )
-
   // ── Up Next: the single next commitment, highlighted in place. It used to
   // be lifted out of its section into a hero card, which left its home
   // section rendering an empty heading — the timeline read as disassembled.
@@ -629,11 +617,6 @@ export function TodayView({
 
   // Open talk-abouts (flagged tasks): one quiet line under For today.
   const discussionAll = useMemo(() => discussionItems(tasks), [tasks])
-  // Goals with an open choice: a way back to a project once the day's
-  // tasks for it are ticked off. Same area filter as everything else here.
-  const inProgressAll = useInProgressGoals()
-  const inProgress = inProgressAll.filter((g) => matchesLayers(g.context, layers))
-
   // ── Tasks map for parent task lookup ─────────────────────────────────────────
   const tasksMap = useMemo(() => {
     const map = new Map<string, Task>()
@@ -694,10 +677,7 @@ export function TodayView({
     </span>
   ) : null
 
-  // ── Month, Season and Year on schedule (planSchedule.ts): one quiet chip in
-  // the header line, "November starts Sunday · Plan it". Today's date only.
-  const planTalk = data.isToday ? <PlanTalkChip tasks={tasks} meId={meId} today={nowForDisplay} /> : null
-  const headerLine = headerSentence || planTalk ? <>{headerSentence}{headerSentence && planTalk && ' '}{planTalk}</> : null
+  const headerLine = headerSentence
 
   // ── Opening the Day session, and what it reads from the page.
   // The session and its day are ONE URL write (?plan=1&date=…): the page's
@@ -1204,21 +1184,6 @@ export function TodayView({
                 benchRoute="/week"
                 benchLabel="Open this week"
               />}
-              {!desktopControls && <HorizonPoolDropdown
-                label="This month"
-                referenceKind="month"
-                tasks={monthPool}
-                offer={['week', 'today', 'someday', 'deleted']}
-                lead="week"
-                emptyCopy="Nothing on this month's list."
-                placedFor={(t) => placementFate(t, tasks)}
-                viewedDate={viewedDate}
-                onUpdateTask={(id, u) => onUpdateTask?.(id, u)}
-                onPushTask={ctx.onPushTask}
-                onDeleteTask={ctx.onDeleteTask}
-                onCompleteTask={onToggleTask}
-              />}
-
               {/* People: the top bar's (HeaderPeopleFilter), one lens for
                   every page; phones fold it into the Filters control below. */}
 
@@ -1800,17 +1765,6 @@ export function TodayView({
                     {t.title}{t.note ? ` · ${t.note}` : ''}
                     <span className="sr-only"> (proposed, not saved yet)</span>
                   </span>
-                ))}
-              </div>
-            )}
-            {inProgress.length > 0 && (
-              <div className="today-talk" aria-label="In progress" role="group">
-                <span className="today-talk-label">In progress</span>
-                {inProgress.map((g) => (
-                  <button key={`${g.goal.kind}:${g.goal.id}`} type="button" className="today-talk-chip"
-                    onClick={() => (g.goal.kind === 'task' ? handleSelectItem(`task-${g.goal.id}`) : navigate(`/goals/${g.goal.id}`))}>
-                    {g.title} · {g.choices.map((c) => c.title).join(', ')}
-                  </button>
                 ))}
               </div>
             )}

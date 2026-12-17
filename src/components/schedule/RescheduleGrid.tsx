@@ -7,7 +7,7 @@ import { relativeWeekend, weekendLabel, weekendEnd } from '@/lib/planning/weeken
 // native date+time entry and calls onPickDate(date, isAllDay) for a precise slot.
 
 import { useState } from 'react'
-import { Sun, Moon, Sunrise, CalendarDays, CalendarRange, Calendar, CalendarClock, Hourglass, CalendarPlus, ChevronLeft } from 'lucide-react'
+import { Sun, Moon, Sunrise, CalendarDays, CalendarRange, Calendar, Hourglass, CalendarPlus, ChevronLeft } from 'lucide-react'
 import type { TriageWhen } from './TriageWhenMenu'
 import type { DayLoad } from '@/lib/today/dayLoad'
 import { DayLoadBar } from './DayLoadBar'
@@ -21,8 +21,7 @@ const WHENS: { when: TriageWhen; label: string; Icon: typeof Sun }[] = [
   { when: 'this-weekend', label: 'This weekend', Icon: CalendarDays },
   { when: 'next-weekend', label: 'Next weekend', Icon: CalendarRange },
   { when: 'next-week', label: 'Next week', Icon: Calendar },
-  { when: 'this-month', label: 'This month', Icon: CalendarClock },
-  { when: 'someday', label: 'Someday', Icon: Hourglass },
+  { when: 'someday', label: 'Later', Icon: Hourglass },
 ]
 
 // Concrete date each dated `when` resolves to — MUST mirror applyTriageWhen in

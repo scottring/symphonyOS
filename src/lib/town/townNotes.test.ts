@@ -1,13 +1,20 @@
-import { describe, expect, it } from 'vitest'
-import { TOWN, placeLabel } from './places'
+import { readFileSync } from 'node:fs'
+import { afterEach, describe, expect, it } from 'vitest'
+import { PAINTED, placeLabel, setTown, townMap, whereIs } from './places'
 import { hotPlaces, onKitchenWall, townNotes, townWhen, type TownTask } from './townNotes'
 
 const now = new Date(2026, 11, 16, 9)
 const t = (id: string, place: string | null, day?: number, more: Partial<TownTask> = {}): TownTask => ({ id, title: id, place, scheduledFor: day == null ? null : new Date(2026, 11, day, 12), ...more })
 
 describe('the town', () => {
+  it('has the same rooms, names and boxes as the app', () => {
+    const swift = readFileSync('apple/SymphonyOS/SymphonyOS/Town/Core/TownPlaces.swift', 'utf8')
+    const theirs = [...swift.matchAll(/\("(\w+)", "([^"]+)", (\[[^\]]+\]), (\[[^\]]+\])\)/g)].map((m) => [m[1], m[2], JSON.parse(m[3]), JSON.parse(m[4])])
+    expect(PAINTED.flatMap((b) => b.rooms.map((r) => [r.id, r.name, [...r.light], [...r.inside]]))).toEqual(theirs)
+    expect(theirs).toHaveLength(42)
+  })
   it('has 42 rooms, each named once and in the shape the database takes', () => {
-    const ids = TOWN.flatMap((b) => b.rooms.map((r) => r.id))
+    const ids = PAINTED.flatMap((b) => b.rooms.map((r) => r.id))
     expect(new Set(ids).size).toBe(42)
     expect(ids).toHaveLength(42)
     expect(ids.filter((id) => !/^[a-z]{2,12}$/.test(id))).toEqual([])
@@ -40,5 +47,28 @@ describe('the town', () => {
       t('boots', 'wear', 18), t('someday-shopping', 'wear'), t('kettle', 'kitchen', 16), t('gate', 'yard'),
     ], now).filter(onKitchenWall)
     expect(shown.map((n) => n.id)).toEqual(['kettle', 'boots', 'gate'])
+  })
+})
+
+describe('a town somebody has changed', () => {
+  afterEach(() => setTown(townMap()))
+  it('uses their names, theirs over the family\'s, and drops what is off', () => {
+    setTown(townMap({ buildings: { shops: { off: true } }, rooms: { kroom: { name: 'Liam’s room' }, yard: { off: true } } }, { rooms: { kroom: { name: ' The boy’s room ' }, tv: { name: '  ' } } }))
+    expect(placeLabel('kroom')).toBe('The boy’s room')
+    expect(placeLabel('tv')).toBe('TV room')
+    expect(whereIs('yard')).toBeNull()
+    expect(whereIs('food')).toBeNull()
+    expect(townNotes([t('gate', 'yard', 16), t('kettle', 'kitchen', 16)], now).map((n) => n.id)).toEqual(['kettle'])
+  })
+  it('keeps a renamed building off the kitchen wall until the family says it may show', () => {
+    const shown = (...c: Parameters<typeof townMap>) => { setTown(townMap(...c)); return townNotes([t('a', 'wear', 16), t('b', 'bills', 16), t('c', 'kitchen', 16)], now).filter(onKitchenWall).map((n) => n.id) }
+    expect(shown()).toEqual(['a', 'c'])
+    expect(shown({ buildings: { shops: { name: 'Therapy' }, home: { name: 'The flat' } } })).toEqual(['c'])
+    expect(shown({ buildings: { shops: { name: 'Market', offWall: false }, bank: { offWall: false } } })).toEqual(['a', 'b', 'c'])
+    expect(shown({ buildings: { home: { offWall: true } } })).toEqual(['a'])
+  })
+  it('never comes up empty, or breaks on a choice it does not understand', () => {
+    expect(townMap({ buildings: Object.fromEntries(PAINTED.map((b) => [b.id, { off: true }])) }).buildings).toHaveLength(8)
+    expect(townMap({ buildings: { home: 'x' as never }, rooms: null as never }, null).buildings).toHaveLength(8)
   })
 })

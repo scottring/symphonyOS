@@ -33,6 +33,9 @@ struct iOSMainView: View {
     @State private var demoWalkOpened = false
 
     @AppStorage(TodayLook.key) private var todayLook = ""
+    @AppStorage(TownFace.key) private var townChosen: Bool?
+    /// The new screens (`TownShell`) in place of the dock and its tabs; everything around them stays.
+    private var town: Bool { TownFace.on(chosen: townChosen, edition: appState.edition) }
     /// The + sheet's camera was tapped: the capture sheet opens once it's gone.
     @State private var photoNext = false
     /// With the picture Today, the + is one warm button that takes anything
@@ -65,7 +68,7 @@ struct iOSMainView: View {
         @Bindable var state = appState
         let layout = appState.dockLayout
         // A light page with its own bar has Inbox and More beside it: no side dock either.
-        if layout.edge != .bottom && !appState.dailyHidesDock {
+        if !town && layout.edge != .bottom && !appState.dailyHidesDock {
             ZStack(alignment: .topLeading) {
                 Color.clear
                 SymphonyDock(activeTab: $state.activeTab, tabs: AppTab.visible(in: appState.edition), edge: layout.edge, iconsOnly: layout.iconsOnly, asks: asks, onAdd: add)
@@ -81,7 +84,7 @@ struct iOSMainView: View {
     /// further in than the safe area.
     private func sidePadding(_ edge: DockEdge) -> CGFloat {
         let layout = appState.dockLayout
-        return layout.edge == edge && !appState.dailyHidesDock && !fullBleed ? max(0, layout.contentInset - layout.safeInset) : 0
+        return layout.edge == edge && !town && !appState.dailyHidesDock && !fullBleed ? max(0, layout.contentInset - layout.safeInset) : 0
     }
 
     private func applyEdition() {
@@ -156,6 +159,7 @@ struct iOSMainView: View {
             // the inset down into Today/Inbox's own content, so their floating
             // capture bar instead gets an explicit `.padding(.bottom:
             // SymphonyDock.height)` sized to match.
+            if town { TownShell() } else {
             switch state.activeTab {
             case .planner:
                 NavigationStack { PlannerView() }
@@ -166,11 +170,12 @@ struct iOSMainView: View {
             case .more:
                 NavigationStack { MoreView() }
             }
+            }
         }
         // While typing, the keyboard owns the bottom edge: hide the dock so
         // the capture bar sits right on the keyboard instead of above a dock.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if appState.dockLayout.edge == .bottom && !appState.keyboardVisible && !appState.dailyHidesDock { dock }
+            if !town && appState.dockLayout.edge == .bottom && !appState.keyboardVisible && !appState.dailyHidesDock { dock }
         }
         // A side dock leaves the bottom edge to the keyboard, so it stays up.
         .padding(.leading, sidePadding(.leading))
@@ -347,6 +352,13 @@ extension iOSMainView {
         let demo = false
         let demoWalk = false
         #endif
+        // The town has its own welcome; the walk up the mountain belongs to the old light pages.
+        if town && !demoWalk {
+            appState.walkReplayRequested = false
+            appState.walkResumeRequested = false
+            appState.walkPaused = false
+            return
+        }
         #if DEBUG
         let store: WalkPositionStore? = demo ? DemoMode.walkStore : WalkPositionStore()
         #else
@@ -858,8 +870,14 @@ struct CaptureSheet: View {
 #if os(macOS)
 struct MacMainView: View {
     @Environment(AppState.self) private var appState
+    /// The Mac opens on the town; the old sidebar is a menu choice away (`TownMore`).
+    @AppStorage(TownFace.key) private var town = true
 
     var body: some View {
+        if town || TownFace.forced { TownShell().frame(minWidth: 640, minHeight: 560) } else { old }
+    }
+
+    @ViewBuilder private var old: some View {
         @Bindable var state = appState
         NavigationSplitView {
             List(selection: $state.activeSidebarItem) {

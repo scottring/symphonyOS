@@ -159,42 +159,33 @@ describe('WeekCanvas — drag', () => {
   })
 })
 
-// Paper-style horizons (spec 2026-11-04): the month is a read-only sheet
-// folded beside the days, hinged at their left edge. Nothing on it moves onto
-// the week: no "→ Week", no drag onto a day, no month tab.
-describe('WeekCanvas — the month folds beside the week', () => {
-  const month = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ id: 'ml', title: 'Office clean up' }, { id: 'mg', title: 'Plan winter vacation' }], doneCount: 1 }
+// One Town (2026-12-16): Later is a sheet folded beside the days, hinged at
+// their left edge; a + puts a line on this week.
+describe('WeekCanvas — Later folds beside the week', () => {
+  const sheetOf = () => ({ rows: [{ id: 'ml', title: 'Office clean up' }, { id: 'mg', title: 'Plan winter vacation', mark: 'Dec 12' }], onPick: vi.fn() })
 
-  it('shows the month’s edge, "November, 2 open. Unfold to read", and no → Week or month tab', async () => {
+  it('shows its edge, "Later, 2 open. Unfold to read", and its + puts a line on this week', async () => {
     const { MemoryRouter } = await import('react-router-dom')
-    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]} isCurrent writers={writers()} month={month} /></MemoryRouter>)
-    const edge = screen.getByRole('button', { name: 'November, 2 open. Unfold to read' })
+    const later = sheetOf()
+    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]} isCurrent writers={writers()} later={later} /></MemoryRouter>)
+    const edge = screen.getByRole('button', { name: 'Later, 2 open. Unfold to read' })
     expect(edge).toHaveAttribute('aria-expanded', 'false')
-    expect(edge).toHaveAttribute('aria-controls')
-    expect(screen.queryByRole('button', { name: /→ Week/ })).toBeNull()
-    expect(screen.queryByText('→ Week')).toBeNull()
-    expect(screen.queryAllByRole('tab')).toEqual([])
-    // The days are this sheet; the month's lines are for reading only.
-    const sheet = document.getElementById(screen.getByRole('button', { name: /^November, 2 open/ }).getAttribute('aria-controls')!)!
+    const sheet = document.getElementById(edge.getAttribute('aria-controls')!)!
     expect(within(sheet).getByText('Office clean up')).toBeInTheDocument()
-    expect(within(sheet).getByText('For reading. Write this week in its own words.')).toBeInTheDocument()
-    expect(within(sheet).queryAllByRole('button', { hidden: true })).toEqual([])
     expect(edge.closest('.paper-fold')).toContainElement(screen.getByRole('region', { name: 'The days' }))
+    fireEvent.click(within(sheet).getByTitle('Put Office clean up on this week'))
+    expect(later.onPick).toHaveBeenCalledWith('ml')
   })
 
-  it('nothing on the month’s sheet drags', async () => {
-    const { MemoryRouter } = await import('react-router-dom')
-    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={[]} routinesToPlace={[]} isCurrent writers={writers()} month={month} /></MemoryRouter>)
-    const sheet = document.getElementById(screen.getByRole('button', { name: /^November, 2 open/ }).getAttribute('aria-controls')!)!
-    const lines = within(sheet).getAllByRole('listitem', { hidden: true })
-    expect(lines.map((li) => li.textContent)).toEqual(['Office clean up', 'Plan winter vacation'])
-    for (const li of lines) expect(li).not.toHaveAttribute('draggable', 'true')
-  })
-
-  it('the month’s fold stays while a guided session plans the week, beside the list; the step drives it', () => {
-    show(writers(), { month, fold: { drive: {}, look: null } })
-    expect(screen.getByRole('button', { name: 'November, 2 open. Unfold to read' })).toBeInTheDocument()
+  it('stays while a guided session plans the week, beside the list; the step drives it', () => {
+    show(writers(), { later: sheetOf(), fold: { drive: {}, look: null } })
+    expect(screen.getByRole('button', { name: 'Later, 2 open. Unfold to read' })).toBeInTheDocument()
     expect(document.querySelector('.paper-fold.wl-fold')).toContainElement(screen.getByRole('region', { name: 'This week' }))
+  })
+
+  it('has no fold where the host gives none (a week looked back on)', () => {
+    show()
+    expect(screen.queryByRole('button', { name: /^Later/ })).toBeNull()
   })
 })
 
@@ -235,7 +226,7 @@ describe('WeekCanvas — filing a task under a goal', () => {
     const { MemoryRouter } = await import('react-router-dom')
     const w = { ...writers(), addTyped: vi.fn(async () => true) }
     const view = (write: boolean) => <MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]} isCurrent writers={w}
-      month={{ word: 'November', kicker: 'Month', rows: [], doneCount: 0 }} fold={{ drive: { above: write }, look: null, write }} /></MemoryRouter>
+      later={{ rows: [], onPick: vi.fn() }} fold={{ drive: { above: write }, look: null, write }} /></MemoryRouter>
     const { rerender } = render(view(false))
     const col = within(listCol())
     expect(col.getByRole('list')).toHaveTextContent('Call the bank')
@@ -260,7 +251,7 @@ describe('WeekCanvas — filing a task under a goal', () => {
   it('a session shows the list even when the grid is chosen, and the grid comes back after', async () => {
     const { MemoryRouter } = await import('react-router-dom')
     const view = (fold?: { drive: { above?: boolean }; look: null }) => <MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]} isCurrent writers={writers()}
-      month={{ word: 'November', kicker: 'Month', rows: [], doneCount: 0 }} fold={fold} /></MemoryRouter>
+      later={{ rows: [], onPick: vi.fn() }} fold={fold} /></MemoryRouter>
     const { rerender } = render(view({ drive: {}, look: null }))
     expect(screen.getByRole('region', { name: 'This week' })).toBeInTheDocument()
     expect(screen.queryByRole('region', { name: 'The days' })).toBeNull()
@@ -634,7 +625,7 @@ describe('the week’s planning homes', () => {
     const { MemoryRouter } = await import('react-router-dom')
     const w = { ...writers(), addTyped: vi.fn(async () => true) }
     render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]} isCurrent writers={w}
-      month={{ word: 'November', kicker: 'Month', rows: [], doneCount: 0 }} fold={{ drive: {}, look: null }} /></MemoryRouter>)
+      later={{ rows: [], onPick: vi.fn() }} fold={{ drive: {}, look: null }} /></MemoryRouter>)
     expect(screen.queryByRole('button', { name: '+ Add to week' })).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Write a task for this week' }).closest('[data-guide-anchor="write"]')).not.toBeNull()
   })
@@ -662,7 +653,7 @@ describe('Sometime this week (phone)', () => {
     expect(screen.queryByRole('group', { name: 'When for Call the bank' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'When for Call the bank' }))
     const actions = screen.getByRole('group', { name: 'When for Call the bank' })
-    fireEvent.click(within(actions).getByRole('button', { name: /Someday/ }))
+    fireEvent.click(within(actions).getByRole('button', { name: 'Later' }))
     expect(w.triageTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'c' }), 'someday')
   })
   it('no when-chips without a way to triage, and none on routines', () => {
@@ -930,14 +921,14 @@ describe('WeekCanvas — drag to order within a day', () => {
 
 // Scott, 2026-11-04: "why the duplicate ribbons?" The Week drew the old strip
 // (Week · Routines tabs) and the November fold, two bands left of the days.
-// The strip is gone: November's fold is the only band, and what the strip
+// The strip is gone: The Later fold is the only band, and what the strip
 // held is the week's first column, "Sometime this week".
-describe('WeekCanvas — one band: the month’s fold, then Sometime this week', () => {
-  const month = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ id: 'ml', title: 'Office clean up' }], doneCount: 0 }
+describe('WeekCanvas — one band: the Later fold, then Sometime this week', () => {
+  const later = { rows: [{ id: 'ml', title: 'Office clean up' }], onPick: vi.fn() }
   const page = async (extra: Partial<Parameters<typeof WeekCanvas>[0]> = {}, w = writers()) => {
     const { MemoryRouter } = await import('react-router-dom')
     render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[{ id: 'r1', title: 'Mow the lawn' }]}
-      isCurrent writers={w} month={month} {...extra} /></MemoryRouter>)
+      isCurrent writers={w} later={later} {...extra} /></MemoryRouter>)
     return w
   }
 
@@ -951,11 +942,11 @@ describe('WeekCanvas — one band: the month’s fold, then Sometime this week',
     expect(document.querySelector('.hs, .hs-rail, .hs-layout')).toBeNull()
   })
 
-  it('the November fold is the only band; Sometime this week is the first column, before the first day', async () => {
+  it('the Later fold is the only band; Sometime this week is the first column, before the first day', async () => {
     await page()
     expect(document.querySelectorAll('.paper-fold')).toHaveLength(1)
     expect(document.querySelectorAll('.paper-fold-slot')).toHaveLength(1)
-    const fold = screen.getByRole('button', { name: 'November, 1 open. Unfold to read' }).closest('.paper-fold')!
+    const fold = screen.getByRole('button', { name: 'Later, 1 open. Unfold to read' }).closest('.paper-fold')!
     const grid = screen.getByRole('region', { name: 'The days' }).querySelector('.wc-strip')!
     expect(fold.querySelector('.paper-fold-current')).toContainElement(grid as HTMLElement)
     expect(grid.firstElementChild).toBe(weekCol())
@@ -973,7 +964,7 @@ describe('WeekCanvas — one band: the month’s fold, then Sometime this week',
     const rows = col.getAllByRole('listitem').map((li) => li.querySelector('.cw-title')?.textContent)
     expect(rows).toEqual(['Book the cabin', 'Call the bank', 'Service the car', 'Mow the lawn'])
     fireEvent.click(col.getByRole('button', { name: 'When for Call the bank' }))
-    fireEvent.click(within(col.getByRole('group', { name: 'When for Call the bank' })).getByRole('button', { name: /Someday/ }))
+    fireEvent.click(within(col.getByRole('group', { name: 'When for Call the bank' })).getByRole('button', { name: 'Later' }))
     expect(w.triageTask).toHaveBeenCalledWith(bank, 'someday')
     expect(col.queryByRole('button', { name: 'Complete Mow the lawn' })).toBeNull()
     // Scott, 2026-11-06: the line sits at the top of the column, before the list.
@@ -1167,11 +1158,11 @@ describe('WeekCanvas — what lands on a day stays in sight', () => {
 // keeps its place, the day its mark, and it is the same task on Today.
 describe('WeekCanvas — the list', () => {
   beforeEach(() => { localStorage.removeItem('symphony-week-layout') })
-  const month = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ id: 'm1', title: 'Plan winter vacation' }], doneCount: 0 }
+  const later = { rows: [{ id: 'ml', title: 'Office clean up' }], onPick: vi.fn() }
   const list = async (w = writers(), extra: Partial<Parameters<typeof WeekCanvas>[0]> = {}) => {
     const { MemoryRouter } = await import('react-router-dom')
     render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[{ id: 'r1', title: 'Mow the lawn' }]}
-      isCurrent writers={w} month={month} {...extra} /></MemoryRouter>)
+      isCurrent writers={w} later={later} {...extra} /></MemoryRouter>)
     return w
   }
   const row = (id: string) => screen.getByTestId(`week-row-${id}`)
@@ -1236,7 +1227,7 @@ describe('WeekCanvas — the list', () => {
   it('When ▾ is on a task with a day too', async () => {
     const w = await list({ ...writers(), triageTask: vi.fn() })
     fireEvent.click(within(row('p')).getByRole('button', { name: 'When for Pick up the keys' }))
-    fireEvent.click(within(within(row('p')).getByRole('group', { name: 'When for Pick up the keys' })).getByRole('button', { name: 'Someday' }))
+    fireEvent.click(within(within(row('p')).getByRole('group', { name: 'When for Pick up the keys' })).getByRole('button', { name: 'Later' }))
     expect(w.triageTask).toHaveBeenCalledWith(placed, 'someday')
   })
 
@@ -1251,10 +1242,10 @@ describe('WeekCanvas — the list', () => {
     expect(w.unplaceTask).toHaveBeenCalledWith(placed)
   })
 
-  it('November folds at its left as “November goals”, this week’s calendar at its right', async () => {
+  it('Later folds at its left, this week’s calendar at its right', async () => {
     await list()
-    expect(screen.getByRole('button', { name: /^November, 1 open/ })).toBeInTheDocument()
-    expect(document.querySelector('.vt-sheet-month .above-sheet-title')).toHaveTextContent('November goals')
+    expect(screen.getByRole('button', { name: /^Later, 1 open/ })).toBeInTheDocument()
+    expect(document.querySelector('.vt-sheet-month .above-sheet-title')).toHaveTextContent('Later')
     fireEvent.click(screen.getByRole('button', { name: /^Week calendar/ }))
     expect(document.querySelector('.wl-cal')).toHaveTextContent('Dentist')
     expect(within(listCol()).queryByText('Dentist')).toBeNull()
@@ -1306,63 +1297,5 @@ describe('WeekCanvas — the list', () => {
     expect(within(listCol()).queryByText('Clean the gutters')).toBeNull()
     fireEvent.click(within(listCol()).getByRole('button', { name: /1 from before this week/ }))
     expect(within(listCol()).getByText('Clean the gutters')).toBeInTheDocument()
-  })
-})
-
-// Linked goals (Scott, 2026-11-29): optionally, a week task is for a month
-// line — or several (2026-11-30). The list gathers under what its tasks are
-// for, a task for two under each; a row's link button ticks and unticks; the
-// month lines selected beside the week put their chip on the write line.
-describe('WeekCanvas — linked to the month', () => {
-  beforeEach(() => { localStorage.removeItem('symphony-week-layout') })
-  const M1 = { id: 'm1', title: 'Plan winter vacation' }, M2 = { id: 'm2', title: 'Make a budget' }
-  const linesOf = (t: Task) => t.id === 'a' ? [M1, M2] : t.sourceId === 'm1' ? [M1] : []
-  const base = { word: 'November', kicker: 'Month · Nov 1 – 30', rows: [{ ...M1, count: '2 tasks this week' }, M2], doneCount: 0 }
-  const list = async (month: Parameters<typeof WeekCanvas>[0]['month']) => {
-    const { MemoryRouter } = await import('react-router-dom')
-    render(<MemoryRouter><WeekCanvas weekStart={weekStart} days={days()} shelf={shelf()} routinesToPlace={[]}
-      isCurrent writers={{ ...writers(), addTyped: vi.fn().mockResolvedValue(true) }} month={month} /></MemoryRouter>)
-  }
-  const heads = () => Array.from(document.querySelectorAll('.is-link-head')).map((h) => h.textContent)
-  const titles = () => within(listCol()).getAllByRole('listitem').map((li) => li.querySelector('.cw-title')?.textContent)
-
-  it('gathers the list under the month lines its tasks are for — a task for two under each — the rest last', async () => {
-    await list({ ...base, linesOf, toggleLink: vi.fn() })
-    expect(heads()).toEqual(['For November: Plan winter vacation', 'For November: Make a budget', 'Not linked'])
-    const t = titles()
-    expect(t.slice(0, 2).sort()).toEqual(['Book the cabin', 'Service the car'])
-    expect(t[2]).toBe('Book the cabin')
-    expect(t.filter((x) => x === 'Book the cabin')).toHaveLength(2)
-  })
-
-  it('nothing linked, nothing grouped', async () => {
-    await list({ ...base, linesOf: () => [], toggleLink: vi.fn() })
-    expect(heads()).toEqual([])
-  })
-
-  it('a row’s link button is a checklist: tick to link, untick to unlink', async () => {
-    const toggleLink = vi.fn()
-    await list({ ...base, linesOf, toggleLink })
-    fireEvent.click(screen.getByRole('button', { name: 'Link Call the bank to a November goal' }))
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Make a budget' })).toHaveAttribute('aria-checked', 'false')
-    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Make a budget' }))
-    expect(toggleLink).toHaveBeenLastCalledWith(expect.objectContaining({ id: 'c' }), 'm2')
-    fireEvent.click(screen.getAllByRole('button', { name: 'Change what Book the cabin is for' })[0])
-    const ticked = screen.getAllByRole('menuitemcheckbox').filter((b) => b.getAttribute('aria-checked') === 'true').map((b) => b.textContent)
-    expect(ticked).toEqual(['Plan winter vacation', 'Make a budget'])
-  })
-
-  it('month lines selected beside the week: the count, the taps, and one chip on the write line', async () => {
-    const onSelect = vi.fn(), onClearFor = vi.fn()
-    await list({ ...base, linesOf, toggleLink: vi.fn(), onSelect, selectedIds: ['m1', 'm2'], forLabel: 'For November: Plan winter vacation + Make a budget', onClearFor })
-    const front = document.querySelector<HTMLElement>('.paper-fold-front')!
-    expect(front).toHaveTextContent('2 tasks this week')
-    const picked = Array.from(front.querySelectorAll<HTMLButtonElement>('.above-sheet-select[aria-pressed="true"]'))
-    expect(picked.map((b) => b.querySelector('.above-sheet-row-title')?.textContent)).toEqual(['Plan winter vacation', 'Make a budget'])
-    fireEvent.click(picked[0])
-    expect(onSelect).toHaveBeenCalledWith('m1')
-    expect(screen.getByRole('textbox', { name: 'Write a task for this week, For November: Plan winter vacation + Make a budget' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Stop writing for it' }))
-    expect(onClearFor).toHaveBeenCalled()
   })
 })

@@ -40,7 +40,6 @@
 .explain-note button:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 2px; }
 
 /* The bar's tour line: where you are, Back, Next or Done, Close. */
-.canvas-explain { white-space: nowrap; }
 
 .explain-layer.is-still .explain-arrow.is-drag { animation: none; }
 .explain-layer.is-still .explain-note { transition: none; }

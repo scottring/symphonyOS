@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import type { Task } from '@/types/task'
-import { existingActionCandidates, isEligibleAction, offPeriodSteps, linkOutcome, removeOutcomeToast, CANDIDATE_LIMIT } from './existingActions'
-import { actionsFor } from './periodPage'
+import { existingActionCandidates, isEligibleAction, linkOutcome, CANDIDATE_LIMIT } from './existingActions'
 
 const at = (d: string) => new Date(`${d}T12:00:00`)
 const task = (id: string, title: string, over: Partial<Task> = {}): Task => ({
@@ -110,39 +109,5 @@ describe('linkOutcome — what the database says happened', () => {
   })
   it('could not even read back: unknown, never a claim either way', () => {
     expect(linkOutcome(false, 'g1', null, undefined)).toEqual({ status: 'unknown' })
-  })
-  it('each outcome is said plainly on removal', () => {
-    expect(removeOutcomeToast('Swim', { status: 'ok' })[1]).toBe('success')
-    expect(removeOutcomeToast('Swim', { status: 'failed' })[0]).toMatch(/Nothing was changed/)
-    expect(removeOutcomeToast('Swim', { status: 'conflict', currentGoalId: 'g3' })[0]).toMatch(/Not changed: someone else moved/)
-    expect(removeOutcomeToast('Swim', { status: 'unknown' })[0]).toMatch(/Couldn’t confirm/)
-  })
-})
-
-describe('offPeriodSteps', () => {
-  it('lists this goal’s actions that are not on the page, oldest first', () => {
-    const tasks = [GOAL,
-      task('on', 'On the month', { goalTaskId: 'g1' }),
-      task('inbox', 'In the inbox', { goalTaskId: 'g1', createdAt: at('2026-09-03') }),
-      task('older', 'Older one', { goalTaskId: 'g1', createdAt: at('2026-08-01') }),
-      task('other', 'Other goal', { goalTaskId: 'g2' }),
-    ]
-    expect(offPeriodSteps('g1', tasks, new Set(['on'])).map((t) => t.id)).toEqual(['older', 'inbox'])
-  })
-})
-
-describe('actionsFor — next actions', () => {
-  it('a step can be taken out from under its goal, in any state, but not in a look-back', () => {
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, isStep: true })).toContain('off-goal')
-    expect(actionsFor({ fate: 'done', isGoal: false, isPast: false, isStep: true })).toEqual(['off-goal'])
-    expect(actionsFor({ fate: 'placed-open', isGoal: false, isPast: false, isStep: true })).toContain('off-goal')
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: true, isStep: true })).not.toContain('off-goal')
-    // A loose row offers no removal; a step is not offered "Link to goal".
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, hasGoals: true })).not.toContain('off-goal')
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, hasGoals: true, isStep: true })).not.toContain('under-goal')
-  })
-
-  it('a step living on another list is only ticked or taken out from here — never re-placed', () => {
-    expect(actionsFor({ fate: 'open', isGoal: false, isPast: false, isStep: true, elsewhere: true })).toEqual(['complete', 'off-goal'])
   })
 })

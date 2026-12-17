@@ -45,7 +45,7 @@ describe('PageReviewSheet — item types', () => {
     await user.tab()
     expect(select).toHaveFocus()
 
-    for (const type of ['appointment', 'activity', 'task', 'routine', 'goal'] as const) {
+    for (const type of ['appointment', 'activity', 'task', 'routine'] as const) {
       await user.selectOptions(select, type)
       expect(select).toHaveValue(type)
     }
@@ -104,41 +104,14 @@ describe('PageReviewSheet — item types', () => {
   })
 
 
-  it('offers exactly the five answers, and no separate goal toggle anywhere', () => {
+  it('offers exactly the four answers, and no separate goal toggle anywhere', () => {
     renderSheet([line('Paint the shed', { placement: { kind: 'month' }, goal: true }), line('Buy paint', { placement: { kind: 'month' } })], { altitude: 'month', today: new Date(2026, 9, 2) })
     expect(Array.from(typeOf('Paint the shed').querySelectorAll('option')).map((o) => o.textContent))
-      .toEqual(['Goal or project', 'Action / task', 'Appointment', 'Activity', 'Routine'])
-    expect(typeOf('Paint the shed')).toHaveValue('goal')
+      .toEqual(['Task', 'Appointment', 'Activity', 'Routine'])
+    expect(typeOf('Paint the shed')).toHaveValue('task')
     expect(typeOf('Buy paint')).toHaveValue('task')
     expect(screen.queryByRole('button', { name: /a goal$/i })).toBeNull()
     expect(screen.queryByText('Make it a goal')).toBeNull()
-  })
-
-  it('switching back and forth keeps every other edit, and each type its own details', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet([line('Swim', { placement: { kind: 'date', date: '2026-10-07' }, time: '16:30', note: 'Goggles', assigneeId: 'm-iris' }), line('Other')], { altitude: 'month', today: new Date(2026, 9, 2) })
-    // Edits that are not the type's: title, person, inclusion of another row.
-    const title = screen.getByDisplayValue('Swim')
-    await user.clear(title); await user.type(title, 'Swim lesson')
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Assignee for "Swim lesson"' }), '__unassigned__')
-    await user.click(screen.getByRole('checkbox', { name: 'Include "Other"' }))
-    // Routine: pick days. Goal: no day. Back to routine: days kept. Back to action: day and time kept.
-    await user.selectOptions(typeOf('Swim lesson'), 'routine')
-    const days = screen.getByRole('group', { name: 'Days "Swim lesson" repeats' })
-    await user.click(within(days).getByRole('button', { name: 'Friday' }))
-    await user.selectOptions(typeOf('Swim lesson'), 'goal')
-    expect(screen.queryByRole('textbox', { name: /time/i })).toBeNull()
-    expect(screen.queryByLabelText('Time for "Swim lesson"')).toBeNull()
-    await user.selectOptions(typeOf('Swim lesson'), 'routine')
-    expect(within(screen.getByRole('group', { name: 'Days "Swim lesson" repeats' })).getByRole('button', { name: 'Friday' })).toHaveAttribute('aria-pressed', 'true')
-    await user.selectOptions(typeOf('Swim lesson'), 'task')
-    expect(screen.getAllByRole('combobox', { name: 'When' })[0]).toHaveValue('2026-10-07')
-    expect(screen.getByLabelText('Time for "Swim lesson"')).toHaveValue('16:30')
-    await user.click(screen.getByRole('button', { name: /add 1 item/i }))
-    const items = onCommit.mock.calls[0][0].items
-    expect(items).toHaveLength(1)
-    expect(items[0]).toMatchObject({ title: 'Swim lesson', note: 'Goggles', assigneeId: null, kind: 'task', category: 'task', goal: false, recurring: null, placement: { kind: 'date', date: '2026-10-07' }, time: '16:30' })
-    expect(items[0]).not.toHaveProperty('typeDrafts')
   })
 
   it('an appointment needs a day: its day input shows, save is blocked until set, and any day may be chosen', async () => {
@@ -154,33 +127,6 @@ describe('PageReviewSheet — item types', () => {
     await user.type(screen.getByLabelText('Time for "Vet"'), '09:15')
     await user.click(screen.getByRole('button', { name: /add 1 item/i }))
     expect(onCommit.mock.calls[0][0].items[0]).toMatchObject({ category: 'event', placement: { kind: 'date', date: '2026-12-03' }, time: '09:15', goal: false })
-  })
-
-  it('a goal is placed on a list, named by its period; on a week page it is the month’s', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet([line('Finish the patio', { placement: { kind: 'date', date: '2026-10-06' }, time: '10:00' })], { today: new Date(2026, 9, 2) })
-    expect(typeOf('Finish the patio')).toHaveValue('task') // a week page defaults to actions
-    await user.selectOptions(typeOf('Finish the patio'), 'goal')
-    const where = screen.getByRole('combobox', { name: 'Goal for "Finish the patio"' })
-    expect(Array.from(where.querySelectorAll('option')).map((o) => o.textContent)).toEqual(['Goal for Fall 2026', 'Goal for October'])
-    expect(where).toHaveValue('month')
-    await user.click(screen.getByRole('button', { name: /add 1 item/i }))
-    expect(onCommit.mock.calls[0][0].items[0]).toMatchObject({ kind: 'task', goal: true, placement: { kind: 'month' }, time: null, recurring: null })
-  })
-
-  it('a year page’s goals are year goals; one can become an action and back', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet([line('Run a half', { placement: { kind: 'goal' } }), line('No school', { kind: 'dayfact', placement: { kind: 'date', date: '2026-10-06' } })], { altitude: 'year', windowDates: [] })
-    expect(typeOf('Run a half')).toHaveValue('goal')
-    expect(screen.getByRole('combobox', { name: 'Goal for "Run a half"' })).toHaveValue('goal')
-    expect(screen.getByText('Day')).toBeInTheDocument()
-    await user.selectOptions(typeOf('Run a half'), 'task')
-    expect(screen.getByRole('combobox', { name: 'When' })).toHaveValue('someday')
-    await user.selectOptions(typeOf('Run a half'), 'goal')
-    await user.click(screen.getByRole('button', { name: /add 2 items/i }))
-    const saved = onCommit.mock.calls[0][0].items[0]
-    expect(saved.placement).toEqual({ kind: 'goal' })
-    expect(saved).not.toHaveProperty('goal')
   })
 
   it('the ready-to-add summary counts each selected type, and linked lines apart', async () => {
@@ -207,7 +153,7 @@ describe('PageReviewSheet — item types', () => {
     await user.click(screen.getByRole('button', { name: /add 1 item/i }))
     expect(onCommit.mock.calls[0][0].items[0]).toMatchObject({ sourceId: 't-1' })
     await user.click(screen.getByRole('button', { name: 'Don’t use it' }))
-    expect(typeOf('Change the furnace filter')).toHaveValue('goal')
+    expect(typeOf('Change the furnace filter')).toHaveValue('task')
   })
 
   it('on a month draft, this month’s goals join it; a goal for the season is saved directly', async () => {
@@ -242,23 +188,6 @@ describe('PageReviewSheet — times', () => {
 })
 
 describe('PageReviewSheet — changing several lines at once (2026-09-28)', () => {
-  it('selects lines and makes them all goals; the include checkbox is untouched', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet([line('Buy a bench'), line('Hang porch plants'), line('Weed')])
-    await user.click(screen.getByRole('button', { name: 'Select several' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "Buy a bench"' }))
-    await user.click(screen.getByRole('checkbox', { name: 'Select "Weed"' }))
-    const bar = screen.getByRole('toolbar', { name: 'Change selected lines' })
-    expect(within(bar).getByText('2 selected')).toBeInTheDocument()
-    await user.click(within(bar).getByRole('button', { name: 'Goal or project' }))
-    expect(typeOf('Buy a bench')).toHaveValue('goal')
-    expect(typeOf('Hang porch plants')).toHaveValue('task')
-    expect(typeOf('Weed')).toHaveValue('goal')
-    expect(screen.getByRole('checkbox', { name: 'Include "Hang porch plants"' })).toBeChecked()
-    await user.click(screen.getByRole('button', { name: /add 3 items/i }))
-    const items = onCommit.mock.calls[0][0].items as PlanItem[]
-    expect(items.map((i) => i.title)).toEqual(['Buy a bench', 'Hang porch plants', 'Weed'])
-  })
 
   it("'Don't add' leaves the selected lines out", async () => {
     const user = userEvent.setup()

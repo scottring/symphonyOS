@@ -16,6 +16,7 @@ import { APP_TZ, localDayBounds, localToday, toAppTime } from '../schedule.ts'
 import { registerSchoolTools, SCHOOL_TOOL_NAMES } from './school.ts'
 import { registerRoutineTools, routinesDueOn, ROUTINE_TOOL_NAMES } from './routines.ts'
 import { describePattern } from '../repeatRule.ts'
+import { PLACE_IDS, PLACES_LINE, namedPlaces, type TownMapRow } from '../townPlaces.ts'
 
 /** Every tool, in registration order. */
 export const SYMPHONY_TOOL_NAMES = [
@@ -24,9 +25,6 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_update_task',
   'symphony_complete_task',
   'symphony_delete_task',
-  'symphony_list_goals',
-  'symphony_create_goal',
-  'symphony_update_goal',
   'symphony_list_projects',
   'symphony_create_project',
   'symphony_list_choices',
@@ -36,6 +34,7 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_update_option',
   'symphony_list_contacts',
   'symphony_list_household_members',
+  'symphony_list_places',
   'symphony_daily_summary',
   'symphony_list_recipes',
   'symphony_get_recipe',
@@ -58,7 +57,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
   const userId = ctx.userId
   const now = ctx.now ?? (() => new Date())
 
-  // Who sees a row (tasks.scope, goals.scope): Family is shared with the
+  // Who sees a row (tasks.scope): Family is shared with the
   // household ('compound'); Work and Personal stay with their owner. Without
   // this, Family items made through the connector were private (2026-12-13).
   const SCOPES = ['individual', 'couple', 'compound'] as const
@@ -67,7 +66,11 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     if (context === 'work' || context === 'personal') return 'individual'
     return undefined
   }
-  const BUCKETS = ['inbox', 'timed', 'week', 'month', 'quarter', 'someday'] as const
+  // "someday" is the Later list. The old month and season lists are part of it
+  // (2026-12-16): rows still saved under them read as Later and are found there.
+  const BUCKETS = ['inbox', 'timed', 'week', 'someday'] as const
+  const LATER = ['someday', 'month', 'quarter']
+  const PLACE = z.enum(PLACE_IDS).describe(`Where in the town it belongs, so the right room lights up. People rename their rooms: symphony_list_places has this person's own names. As they come: ${PLACES_LINE}`)
   const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
 
   // --- DB field mapping (camelCase ↔ snake_case) ---
@@ -103,7 +106,8 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       id: row.id,
       title: row.title,
       completed: row.completed,
-      bucket: row.bucket,
+      bucket: LATER.includes(row.bucket as string) ? 'someday' : row.bucket,
+      place: row.place ?? null,
       scheduledFor: row.scheduled_for,
       isAllDay: row.is_all_day,
       context: row.context,
@@ -137,10 +141,8 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
   Buckets:
     - "inbox" (default): unscheduled, needs triage
     - "timed": scheduled for a specific date (requires scheduled_for)
-    - "week": deferred to this week's planning
-    - "month": deferred to monthly review
-    - "quarter": this season's list
-    - "someday": no time yet, kept for later
+    - "week": on this week's list, no day yet
+    - "someday": the Later list, no time yet
 
   Context (life domain):
     - "work": professional tasks (private to you)
@@ -161,6 +163,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       is_all_day: z.boolean().default(true).describe('All-day task (true) or specific time (false)'),
       context: z.enum(['work', 'family', 'personal']).optional().describe('Life domain'),
       category: z.enum(['task', 'chore', 'errand', 'event', 'activity']).default('task'),
+      place: PLACE.optional(),
       notes: z.string().optional().describe('Task notes / details'),
       project_id: z.string().optional().describe('UUID of parent project'),
       contact_id: z.string().optional().describe('UUID of related contact (who task is ABOUT)'),
@@ -201,6 +204,8 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     - Inbox (untriaged): bucket="inbox"
     - Incomplete work tasks: completed=false, context="work"
     - Waiting on someone: is_waiting=true
+    - The Later list: bucket="someday", completed=false
+    - What hangs in one room: place="kitchen"
 
   Let-go (archived) items are left out unless include_let_go is true or you search by title.`,
     {
@@ -210,6 +215,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       completed: z.boolean().optional().describe('Filter by completion status'),
       is_waiting: z.boolean().optional(),
       project_id: z.string().optional(),
+      place: PLACE.optional(),
       scheduled_for: z.string().optional().describe('Filter timed tasks by date (YYYY-MM-DD)'),
       search: z.string().optional().describe('Search task titles (case-insensitive)'),
       limit: z.number().default(50).describe('Max results (default 50)'),
@@ -217,7 +223,9 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     async (params) => {
       let query = supabase.from('tasks').select('*').order('scheduled_for', { ascending: true, nullsFirst: false })
 
-      if (params.bucket) query = query.eq('bucket', params.bucket)
+      if (params.bucket === 'someday') query = query.in('bucket', LATER)
+      else if (params.bucket) query = query.eq('bucket', params.bucket)
+      if (params.place) query = query.eq('place', params.place)
       if (params.context) query = query.eq('context', params.context)
       if (params.completed !== undefined) query = query.eq('completed', params.completed)
       if (params.is_waiting !== undefined) query = query.eq('is_waiting', params.is_waiting)
@@ -262,6 +270,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       is_all_day: z.boolean().optional(),
       context: z.enum(['work', 'family', 'personal']).optional().nullable(),
       category: z.enum(['task', 'chore', 'errand', 'event', 'activity']).optional(),
+      place: PLACE.optional().nullable(),
       notes: z.string().optional().nullable(),
       project_id: z.string().optional().nullable(),
       contact_id: z.string().optional().nullable(),
@@ -327,86 +336,6 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     }
   )
 
-  // ── Year goals ──────────────────────────────────────────
-  // The Year page's items. Season and Month items are tasks on the
-  // "quarter" and "month" lists (symphony_create_task with that bucket).
-
-  const fromDbGoal = (row: Record<string, unknown>) => ({
-    id: row.id, name: row.name, year: row.year, status: row.status, context: row.context,
-    scope: row.scope, notes: row.notes, createdAt: row.created_at, updatedAt: row.updated_at,
-  })
-
-  server.tool(
-    'symphony_list_goals',
-    `List Year goals (the Year page). Archived goals are left out unless include_archived is true.`,
-    {
-      year: z.number().int().optional().describe('Calendar year, e.g. 2027'),
-      context: z.enum(['work', 'family', 'personal']).optional(),
-      include_archived: z.boolean().default(false),
-    },
-    async (params) => {
-      let query = supabase.from('goals').select('*')
-      if (params.year !== undefined) query = query.eq('year', params.year)
-      if (params.context) query = query.eq('context', params.context)
-      if (!params.include_archived) query = query.neq('status', 'archived')
-      query = query.order('sort_order')
-      const { data, error } = await query
-      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
-      const goals = (data || []).map(fromDbGoal)
-      return { content: [{ type: 'text' as const, text: `${goals.length} goals:\n${JSON.stringify(goals, null, 2)}` }] }
-    }
-  )
-
-  server.tool(
-    'symphony_create_goal',
-    `Add a Year goal (shown on the Year page). Family goals are shared with the household; Work and Personal stay private.`,
-    {
-      name: z.string(),
-      year: z.number().int().describe('Calendar year, e.g. 2027'),
-      context: z.enum(['work', 'family', 'personal']).optional(),
-      scope: z.enum(SCOPES).optional().describe('Who sees it; defaults from context'),
-      notes: z.string().optional(),
-    },
-    async (params) => {
-      const row: Record<string, unknown> = {
-        name: params.name, year: params.year, user_id: userId, status: 'active',
-        context: params.context ?? null, notes: params.notes ?? null,
-      }
-      const scope = params.scope ?? scopeFor(params.context)
-      if (scope) row.scope = scope
-      const { data, error } = await supabase.from('goals').insert(row).select().single()
-      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
-      return { content: [{ type: 'text' as const, text: JSON.stringify(fromDbGoal(data), null, 2) }] }
-    }
-  )
-
-  server.tool(
-    'symphony_update_goal',
-    `Change a Year goal: rename it, edit notes, mark it completed, or archive it (status "archived" hides it and keeps it; "active" brings it back).`,
-    {
-      id: z.string().describe('Goal UUID'),
-      name: z.string().optional(),
-      notes: z.string().optional().nullable(),
-      status: z.enum(['active', 'completed', 'archived']).optional(),
-      context: z.enum(['work', 'family', 'personal']).optional().nullable(),
-      scope: z.enum(SCOPES).optional(),
-      year: z.number().int().optional(),
-    },
-    async (params) => {
-      const { id, ...updates } = params
-      const row: Record<string, unknown> = {}
-      for (const [k, v] of Object.entries(updates)) if (v !== undefined) row[k] = v
-      if (row.scope === undefined && row.context !== undefined) {
-        const scope = scopeFor(row.context)
-        if (scope) row.scope = scope
-      }
-      row.updated_at = now().toISOString()
-      const { data, error } = await supabase.from('goals').update(row).eq('id', id).select().single()
-      if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
-      return { content: [{ type: 'text' as const, text: JSON.stringify(fromDbGoal(data), null, 2) }] }
-    }
-  )
-
   // ── Projects ────────────────────────────────────────────
 
   server.tool(
@@ -465,9 +394,9 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     'symphony_list_choices',
     `List choices (options being compared: contractors, schools, camps) with each option's status, contact,
   values by column, priced lines, price for the selected work and for all the work, who is waiting since when,
-  and follow-up dates. With goal_id: that goal's choices (month/season goal task id or year goal id), decided ones too.
+  and follow-up dates. With goal_id: the choices under that task, decided ones too.
   Without it: every open choice. Facts only; nothing is ranked.`,
-    { goal_id: z.string().optional().describe('Goal id (task id for month/season goals, goals id for year goals)') },
+    { goal_id: z.string().optional().describe('The id the choice hangs on (its `goal.id`)') },
     async (params) => {
       try {
         return toolText(await readChoicesLocal(params.goal_id))
@@ -513,13 +442,13 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
   server.tool(
     'symphony_log_event',
-    `Record something that already happened on a goal's choice: a call, home visit, message, meeting or note.
-  Name exactly one of option_id (the entry is about that option), goal_task_id (month/season goal) or goal_id (year goal).
+    `Record something that already happened on a choice: a call, home visit, message, meeting or note.
+  Name exactly one of option_id (the entry is about that option), goal_task_id (the task the choice hangs on) or goal_id (an old yearly goal).
   on is the day it happened (YYYY-MM-DD, today or earlier; a future visit is planned in Symphony instead). time is optional HH:MM.
   Logging a call, visit, message or meeting about a Considering option moves it to Contacted. Facts only, in the person's words.`,
     {
-      goal_task_id: z.string().min(1).optional().describe('Month/season goal task id'),
-      goal_id: z.string().min(1).optional().describe('Year goal id'),
+      goal_task_id: z.string().min(1).optional().describe('The task the choice hangs on'),
+      goal_id: z.string().min(1).optional().describe('An old yearly goal id'),
       option_id: z.string().min(1).optional().describe('Option UUID (from symphony_list_choices)'),
       kind: z.enum(LOG_KINDS),
       on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe('YYYY-MM-DD'),
@@ -703,6 +632,19 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
 
       if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
       return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] }
+    }
+  )
+
+  // ── The town ────────────────────────────────────────────
+
+  server.tool(
+    'symphony_list_places',
+    'The rooms on this person\'s map, by the names they gave them. The town is a map of a person\'s or a family\'s mind: each building is a part of life, each room something in it. Use an id as a task\'s place.',
+    {},
+    async () => {
+      // No choices saved, or none readable, is the town as it comes.
+      const { data } = await supabase.from('town_maps').select('household_id, choices')
+      return { content: [{ type: 'text' as const, text: JSON.stringify(namedPlaces((data ?? []) as TownMapRow[]), null, 2) }] }
     }
   )
 

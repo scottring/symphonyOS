@@ -19,11 +19,9 @@ import '@/styles/onboarding.css'
 
 const milestones = ['Your household','Your routines','Your first activities','Your devices','Ready to begin']
 const horizons = [
-  ['Year','Your broader direction','What would you like this year to add up to?'],
-  ['Season','A few areas of focus','What goals will you progress this quarter?'],
-  ['Month','Nearer goals','What would you like to move forward this month?'],
-  ['Week','This week’s attention','Which activities belong in this week?'],
   ['Today','Today’s actions','What will you give attention to today?'],
+  ['Week','This week’s attention','Which activities belong in this week?'],
+  ['Later','Everything else','What can wait, with or without a date?'],
 ]
 interface Props { user: User; onDone?: () => void }
 
@@ -38,7 +36,6 @@ export function OnboardingFlow({user,onDone}: Props) {
   const [busy,setBusy] = useState(false)
   const locked = useRef(false)
   const [error,setError] = useState<string | null>(null)
-  const goalJourney = params.get('journey') === 'goals'
   const heading = useRef<HTMLHeadingElement>(null)
   const page = useRef<HTMLElement>(null)
   const stage = onboardingStage(progress.step)
@@ -51,9 +48,6 @@ export function OnboardingFlow({user,onDone}: Props) {
       setContext(data)
       setWeekStartsOn(isWeekStart(data.household?.week_starts_on)?data.household.week_starts_on:0)
       const p = {...data.progress}
-      if (params.get('journey') === 'goals' && data.household) {
-        p.step = 'horizons'
-      }
       if (params.get('journey') === 'devices' && data.household) p.step = 'devices'
       if (params.get('journey') === 'guide' && data.household) p.step = 'ready'
       setProgress(p); setError(null); setLoading(false)
@@ -127,7 +121,7 @@ export function OnboardingFlow({user,onDone}: Props) {
   const suggestedSteps: SetupStep[] = ['household','routines','horizons','devices','ready']
   const existingHousehold = !!context?.household && (context.established || progress.household==='done')
   const invitee = !!context?.household && context.household.owner_id !== user.id
-  const focusTitle = ({household:'A place for your household',routines:'What does a typical week look like?',horizons:'Five horizons. Start wherever it helps.',activity:'Let’s give your intentions a place',devices:'Symphony, where you need it',ready:'You’re ready to begin'})[progress.step]
+  const focusTitle = ({household:'A place for your household',routines:'What does a typical week look like?',horizons:'Today, Week and Later',activity:'Let’s give your intentions a place',devices:'Symphony, where you need it',ready:'You’re ready to begin'})[progress.step]
   return <main ref={page} className="onboarding-page">
     <div className="onboarding-wrap">
       <header className="onboarding-header">
@@ -175,15 +169,14 @@ export function OnboardingFlow({user,onDone}: Props) {
           </>}
 
           {progress.step==='horizons' && <>
-            <p>Symphony helps you structure your own intentions. The horizons let you move between the bigger picture and everyday life.</p>
-            <ol className="onboarding-horizons">{horizons.map(([name,purpose,prompt])=><li key={name}><strong>{name}</strong><div><span>{purpose}</span><p>{prompt}</p></div><HorizonVideoButton horizon={name.toLowerCase() as HorizonVideoId}/></li>)}</ol>
-            <p>A yearly goal can hold smaller quarterly and monthly goals. You choose activities that move them forward in Week and Today; the bigger goals stay in place.</p>
-            <p>Routines and everyday tasks belong here too, with or without a bigger goal. Start anywhere and make connections when they help.</p>
+            <p>Everything you write down is in one of three places.</p>
+            <ol className="onboarding-horizons">{horizons.map(([name,purpose,prompt])=><li key={name}><strong>{name}</strong><div><span>{purpose}</span><p>{prompt}</p></div>{name!=='Later'&&<HorizonVideoButton horizon={name.toLowerCase() as HorizonVideoId}/>}</li>)}</ol>
+            <p>Routines show up on the days they happen.</p>
             <button disabled={busy} className="btn-primary" onClick={()=>void run(()=>persist({horizonsSeen:true,step:'activity'}))}>Choose where to start <ArrowRight size={16}/></button>
           </>}
 
           {progress.step==='activity' && <>
-            <ActivityStory key={goalJourney?'goals':'activities'} user={user} context={context} goalJourney={goalJourney} onSaved={activitiesSaved} onWorking={setBusy}/>
+            <ActivityStory user={user} context={context} onSaved={activitiesSaved} onWorking={setBusy}/>
             <div className="onboarding-actions">
               {progress.activity==='done'?<button disabled={busy} className="btn-primary" onClick={()=>visit('devices')}>Continue to devices <ArrowRight size={16}/></button>:<button className="onboarding-link" disabled={busy} onClick={()=>void run(()=>persist({activity:'later',step:'devices',destination:'week'}))}>Explore first; add something later</button>}
             </div>
@@ -202,19 +195,19 @@ export function OnboardingFlow({user,onDone}: Props) {
             <div className="onboarding-summary"><h2>Ready now</h2><ul>
               <li>Your household: {context.household?.name}</li>
               {progress.routines==='done'&&<li>Your routines are in place.</li>}
-              {progress.horizonsSeen&&<li>You’ve met the five planning horizons.</li>}
+              {progress.horizonsSeen&&<li>You’ve seen Today, Week and Later.</li>}
               {progress.activity==='done'&&<li>Your first intentions are saved. Your conversation has the item-by-item destinations.</li>}
             </ul>
             {progress.devices==='done'&&<li>You’ve reviewed how to use Symphony on your devices.</li>}
             {(progress.routines==='later'||progress.activity==='later'||progress.devices!=='done')&&<><h2>For later</h2><ul>
               {progress.routines==='later'&&<li><button className="onboarding-link" disabled={busy} onClick={()=>visit('routines')}>Set up your routines</button></li>}
               {progress.devices!=='done'&&<li><button className="onboarding-link" disabled={busy} onClick={()=>visit('devices')}>Set up another device or a shared display</button></li>}
-              {progress.activity==='later'&&<li><button className="onboarding-link" disabled={busy} onClick={()=>visit('activity')}>Capture something or start with a goal</button></li>}
+              {progress.activity==='later'&&<li><button className="onboarding-link" disabled={busy} onClick={()=>visit('activity')}>Capture something</button></li>}
             </ul></>}
             </div>
             <div className="onboarding-note"><h2>Bring the rest in when it helps</h2><p><Link className="onboarding-link" to="/settings?tab=calendar">Connect and choose calendars</Link> · <Link className="onboarding-link" to="/settings?tab=general#school-information">Bring in school emails</Link> · <Link className="onboarding-link" to="/settings?tab=general">Invite another adult</Link></p><p>School emails become suggestions you review before saving. Each adult signs in to their own account. This walkthrough does not connect a calendar, forward email or invite anyone automatically.</p></div>
             <EverydayGuide/>
-            <p>Getting started stays in More and Help. You can return for routines or the goal walkthrough whenever it’s useful.</p>
+            <p>Getting started stays in More and Help. You can return whenever it’s useful.</p>
             <button className="btn-primary" disabled={busy} onClick={()=>void run(finish)}>{busy?'Saving your progress…':onboardingOpenLabel(progress)} <ArrowRight size={16}/></button>
           </>}
         </section>

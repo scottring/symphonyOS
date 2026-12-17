@@ -6,8 +6,8 @@ import type { WallV2TimelineEvent } from './types'
 import { KioskPaged } from './activity/KioskPaged'
 
 /**
- * Push reschedules a task from the wall: into a named week or month, onto a
- * weekend's Saturday (all day), or to Someday. Each button shows the dates it
+ * Push reschedules a task from the wall: into a named week, onto a
+ * weekend's Saturday (all day), or to Later. Each button shows the dates it
  * means (wallDates.pushTargets). Finer scheduling lives on mobile / desktop.
  */
 export type PushPreset =
@@ -15,7 +15,6 @@ export type PushPreset =
   | 'this-weekend'
   | 'next-week'
   | 'next-weekend'
-  | 'next-month'
   | 'someday'
 
 interface Props {
@@ -40,8 +39,7 @@ const PUSH_PRESETS: ReadonlyArray<{ preset: PushPreset; label: string }> = [
   { preset: 'this-weekend', label: 'This weekend' },
   { preset: 'next-week',    label: 'Next week'    },
   { preset: 'next-weekend', label: 'Next weekend' },
-  { preset: 'next-month',   label: 'Next month'   },
-  { preset: 'someday',      label: 'Someday'      },
+  { preset: 'someday',      label: 'Later'      },
 ]
 
 // Destination-only Maps link — the wall is stationary, so we surface "where is

@@ -127,12 +127,6 @@ export interface DbGoalMilestone {
   updated_at: string
 }
 
-export interface ConversationMessage {
-  role: 'assistant' | 'user'
-  content: string
-  timestamp: string
-}
-
 export interface DbGoalAction {
   id: string
   goal_id: string

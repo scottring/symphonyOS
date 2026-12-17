@@ -92,9 +92,7 @@ function placementFromValue(v: string): PlanPlacement {
 const HORIZON_OPTIONS: { value: PlanPlacement['kind']; label: string }[] = [
   { value: 'inbox', label: 'Inbox' },
   { value: 'week', label: 'This week' },
-  { value: 'month', label: 'This month' },
-  { value: 'season', label: 'This season' },
-  { value: 'someday', label: 'Someday' },
+  { value: 'someday', label: 'Later' },
 ]
 
 const ALTITUDE_BLURB: Record<PageAltitude, string> = {

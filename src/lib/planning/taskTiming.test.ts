@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { taskTiming, committedWeekOf, broaderCommitment, timingLabel, timingDescription, dayIsInCommittedWeek, removeDayOutcome, removeAllOutcome, hasTiming } from './taskTiming'
+import { taskTiming, committedWeekOf, timingLabel, timingDescription, dayIsInCommittedWeek, removeDayOutcome, removeAllOutcome, hasTiming } from './taskTiming'
 import type { Task } from '@/types/task'
 
 // 2026: Oct 4 is a Sunday, so the household's default week runs Oct 4 – Oct 10.
@@ -147,37 +147,6 @@ describe('committedWeekOf — the records/legacy contract', () => {
   })
 })
 
-// What actually survives a removal. The cache outlives a removed commitment,
-// and a goal link is not a period commitment (Codex review, 2026-09-24).
-describe('broaderCommitment', () => {
-  const OCT1 = new Date(2026, 9, 1)
-  it('reads an open month record', () => {
-    expect(broaderCommitment({ commitments: [open('month', OCT1)], monthStart: OCT1 }))
-      .toEqual({ level: 'month', periodStart: OCT1, label: 'October' })
-  })
-
-  it('does not name a month whose commitment was removed, even though the cache still says it', () => {
-    expect(broaderCommitment({
-      commitments: [{ level: 'month', periodStart: OCT1, status: 'removed' }],
-      monthStart: OCT1,
-    })).toBeNull()
-  })
-
-  it('falls back to the season when that is the rung that survives', () => {
-    const sep22 = new Date(2026, 8, 22)
-    expect(broaderCommitment({ commitments: [{ level: 'season', periodStart: sep22, status: 'open' }], seasonStart: sep22 }))
-      .toEqual({ level: 'season', periodStart: sep22, label: 'the season from September' })
-  })
-
-  it('reads the cache for a legacy row with no records', () => {
-    expect(broaderCommitment({ commitments: undefined, monthStart: OCT1 })?.label).toBe('October')
-  })
-
-  it('is nothing when there is nothing above the week', () => {
-    expect(broaderCommitment({ commitments: [open('week', OCT4)] })).toBeNull()
-  })
-})
-
 describe('what a removal would leave behind, said before it is pressed', () => {
   it('names the surviving week when there is one', () => {
     const t = taskTiming(task({ scheduledFor: OCT6, isAllDay: true, commitments: [open('week', OCT4)] }))
@@ -187,7 +156,7 @@ describe('what a removal would leave behind, said before it is pressed', () => {
   it('does not promise a week when none is committed', () => {
     const t = taskTiming(task({ scheduledFor: OCT6, isAllDay: true }))
     expect(removeDayOutcome(t, 'October'))
-      .toBe('Keeps it in October. No week is chosen, so it will not appear on a week’s list.')
+      .toBe('Keeps it in October. No week is chosen, so it stays in Later.')
   })
 
   it('says nothing about removing a day there is not', () => {
@@ -198,9 +167,9 @@ describe('what a removal would leave behind, said before it is pressed', () => {
   it('names no destination when the task has no period to fall back to', () => {
     const t = taskTiming(task({ scheduledFor: OCT6, isAllDay: true }))
     expect(removeDayOutcome(t, null))
-      .toBe('No week or period is chosen for it, so it will not appear on a week or a month list.')
+      .toBe('No week or day is chosen for it, so it stays in Later.')
     expect(removeAllOutcome(t, null))
-      .toBe('Keeps it under anything it supports. No day, week or period will be chosen.')
+      .toBe('Keeps it in Later. No day or week will be chosen.')
   })
 
   it('names only the week when that is all that survives', () => {

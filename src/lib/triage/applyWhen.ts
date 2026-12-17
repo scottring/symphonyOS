@@ -11,17 +11,11 @@ import type { TriageWhen } from '@/components/schedule/TriageWhenMenu'
 import type { TaskBucket } from '@/types/task'
 import { wasWritten } from '@/hooks/useGatedTaskActions'
 
-/** First day of next month at midnight (the "Next month" target). */
-export function firstOfNextMonth(): Date {
-  const d = new Date()
-  return new Date(d.getFullYear(), d.getMonth() + 1, 1, 0, 0, 0, 0)
-}
-
 export interface TriageHandlers {
   /** `false` means a domain gate was cancelled — nothing was written. A raw
    *  (non-gated) sync handler still type-checks here since void is a member
    *  of the union. */
-  onPushTask: (id: string, target: Date | 'week' | 'month' | 'quarter') => void | Promise<void | boolean>
+  onPushTask: (id: string, target: Date | 'week' | 'someday') => void | Promise<void | boolean>
   onSetBucket: (id: string, bucket: TaskBucket) => void | Promise<void | boolean>
   /** Chooses the task for my focus on `day`. "Today" is the Today command
    *  (spec S4): dated today AND chosen. Every other when is a date only. */
@@ -43,10 +37,7 @@ export function describeTriageWhen(when: TriageWhen): string {
     case 'next-week': return `Moved to next week · ${formatShortDate(getNextMonday())}`
     case 'this-weekend': return `Moved to this weekend · ${formatShortDate(getNextWeekend())}`
     case 'next-weekend': return `Moved to next weekend · ${formatShortDate(getWeekendAfterNext())}`
-    case 'this-month': return 'Moved to This Month'
-    case 'next-month': return `Moved to next month · ${formatShortDate(firstOfNextMonth())}`
-    case 'this-season': return 'Moved to This Season'
-    case 'someday': return 'Moved to Someday'
+    case 'someday': return 'Moved to Later'
   }
 }
 
@@ -67,9 +58,6 @@ export async function applyTriageWhen(when: TriageWhen, taskId: string, h: Triag
     case 'next-week': return wasWritten(h.onPushTask(taskId, getNextMonday()))
     case 'this-weekend': return wasWritten(h.onPushTask(taskId, getNextWeekend()))
     case 'next-weekend': return wasWritten(h.onPushTask(taskId, getWeekendAfterNext()))
-    case 'this-month': return wasWritten(h.onSetBucket(taskId, 'month'))
-    case 'next-month': return wasWritten(h.onPushTask(taskId, firstOfNextMonth()))
-    case 'this-season': return wasWritten(h.onSetBucket(taskId, 'quarter'))
     case 'someday': return wasWritten(h.onSetBucket(taskId, 'someday'))
   }
 }

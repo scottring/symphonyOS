@@ -147,19 +147,6 @@ export interface CreateEntityLinkInput {
   linkType?: NoteLinkType
 }
 
-// ============================================================================
-// Note type colors and labels (for UI)
-// ============================================================================
-export const noteTypeColors: Record<NoteType, string> = {
-  quick_capture: 'border-l-primary-300',
-  meeting_note: 'border-l-blue-300',
-  transcript: 'border-l-purple-300',
-  voice_memo: 'border-l-amber-300',
-  general: 'border-l-neutral-300',
-  task_note: 'border-l-green-300',
-  vault_note: 'border-l-teal-300',
-}
-
 export const noteTypeDotColors: Record<NoteType, string> = {
   quick_capture: 'bg-primary-400',
   meeting_note: 'bg-blue-400',
@@ -178,25 +165,4 @@ export const noteTypeLabels: Record<NoteType, string> = {
   general: '',
   task_note: 'Task',
   vault_note: 'Vault',
-}
-
-// Map vault domains to Symphony context
-export const vaultDomainToContext: Record<string, 'work' | 'family' | 'personal'> = {
-  'family': 'family',
-  'stacks-data': 'work',
-  'symphony-os': 'work',
-  'ppvis': 'work',
-  'job-search': 'personal',
-  'health': 'personal',
-  'personal': 'personal',
-}
-
-export const vaultDomainLabels: Record<string, string> = {
-  'family': 'Family',
-  'stacks-data': 'Stacks Data',
-  'symphony-os': 'Symphony',
-  'ppvis': 'PPVIS',
-  'job-search': 'Job Search',
-  'health': 'Health',
-  'personal': 'Personal',
 }

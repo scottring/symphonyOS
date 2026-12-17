@@ -28,8 +28,7 @@ describe('DeferPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Defer item' }))
 
       expect(screen.getByText('This Week')).toBeInTheDocument()
-      expect(screen.getByText('This Month')).toBeInTheDocument()
-      expect(screen.getByText('This Quarter')).toBeInTheDocument()
+      expect(screen.getByText('Later')).toBeInTheDocument()
     })
   })
 
@@ -42,24 +41,6 @@ describe('DeferPicker', () => {
 
       expect(mockOnDefer).toHaveBeenCalledWith('week')
     })
-
-    it('calls onDefer with "month" when This Month is clicked', () => {
-      render(<DeferPicker {...defaultProps} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Defer item' }))
-      fireEvent.click(screen.getByText('This Month'))
-
-      expect(mockOnDefer).toHaveBeenCalledWith('month')
-    })
-
-    it('calls onDefer with "quarter" when This Quarter is clicked', () => {
-      render(<DeferPicker {...defaultProps} />)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Defer item' }))
-      fireEvent.click(screen.getByText('This Quarter'))
-
-      expect(mockOnDefer).toHaveBeenCalledWith('quarter')
-    })
   })
 
   describe('closing behavior', () => {
@@ -69,7 +50,7 @@ describe('DeferPicker', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Defer item' }))
       fireEvent.click(screen.getByText('This Week'))
 
-      expect(screen.queryByText('This Month')).not.toBeInTheDocument()
+      expect(screen.queryByText('Later')).not.toBeInTheDocument()
     })
   })
 })

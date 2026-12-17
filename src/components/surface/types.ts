@@ -4,11 +4,6 @@ import type { Project } from '@/types/project'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import type { FamilyMember } from '@/types/family'
 
-export interface PanelEntity {
-  /** The primary entity the panel is rendering. Plan 1: tasks only. */
-  task: Task
-}
-
 export interface LinkedEntities {
   contact?: Contact
   project?: Project

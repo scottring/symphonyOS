@@ -1,5 +1,7 @@
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { ChoicesApp } from './ChoicesApp'
+
+const ChoicesApp = lazyWithRetry(() => import('./ChoicesApp').then((m) => ({ default: m.ChoicesApp })))
 
 // The comparison page. No sidebar entry and no selection kind: it opens from a
 // goal's Choices section.

@@ -143,6 +143,11 @@ final class SymphonyTask {
     /// defaults for SwiftData's lightweight migration.
     var dismissedAt: Date? = nil
     var dismissedAtDirty: Bool = false
+    /// The room of the town it hangs in (`TownMap`), the same for everyone who can see it; nil: no
+    /// place yet. Pushed only when `placeDirty`, so an ordinary edit never sends a stale place over
+    /// one set elsewhere. Inline defaults for SwiftData's lightweight migration.
+    var place: String? = nil
+    var placeDirty: Bool = false
 
     // Linked activity
     var linkedTo: LinkedActivity?

@@ -1,7 +1,7 @@
 /* Guided-session frame. Surfaces ride the neutral scale (which turns light-on-dark
    at night); the guide accent is --color-review-600, mixed toward the page text so
    it reads in both light and dark. */
-.guide-header, .guide-summary-line, .guide-energy {
+.guide-header, .guide-summary-line {
   --g-accent: color-mix(in oklab, var(--color-review-600) 72%, var(--color-neutral-900));
   --g-tint: color-mix(in oklab, var(--color-review-600) 12%, var(--color-neutral-50));
   --g-rule: color-mix(in oklab, var(--color-review-600) 25%, transparent);
@@ -26,31 +26,11 @@
 }
 .guide-btn:focus-visible, .guide-summary-part:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
 .guide-btn:hover { background: var(--color-neutral-100); }
-.guide-btn-primary { background: var(--g-accent); border-color: var(--g-accent); color: var(--color-neutral-50); }
-.guide-btn-primary:hover { background: color-mix(in oklab, var(--g-accent) 88%, var(--color-neutral-900)); }
 
 /* period summary */
 .guide-summary-part { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
 .guide-summary-line { margin: 0; font-size: 13px; color: var(--color-neutral-600); }
 .guide-summary-part:hover { text-decoration: underline; }
-
-/* energy */
-.guide-energy { display: grid; gap: 8px; }
-.guide-energy-levels { display: flex; flex-wrap: wrap; gap: 6px; }
-.guide-energy-level {
-  position: relative;
-  border: 1px solid var(--color-neutral-200); border-radius: 999px; padding: 5px 14px; font-size: 14px; cursor: pointer;
-  background: var(--color-neutral-50);
-}
-.guide-energy-level input { position: absolute; opacity: 0; pointer-events: none; }
-.guide-energy-level[data-checked] { background: var(--g-tint); border-color: var(--g-accent); color: var(--g-accent); font-weight: 600; }
-.guide-energy-level:has(input:focus-visible) { outline: 2px solid var(--g-accent); outline-offset: 2px; }
-.guide-energy-words {
-  font: inherit; font-size: 14px; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--color-neutral-200);
-  background: var(--color-neutral-50); color: var(--color-neutral-900); min-width: 0;
-}
-
-.guide-energy-words:disabled { opacity: .55; }
 
 /* a session on its page: the page itself, with one tooltip per step (coach.css) */
 .guide-session { display: grid; gap: 0; min-width: 0; }
@@ -60,8 +40,7 @@
 .gw-h { margin: 6px 0 0; font: 600 10.5px var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--color-neutral-500); }
 .gw-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .gw-row { display: grid; gap: 4px; padding: 8px 10px; border-radius: 10px; background: var(--color-bg-elevated); border: 1px solid var(--color-neutral-200); min-width: 0; }
-.gw-row-title, .gw-day-label { font: 400 16px/1.25 var(--font-family-display); color: var(--color-neutral-900); overflow-wrap: anywhere; }
-.gw-day-label { font-size: 15px; font-weight: 500; }
+.gw-row-title { font: 400 16px/1.25 var(--font-family-display); color: var(--color-neutral-900); overflow-wrap: anywhere; }
 .gw-row-note { font-size: 12px; color: var(--color-neutral-500); }
 .gw-row-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0; margin-top: 2px; }
 /* A row's calls read as one line of words, not a block of buttons (walk
@@ -87,21 +66,8 @@
 .gw-receipt-change { border: 0; background: none; padding: 0; font: inherit; font-size: 12.5px; color: var(--color-neutral-500); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .gw-receipt-change:focus-visible { outline: 2px solid var(--color-primary-500); outline-offset: 2px; border-radius: 4px; }
 .gw-row .choose-status { margin: 0; }
-.gw-row .plan-composer { margin-top: 2px; }
-.gw-steps { list-style: none; margin: 0; padding: 0 0 0 10px; border-left: 2px solid var(--color-neutral-200); display: grid; gap: 2px; font-size: 13px; }
-.gw-steps .gw-steps { margin-top: 2px; }
-.gw-step-title { color: var(--color-neutral-800); overflow-wrap: anywhere; }
-.gw-steps .is-done .gw-step-title { color: var(--color-neutral-500); text-decoration: line-through; }
-.gw-flag { margin: 2px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: 12.5px; color: var(--g-accent); }
-.gw-flag svg { flex: 0 0 auto; margin-top: 2px; }
 /* Choose, weekly ops, tell the family */
 .gw-body > .gw-row-note { margin: 0; }
-.gw-days { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
-.gw-days li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 8px; align-items: baseline; }
-.gw-days b { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--color-neutral-600); }
-.gw-days span { color: var(--color-neutral-800); overflow-wrap: anywhere; }
-.gw-days li.is-empty span { color: var(--color-neutral-500); }
-.gw-textarea { min-height: 52px; font-size: 15px; }
 
 /* Night: the deck's light primary button, in the step bodies too. */
 [data-scenery-lighting='nighttime'] .gw-body .deck-btn.is-primary { background: var(--color-primary-300); border-color: var(--color-primary-300); color: var(--color-bg-elevated); }
@@ -115,31 +81,12 @@
 .choose-look.is-compact .choose-pager .deck-btn { min-width: 0; min-height: 36px; padding: 6px 14px; font-size: 13.5px; }
 
 /* life areas editor */
-.guide-areas { --g-accent: color-mix(in oklab, var(--color-review-600) 72%, var(--color-neutral-900)); --g-tint: color-mix(in oklab, var(--color-review-600) 12%, var(--color-neutral-50));
-  font-family: var(--font-family-sans); color: var(--color-neutral-900); display: grid; gap: 8px; min-width: 0; }
-.guide-areas-count { margin: 0; font-size: 13px; font-weight: 600; }
-.guide-areas-count span, .guide-areas-sub { font-weight: 400; color: var(--color-neutral-500); }
-.guide-areas-sub { margin: 4px 0 0; font-size: 12px; }
-.guide-areas-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.guide-areas-row, .guide-areas-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.guide-areas-name { flex: 1 1 150px; min-width: 0; font: inherit; font-size: 14px; color: inherit; background: var(--color-neutral-50);
-  border: 1px solid var(--color-neutral-200); border-radius: 7px; padding: 6px 9px; }
-.guide-areas-name:focus-visible, .guide-areas-addbtn:focus-visible, .guide-areas-icon:focus-visible, .guide-areas-link:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
-.guide-areas-chips { display: inline-flex; gap: 4px; }
+.guide-areas-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
 .guide-areas-chip { position: relative; font-size: 12px; padding: 5px 10px; border-radius: 999px; cursor: pointer;
   border: 1px solid var(--color-neutral-200); color: var(--color-neutral-600); }
 .guide-areas-chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
 .guide-areas-chip[data-checked] { background: var(--g-tint); border-color: var(--g-accent); color: var(--g-accent); font-weight: 600; }
 .guide-areas-chip:has(input:focus-visible) { outline: 2px solid var(--g-accent); outline-offset: 2px; }
-.guide-areas-icon { border: 0; background: none; color: var(--color-neutral-500); cursor: pointer; padding: 6px; border-radius: 6px; display: grid; place-items: center; }
-.guide-areas-icon:hover { background: var(--color-neutral-100); color: var(--color-neutral-900); }
-.guide-areas-confirm { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; min-width: 0; }
-.guide-areas-ask { font-size: 12px; color: var(--color-neutral-700); }
-.guide-areas-link { border: 0; background: none; font: inherit; font-size: 12px; color: var(--g-accent); cursor: pointer; text-decoration: underline; padding: 4px 0; }
-.guide-areas-row-readonly { justify-content: space-between; flex-wrap: nowrap; padding: 6px 9px; font-size: 14px; color: var(--color-neutral-700); }
-.guide-areas-space { font-size: 12px; color: var(--color-neutral-500); }
-.guide-areas-addbtn { font: inherit; font-size: 13px; padding: 6px 14px; border-radius: 7px; border: 1px solid var(--g-accent); background: var(--g-tint); color: var(--g-accent); cursor: pointer; }
-.guide-areas-addbtn:disabled { opacity: .5; cursor: default; }
 
 /* Month step bodies (guided/month): the places, compact in a step's card; the
    level above's goals under their life area's name. */
@@ -148,95 +95,10 @@
 .gm-fresh .place-theme-preview { margin-bottom: 6px; border-radius: 8px; }
 .gm-fresh .place-theme-grid > button > p { display: none; }
 .gm-fresh .choose-was { margin: 0; }
-.choose-lines > .choose-area-head { list-style: none; margin: 8px 0 0; font: 600 11px var(--font-family-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-600); }
-.choose-lines > .choose-area-head:first-child { margin-top: 0; }
-.choose-area-name { margin: 0; font: inherit; letter-spacing: inherit; color: inherit; }
-
-/* Ideal week (Season): the 168-hour bar, legend, rows, and the editor's fields.
-   Base blocks are quiet neutral steps; goal blocks take the guide accent; free is hatched. */
-.guide-iw {
-  --g-accent: color-mix(in oklab, var(--color-review-600) 72%, var(--color-neutral-900));
-  --g-tint: color-mix(in oklab, var(--color-review-600) 12%, var(--color-neutral-50));
-  --iw-danger: var(--color-danger-600);
-  font-family: var(--font-family-sans); color: var(--color-neutral-900); min-width: 0;
-}
 /* Night: the dark-red danger token is too dark on the night surfaces. */
-[data-scenery-lighting='nighttime'] .guide-iw { --iw-danger: hsl(0 85% 74%); }
-.guide-iw-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
-.guide-iw-title { margin: 0; font-family: var(--font-family-display); font-size: 18px; font-weight: 600; }
-.guide-iw-left { margin: 0; font-size: 13px; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
-.guide-iw-left b { color: var(--color-neutral-900); }
-.guide-iw-left[data-over], .guide-iw-left[data-over] b { color: var(--iw-danger); }
-.guide-iw-bar { display: flex; height: 28px; border-radius: 6px; overflow: hidden; margin: 8px 0; background: var(--color-neutral-100); }
-.guide-iw-bar > span { display: block; height: 100%; min-width: 0; }
-.guide-iw-base-0 { background: color-mix(in oklab, var(--color-neutral-500) 34%, var(--color-neutral-50)); }
-.guide-iw-base-1 { background: color-mix(in oklab, var(--color-neutral-500) 22%, var(--color-neutral-50)); }
-.guide-iw-base-2 { background: color-mix(in oklab, var(--color-neutral-500) 44%, var(--color-neutral-50)); }
-.guide-iw-base-3 { background: color-mix(in oklab, var(--color-neutral-500) 28%, var(--color-neutral-50)); }
-.guide-iw-goal { background: var(--g-accent); }
-.guide-iw-free { background: repeating-linear-gradient(45deg, var(--color-neutral-200) 0 4px, transparent 4px 8px); }
-.guide-iw-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--color-neutral-600); font-variant-numeric: tabular-nums; }
-.guide-iw-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
-.guide-iw-rows { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; font-variant-numeric: tabular-nums; }
-.guide-iw-rows li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--color-neutral-200); }
-.guide-iw-rows li > span:last-child { color: var(--color-neutral-600); white-space: nowrap; }
-.guide-iw-rows li[data-goal] > span:first-child { color: var(--g-accent); }
-.guide-iw-sub { color: var(--color-neutral-500); }
-.guide-iw-edit-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
 .guide-iw-edit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.guide-iw-in { font: inherit; font-size: 14px; color: inherit; background: var(--color-neutral-50); border: 1px solid var(--color-neutral-200); border-radius: 7px; padding: 6px 9px; min-width: 0; }
-.guide-iw-in:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
-.guide-iw-in[aria-invalid] { border-color: var(--iw-danger); }
-.guide-iw-in-label { flex: 2 1 130px; }
-.guide-iw-in-hours { flex: 0 1 120px; width: 120px; }
-.guide-iw-in-goal { flex: 1 1 120px; }
-.guide-iw-in-when { flex: 1 1 120px; }
-.guide-iw-spacer { width: 27px; }
-.guide-iw-bad { flex-basis: 100%; font-size: 12px; color: var(--iw-danger); }
-
-/* Season step bodies (guided/season): the wild cards as chips. */
-.guide-wild { display: grid; gap: 8px; }
-.guide-wild .guide-wild-card { font-size: 13px; padding: 6px 12px; }
-
-/* Year step bodies (guided/year): the vision's fields, the 12 months (one
-   column in the rail, two or more where the rail is wide), a crowded month
-   marked in the guide accent, the booking row. */
-.gy-vision, .gy-landscape, .gy-refine { display: grid; gap: 8px; min-width: 0; }
-.gy-vision .gw-h { display: block; }
-.gy-months { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
-.gy-month { --g-accent: color-mix(in oklab, var(--color-review-600) 72%, var(--color-neutral-900)); display: grid; gap: 3px; min-width: 0; }
-.gy-month-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.gy-month-name { font: 600 10.5px var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--color-neutral-600); }
-.gy-crowded { font-size: 11px; font-weight: 600; color: var(--g-accent); }
-.gy-month-text.choose-textarea { min-height: 52px; padding: 6px 8px; border-radius: 8px; font-size: 14px; }
-.gy-month[data-crowded] .gy-month-text { border-color: var(--g-accent); }
-[data-scenery-lighting='nighttime'] .gy-month { --g-accent: var(--color-primary-300); }
 /* A question asked on the row ("Let go of which?", the share confirm) sits on its own line above its answers. */
 .gw-row-acts > .gw-row-note { flex-basis: 100%; }
-
-/* Year page, read-only: the vision and the 12-month landscape (Year session). */
-.guide-yv {
-  --g-accent: color-mix(in oklab, var(--color-review-600) 72%, var(--color-neutral-900));
-  font-family: var(--font-family-sans); color: var(--color-neutral-900); min-width: 0;
-}
-[data-scenery-lighting='nighttime'] .guide-yv { --g-accent: var(--color-primary-300); }
-.guide-yv-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.guide-yv-title { margin: 0; font-family: var(--font-family-display); font-size: 18px; font-weight: 600; }
-.guide-yv-h { margin: 10px 0 2px; font: 600 11px var(--font-family-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--color-neutral-600); }
-.guide-yv-text { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.guide-yl { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-@media (min-width: 640px) { .guide-yl { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.guide-yl-month { display: grid; align-content: start; gap: 3px; min-width: 0; min-height: 52px; padding: 6px 8px; border: 1px solid var(--color-neutral-200); border-radius: 8px; }
-.guide-yl-month[data-crowded] { border-color: var(--g-accent); }
-.guide-yl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
-.guide-yl-name { font: 600 10.5px var(--font-family-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--color-neutral-600); }
-.guide-yl-crowded { font-size: 11px; font-weight: 600; color: var(--g-accent); }
-/* On the Year page's own section (headless): ruled months, no boxes. */
-.guide-yv.is-headless .guide-yl { margin-top: 4px; row-gap: 0; column-gap: 18px; }
-.guide-yv.is-headless .guide-yl-month { padding: 7px 0 8px; border: 0; border-bottom: 1px solid var(--color-neutral-200); border-radius: 0; min-height: 0; }
-.guide-yv.is-headless .guide-yl-month:not(:has(.guide-yl-lines)) .guide-yl-name { color: var(--color-neutral-400); }
-.guide-yv.is-headless .guide-yv-h:first-child { margin-top: 8px; }
-.guide-yl-lines { list-style: none; margin: 0; padding: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
 
 /* The header line's "Energy: medium" and its tiny menu (Task 4): Low ·
    Medium · High · Clear, a small paper popover under it. */

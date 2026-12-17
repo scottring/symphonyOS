@@ -25,7 +25,6 @@
 
 export const HORIZONS = ['year', 'season', 'month', 'week', 'today'] as const
 export type Horizon = (typeof HORIZONS)[number]
-export const LEVEL_NAME: Record<Horizon, string> = { year: 'Year', season: 'Season', month: 'Month', week: 'Week', today: 'Today' }
 export type ListHorizon = 'season' | 'month'
 /** Each horizon is asked, then shown whole at its checkpoint. Today goes
  *  straight to the review, which is the last checkpoint. */
@@ -36,13 +35,7 @@ export type PlanDomain = 'personal' | 'family' | 'work'
 /** A line with no year goal behind it ("Something else"). */
 export const FREE = 'free'
 
-// Guidance is said, not enforced: past a SUGGESTED number the page says so
-// gently and still takes the answer. The MAX numbers are only a sanity bound
-// on one session, and reaching one is always said on screen (see `limitNote`).
-export const SUGGESTED_GOALS = 5
 export const MAX_GOALS = 12
-/** A full week, said gently. */
-export const WEEK_FULL = 7
 export const MAX_WEEK_NEW = 25
 /** A good day: two or three things, said gently. */
 export const SUGGESTED_TODAY = 3
@@ -496,22 +489,6 @@ export function hasNewAt(d: VoicePlanDraft, h: Horizon): boolean {
 
 // ── Reading the draft ──────────────────────────────────────────────────────
 
-/** Common first words of something you can just go and do. A heuristic, and
- *  only ever an OFFER ("Put it on this week") — the person decides. */
-const ACTION_VERBS = [
-  'call', 'email', 'text', 'message', 'reply', 'ask', 'book', 'buy', 'order', 'pay', 'send', 'sign',
-  'print', 'write', 'draft', 'read', 'fill', 'submit', 'schedule', 'cancel', 'renew', 'measure',
-  'compare', 'download', 'install', 'clean', 'clear', 'fix', 'list', 'sketch', 'pick', 'drop',
-  'return', 'look', 'find', 'check', 'set', 'put', 'move', 'take', 'walk', 'pack', 'sort', 'wash',
-]
-
-export function looksExecutable(text: string | undefined): boolean {
-  if (!text) return false
-  const words = text.trim().toLowerCase().split(/\s+/)
-  return words.length >= 2 && words.length <= 12 && ACTION_VERBS.includes(words[0].replace(/[^a-z]/g, ''))
-}
-
-export const linesFor = (d: VoicePlanDraft, h: ListHorizon, key: string) => d[h].filter((l) => l.goalId === goalIdOf(key))
 export const goalTitle = (d: VoicePlanDraft, key: string | null) =>
   key === null || key === FREE ? 'Something else' : d.goals.find((g) => g.id === key)?.title ?? 'Something else'
 
@@ -563,10 +540,6 @@ export function goalColumns(d: VoicePlanDraft, existing: ExistingPlan): GoalColu
 /** Chosen for today: this session's choices plus what was already chosen. */
 export function isToday(d: VoicePlanDraft, existing: ExistingPlan, id: string): boolean {
   return d.today.includes(id) || existing.items.some((i) => i.id === id && i.today)
-}
-
-export function todayEntries(d: VoicePlanDraft, existing: ExistingPlan): WeekEntry[] {
-  return weekEntries(d, existing).filter((w) => d.today.includes(w.id))
 }
 
 /** Something to save: anything new. */

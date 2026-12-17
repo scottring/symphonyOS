@@ -26,7 +26,7 @@ export interface DayPlanPanelActions {
   /** A date (all-day) or a time; routines: time only. */
   schedule: (entry: DayPlanEntry, when: Date, isAllDay: boolean) => void
   weekend?: (entry: DayPlanEntry, saturday: Date) => Promise<boolean>
-  commit: (entry: DayPlanEntry, period: 'week' | 'month') => void
+  commit: (entry: DayPlanEntry, period: 'week') => void
   /** Someday: off its day and its lists, kept. A deferral with a name. */
   someday?: (entry: DayPlanEntry) => void
   /** Opens the add box — the empty week's list offers it. */
@@ -154,11 +154,11 @@ function RowMenu({ entry, day, actions, inline = false, weekPage, planning = fal
           key="someday"
           type="button"
           role={inline ? undefined : 'menuitem'}
-          aria-label={`Move ${entry.title} to Someday`}
+          aria-label={`Move ${entry.title} to Later`}
           onClick={() => { setOpen(false); actions.someday?.(entry) }}
           className={itemClass}
         >
-          Someday
+          Later
         </button>,
       )
     }
@@ -791,26 +791,16 @@ export function DayPlanPanel({ plan, day, actions, draggable = true, weekPage = 
 }
 
 function WeekShelves({ plan, day, actions, weekPage }: { plan: DayPlan; day: Date; actions: DayPlanPanelActions; weekPage: Date }) {
-  const [source, setSource] = useState<'month' | 'routines' | 'earlier'>('month')
+  const [source, setSource] = useState<'routines' | 'earlier'>('routines')
   const [query, setQuery] = useState('')
   const matches = (entry: DayPlanEntry) => entry.title.toLowerCase().includes(query.toLowerCase())
   const earlier = (plan.unfinished ?? []).filter(entry => !entry.completed && !(entry.task && committedTo(entry.task, 'week', weekPage, { isCurrent: localYmd(weekPage) === localYmd(weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn)) })))
-  const monthTasks = plan.month.filter(entry => !entry.task?.isGoal)
-  const goals = plan.month.filter(entry => entry.task?.isGoal)
-  const onWeek = (entry: DayPlanEntry) => !!(entry.task && committedTo(entry.task, 'week', weekPage, { isCurrent: localYmd(weekPage) === localYmd(weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn)) }))
-  const placed = monthTasks.filter(onWeek).filter(matches)
   return <div data-testid="day-plan-panel" className="week-shelves">
     <nav aria-label="Shelf source" className="shelf-sources">
-      {([['month', 'Month'], ['routines', 'Routines'], ['earlier', 'Earlier']] as const).map(([key, label]) =>
+      {([['routines', 'Routines'], ['earlier', 'Earlier']] as const).map(([key, label]) =>
         <button key={key} type="button" aria-pressed={source === key} onClick={() => { setSource(key); setQuery('') }}>{label}</button>)}
     </nav>
     <input type="search" aria-label="Search this shelf" placeholder="Find something…" value={query} onChange={event => setQuery(event.target.value)} className="shelf-search" />
-    {source === 'month' && <>
-      <div className="shelf-intro"><p>From your month into this week.</p><a href="/month">View month goals and plan →</a></div>
-      {goals.length > 0 && <details className="shelf-goals"><summary>Month goals · {goals.length}</summary><ul>{goals.filter(matches).map(entry => <li key={entry.key}><RowTitle entry={entry} open={actions.open} /></li>)}</ul></details>}
-      <Group title="Month tasks" entries={monthTasks.filter(entry => !onWeek(entry)).filter(matches)} day={day} actions={actions} draggable={false} weekPage={weekPage} defaultOpen count={false} cap={PLAN_GROUP_CAP} empty={query ? 'No matching month tasks.' : 'No month tasks waiting to be planned.'} />
-      {placed.length > 0 && <details className="shelf-goals"><summary>On this week’s list · {placed.length}</summary><Rows entries={placed} day={day} actions={actions} draggable={false} weekPage={weekPage} cap={PLAN_GROUP_CAP} /></details>}
-    </>}
     {source === 'routines'  && <WeekRoutineChoices days={(plan.weekRoutineDays ?? []).map(day => ({ ...day, entries: day.entries.filter(matches) }))} onChoose={actions.chooseOccurrence} onOpen={actions.open} />}
     {source === 'earlier' && <>
       <p className="shelf-intro">Open work you haven’t committed to this week.</p>

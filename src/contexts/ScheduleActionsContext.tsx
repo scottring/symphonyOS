@@ -24,7 +24,7 @@ export interface ScheduleActionsValue {
    *  records an undo MUST await and check for `false` (see wasWritten in
    *  useGatedTaskActions). */
   onUpdateTask?: (id: string, updates: Partial<Task>) => void | Promise<void | boolean>
-  onPushTask?: (id: string, target: Date | 'week' | 'month' | 'quarter') => void | Promise<void | boolean>
+  onPushTask?: (id: string, target: Date | 'week' | 'someday') => void | Promise<void | boolean>
   onDeleteTask?: (id: string) => void
   /** Adds a step under a task; says the new step's id when it saved. */
   onAddSubtask?: (parentId: string, title: string) => Promise<string | undefined>
@@ -199,12 +199,6 @@ export function ScheduleActionsProvider({ value, children }: { value: ScheduleAc
       {children}
     </ScheduleActionsContext.Provider>
   )
-}
-
-/** The same context, or null outside a provider — for a view that is also
- *  mounted bare (tests, previews) and treats every action as optional. */
-export function useOptionalScheduleActionsContext(): ScheduleActionsValue | null {
-  return useContext(ScheduleActionsContext)
 }
 
 export function useScheduleActionsContext(): ScheduleActionsValue {

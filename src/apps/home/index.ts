@@ -1,8 +1,8 @@
 // src/apps/home/index.ts
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { HomeApp } from './HomeApp'
 
-export { HomeApp } from './HomeApp'
+const HomeApp = lazyWithRetry(() => import('./HomeApp').then((m) => ({ default: m.HomeApp })))
 
 // House (rooms/assets) surface. HomeApp owns its internal <Routes>; the Shell
 // mounts it at /home/* so those relative segments (space/:id, asset/:id, …)

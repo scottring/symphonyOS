@@ -39,24 +39,6 @@ describe('TapContextPanel', () => {
 
   beforeEach(() => { vi.clearAllMocks() })
 
-  it('shows Choices for a goal task and not for an ordinary task', () => {
-    const goal = createMockTask({ title: 'Redo roof', isGoal: true })
-    const { unmount } = render(<TapContextPanel
-      task={goal} contacts={[]} projects={[]} events={[]} familyMembers={[]}
-      siblingTaskCandidates={[]} allTasks={[goal]} {...baseHandlers}
-    />)
-    expect(screen.getByText('Choices')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '+ Log' })).toBeInTheDocument()
-    unmount()
-    const plain = createMockTask({ title: 'Call', isGoal: false })
-    render(<TapContextPanel
-      task={plain} contacts={[]} projects={[]} events={[]} familyMembers={[]}
-      siblingTaskCandidates={[]} allTasks={[plain]} {...baseHandlers}
-    />)
-    expect(screen.queryByText('Choices')).toBeNull()
-    expect(screen.queryByRole('button', { name: '+ Log' })).toBeNull()
-  })
-
   // Final review (2026-11-04): a let-go item opened from search can come back.
   it('a let-go item shows "Let go Nov 4 · Bring back", and Bring back calls the host', () => {
     const onBringBack = vi.fn()
@@ -101,20 +83,6 @@ describe('TapContextPanel', () => {
       timingControl={<button type="button">Tue, Sep 22 · any time</button>}
     />)
     expect(screen.getByRole('button', { name: 'Tue, Sep 22 · any time' })).toBeInTheDocument()
-  })
-
-  // Connected planning: details lead with what the task is FOR.
-  it('draws the goal a task serves before its when', () => {
-    const task = createMockTask({ title: 'Buy game tickets' })
-    render(<TapContextPanel
-      task={task} contacts={[]} projects={[]} events={[]} familyMembers={[]}
-      siblingTaskCandidates={[]} allTasks={[task]} {...baseHandlers}
-      purpose={<p>For Take Kaleb to an Islanders game</p>}
-      timingControl={<button type="button">Choose when</button>}
-    />)
-    const purpose = screen.getByText(/For Take Kaleb/)
-    const when = screen.getByRole('button', { name: 'Choose when' })
-    expect(purpose.compareDocumentPosition(when) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('renders contact when linked', () => {

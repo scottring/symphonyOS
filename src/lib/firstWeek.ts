@@ -1,7 +1,7 @@
 // src/lib/firstWeek.ts
 //
 // "Your first week" — a fresh household lands on an empty Today with no
-// guidance. Four real steps, each a link into the flow that actually does
+// guidance. Real steps, each a link into the flow that actually does
 // the thing, each collapsing to a one-line result once done. The card hides
 // itself the moment fewer than two steps remain, and stays hidden for a week
 // after "Hide for now" — never a permanent dismiss, never a badge/count.
@@ -14,13 +14,9 @@ export function paperPlanRequest(plan: string | null): 'paper' | 'sample' | null
   return plan === 'paper' || plan === 'sample' ? plan : null
 }
 
-export type FirstWeekStepId = 'plan-year' | 'people' | 'page' | 'partner' | 'routine'
+export type FirstWeekStepId = 'people' | 'page' | 'partner' | 'routine'
 
 export interface FirstWeekSignals {
-  /** A `planning_sessions` row for the current calendar year (`horizon =
-   *  'annual'`, `period_token = String(currentYear)`) has been saved —
-   *  `notes.savedAt` is set — by anyone in the household. */
-  yearPlanned: boolean
   /** family_members rows visible to this account. */
   memberCount: number
   /** A page has been committed at least once — an `attachments` row whose
@@ -39,21 +35,10 @@ export interface FirstWeekStep {
   done: boolean
   doneLine: string | null
   to: string
-  /** A short muted line under an undone step's label — currently only the
-   *  year step carries one. */
-  hint?: string
 }
 
 export function firstWeekSteps(s: FirstWeekSignals): FirstWeekStep[] {
   return [
-    {
-      id: 'plan-year',
-      title: 'Plan your year',
-      done: s.yearPlanned,
-      doneLine: s.yearPlanned ? 'see Year' : null,
-      to: '/year',
-      hint: 'One thing you want to be true by December.',
-    },
     {
       id: 'people',
       title: 'Name your people',

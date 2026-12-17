@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 
-/** 'today' is the day's plan pin (DayPlanPanel); week/month are the period lists. */
-export type ReferenceKind = 'today' | 'week' | 'month'
-export const REFERENCE_KINDS: ReferenceKind[] = ['today', 'week', 'month']
+/** 'today' is the day's plan pin (DayPlanPanel); week is the week's list. */
+export type ReferenceKind = 'today' | 'week'
+export const REFERENCE_KINDS: ReferenceKind[] = ['today', 'week']
 export interface ReferencePin { kind: ReferenceKind; date: string }
 interface ReferenceListsState {
   shelvesTarget: HTMLElement | null

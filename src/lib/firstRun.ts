@@ -55,15 +55,6 @@ export async function loadFirstRunSignals(userId: string): Promise<FirstRunSigna
   }
 }
 
-/** Stamp the profile so no other browser shows setup again. */
-export async function markFirstRunComplete(userId: string, extra: Record<string, unknown> = {}) {
-  const { error } = await supabase.from('user_profiles').upsert(
-    { user_id: userId, onboarding_completed_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...extra },
-    { onConflict: 'user_id' },
-  )
-  if (error) throw error
-}
-
 // ---------------------------------------------------------------------------
 // Saving the setup form
 

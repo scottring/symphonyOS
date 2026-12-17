@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -10,7 +10,7 @@ vi.mock('@/contexts/GoalsContext', () => ({ GoalsProvider: passthrough }))
 vi.mock('@/hooks/useScratchpadHidden', () => ({ useScratchpadHidden: () => ({ hidden: true, setHidden: vi.fn() }) }))
 vi.mock('./InboxViewContainer', () => ({ InboxViewContainer: () => null }))
 vi.mock('./TaskViewRoute', () => ({ TaskViewRoute: () => null }))
-vi.mock('./SomedayPage', () => ({ SomedayPage: () => null }))
+vi.mock('./LaterPage', () => ({ LaterPage: () => <p>Later page</p> }))
 vi.mock('./HomeViewContainer', () => ({ HomeViewContainer: ({ fixedView }: { fixedView?: string }) => {
   const [date, setDate] = useState('current day')
   const navigate = useNavigate()
@@ -28,16 +28,14 @@ describe('TasksApp horizon navigation', () => {
     expect(screen.getByText('today: current day')).toBeInTheDocument()
   })
 
-  it('the app root lands on Home, so signing in opens Home (2026-10-14)', () => {
-    render(
-      <MemoryRouter initialEntries={['/']}>
-        <Routes>
-          <Route path="/overview" element={<p>Home page</p>} />
-          <Route path="/*" element={<TasksApp />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-    expect(screen.getByText('Home page')).toBeInTheDocument()
+  it('the app root lands on Today', () => {
+    render(<MemoryRouter initialEntries={['/']}><TasksApp /></MemoryRouter>)
+    expect(screen.getByText('today: current day')).toBeInTheDocument()
+  })
+
+  it.each(['/later', '/someday', '/month', '/season', '/year', '/goals', '/goals/abc'])('%s opens Later, so old links still land somewhere', (path) => {
+    render(<MemoryRouter initialEntries={[path]}><TasksApp /></MemoryRouter>)
+    expect(screen.getByText('Later page')).toBeInTheDocument()
   })
 
   it('a link to Today still opens Today', () => {

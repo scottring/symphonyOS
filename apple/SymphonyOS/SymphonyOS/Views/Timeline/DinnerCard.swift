@@ -5,6 +5,8 @@ import SwiftUI
 /// plan holds one, otherwise its source page.
 struct DinnerCard: View {
     let dinner: Dinner
+    /// What to show when the recipe has no photo.
+    var instead: AnyView?
     @State private var showRecipe = false
     @State private var safariURL: URL?
 
@@ -70,6 +72,8 @@ struct DinnerCard: View {
             .frame(width: 64, height: 64)
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .accessibilityHidden(true)
+        } else if let instead {
+            instead
         } else {
             RoundedRectangle(cornerRadius: 12)
                 .fill(Color.bgSurface)

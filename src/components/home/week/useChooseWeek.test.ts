@@ -22,7 +22,7 @@ const gate = createMockTask({ id: 'gate', title: 'Fix the gate', scheduledFor: n
 describe('useChooseWeek — Look back’s loose ends', () => {
   const setup = (pool = [gate], lines: ReturnType<typeof createMockTask>[] = []) => {
     const actions = { keepThisWeek: vi.fn(async () => true), someday: vi.fn(async () => 'someday'), letGo: vi.fn(async () => true), done: vi.fn(async () => true) } as unknown as DeckActions
-    const deps = { lines, pool, weekAnchor, lastWeekStart, monthStart: new Date(2026, 9, 1), isCurrent: true, actions }
+    const deps = { later: lines, pool, weekAnchor, lastWeekStart, monthStart: new Date(2026, 9, 1), isCurrent: true, actions }
     const { result } = renderHook(() => useChooseWeek(deps))
     return { result, actions, deps }
   }
@@ -47,11 +47,11 @@ describe('useChooseWeek — Look back’s loose ends', () => {
     expect(actions.letGo).toHaveBeenCalledWith(expect.objectContaining({ task: gate, source: 'last-week' }))
   })
 
-  it('exposes no month destination: only the month’s lines to read, and four calls on a leftover that never go up', () => {
-    const line = createMockTask({ id: 'L', title: 'Get the house ready', bucket: 'month', monthStart: new Date(2026, 9, 1) })
+  it('exposes what waits in Later to read, and four calls on a leftover that never go up', () => {
+    const line = createMockTask({ id: 'L', title: 'Get the house ready', bucket: 'someday' })
     const { result } = setup([gate, line], [line])
-    expect(Object.keys(result.current).sort()).toEqual(['looseEnds', 'monthLines', 'monthWord', 'notDoneLastWeek', 'placeItems', 'placedCount'])
-    expect(result.current.monthLines).toEqual([{ id: 'L', title: 'Get the house ready' }])
+    expect(Object.keys(result.current).sort()).toEqual(['laterLines', 'looseEnds', 'notDoneLastWeek', 'placeItems', 'placedCount'])
+    expect(result.current.laterLines).toEqual([{ id: 'L', title: 'Get the house ready' }])
     expect(Object.keys(result.current.looseEnds![0]).sort()).toEqual(['done', 'key', 'letGo', 'nextWeek', 'note', 'someday', 'title'])
   })
 })

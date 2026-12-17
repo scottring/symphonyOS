@@ -4,6 +4,16 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
 import { vaultApplicationsPlugin } from './vite/plugin-vault-applications'
 
+const VENDOR_CHUNKS: [name: string, packages: RegExp][] = [
+  ['vendor-react', /\/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//],
+  ['vendor-supabase', /\/node_modules\/@supabase\//],
+  ['vendor-tiptap', /\/node_modules\/(@tiptap|prosemirror-[a-z-]+|linkifyjs|use-sync-external-store)\//],
+  ['vendor-dnd', /\/node_modules\/@dnd-kit\//],
+  // Session replay is half of Sentry and is fetched after the page has drawn.
+  ['vendor-sentry-replay', /\/node_modules\/@sentry-internal\/(replay|replay-canvas|feedback)\//],
+  ['vendor-sentry', /\/node_modules\/(@sentry|@sentry-internal)\//],
+]
+
 export default defineConfig({
   plugins: [
     react(),
@@ -41,32 +51,18 @@ export default defineConfig({
     },
   },
   build: {
+    // The scenery veils are small enough to be inlined, which put all eighteen
+    // (as text that does not compress) in every page's code to show one.
+    assetsInlineLimit: (file) => (file.includes('/assets/scenery/') ? false : undefined),
     sourcemap: true, // Required for Sentry
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-react': ['react', 'react-dom', 'react-router-dom'],
-          'vendor-supabase': ['@supabase/supabase-js'],
-          'vendor-tiptap': [
-            '@tiptap/react',
-            '@tiptap/starter-kit',
-            '@tiptap/extension-placeholder',
-            '@tiptap/extension-table',
-            '@tiptap/extension-table-cell',
-            '@tiptap/extension-table-header',
-            '@tiptap/extension-table-row',
-            '@tiptap/extension-task-item',
-            '@tiptap/extension-task-list',
-          ],
-          'vendor-dnd': [
-            '@dnd-kit/core',
-            '@dnd-kit/sortable',
-            '@dnd-kit/utilities',
-          ],
-          'vendor-sentry': [
-            '@sentry/react',
-            '@sentry/browser',
-          ],
+        // Libraries that change rarely get files of their own. Matched by path
+        // and not by package name: listed by name, React's jsx runtime landed
+        // in vendor-tiptap, so every page fetched the whole note editor.
+        manualChunks(id) {
+          if (!id.includes('/node_modules/')) return undefined
+          return VENDOR_CHUNKS.find(([, packages]) => packages.test(id))?.[0]
         },
       },
     },

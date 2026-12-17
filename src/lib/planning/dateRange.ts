@@ -89,21 +89,3 @@ export function weekRangeFromStartParam(start: string | null | undefined, weekSt
   if (Number.isNaN(parsed.getTime())) return null
   return weekRange(parsed, weekStartsOn)
 }
-
-/** The weeks a range touches OTHER than the current one, as week-start dates.
- *  The list beside the grid is always this week's plan; each of these gets its
- *  placed rows folded beneath it, so a weekend that spills into Sunday, or a
- *  range parked wholly in a future week, still shows what is planned there. */
-export function foldWeeksFor(rangeStart: Date, dayCount: number, today: Date, weekStartsOn: WeekStart): Date[] {
-  const current = weekStartAnchor(today, weekStartsOn).getTime()
-  const seen = new Set<number>()
-  const out: Date[] = []
-  for (let i = 0; i < dayCount; i++) {
-    const w = weekStartAnchor(addDays(rangeStart, i), weekStartsOn)
-    const t = w.getTime()
-    if (t === current || seen.has(t)) continue
-    seen.add(t)
-    out.push(w)
-  }
-  return out
-}

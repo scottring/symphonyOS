@@ -1,12 +1,20 @@
-#if os(iOS)
 import SwiftUI
 import SwiftData
 
 /// How the + sheet opens: from the dock, ready to type; from the Lock Screen's
-/// Tell, already listening.
-enum AskStart: String, Identifiable {
-    case typing, listening
-    var id: String { rawValue }
+/// Tell, already listening; from the town's add box, with the words already said.
+enum AskStart: Identifiable, Equatable {
+    case typing, listening, said(String)
+    /// A picture, with any words already typed beside it.
+    case picture(Data, String)
+    var id: String {
+        switch self {
+        case .typing: "typing"
+        case .listening: "listening"
+        case .said(let words): "said \(words)"
+        case .picture(let d, let words): "picture \(d.hashValue) \(words)"
+        }
+    }
 }
 
 /// The one place to put things in (Scott, 2026-12-07: "I don't know where to
@@ -23,8 +31,11 @@ struct AskSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(AppState.self) private var appState
     @Query private var familyMembers: [FamilyMember]
+    #if os(iOS)
     @State private var listener = Dictation()
+    #endif
     @State private var text = ""
+    @State private var picture: Data?
     @State private var thread: [SymphonyAgent.Message] = []
     @State private var working = false
     /// The last thing said, when it did not save.
@@ -40,7 +51,7 @@ struct AskSheet: View {
                 Button("Close") { dismiss() }.disabled(working).font(.bodyMediumBold).foregroundStyle(Color.ink).frame(minHeight: 44)
             }
             if thread.isEmpty {
-                Text("Add something, change something or ask. \u{201C}Dentist Thursday at 3, and we need milk.\u{201D}")
+                Text("Add something, change something or ask. Paste a whole message, or add a picture.")
                     .font(.bodyMedium).foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 0)
             } else {
@@ -55,17 +66,44 @@ struct AskSheet: View {
                 }
                 .buttonStyle(.plain)
             }
+            #if os(iOS)
             if let problem = listener.problem { Text(problem).font(.bodySmall).foregroundStyle(Color.textSecondary) }
+            #endif
+            if let picture, let image = AskPicture.view(picture) {
+                image.resizable().scaledToFill().frame(width: 76, height: 76).clipShape(RoundedRectangle(cornerRadius: 14))
+                    .accessibilityLabel("The picture you're sending")
+                    .overlay(alignment: .topTrailing) {
+                        Button { self.picture = nil } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.white)
+                                .frame(width: 22, height: 22).background(Color.black.opacity(0.65), in: Circle()).frame(width: 44, height: 44)
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Take the picture out").offset(x: 18, y: -18)
+                    }
+                    .padding(.top, 8)
+            }
             composer
         }
+        .takesPictures { picture = $0 }
         .padding(20)
         .background(Color.bgBase.ignoresSafeArea())
-        .interactiveDismissDisabled(working || !trimmed.isEmpty)
+        .interactiveDismissDisabled(working || !trimmed.isEmpty || picture != nil)
+        #if os(iOS)
         .onChange(of: listener.transcript) { _, words in if !words.isEmpty { text = words } }
-        .task {
-            if start == .listening { await listener.start() } else { typing = true }
-        }
         .onDisappear { listener.stop() }
+        #endif
+        .task {
+            switch start {
+            case .said(let words): if thread.isEmpty { text = words; send() }
+            case .picture(let data, let words): if thread.isEmpty { picture = data; text = words; typing = true }
+            case .typing: typing = true
+            case .listening:
+                #if os(iOS)
+                await listener.start()
+                #else
+                typing = true
+                #endif
+            }
+        }
     }
 
     private var conversation: some View {
@@ -73,13 +111,17 @@ struct AskSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach(Array(thread.enumerated()), id: \.offset) { _, m in
                     let mine = m.role == "user"
-                    Text(m.content)
+                    if let p = m.picture.flatMap(AskPicture.view) {
+                        p.resizable().scaledToFit().frame(maxWidth: 180, maxHeight: 180, alignment: .trailing).clipShape(RoundedRectangle(cornerRadius: 14))
+                            .frame(maxWidth: .infinity, alignment: .trailing).accessibilityLabel("Your picture")
+                    }
+                    if !m.content.isEmpty { Text(m.content)
                         .font(mine ? .bodyMedium : .custom("CrimsonPro-Regular", size: 20))
                         .foregroundStyle(Color.textPrimary)
                         .textSelection(.enabled)
                         .padding(.horizontal, mine ? 14 : 0).padding(.vertical, mine ? 9 : 2)
                         .background(mine ? Color.bgWarm : .clear, in: RoundedRectangle(cornerRadius: 16))
-                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+                        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading) }
                 }
                 if working {
                     HStack(spacing: 8) { ProgressView(); Text("Working on it\u{2026}").font(.bodyMedium).foregroundStyle(Color.textSecondary) }
@@ -92,22 +134,31 @@ struct AskSheet: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
-            Button { onPhoto(); dismiss() } label: { round("camera", fill: Color.bgWarm, ink: Color.ink) }
-                .accessibilityLabel("Photograph a page")
-            TextField("Type it, or tap the mic", text: $text, axis: .vertical)
+            AskPictureButton(onPage: { onPhoto(); dismiss() }, onPicture: { picture = $0 }) { round("photo", fill: Color.bgWarm, ink: Color.ink) }
+                .disabled(working)
+                #if os(macOS)
+                .menuStyle(.button).fixedSize()
+                #endif
+            TextField(prompt, text: $text, axis: .vertical)
+                .textFieldStyle(.plain)
                 .font(.bodyLarge).foregroundStyle(Color.textPrimary)
                 .lineLimit(1...5)
                 .focused($typing)
+                #if os(macOS)
+                .onSubmit(send)
+                #endif
                 .padding(.horizontal, 14).padding(.vertical, 11)
                 .background(Color.bgElevated, in: RoundedRectangle(cornerRadius: 22))
                 .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(Color.cardBorder, lineWidth: 1))
+            #if os(iOS)
             Button { listener.isListening ? listener.stop() : listen() } label: {
                 round(listener.isListening ? "stop.fill" : "mic.fill", fill: listener.isListening ? Color.amberStrong : Color.bgWarm,
                       ink: listener.isListening ? .white : Color.ink)
             }
             .disabled(working)
             .accessibilityLabel(listener.isListening ? "Stop listening" : "Speak")
-            if !trimmed.isEmpty {
+            #endif
+            if !trimmed.isEmpty || picture != nil {
                 Button(action: send) { round("arrow.up", fill: Color.pictureAccent, ink: .white) }
                     .disabled(working)
                     .opacity(working ? 0.5 : 1)
@@ -124,18 +175,37 @@ struct AskSheet: View {
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    private var prompt: String {
+        #if os(iOS)
+        picture != nil ? "Say what it's for" : "Type it, or tap the mic"
+        #else
+        picture != nil ? "Say what it's for, or just send it" : thread.isEmpty ? "Type it, or paste a picture" : "Say more"
+        #endif
+    }
+
+    #if os(iOS)
     private func listen() {
         typing = false
         Task { await listener.start() }
     }
+    #endif
+
+    private func buzz() {
+        #if os(iOS)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        #endif
+    }
 
     private func send() {
         let words = trimmed
-        guard !words.isEmpty, !working else { return }
+        guard !words.isEmpty || picture != nil, !working else { return }
+        #if os(iOS)
         listener.stop()
+        #endif
         text = ""
         unsaved = nil
-        thread.append(.init(role: "user", content: words))
+        thread.append(.init(role: "user", content: words, hint: TownAsk.hint(words, picture: picture != nil), picture: picture))
+        picture = nil
         working = true
         let member = FamilyMember.current(in: familyMembers, authUserId: userId)?.id
         let sent = thread
@@ -145,9 +215,9 @@ struct AskSheet: View {
             let reply = await SymphonyAgent.send(sent, memberId: member, date: appState.selectedDate, turnId: UUID())
             thread.append(.init(role: "assistant", content: reply.text))
             working = false
-            if reply.failed { unsaved = words }
+            if reply.failed, !words.isEmpty, !words.hasSuffix("?") { unsaved = words }   // a question is nothing to keep
             if reply.wrote {
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                buzz()
                 appState.agentWrites += 1
                 await appState.resyncNow?()
             }
@@ -160,9 +230,8 @@ struct AskSheet: View {
         _ = TaskViewModel(modelContext: modelContext).createTask(
             title: parsed.title.isEmpty ? words : parsed.title, userId: userId, scheduledFor: parsed.date,
             isAllDay: parsed.date != nil ? !parsed.hasTime : false)
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        buzz()
         unsaved = nil
         thread.append(.init(role: "assistant", content: parsed.date == nil ? "Saved in your Inbox." : "Saved on its day."))
     }
 }
-#endif

@@ -8,7 +8,7 @@ export interface MoreDestination {
 }
 
 export const MORE_GROUPS: [string, MoreDestination[]][] = [
-  ['Organize', [{ label: 'Routines', route: '/routines' }, { label: 'Someday', route: '/someday' }]],
+  ['Organize', [{ label: 'Routines', route: '/routines' }]],
   ['Home', [
     { label: 'Meals', route: '/meals/plan' },
     { label: 'Meal shelf', route: '/meals/shelf' },
@@ -25,10 +25,6 @@ export const MORE_GROUPS: [string, MoreDestination[]][] = [
     { label: 'Logins', route: '/logins' },
     { label: 'Notes', route: '/notes' },
     { label: 'History', route: '/history' },
-    // The printable sheets. Reachable by URL since they shipped, but nothing
-    // in this layout's navigation pointed at them (live check, 2026-09-24) —
-    // and a guide nobody can find is a guide nobody reads.
-    { label: 'Planning guide', route: '/guide' },
   ]],
 ]
 

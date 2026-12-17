@@ -4,7 +4,7 @@
 // delete) sits behind one More menu. The row used to carry nine controls.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { MoreHorizontal, CalendarRange, Leaf, NotebookPen, CalendarPlus, Trash2, type LucideIcon } from 'lucide-react'
+import { MoreHorizontal, NotebookPen, CalendarPlus, Trash2, type LucideIcon } from 'lucide-react'
 import { usePopoverFocus } from '@/hooks/usePopoverFocus'
 import { SchedulePopover } from '@/components/triage/SchedulePopover'
 import { RescheduleGrid } from './RescheduleGrid'
@@ -19,8 +19,6 @@ import type { DayLoad } from '@/lib/today/dayLoad'
 // reschedule button and the detail panel use, so the Inbox stops being the one
 // place that triages from a plain text list (walk finding S1-09).
 const INBOX_EXTRA_WHEN: { when: TriageWhen; label: string; icon: LucideIcon }[] = [
-  { when: 'next-month', label: 'Next month', icon: CalendarRange },
-  { when: 'this-season', label: 'This season', icon: Leaf },
 ]
 
 const AREAS: { label: string; value: TaskContext | null }[] = [
@@ -102,7 +100,7 @@ export function InboxTriageActions({
         className={`${direct} bg-neutral-50 text-neutral-600 hover:bg-neutral-100`}
         caretClassName="rounded-md bg-neutral-50 text-neutral-500 hover:bg-neutral-100 hover:text-neutral-800" />
       <button type="button" onClick={() => onPick('someday')} className={`${direct} bg-neutral-50 text-neutral-600 hover:bg-neutral-100`}>
-        Someday
+        Later
       </button>
       <button
         ref={triggerRef}

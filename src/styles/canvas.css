@@ -39,12 +39,6 @@
 }
 .canvas-group.is-unlinked { background: transparent; border-style: dashed; border-color: var(--color-neutral-300); }
 .canvas-group.is-quiet { opacity: .6; }
-.canvas-group-head {
-  display: flex; align-items: baseline; gap: 8px; min-width: 0;
-  font-family: var(--font-family-sans); font-size: 12.5px; font-weight: 600; color: var(--color-neutral-600);
-  padding: 2px 0 6px; border-bottom: 1px solid var(--color-neutral-100); margin-bottom: 2px;
-}
-.canvas-group-head > .canvas-group-title { min-width: 0; overflow-wrap: anywhere; }
 .canvas-item {
   display: flex; align-items: flex-start; gap: 9px; min-height: 32px; padding: 5px 6px; margin: 1px -6px;
   border: 1.5px solid transparent; border-radius: var(--radius-md);
@@ -121,7 +115,6 @@
 }
 .canvas-strip.is-docked .canvas-composer { gap: 10px; }
 /* Room under a page's last row for the bar (the shell sets --dock-clearance). */
-.has-docked-bar { padding-bottom: calc(var(--dock-clearance, 67px) + 12px); }
 .canvas-strip.is-docked .canvas-composer {
   /* One field: the mic and send sit inside it (Scott, 2026-10-14). */
   min-height: 48px; padding: 4px 4px 4px 18px; gap: 6px;
@@ -191,8 +184,6 @@
 .canvas-attachment-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .canvas-attachment-error { color: var(--color-danger-700, #b91c1c); }
 .is-panel .canvas-receipt { padding-block: 16px; border-top: 1px solid var(--color-neutral-200); }
-.conversation-launcher { position: fixed; bottom: 24px; z-index: 25; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 12px 20px; border: 1px solid var(--color-primary-200); border-radius: 999px; background: var(--color-bg-elevated); color: var(--color-primary-800); box-shadow: var(--shadow-lg); font: inherit; cursor: pointer; }
-.conversation-launcher:focus-visible { outline: 2px solid var(--color-primary-600); outline-offset: 4px; }
 @media (max-width: 767px) {
   .canvas-strip.is-panel { padding: 16px; bottom: auto; }
   .canvas-strip.is-panel .canvas-mic span { position: static; width: auto; height: auto; clip: auto; overflow: visible; }

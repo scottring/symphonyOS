@@ -54,8 +54,6 @@ export type KioskStage =
    *  checked off when the app says it's done. */
   | { kind: 'webapp'; url: string; title: string; origin: string; routineId?: string; allow?: string }
 
-export type KioskStageKind = KioskStage['kind']
-
 /** Where a recipe's steps come from: a stored recipe, else its web page, or
  *  content carried inline (previews; a recipe with no row of its own). */
 export interface CookingSource {

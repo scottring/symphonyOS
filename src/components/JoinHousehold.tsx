@@ -3,14 +3,13 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { getAuthUser } from '@/lib/supabase'
 import { clearPendingJoin, setPendingJoin } from '@/lib/pendingJoin'
 import { useHouseholdInvitations } from '@/hooks/useHouseholdInvitations'
-import type { HouseholdInvitation, InvitationPreview } from '@/hooks/useHouseholdInvitations'
+import type { InvitationPreview } from '@/hooks/useHouseholdInvitations'
 
 export function JoinHousehold() {
   const { token } = useParams<{ token: string }>()
   const navigate = useNavigate()
-  const { acceptInvitation, getInvitationByToken, getInvitationPreview } = useHouseholdInvitations()
+  const { acceptInvitation, getInvitationPreview } = useHouseholdInvitations()
 
-  const [invitation, setInvitation] = useState<HouseholdInvitation | null>(null)
   const [preview, setPreview] = useState<InvitationPreview | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'joining' | 'success' | 'error' | 'auth-required'>('loading')
   const [errorMessage, setErrorMessage] = useState('')
@@ -32,25 +31,14 @@ export function JoinHousehold() {
       const { data: { user: authUser } } = await getAuthUser()
       setUser(authUser)
 
-      // Fetch invitation details
-      const inv = await getInvitationByToken(token)
-      if (!inv) {
+      // The server answers for this one token, and only while it can still be used.
+      const found = await getInvitationPreview(token)
+      if (!found) {
         setStatus('error')
         setErrorMessage('This invitation is invalid or has expired')
         return
       }
-
-      // Check if expired
-      if (new Date(inv.expires_at) < new Date()) {
-        setStatus('error')
-        setErrorMessage('This invitation has expired')
-        return
-      }
-
-      setInvitation(inv)
-      // Best-effort — the invitee whose name==email guess is enough gets no
-      // chooser, and this must never block the join flow if it fails.
-      void getInvitationPreview(token).then(setPreview)
+      setPreview(found)
 
       if (!authUser) {
         setStatus('auth-required')
@@ -59,7 +47,7 @@ export function JoinHousehold() {
       }
     }
     init()
-  }, [token, getInvitationByToken, getInvitationPreview])
+  }, [token, getInvitationPreview])
 
   const needsChoice = !!preview && preview.candidates.length > 0 && chosenId === undefined
 
@@ -92,7 +80,7 @@ export function JoinHousehold() {
       <div className="max-w-md w-full">
         <div className="text-center mb-8">
           <h1 className="font-display text-3xl font-semibold text-neutral-800">Symphony</h1>
-          <p className="text-neutral-500 mt-1">Family life, orchestrated</p>
+          <p className="text-neutral-500 mt-1">A map of the mind your family shares</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-neutral-150 shadow-sm p-8">
@@ -103,7 +91,7 @@ export function JoinHousehold() {
             </div>
           )}
 
-          {status === 'auth-required' && invitation && (
+          {status === 'auth-required' && (
             <div className="text-center">
               <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-primary-600" viewBox="0 0 20 20" fill="currentColor">
@@ -114,7 +102,7 @@ export function JoinHousehold() {
                 You're invited to join a household
               </h2>
               <p className="text-sm text-neutral-500 mb-6">
-                Sign in or create an account to join this family's Symphony.
+                Sign in or create an account to join this family’s map: the things they keep in mind together, each in its own place.
               </p>
               <button
                 onClick={handleSignIn}
@@ -125,7 +113,7 @@ export function JoinHousehold() {
             </div>
           )}
 
-          {status === 'ready' && invitation && (
+          {status === 'ready' && (
             <div className="text-center">
               <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <svg xmlns="http://www.w3.org/2000/svg" className="w-6 h-6 text-primary-600" viewBox="0 0 20 20" fill="currentColor">
@@ -179,7 +167,7 @@ export function JoinHousehold() {
                 </fieldset>
               )}
               <p className="text-sm text-neutral-500 mb-6">
-                You'll be able to see shared family tasks, events, and routines.
+                You’ll see the family’s shared tasks, events and routines. Your own map, and what’s on it, stays yours.
               </p>
               <div className="flex gap-3">
                 <button

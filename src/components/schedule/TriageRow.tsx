@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { Check, MoreHorizontal, Target, Trash2 } from 'lucide-react'
+import { Check, MoreHorizontal, Trash2 } from 'lucide-react'
 import type { Task } from '@/types/task'
 import { wasWritten } from '@/hooks/useGatedTaskActions'
-import type { PlacementFate } from '@/lib/planning/lineage'
+import type { PlacementFate } from '@/lib/placement/model'
 import { WeekChoiceChip, weekChoices, type WeekChoice } from './WeekChoiceChip'
 
 /**
@@ -23,7 +23,7 @@ import { WeekChoiceChip, weekChoices, type WeekChoice } from './WeekChoiceChip'
 export type Verdict = 'today' | 'tomorrow' | 'week' | WeekChoice | 'someday' | 'deleted' | 'completed'
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
-  today: 'today', tomorrow: 'tomorrow', week: 'this week', someday: 'someday', deleted: 'deleted',
+  today: 'today', tomorrow: 'tomorrow', week: 'this week', someday: 'later', deleted: 'deleted',
   completed: 'done', 'this-weekend': 'this weekend', 'next-week': 'next week', 'next-weekend': 'next weekend',
 }
 const WEEK_CHOICES: Verdict[] = ['this-weekend', 'next-week', 'next-weekend']
@@ -34,7 +34,7 @@ interface VerdictHandlers {
    *  (non-gated) sync handler still type-checks here since void is a member
    *  of the union. */
   onUpdateTask: (id: string, updates: Partial<Task>) => void | Promise<void | boolean>
-  onPushTask?: (id: string, target: Date | 'week' | 'month' | 'quarter') => void | Promise<void | boolean>
+  onPushTask?: (id: string, target: Date | 'week' | 'someday') => void | Promise<void | boolean>
   onDeleteTask?: (id: string) => void
 }
 
@@ -76,11 +76,11 @@ async function chooseDay(t: Task, day: Date, h: VerdictHandlers, focus: boolean)
   return true
 }
 
-const LEAD_LABEL: Partial<Record<Verdict, string>> = { today: 'Do today', tomorrow: 'Tomorrow', week: 'This week', someday: 'Someday' }
-const FULL_LABEL: Partial<Record<Verdict, string>> = { today: 'Today', tomorrow: 'Tomorrow', week: 'This week', someday: 'Someday' }
-const SHORT_LABEL: Partial<Record<Verdict, string>> = { today: 'Today', tomorrow: 'Tmrw', week: 'This wk', someday: 'Someday' }
+const LEAD_LABEL: Partial<Record<Verdict, string>> = { today: 'Do today', tomorrow: 'Tomorrow', week: 'This week', someday: 'Later' }
+const FULL_LABEL: Partial<Record<Verdict, string>> = { today: 'Today', tomorrow: 'Tomorrow', week: 'This week', someday: 'Later' }
+const SHORT_LABEL: Partial<Record<Verdict, string>> = { today: 'Today', tomorrow: 'Tmrw', week: 'This wk', someday: 'Later' }
 
-export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDelete, onVerdict, onComplete, placed, lead }: {
+export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDelete, onVerdict, onComplete, onOpen, inline, placed, lead }: {
   task: Task
   /** The one verb shown on the row; the rest of `offer` sits behind ⋯. */
   lead?: Verdict
@@ -105,9 +105,13 @@ export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDel
   /** When provided, the row leads with a complete checkbox — sometimes the
    * right fate for a pool item is "actually, that's already done". */
   onComplete?: (task: Task) => void
+  /** The title opens the task. */
+  onOpen?: (task: Task) => void
+  /** The lead verb and ⋯ stand at the end of the title's line: for a long list
+   * on a full page, where a second line for every row doubles its height. */
+  inline?: boolean
 }) {
   const [more, setMore] = useState(false)
-  const isGoal = !!task.isGoal
   const decided = !!verdict || placed === 'placed-open' || placed === 'placed-done'
   const verbButton = (v: Verdict, label: string) => v === 'deleted' ? (
     canDelete && (
@@ -123,6 +127,17 @@ export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDel
       }`}>
       {label}
     </button>
+  )
+  const leadVerbs = lead && (
+    <>
+      {!more && offer.some((v) => v !== lead) && (
+        <button type="button" aria-label="More" title="More" onClick={() => setMore(true)}
+          className="p-1 rounded-md text-neutral-300 hover:text-neutral-700 hover:bg-neutral-100 transition-colors">
+          <MoreHorizontal className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {verbButton(lead, LEAD_LABEL[lead] ?? lead)}
+    </>
   )
   return (
     <li className="rounded-xl border border-neutral-100 bg-white px-3 py-2">
@@ -152,8 +167,7 @@ export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDel
         )}
         <span className="flex-1 min-w-0">
           <span className={`triage-title block text-[16px] leading-snug ${verdict ? 'text-neutral-400' : 'text-neutral-700'} ${verdict === 'completed' ? 'line-through' : ''}`}>
-            {isGoal && <Target aria-label="Goal" className="mr-1.5 inline-block w-3.5 h-3.5 -mt-0.5 text-amber-600" />}
-            {task.title}
+            {onOpen ? <button type="button" data-title onClick={() => onOpen(task)} className="text-left hover:underline underline-offset-2">{task.title}</button> : task.title}
             {isNew && !verdict && (
               <span className="ml-1.5 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-primary-500 align-middle">
                 <span className="sr-only">New since you last looked</span>
@@ -177,9 +191,10 @@ export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDel
         {!verdict && placed === 'placed-done' && (
           <span className="shrink-0 text-xs text-primary-700">→ done</span>
         )}
+        {inline && !decided && lead && !more && <span className="-my-0.5 flex shrink-0 items-center gap-1">{leadVerbs}</span>}
       </div>
 
-      {!decided && !isGoal && !lead && (
+      {!decided && !lead && (
         <span className="mt-1.5 flex flex-wrap items-center justify-end gap-1">
           {offer.filter((v) => !WEEK_CHOICES.includes(v)).map((v) => v === 'week' && offer.some((x) => WEEK_CHOICES.includes(x))
             ? <WeekChoiceChip key={v} label={SHORT_LABEL.week!} title={task.title} onThisWeek={() => onVerdict(task, 'week')}
@@ -188,16 +203,10 @@ export function TriageRow({ task, meta, metaTitle, isNew, offer, verdict, canDel
             : verbButton(v, SHORT_LABEL[v] ?? v))}
         </span>
       )}
-      {!decided && !isGoal && lead && (
+      {!decided && lead && (!inline || more) && (
         <span className="mt-1.5 flex flex-wrap items-center justify-end gap-1">
           {more && offer.filter((v) => v !== lead).map((v) => verbButton(v, FULL_LABEL[v] ?? v))}
-          {!more && offer.some((v) => v !== lead) && (
-            <button type="button" aria-label="More" title="More" onClick={() => setMore(true)}
-              className="p-1 rounded-md text-neutral-300 hover:text-neutral-700 hover:bg-neutral-100 transition-colors">
-              <MoreHorizontal className="w-3.5 h-3.5" />
-            </button>
-          )}
-          {verbButton(lead, LEAD_LABEL[lead] ?? lead)}
+          {leadVerbs}
         </span>
       )}
     </li>

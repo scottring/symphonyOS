@@ -34,20 +34,3 @@ export function eventNoteKeys(events: ReadonlyArray<AnyEvent>): string[] {
   }
   return out
 }
-
-/**
- * True when a proactive suggestion's entity is a calendar event that
- * resolves free — used to drop prep/suggestion chips for events that carry
- * no prep/handoff expectation, even if the engine generated the suggestion
- * before the flag was set.
- */
-export function suggestionIsForFreeEvent(
-  suggestion: { entityType: string; entityId: string | null },
-  events: ReadonlyArray<AnyEvent>,
-  notes: Map<string, EventNote> | undefined,
-): boolean {
-  if (suggestion.entityType !== 'calendar_event') return false
-  const event = events.find((e) => instanceKey(e) === suggestion.entityId)
-  if (!event) return false
-  return isEventFree(event, notes)
-}

@@ -156,35 +156,7 @@ it('keeps a title typed while the previous one was saving', async () => {
   await waitFor(() => expect(screen.getByRole('textbox', { name: 'New week task' })).toHaveValue('Second'))
 })
 
-// Horizon flows: the week's add box can write a goal's next action.
-it('offers the month\'s goals, optionally, and adds toward the one chosen', async () => {
-  const onAdd = vi.fn().mockResolvedValue(undefined)
-  render(<WeekList tasks={[]} weekStart={WEEK} meId={null} userId="me" isCurrent onToggle={vi.fn()} onSelect={vi.fn()} onAdd={onAdd}
-    goals={[{ id: 'patio', title: 'Finish the patio' }]} goalsLabel="October" />)
-  fireEvent.click(screen.getByRole('button', { name: /Add task to this week/ }))
-  fireEvent.change(screen.getByRole('textbox', { name: 'New week task' }), { target: { value: 'Clear the patio' } })
-  fireEvent.change(screen.getByRole('combobox', { name: 'Toward a goal for October (optional)' }), { target: { value: 'patio' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }))
-  await waitFor(() => expect(onAdd).toHaveBeenCalledWith('Clear the patio', 'patio'))
-})
-
 describe('the goal a week row serves', () => {
-  it('names the goal under a step, so a week reads as commitments not noise', () => {
-    // Scott, 2026-09-23: "none of the three weeks coming up say antying about
-    // the october goal". goalTitleMap reached dated grid rows only; the week's
-    // list, where work with no day lives, showed nothing. The existing "from
-    // October" note says which PERIOD a row came from; it never said which
-    // outcome the row serves.
-    const goal = createMockTask({ id: 'g1', title: 'Take Kaleb to an Islanders game in DC', isGoal: true, bucket: 'month' })
-    const step = row({ id: 's1', title: 'research tickets', goalTaskId: 'g1' })
-    render(<WeekList tasks={[goal, step]} weekStart={WEEK} meId={null} userId="me" isCurrent onToggle={vi.fn()} onSelect={vi.fn()} />)
-    const list = within(screen.getByRole('region', { name: "This week's list" }))
-    expect(list.getByText('research tickets')).toBeInTheDocument()
-    // Named twice on purpose: under the step, and in the week's
-    // "Goals this week serves" reference line (product contract, 2026-09-27).
-    expect(list.getAllByText('Take Kaleb to an Islanders game in DC')).toHaveLength(2)
-    expect(list.getByText('(1)')).toBeInTheDocument()
-  })
 
   it('says nothing for a row that serves no goal', () => {
     render(<WeekList tasks={[row({ id: 's2', title: 'book the car in' })]} weekStart={WEEK} meId={null} userId="me" isCurrent onToggle={vi.fn()} onSelect={vi.fn()} />)
@@ -192,31 +164,4 @@ describe('the goal a week row serves', () => {
     expect(list.getByText('book the car in')).toBeInTheDocument()
     expect(list.queryByText(/Islanders/)).not.toBeInTheDocument()
   })
-})
-
-it('names only the goals this week serves, compactly; the month’s full list is a separate disclosure', () => {
-  const onSelect = vi.fn()
-  const step = row({ id: 's1', title: 'Choose chairs', goalTaskId: 'patio' })
-  const patio = createMockTask({ id: 'patio', title: 'Finish the patio', isGoal: true, bucket: 'month' })
-  render(<WeekList tasks={[patio, step]} weekStart={WEEK} meId={null} userId="me" isCurrent onToggle={vi.fn()} onSelect={onSelect}
-    goals={[{ id: 'patio', title: 'Finish the patio' }, { id: 'garage', title: 'Clear out the garage' }]} goalsLabel="October" />)
-  const served = screen.getByText('This week serves:').parentElement!
-  expect(served).toHaveTextContent('Finish the patio (1)')
-  expect(served).not.toHaveTextContent('Clear out the garage')
-  const all = screen.getByText('All October goals · 2').closest('details')!
-  expect(all).not.toHaveAttribute('open')
-  expect(all).toHaveTextContent('Clear out the garage · nothing this week')
-  fireEvent.click(within(served).getByRole('button', { name: 'Finish the patio' }))
-  expect(onSelect).toHaveBeenCalledWith('patio')
-})
-
-it('a week serving many goals shows three and says how many more, one press away', () => {
-  const goals = Array.from({ length: 6 }, (_, i) => createMockTask({ id: `g${i}`, title: `Goal ${i}`, isGoal: true, bucket: 'month' }))
-  const steps = goals.map((g, i) => row({ id: `s${i}`, title: `Step ${i}`, goalTaskId: g.id }))
-  render(<WeekList tasks={[...goals, ...steps]} weekStart={WEEK} meId={null} userId="me" isCurrent onToggle={vi.fn()} onSelect={vi.fn()} />)
-  const served = screen.getByText('This week serves:').parentElement!
-  expect(within(served).getAllByRole('button', { name: /^Goal \d$/ })).toHaveLength(3)
-  fireEvent.click(within(served).getByRole('button', { name: '+3 more' }))
-  expect(within(served).getAllByRole('button', { name: /^Goal \d$/ })).toHaveLength(6)
-  expect(within(served).getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true')
 })

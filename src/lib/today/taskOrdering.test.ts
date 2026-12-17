@@ -1,40 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  SORT_ORDER_GAP, nextTaskSortOrder, sortByManualOrder, reorderTasksByDrag,
-  reorderTasksToIndex,
-} from '@/lib/today/taskOrdering'
-
-const d = (n: number) => new Date(2026, 6, 25, 0, 0, n)
-
-describe('nextTaskSortOrder', () => {
-  it('starts at 0 for an empty list', () => {
-    expect(nextTaskSortOrder([])).toBe(0)
-  })
-  it('appends one gap past the highest', () => {
-    expect(nextTaskSortOrder([{ sortOrder: 0 }, { sortOrder: 1000 }])).toBe(2000)
-  })
-  it('ignores nulls when finding the highest', () => {
-    expect(nextTaskSortOrder([{ sortOrder: null }, { sortOrder: 5000 }])).toBe(6000)
-  })
-})
-
-describe('sortByManualOrder', () => {
-  it('orders by sortOrder when present', () => {
-    const out = sortByManualOrder([
-      { id: 'b', sortOrder: 2000, createdAt: d(1) },
-      { id: 'a', sortOrder: 1000, createdAt: d(2) },
-    ])
-    expect(out.map(i => i.id)).toEqual(['a', 'b'])
-  })
-  it('puts never-ordered items after ordered ones, oldest first', () => {
-    const out = sortByManualOrder([
-      { id: 'new', sortOrder: null, createdAt: d(9) },
-      { id: 'old', sortOrder: null, createdAt: d(1) },
-      { id: 'ordered', sortOrder: 1000, createdAt: d(5) },
-    ])
-    expect(out.map(i => i.id)).toEqual(['ordered', 'old', 'new'])
-  })
-})
+import { SORT_ORDER_GAP, reorderTasksByDrag, reorderTasksToIndex } from '@/lib/today/taskOrdering'
 
 describe('reorderTasksByDrag', () => {
   const orders = (pairs: [string, number | null][]) => new Map(pairs)

@@ -17,6 +17,7 @@ import { prepareImages } from '@/lib/paperPlan/images'
 import { buildPlanContext } from '@/lib/paperPlan/context'
 import { analyzePages, revisePlan } from '@/lib/paperPlan/api'
 import { PaperPlanError, isRetryable, paperErrorMessage } from '@/lib/paperPlan/errors'
+import { flattenAnalysis } from '@/lib/paperPlan/flatten'
 import { loadImport, newImport, storeImport, withAnalysis, type PaperImage, type PaperImport } from '@/lib/paperPlan/importState'
 import { buildSaveRows, summarizeRows } from '@/lib/paperPlan/savePlan'
 import { writePlanRows } from '@/lib/paperPlan/writeRows'
@@ -36,7 +37,7 @@ const TYPE_CHOICES: { id: ChoiceId; label: string }[] = [
 function choiceOf(item: Item): ChoiceId {
   return item.kind === 'task' && item.category === 'activity' ? 'activity' : item.kind
 }
-const LEVEL_LABEL: Record<Level, string> = { year: 'Year', season: 'Season', month: 'Month', week: 'This week', someday: 'Someday', none: 'No list' }
+const LEVEL_LABEL: Record<Level, string> = { year: 'Year', season: 'Season', month: 'Month', week: 'This week', someday: 'Later', none: 'No list' }
 
 type Step = 'intake' | 'reading' | 'review' | 'confirm' | 'saving' | 'saved'
 type Pane = 'plan' | 'pages' | 'chat'
@@ -60,17 +61,7 @@ function rememberedDomain(): DomainId {
   }
 }
 
-/** Placement for a level: the page's own period when a page plans at that level, else the current one. */
-function placementFor(level: Level, analysis: Analysis, ctx: PlanContext): Item['placement'] {
-  const page = analysis.pages.find((p) => p.period.level === level)
-  if (page?.period.start) return { level, label: page.period.label, start: page.period.start }
-  if (level === 'season' && ctx.seasons[0]) return { level, label: ctx.seasons[0].label, start: ctx.seasons[0].start }
-  if (level === 'month') {
-    const start = `${ctx.today.slice(0, 7)}-01`
-    const label = new Date(`${start}T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-    return { level, label, start }
-  }
-  if (level === 'year') return { level, label: String(ctx.year), start: `${ctx.year}-01-01` }
+function placementFor(level: Level): Item['placement'] {
   return { level, label: LEVEL_LABEL[level], start: null }
 }
 
@@ -182,7 +173,7 @@ export function PaperPlanFlow({ members, onClose }: Props) {
     setError(null)
     try {
       const { analysis } = await analyzePages(imp.images.map((i) => i.path), imp.instructions, context)
-      update(withAnalysis(imp, analysis))
+      update(withAnalysis(imp, flattenAnalysis(analysis)))
       setStep('review')
     } catch (e) {
       const code = e instanceof PaperPlanError ? e.code : 'unknown'
@@ -212,7 +203,7 @@ export function PaperPlanFlow({ members, onClose }: Props) {
     setDraft('')
     try {
       const res = await revisePlan(imp.analysis, imp.chat, message, imp.instructions, context)
-      update(withAnalysis({ ...imp, chat: [...chat, { role: 'assistant', text: res.reply, changes: res.changes }] }, res.analysis))
+      update(withAnalysis({ ...imp, chat: [...chat, { role: 'assistant', text: res.reply, changes: res.changes }] }, flattenAnalysis(res.analysis)))
     } catch (e) {
       const code = e instanceof PaperPlanError ? e.code : 'unknown'
       // The message stays in the box so "try again" is one tap.
@@ -314,7 +305,7 @@ export function PaperPlanFlow({ members, onClose }: Props) {
             <div>
               <h2 className="font-display text-2xl text-neutral-900">Turn your pages into a plan</h2>
               <p className="text-[14px] text-neutral-600 mt-1">
-                Add photos of your planning pages. Symphony reads them word for word, then proposes goals, tasks,
+                Add photos of your planning pages. Symphony reads them word for word, then proposes tasks,
                 routine ideas and notes for you to check. Nothing is saved until you approve it.
               </p>
             </div>
@@ -354,7 +345,7 @@ export function PaperPlanFlow({ members, onClose }: Props) {
                 onChange={(e) => update({ ...imp, instructions: e.target.value })}
                 disabled={step === 'reading'}
                 rows={3}
-                placeholder="e.g. The left page is my plan for the season; the right page is this month, taken from it."
+                placeholder="e.g. The left page is for this week; the right page is things for later."
                 className="mt-1.5 w-full rounded-xl border border-neutral-200 bg-bg-elevated px-3 py-2 text-[14px] text-neutral-800 placeholder:text-neutral-400"
               />
             </label>
@@ -429,25 +420,19 @@ export function PaperPlanFlow({ members, onClose }: Props) {
             </button>
             <h2 className="font-display text-2xl text-neutral-900">Save these changes?</h2>
             <ul className="rounded-xl border border-neutral-200 bg-bg-elevated divide-y divide-neutral-100 text-[14px] text-neutral-800">
-              <SummaryRow n={summary.yearGoals} one="new year goal" many="new year goals" />
-              <SummaryRow n={summary.seasonGoals} one="season goal" many="season goals" />
-              <SummaryRow n={summary.seasonTasks} one="task on the season list" many="tasks on the season list" />
-              <SummaryRow n={summary.monthGoals} one="month goal" many="month goals" />
-              <SummaryRow n={summary.monthTasks} one="task on the month list" many="tasks on the month list" />
-              <SummaryRow n={summary.otherTasks} one="other task (week, someday or Inbox)" many="other tasks (week, someday or Inbox)" />
+              <SummaryRow n={summary.otherTasks} one="task (this week, Later or Inbox)" many="tasks (this week, Later or Inbox)" />
               <SummaryRow n={summary.routines} one="routine idea, saved switched off" many="routine ideas, saved switched off" />
               <SummaryRow n={summary.notes} one="note" many="notes" />
               <li className="px-4 py-2.5">1 page note with the transcription and your photos</li>
             </ul>
             <ul className="text-[13px] text-neutral-600 space-y-1">
               <li className="flex gap-2"><Check className="w-4 h-4 text-success-600 shrink-0" />Nothing is put on Today or on a day.</li>
-              <li className="flex gap-2"><Check className="w-4 h-4 text-success-600 shrink-0" />Your existing goals, tasks and routines are not changed — only linked to.</li>
+              <li className="flex gap-2"><Check className="w-4 h-4 text-success-600 shrink-0" />Your existing tasks and routines are not changed — only linked to.</li>
               <li className="flex gap-2"><Check className="w-4 h-4 text-success-600 shrink-0" />Saved in {DOMAINS.find((d) => d.id === imp.domain)?.label ?? 'Family'}.</li>
             </ul>
             {rows.unlinked.length > 0 && (
               <div className="rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-[13px] text-neutral-700">
                 <p className="font-medium mb-1">{rows.unlinked.length} {rows.unlinked.length === 1 ? 'link is' : 'links are'} kept as a note on the item</p>
-                <p className="mb-1">A goal only holds steps on its own list, so these are written into the item instead:</p>
                 <ul className="space-y-0.5">{rows.unlinked.slice(0, 6).map((u, i) => <li key={i}>{labelFor(u.itemId)} {u.label}</li>)}</ul>
                 {rows.unlinked.length > 6 && <p className="mt-1">and {rows.unlinked.length - 6} more</p>}
               </div>
@@ -470,12 +455,6 @@ export function PaperPlanFlow({ members, onClose }: Props) {
             <h2 className="font-display text-2xl text-neutral-900">Your plan is in</h2>
             <p className="text-[14px] text-neutral-600">{summary.total} changes saved. Routines are saved switched off until you turn them on.</p>
             <div className="flex flex-wrap justify-center gap-2 pt-2">
-              {summary.seasonGoals + summary.seasonTasks > 0 && (
-                <button type="button" className="btn-secondary px-4 py-2 rounded-xl text-[14px]" onClick={() => { onClose(); navigate(summary.seasonStart ? `/season?start=${summary.seasonStart}` : '/season') }}>Open the season</button>
-              )}
-              {summary.monthGoals + summary.monthTasks > 0 && (
-                <button type="button" className="btn-secondary px-4 py-2 rounded-xl text-[14px]" onClick={() => { onClose(); navigate(summary.monthStart ? `/month?start=${summary.monthStart}` : '/month') }}>Open the month</button>
-              )}
               {/* The next step after a plan is in: choose what this week takes from it. */}
               <button type="button" className="btn-secondary px-4 py-2 rounded-xl text-[14px]" onClick={() => { onClose(); navigate('/week') }}>Choose steps for this week</button>
               <button type="button" className="btn-primary px-4 py-2 rounded-xl text-[14px]" onClick={onClose}>Done</button>
@@ -642,7 +621,7 @@ function PlanPanel({ imp, context, disabled, onEdit, onInclude }: {
                   <ul className="space-y-2">
                     {group.map((item) => (
                       <ItemRow key={item.id} item={item} included={imp.include[item.id] !== false} labelOf={labelOf}
-                        analysis={analysis} context={context} onEdit={onEdit} onInclude={onInclude} />
+                        onEdit={onEdit} onInclude={onInclude} />
                     ))}
                   </ul>
                 </div>
@@ -658,7 +637,7 @@ function PlanPanel({ imp, context, disabled, onEdit, onInclude }: {
           <ul className="space-y-2">
             {analysis.items.filter((i) => !analysis.pages.some((p) => p.page === i.page)).map((item) => (
               <ItemRow key={item.id} item={item} included={imp.include[item.id] !== false} labelOf={labelOf}
-                analysis={analysis} context={context} onEdit={onEdit} onInclude={onInclude} />
+                onEdit={onEdit} onInclude={onInclude} />
             ))}
           </ul>
         </section>
@@ -668,18 +647,16 @@ function PlanPanel({ imp, context, disabled, onEdit, onInclude }: {
 }
 
 const REL_LABEL = { derived_from: 'From', supports: 'Serves', part_of: 'Part of' } as const
-const FLAG_LABEL = { uncertain_handwriting: 'Unsure reading', uncertain_date: 'Unsure date', possible_duplicate: 'Possible duplicate', ambiguous_kind: 'Goal or task?' } as const
+const FLAG_LABEL = { uncertain_handwriting: 'Unsure reading', uncertain_date: 'Unsure date', possible_duplicate: 'Possible duplicate', ambiguous_kind: 'Task or note?' } as const
 
-function ItemRow({ item, included, labelOf, analysis, context, onEdit, onInclude }: {
+function ItemRow({ item, included, labelOf, onEdit, onInclude }: {
   item: Item
   included: boolean
   labelOf: Map<string, string>
-  analysis: Analysis
-  context: PlanContext
   onEdit: (id: string, patch: Partial<Item>) => void
   onInclude: (id: string, on: boolean) => void
 }) {
-  const levels: Level[] = item.kind === 'note' ? ['none'] : item.kind === 'goal' ? ['year', 'season', 'month'] : ['season', 'month', 'week', 'someday', 'year', 'none']
+  const levels: Level[] = item.kind === 'note' ? ['none'] : ['week', 'someday', 'none']
   return (
     <li className={`rounded-xl border px-3 py-2.5 ${included ? 'border-neutral-200 bg-bg-elevated' : 'border-dashed border-neutral-200 bg-transparent opacity-60'}`}>
       <div className="flex items-start gap-2.5">
@@ -694,16 +671,16 @@ function ItemRow({ item, included, labelOf, analysis, context, onEdit, onInclude
             <select value={choiceOf(item)} aria-label="What is this?" onChange={(e) => {
               const choice = e.target.value as ChoiceId
               const kind: ItemKind = choice === 'activity' ? 'task' : choice
-              const level: Level = kind === 'note' ? 'none' : kind === 'goal' && !['year', 'season', 'month'].includes(item.placement.level) ? 'season' : item.placement.level
+              const level: Level = kind === 'note' ? 'none' : item.placement.level
               onEdit(item.id, {
                 kind, category: choice === 'activity' ? 'activity' : undefined,
-                placement: level === item.placement.level ? item.placement : placementFor(level, analysis, context),
+                placement: level === item.placement.level ? item.placement : placementFor(level),
               })
             }} className="rounded-full border border-neutral-200 bg-bg-elevated px-2 py-0.5 text-neutral-700">
               {TYPE_CHOICES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
             </select>
             {item.kind !== 'note' && (
-              <select value={item.placement.level} aria-label="List" onChange={(e) => onEdit(item.id, { placement: placementFor(e.target.value as Level, analysis, context) })}
+              <select value={item.placement.level} aria-label="List" onChange={(e) => onEdit(item.id, { placement: placementFor(e.target.value as Level) })}
                 className="rounded-full border border-neutral-200 bg-bg-elevated px-2 py-0.5 text-neutral-700">
                 {levels.map((l) => <option key={l} value={l}>{l === item.placement.level && item.placement.label ? item.placement.label : LEVEL_LABEL[l]}</option>)}
               </select>
@@ -754,7 +731,7 @@ function ChatPanel({ imp, draft, onDraft, onSend, revising, className }: {
       <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2">
         {imp.chat.length === 0 && !revising && (
           <p className="text-[13px] text-neutral-500">
-            Talk it through: “the second line is a goal, not a task”, “move the chore chart to this month”, “that word is ‘bench’”.
+            Talk it through: “the second line is a note, not a task”, “move the chore chart to this week”, “that word is ‘bench’”.
             Changes show up in the plan; nothing is saved until you approve.
           </p>
         )}

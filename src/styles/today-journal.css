@@ -60,16 +60,12 @@
 
 /* Every sheet of paper (Today, Week, Month, Season, Year): plain small
    labels, not tracked capitals (2026-11-11, carried from board A). */
-.paper-fold :is(.above-sheet-kicker, .above-sheet-sub, .sheet-status-h),
-.wl-sheet .wl-h, .cal-sheet .gw-day-label, .cal-sheet .wl-cal .gw-day-label {
+.paper-fold :is(.above-sheet-kicker, .above-sheet-sub, .sheet-status-h) {
   font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none;
   color: var(--color-neutral-600);
 }
 /* The week's calendar sheet reads like Today's list: times in light Jost in
    the margin, no italic. */
-.cal-sheet .wl-cal .gw-days b, .cal-sheet .gw-days b {
-  font: 300 13.5px/1.7 'Jost', var(--font-family-sans); color: var(--color-neutral-600);
-}
 .cal-sheet .wl-cal > .gw-row > .gw-row-note { font-style: normal; font-family: var(--font-family-sans); font-size: 13px; }
 .today-fold .above-sheet-row-title { font-size: 17px; line-height: 1.3; }
 .today-fold .above-sheet-row-note {
@@ -94,7 +90,6 @@
 .today-page .daybook-masthead-row:has(> .masthead-numeral) > .daybook-masthead-text { flex: 1 1 16rem; }
 .today-page .daybook-masthead-row:has(> .masthead-numeral) > .daybook-masthead-controls { align-self: flex-start; margin-left: auto; }
 .today-page .daybook-masthead-row:has(> .masthead-numeral) [data-testid="masthead-eyebrow"] { margin: 0 0 4px; }
-.today-mast-eyebrow { font: 600 13px/1.2 var(--font-family-sans); color: var(--color-neutral-600); }
 .today-mast-right { display: flex; align-items: center; gap: 6px; }
 /* The day's details: one plain strip on paper directly under the picture
    (review, 2026-11-16), so they read the same over any scenery. */
@@ -368,16 +363,7 @@
 .journal-subline { margin-top: 10px; max-width: 42rem; }
 .journal-subline:empty { display: none; }
 .today-page .journal-subline .today-sentence { margin: 0; }
-.plan-period.is-journal { display: block; }
-.plan-head-main:has(> .plan-period.is-journal) { gap: 10px; }
 /* On the desk the heading stands on the sheet itself. */
-.plan-sheet-mast:empty { display: none; }
-.plan-sheet-mast .plan-head { margin: 0; align-items: flex-start; }
-.plan-sheet-mast .plan-head-tools { align-self: flex-start; }
-.plan-sheet-mast:not(:empty) ~ .plan-sheet-title {
-  margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--color-neutral-200);
-  font: 600 13px/1.2 var(--font-family-sans); color: var(--color-neutral-600);
-}
 @media (max-width: 767px) {
   .journal-num {
   flex: none; margin: 0 10px 0 -3px; font: 200 72px/.85 'Jost', var(--font-family-sans); letter-spacing: -0.03em;
@@ -549,14 +535,9 @@
 .today-page .today-focus-card .row-source.has-image img { width: 100%; height: 100%; display: block; }
 
 /* ---- Today's heading on every horizon (Scott, 2026-11-14) --------------- */
-/* Month, Season, Year: the print behind the period heading, as on Today. */
-.plan-head:has(> .heading-print) { position: relative; isolation: isolate; padding-bottom: 18px; }
-.plan-head > .heading-print { z-index: -1; }
 /* The period is a word ("November", "Fall"), not a day's number: a size
    down so it sits beside its year and dates on one line. */
-.plan-head .journal-num { font-size: 60px; }
 @media (max-width: 767px) {
-  .plan-head .journal-num { font-size: 44px; }
   .wl-sheet .wl-masthead .journal-num { font-size: 52px; }
 }
 

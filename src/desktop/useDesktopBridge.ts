@@ -12,9 +12,11 @@ import { buildTrayPayload } from './trayPayload'
 const VIEW_PATHS: Record<string, string> = {
   today: '/',
   week: '/week',
-  month: '/month',
-  season: '/season',
-  year: '/year',
+  later: '/later',
+  // An older Mac shell still has these in its menu.
+  month: '/later',
+  season: '/later',
+  year: '/later',
   inbox: '/inbox',
   routines: '/routines',
 }

@@ -269,7 +269,7 @@ describe('the row renders no source comments', () => {
     render(<ul><PlanRow row={row()} actions={['complete', 'to-lower', 'someday', 'drop']} onAction={onAction} onOpen={vi.fn()} lowerLabel="this week" /></ul>)
     const move = screen.getByRole('combobox', { name: 'Move Fix the back door' })
     const options = within(move).getAllByRole('option').map((o) => o.textContent)
-    expect(options).toEqual(['Move to…', 'Take it into this week', 'Someday', 'Drop'])
+    expect(options).toEqual(['Move to…', 'Take it into this week', 'Later', 'Drop'])
     await userEvent.selectOptions(move, 'someday')
     expect(onAction).toHaveBeenCalledWith('someday', expect.objectContaining({ id: 'r1' }))
   })

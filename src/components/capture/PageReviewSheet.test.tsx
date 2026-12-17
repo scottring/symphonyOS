@@ -124,45 +124,14 @@ describe('PageReviewSheet', () => {
   })
 })
 
-// Altitudes (2026-09-05): every page may place on the month, the season, or
-// Someday; only a year page may write goals.
+// Altitudes (2026-09-05): 2026-12-16: one list, Later, for everything past the week.
 describe('PageReviewSheet — altitudes', () => {
   it('offers the horizon placements on a week page but never a goal', () => {
     renderSheet()
     const when = screen.getAllByRole('combobox', { name: /when/i })[0]
     const labels = Array.from(when.querySelectorAll('option')).map((o) => o.textContent)
-    expect(labels).toEqual(expect.arrayContaining(['Inbox', 'This week', 'This month', 'This season', 'Someday']))
-    expect(labels).not.toContain('Year goal')
-  })
-
-  it('commits a month placement chosen in the sheet', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet()
-    await user.selectOptions(screen.getAllByRole('combobox', { name: /when/i })[0], 'month')
-    await user.click(screen.getByRole('button', { name: /add 3 items/i }))
-    expect(onCommit.mock.calls[0][0].items[0].placement).toEqual({ kind: 'month' })
-  })
-
-  it('on a year page, lines read as goals are Goal or project, count as goals, and can still be made actions', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet({
-      altitude: 'year',
-      windowDates: [],
-      notes: [],
-      items: [
-        { title: 'Half marathon', placement: { kind: 'goal' }, time: null, assigneeId: null, note: null, dateHint: null, kind: 'task' as const, recurring: null, phone: null, contactMemberId: null },
-        { title: 'Book Iceland flights', placement: { kind: 'season' }, time: null, assigneeId: null, note: null, dateHint: null, kind: 'task' as const, recurring: null, phone: null, contactMemberId: null },
-      ],
-    })
-    expect(screen.getByRole('combobox', { name: 'What is "Half marathon"?' })).toHaveValue('goal')
-    expect(screen.getByText(/read as a year page/i)).toBeInTheDocument()
-    expect(screen.getByText(/1 goal or project \/ 1 action/)).toBeInTheDocument()
-    // Year goals take people (#64): the goal row has its own Assignee select too.
-    expect(screen.getAllByRole('combobox', { name: /assignee/i })).toHaveLength(2)
-    expect(screen.getByRole('combobox', { name: 'Assignee for "Half marathon"' })).toBeInTheDocument()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'What is "Half marathon"?' }), 'task')
-    await user.click(screen.getByRole('button', { name: /add 2 items/i }))
-    expect(onCommit.mock.calls[0][0].items.map((i: { placement: unknown }) => i.placement)).toEqual([{ kind: 'someday' }, { kind: 'season' }])
+    expect(labels).toEqual(expect.arrayContaining(['Inbox', 'This week', 'Later']))
+    for (const gone of ['This month', 'This season', 'Year goal']) expect(labels).not.toContain(gone)
   })
 
   // Step 5: a month page says which month it is for, one tap to fix; a goal
@@ -199,24 +168,6 @@ describe('PageReviewSheet — altitudes', () => {
       expect(screen.getByText('Summer 2026')).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /add 1 item/i }))
       expect(onCommit.mock.calls[0][0].seasonStart).toEqual(new Date(2026, 5, 1))
-    })
-
-    it('a goal line reads Goal or project, is chosen in the same control, and commits as a goal on the month', async () => {
-      const user = userEvent.setup()
-      const { onCommit } = renderSheet({
-        altitude: 'month', today: new Date(2026, 8, 5),
-        items: [
-          { title: 'Read more', placement: { kind: 'month' }, time: null, assigneeId: null, note: null, goal: true, dateHint: null, kind: 'task' as const, recurring: null, phone: null, contactMemberId: null },
-          { title: 'Repaint the porch', placement: { kind: 'month' }, time: null, assigneeId: null, note: null, dateHint: null, kind: 'task' as const, recurring: null, phone: null, contactMemberId: null },
-        ],
-        notes: [],
-      })
-      expect(screen.getByText(/1 goal or project \/ 1 action/)).toBeInTheDocument()
-      expect(screen.getByRole('combobox', { name: 'What is "Read more"?' })).toHaveValue('goal')
-      await user.selectOptions(screen.getByRole('combobox', { name: 'What is "Repaint the porch"?' }), 'goal')
-      expect(screen.getByText(/2 goals or projects/)).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /add 2 items/i }))
-      expect(onCommit.mock.calls[0][0].items.map((i: { goal?: boolean }) => !!i.goal)).toEqual([true, true])
     })
 
     it('a goal has no day to pick — only which list it is for; an action made from it may take a day', async () => {
@@ -288,25 +239,6 @@ describe('PageReviewSheet — domain, page title, duplicates', () => {
     })
     expect(screen.getAllByText('Fall 2026').length).toBeGreaterThan(0)
     expect(screen.getByText(/Your page says/)).toBeInTheDocument()
-  })
-
-  it('flipping the chip re-windows: a Dec 12 hint becomes a date on the Winter list', async () => {
-    const user = userEvent.setup()
-    renderSheet({
-      altitude: 'season', today: new Date(2026, 8, 6), seasons: SEASONS, notes: [],
-      windowDates: ['2026-09-06'],
-      items: [{ ...base, title: 'Recital', placement: { kind: 'season' }, dateHint: '2026-12-12' }],
-    })
-    // Fall runs Sep 1 – Nov 30 here, so Dec 12 is out of the window.
-    expect(screen.getByRole('combobox', { name: 'When' })).toHaveValue('season')
-    expect(screen.getByText('Fall 2026')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Next season' }))
-    // The chip must NAME the season it re-windowed onto, not just window on it.
-    expect(screen.getByText('Winter 2026')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'When' })).toHaveValue('2026-12-12')
-    await user.click(screen.getByRole('button', { name: 'Previous season' }))
-    expect(screen.getByText('Fall 2026')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'When' })).toHaveValue('season')
   })
 
   it('a day-fact already on the calendar is listed apart and not committed', async () => {
@@ -402,26 +334,6 @@ describe('PageReviewSheet — linked lines and Year goals (Codex review, 2026-09
     expect(screen.getByRole('combobox', { name: 'What is "Renew the passports"?' })).toHaveValue('task')
     await user.click(screen.getByRole('button', { name: /add 1 item/i }))
     expect(onCommit.mock.calls[0][0].items[0].sourceId).toBeUndefined()
-  })
-
-  it('a wrongly classified Year goal becomes an action, an appointment or a routine, and back — note and person kept', async () => {
-    const user = userEvent.setup()
-    const { onCommit } = renderSheet({
-      altitude: 'year', windowDates: [], notes: [],
-      items: [{ ...base, title: 'Renew the passports', placement: { kind: 'goal' }, note: 'Both expire in March', assigneeId: 'm-iris' }],
-    })
-    const type = screen.getByRole('combobox', { name: 'What is "Renew the passports"?' })
-    expect(type).toHaveValue('goal')
-    await user.selectOptions(type, 'task')
-    await user.selectOptions(screen.getByRole('combobox', { name: /when/i }), 'season')   // → an action on the season's list
-    await user.selectOptions(type, 'appointment')
-    await user.selectOptions(type, 'routine')
-    await user.selectOptions(type, 'goal')                                                 // → back to a Year goal
-    expect(screen.getByRole('combobox', { name: 'Goal for "Renew the passports"' })).toHaveValue('goal')
-    expect(screen.getByText('Both expire in March')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Assignee for "Renew the passports"' })).toHaveValue('m-iris')
-    await user.click(screen.getByRole('button', { name: /add 1 item/i }))
-    expect(onCommit.mock.calls[0][0].items[0]).toMatchObject({ placement: { kind: 'goal' }, note: 'Both expire in March', assigneeId: 'm-iris' })
   })
 })
 

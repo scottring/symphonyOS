@@ -1,5 +1,7 @@
+import { lazyWithRetry } from '@/lib/lazyWithRetry'
 import type { AppDef } from '@/shell/types'
-import { DocumentsApp } from './DocumentsApp'
+
+const DocumentsApp = lazyWithRetry(() => import('./DocumentsApp').then((m) => ({ default: m.DocumentsApp })))
 
 // Documents shelf. No selection kind — documents open via a signed URL in a
 // new tab rather than through the global DetailPanel.

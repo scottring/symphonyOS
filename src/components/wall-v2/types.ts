@@ -18,19 +18,6 @@ export type WallV2Tint =
   | 'sand'
   | 'mint';
 
-/** A single "AT A GLANCE" card — one signal per person/topic at the top. */
-export interface WallV2GlanceCard {
-  id: string;
-  icon: LucideIcon;
-  tint: WallV2Tint;
-  /** Top line — usually a person's name or the topic. */
-  title: string;
-  /** Middle line — the situation. */
-  primary: string;
-  /** Bottom line — a small qualifier (time, instruction, count). */
-  secondary?: string;
-}
-
 /** Avatar bubble shown next to family-shared timeline items. */
 export interface WallV2MemberBubble {
   id: string;
@@ -109,22 +96,6 @@ export interface WallV2WeatherData {
   /** Optional natural-language line ("Sunny all day. Nice evening."). */
   sentence?: string;
   icon: LucideIcon;
-}
-
-/** AI Insight card payload. */
-export interface WallV2InsightData {
-  body: string;
-  cta?: string;
-  /** Internal href for the CTA — leave undefined to render as static text. */
-  href?: string;
-}
-
-/** The prioritized timed-agenda band: all-day commitments + chronological timed rows. */
-export interface WallV2ScheduleBandData {
-  /** All-day calendar events ("Mia field trip"), shown in a small strip at the top. */
-  allDay: WallV2TimelineEvent[];
-  /** Timed commitments (events + timed tasks + dinner), sorted ascending by start time. */
-  timed: WallV2TimelineEvent[];
 }
 
 /** The wall dock's actions (Add a task, Discuss, Lists, Phone, Utilities). */

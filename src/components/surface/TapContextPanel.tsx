@@ -16,8 +16,7 @@ import { PanelAssistant } from './sections/PanelAssistant'
 import { PanelNotes } from './sections/PanelNotes'
 import { PanelSource } from './sections/PanelSource'
 import { PanelSubtasks } from './sections/PanelSubtasks'
-import { ChoicesSection } from '@/components/choices/ChoicesSection'
-import { GoalLogSection } from '@/components/choices/GoalLogSection'
+import { PanelChoices } from '@/components/choices/PanelChoices'
 import { PanelPeople } from './sections/PanelPeople'
 import { PanelLinked } from './sections/PanelLinked'
 import { PanelLinks } from './sections/PanelLinks'
@@ -59,10 +58,6 @@ interface TapContextPanelProps {
    * the writer; omitted, the pane is as it was.
    */
   timingControl?: ReactNode
-  /** The goal this task serves — the value of the Goal row under the title. */
-  purpose?: ReactNode
-  /** "Make it a goal", offered in the ⋯. Omitted where it can't apply. */
-  onMakeGoal?: () => void
   task: Task
   // Reference data (Plan 1: passed in by caller — Plan 2 may push into context)
   contacts: Contact[]
@@ -318,7 +313,6 @@ export function TapContextPanel(props: TapContextPanelProps) {
   // menu's quiet way out — before Pin and Delete.
   const moreItems = (folded: PanelAction[]) => [
     ...folded.map((a) => ({ id: a.id, label: a.label, onClick: foldedClick(a) })),
-    ...(props.onMakeGoal ? [{ id: 'make-goal', label: 'Make it a goal', onClick: props.onMakeGoal }] : []),
     ...(props.onRemoveFromDay
       ? [{ id: 'remove-day', label: props.removeFromDayLabel ?? 'Remove from this day', onClick: () => { void props.onRemoveFromDay?.() } }]
       : []),
@@ -331,7 +325,7 @@ export function TapContextPanel(props: TapContextPanelProps) {
       identity={
         <>
           <PanelHeader
-            kind={task.isGoal ? 'Goal' : 'Task'}
+            kind="Task"
             title={task.title}
             onTitleChange={props.onTitleChange}
             onClose={props.onClose}
@@ -344,7 +338,6 @@ export function TapContextPanel(props: TapContextPanelProps) {
             facts={[
               // The goal it serves first, then its when — the connected-
               // planning contract (what it is FOR leads).
-              { id: 'goal', label: 'Goal', value: props.purpose ?? null },
               {
                 id: 'when',
                 label: 'When',
@@ -566,8 +559,8 @@ export function TapContextPanel(props: TapContextPanelProps) {
               onScheduleSubtask={props.onScheduleSubtask}
             />
           </div>)}
-          {task.isGoal && <ChoicesSection goal={{ kind: 'task', id: task.id }} />}
-          {task.isGoal && <GoalLogSection goal={{ kind: 'task', id: task.id }} goalContext={task.context ?? null} goalScope={task.scope ?? 'individual'} />}
+          {/* Only an old goal row can hold comparisons (the database's rule). */}
+          {task.isGoal && <PanelChoices task={task} />}
           {show('person') && (<div data-prep-field="person" className="empty:hidden">
             <PanelPeople
               contact={linked.contact}

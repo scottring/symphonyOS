@@ -19,8 +19,7 @@ export type PaperItemType = 'goal' | 'task' | 'appointment' | 'activity' | 'rout
 export type PaperTaskCategory = NonNullable<PlanItem['category']>
 
 export const PAPER_ITEM_TYPES: { id: PaperItemType; label: string }[] = [
-  { id: 'goal', label: 'Goal or project' },
-  { id: 'task', label: 'Action / task' },
+  { id: 'task', label: 'Task' },
   { id: 'appointment', label: 'Appointment' },
   { id: 'activity', label: 'Activity' },
   { id: 'routine', label: 'Routine' },

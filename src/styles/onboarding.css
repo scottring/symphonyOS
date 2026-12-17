@@ -20,23 +20,14 @@
 .onboarding-content p { margin:12px 0 18px; line-height:1.6; }
 .onboarding-content .btn-primary { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border-radius:10px; }
 .onboarding-content button:disabled { opacity:.65; }
-.onboarding-position,.onboarding-muted { color:#63777c; font-size:14px; }
-.onboarding-fields { display:grid; gap:20px; min-width:0; margin:20px 0; }
-.onboarding-fields>label { display:grid; gap:8px; font-size:15px; font-weight:500; }
-.onboarding-fields input,.onboarding-fields select { font-weight:400; }
+.onboarding-muted { color:#63777c; font-size:14px; }
 .onboarding-note { padding:18px 0; border-top:1px solid #e0e7e6; border-bottom:1px solid #e0e7e6; margin:20px 0; }
 .onboarding-note>svg { display:inline; vertical-align:middle; margin-right:5px; }
-.onboarding-people { display:flex; flex-wrap:wrap; gap:12px 20px; margin-top:10px; }
-.onboarding-people label { display:flex; align-items:center; gap:8px; min-height:44px; }
-.onboarding-people input { width:18px; height:18px; }
 .onboarding-link { color:#245b70; text-decoration:underline; text-underline-offset:3px; min-height:44px; padding:8px 0; }
 .onboarding-error { color:#8b3030; background:#fff0ef; border-radius:8px; padding:14px; margin:16px 0; }
 .onboarding-receipt { display:flex; gap:12px; align-items:flex-start; padding:18px; background:#edf6f0; color:#285f4c; border-radius:10px; margin:20px 0; }
 .onboarding-receipt>svg { flex-shrink:0; margin-top:3px; }
 .onboarding-receipt p { margin:6px 0; }
-.onboarding-routine-list { list-style:none; padding:0; display:grid; gap:12px; }
-.onboarding-routine-list li { display:grid; gap:3px; }
-.onboarding-routine-list span { font-size:14px; color:#63777c; }
 .onboarding-horizons { list-style:none; padding:0; margin:24px 0; }
 .onboarding-horizons li { display:grid; grid-template-columns:76px minmax(0,1fr) 44px; align-items:center; gap:16px; padding:14px 0; border-bottom:1px solid #e0e7e6; }
 .onboarding-horizons strong { color:#285c70; font-size:18px; font-family:var(--font-display,Georgia,serif); }

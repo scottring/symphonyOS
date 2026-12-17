@@ -30,7 +30,6 @@ vi.mock('@/hooks/useRoutines', () => ({ useRoutines: () => m.routines }))
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => m.auth }))
 vi.mock('@/hooks/useDayChoices', () => ({ useDayChoices: () => m.choices }))
 vi.mock('@/components/lazy', () => ({ TaskView: ({ task }: { task: { title: string } }) => <p>Open: {task.title}</p> }))
-vi.mock('@/components/plan/GoalPeriodShelves', () => ({ GoalPeriodShelves: () => null }))
 
 import { TaskViewContainer } from './TaskViewContainer'
 

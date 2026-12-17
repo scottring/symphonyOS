@@ -8,7 +8,7 @@
 import type { Task, TaskContext } from '@/types/task'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import { resolveEventContext } from './eventContext'
-import { layerOf, type Layer, type DomainId } from '@/lib/domains'
+import { layerOf, type Layer } from '@/lib/domains'
 
 /** Resolution inputs for event layer filtering. All optional — a caller that
  *  only has the calendar→domain mapping still gets correct calendar-level
@@ -20,13 +20,6 @@ export interface EventDomainDeps {
   getDomainForCalendar?: (calendarId?: string, calendarName?: string) => TaskContext | null
   /** Family layer also shows private events explicitly shared with family. */
   eventNotesMap?: ReadonlyMap<string, { sharedWithFamily?: boolean }>
-}
-
-/** planning_sessions period token for a session. A sole domain gets its own
- *  session; the bare token is the whole-life session, so every pre-existing
- *  row keeps working. */
-export function domainSessionToken(baseToken: string, domain: DomainId | null): string {
-  return domain ? `${baseToken}|${domain}` : baseToken
 }
 
 /** Layer-set rule: an item shows iff the layer its context maps to is checked.

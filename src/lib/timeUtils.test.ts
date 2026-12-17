@@ -1,22 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import {
-  isNow,
-  isSoon,
-  isLaterToday,
-  isPast,
-  getTimeSection,
-  groupByTimeSection,
-  formatTime,
-  formatTimeRange,
-  formatTimeLong,
-  formatTimeRangeLong,
-  getSectionForHour,
-  getDaySectionLabel,
-  getTimeOfDay,
-  groupByDaySection,
-  DAY_SECTION_BOUNDS,
-  TIMED_SECTIONS,
-  type DaySection,
+  isNow, isSoon, isLaterToday, isPast, getTimeSection, formatTime, formatTimeLong,
+  formatTimeRangeLong, getSectionForHour, getDaySectionLabel, getTimeOfDay, groupByDaySection,
+  DAY_SECTION_BOUNDS, TIMED_SECTIONS, type DaySection,
 } from './timeUtils'
 import type { TimelineItem } from '@/types/timeline'
 
@@ -170,87 +156,6 @@ describe('getTimeSection', () => {
   })
 })
 
-describe('groupByTimeSection', () => {
-  const now = new Date('2024-01-15T10:30:00')
-
-  it('groups items into correct sections', () => {
-    const items: TimelineItem[] = [
-      {
-        id: '1',
-        type: 'task',
-        title: 'Unscheduled task',
-        startTime: null,
-        endTime: null,
-        completed: false,
-      },
-      {
-        id: '2',
-        type: 'event',
-        title: 'Now event',
-        startTime: new Date('2024-01-15T10:15:00'),
-        endTime: new Date('2024-01-15T11:00:00'),
-        completed: false,
-      },
-      {
-        id: '3',
-        type: 'event',
-        title: 'Soon event',
-        startTime: new Date('2024-01-15T12:00:00'),
-        endTime: new Date('2024-01-15T13:00:00'),
-        completed: false,
-      },
-      {
-        id: '4',
-        type: 'event',
-        title: 'Later event',
-        startTime: new Date('2024-01-15T18:00:00'),
-        endTime: new Date('2024-01-15T19:00:00'),
-        completed: false,
-      },
-    ]
-
-    const grouped = groupByTimeSection(items, now)
-
-    expect(grouped.unscheduled).toHaveLength(1)
-    expect(grouped.unscheduled[0].title).toBe('Unscheduled task')
-
-    expect(grouped.now).toHaveLength(1)
-    expect(grouped.now[0].title).toBe('Now event')
-
-    expect(grouped.soon).toHaveLength(1)
-    expect(grouped.soon[0].title).toBe('Soon event')
-
-    expect(grouped.later).toHaveLength(1)
-    expect(grouped.later[0].title).toBe('Later event')
-  })
-
-  it('sorts scheduled items by start time', () => {
-    const items: TimelineItem[] = [
-      {
-        id: '1',
-        type: 'event',
-        title: 'Second',
-        startTime: new Date('2024-01-15T10:45:00'),
-        endTime: new Date('2024-01-15T11:00:00'),
-        completed: false,
-      },
-      {
-        id: '2',
-        type: 'event',
-        title: 'First',
-        startTime: new Date('2024-01-15T10:15:00'),
-        endTime: new Date('2024-01-15T10:30:00'),
-        completed: false,
-      },
-    ]
-
-    const grouped = groupByTimeSection(items, now)
-
-    expect(grouped.now[0].title).toBe('First')
-    expect(grouped.now[1].title).toBe('Second')
-  })
-})
-
 describe('formatTime', () => {
   it('formats morning time correctly', () => {
     const time = new Date('2024-01-15T09:30:00')
@@ -270,20 +175,6 @@ describe('formatTime', () => {
   it('formats noon correctly', () => {
     const time = new Date('2024-01-15T12:00:00')
     expect(formatTime(time)).toBe('12p')
-  })
-})
-
-describe('formatTimeRange', () => {
-  it('formats time range correctly', () => {
-    const start = new Date('2024-01-15T09:30:00')
-    const end = new Date('2024-01-15T10:30:00')
-    expect(formatTimeRange(start, end)).toBe('9:30a|10:30a') // pipe separator for stacked display
-  })
-
-  it('returns All day for all-day events', () => {
-    const start = new Date('2024-01-15T00:00:00')
-    const end = new Date('2024-01-16T00:00:00')
-    expect(formatTimeRange(start, end, true)).toBe('All day')
   })
 })
 

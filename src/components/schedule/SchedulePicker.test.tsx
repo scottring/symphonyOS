@@ -70,7 +70,7 @@ describe('SchedulePicker', () => {
     render(<SchedulePicker onSchedule={vi.fn()} onReschedule={vi.fn()} loads={todayLoads()} />)
     await openPicker(user)
 
-    const someday = screen.getByText('Someday').closest('[data-tile]')!
+    const someday = screen.getByText('Later').closest('[data-tile]')!
     expect(within(someday).queryByRole('progressbar')).toBeNull()
   })
 
@@ -195,7 +195,7 @@ describe('a relative tile nobody handles', () => {
     render(<SchedulePicker onSchedule={vi.fn()} loads={new Map()} />)
     await userEvent.click(screen.getByRole('button', { name: /schedule/i }))
     expect(screen.queryByRole('menuitem', { name: /Tomorrow/ })).toBeNull()
-    expect(screen.queryByRole('menuitem', { name: /Someday/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Later/ })).toBeNull()
     // The one that always worked is still there.
     expect(screen.getByRole('button', { name: /Pick date & time/ })).toBeInTheDocument()
   })
@@ -211,7 +211,7 @@ describe('a relative tile nobody handles', () => {
       />,
     )
     await userEvent.click(screen.getByRole('button', { name: /schedule/i }))
-    expect(screen.queryByRole('menuitem', { name: /Someday/ })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: /Later/ })).toBeNull()
     await userEvent.click(screen.getByRole('menuitem', { name: /Tomorrow/ }))
     expect(onReschedule).toHaveBeenCalledWith('tomorrow')
   })
@@ -219,7 +219,7 @@ describe('a relative tile nobody handles', () => {
   it('offers every tile when the caller names none', async () => {
     render(<SchedulePicker onSchedule={vi.fn()} onReschedule={vi.fn()} loads={new Map()} />)
     await userEvent.click(screen.getByRole('button', { name: /schedule/i }))
-    expect(screen.getByRole('menuitem', { name: /Someday/ })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /Later/ })).toBeInTheDocument()
     expect(screen.getByRole('menuitem', { name: /Tomorrow/ })).toBeInTheDocument()
   })
 })

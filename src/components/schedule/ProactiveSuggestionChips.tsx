@@ -8,8 +8,8 @@ interface ProactiveSuggestionChipsProps {
   suggestions: ProactiveSuggestion[]
   onAct: (suggestionId: string, detail?: string, outcome?: string) => void
   onDismiss: (suggestionId: string) => void
-  /** For someday action — calls onPush with 'quarter' bucket */
-  onPush?: (taskId: string, target: 'quarter') => void
+  /** For someday action — calls onPush with 'someday' bucket */
+  onPush?: (taskId: string, target: 'someday') => void
   /** For stale action — delete task */
   onDelete?: (taskId: string) => void
   /** For guided_chat action — opens chat with entity context */
@@ -108,8 +108,8 @@ export function ProactiveSuggestionChips({
         break
       case 'someday':
         if (onPush) {
-          onPush(s.entityId, 'quarter')
-          onAct(s.id, 'Moved to Someday')
+          onPush(s.entityId, 'someday')
+          onAct(s.id, 'Moved to Later')
         }
         break
       case 'stale':

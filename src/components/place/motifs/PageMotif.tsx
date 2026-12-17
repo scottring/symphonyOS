@@ -267,5 +267,3 @@ export function PageMotif({ motif, className = '' }: { motif: MotifId; className
   const Drawn = MOTIFS[motif]
   return <Drawn className={className} />
 }
-
-export const MOTIF_IDS = Object.keys(MOTIFS) as MotifId[]

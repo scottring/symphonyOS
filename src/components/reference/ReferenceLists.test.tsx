@@ -12,7 +12,7 @@ vi.mock('@/hooks/useSupabaseTasks', () => ({ useSupabaseTasks: () => ({ tasks: d
 vi.mock('@/hooks/useFamilyMembers', () => ({ useFamilyMembers: () => ({ getCurrentUserMember: () => ({ id: 'me' }) }) }))
 vi.mock('@/hooks/useDomain', () => ({ useDomain: () => ({ layers: new Set(['personal']) }) }))
 vi.mock('@/hooks/useGatedTaskActions', async (importOriginal) => ({ ...await importOriginal<typeof import('@/hooks/useGatedTaskActions')>(), useGatedTaskActions: () => ({ updateTask: data.update, pushTask: async (...args: unknown[]) => { if (!data.allow) return false; await data.push(...args); return true } }) }))
-function task(id: string, bucket: 'week' | 'month' | 'timed', extra = {}): Task {
+function task(id: string, bucket: 'week' | 'timed', extra = {}): Task {
   return { id, title: id, bucket, context: 'personal', completed: false, createdAt: new Date(), updatedAt: new Date(), ...extra } as Task
 }
 function Page() {
@@ -24,33 +24,30 @@ function mount(userId = 'one', initial = '/today') {
 }
 beforeEach(() => {
   sessionStorage.clear(); vi.clearAllMocks(); data.allow = true
-  data.tasks = [task('Book a service visit', 'week'), task('Read a book', 'month')]
+  data.tasks = [task('Book a service visit', 'week')]
 })
 afterEach(() => vi.useRealTimers())
 
 describe('Pinned reference lists', () => {
-  it('keeps both lists alongside a different page without writing or navigating on pin', () => {
+  it('keeps the week list alongside a different page without writing or navigating on pin', () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'Pin week list' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Pin month list' }))
     fireEvent.click(screen.getByText('Notes page'))
     expect(screen.getByText('/notes')).toBeInTheDocument()
     expect(screen.getByText('Book a service visit')).toBeInTheDocument()
-    expect(screen.getByText('Read a book')).toBeInTheDocument()
     expect(data.push).not.toHaveBeenCalled(); expect(data.update).not.toHaveBeenCalled(); expect(data.complete).not.toHaveBeenCalled()
   })
   it('restores period pins for the same user, never another account', () => {
-    const view = mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin month list' })); view.unmount()
-    const restored = mount(); expect(screen.getByText('Read a book')).toBeInTheDocument(); restored.unmount()
-    mount('two'); expect(screen.queryByText('Read a book')).not.toBeInTheDocument()
-    expect(sessionStorage.getItem('symphony-reference-lists:one')).not.toContain('Read a book')
+    const view = mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin week list' })); view.unmount()
+    const restored = mount(); expect(screen.getByText('Book a service visit')).toBeInTheDocument(); restored.unmount()
+    mount('two'); expect(screen.queryByText('Book a service visit')).not.toBeInTheDocument()
+    expect(sessionStorage.getItem('symphony-reference-lists:one')).not.toContain('Book a service visit')
   })
-  it('uses domain, assignee and period filtering', () => {
-    data.tasks.push(task('Private work', 'week', { context: 'work' }), task('Someone else', 'week', { assignedTo: 'other' }), task('Future month', 'month', { monthStart: new Date(2099, 0, 1) }))
-    mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin week list' })); fireEvent.click(screen.getByRole('button', { name: 'Pin month list' }))
+  it('uses domain, assignee and who-it-is-for filtering', () => {
+    data.tasks.push(task('Private work', 'week', { context: 'work' }), task('Someone else', 'week', { assignedTo: 'other' }))
+    mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin week list' }))
     expect(screen.queryByText('Private work')).not.toBeInTheDocument()
     expect(screen.queryByText('Someone else')).not.toBeInTheDocument()
-    expect(screen.queryByText('Future month')).not.toBeInTheDocument()
   })
   // "Do today" is the Today command (S4): dated today AND chosen. The week
   // commitment stays — a date never erases it (placement module).
@@ -63,13 +60,8 @@ describe('Pinned reference lists', () => {
     expect(data.update).toHaveBeenCalledWith('Book a service visit', { plannedOn: today })
     expect(screen.getByText('/notes')).toBeInTheDocument()
   })
-  it('does not resolve a cancelled placement, and reports failed saves', async () => {
-    // A month row's "This week" is a placement: it goes through the gate.
-    data.allow = false; mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin month list' }))
-    fireEvent.click(screen.getByRole('button', { name: 'This week' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'This week' })).toBeEnabled())
-    expect(data.push).not.toHaveBeenCalled()
-    data.allow = true
+  it('reports a failed save and lets you try again', async () => {
+    mount()
     fireEvent.click(screen.getByRole('button', { name: 'Pin week list' }))
     data.update.mockRejectedValueOnce(new Error('offline'))
     fireEvent.click(screen.getByRole('button', { name: 'Do today' }))
@@ -91,25 +83,15 @@ describe('Pinned reference lists', () => {
   it('does not draw a second copy of a list the page is already showing', () => {
     mount()
     fireEvent.click(screen.getByRole('button', { name: 'Pin week list' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Pin month list' }))
     expect(screen.getByText('Book a service visit')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Week page'))
-    // /week holds the week list and folds the month beneath it, so BOTH pinned
-    // panels stand down — and the pins are kept, not dropped.
+    // /week is the week list, so the pinned copy stands down — the pin is kept.
     expect(screen.queryByRole('complementary', { name: 'Pinned reference lists' })).not.toBeInTheDocument()
-    expect(screen.getAllByText(/on this page/)).toHaveLength(2)
+    expect(screen.getAllByText(/on this page/)).toHaveLength(1)
     expect(data.push).not.toHaveBeenCalled(); expect(data.update).not.toHaveBeenCalled()
     // Navigating away brings the same pins straight back.
     fireEvent.click(screen.getByText('Notes page'))
     expect(screen.getByText('Book a service visit')).toBeInTheDocument()
-    expect(screen.getByText('Read a book')).toBeInTheDocument()
-  })
-  it('keeps a pinned week list on /month, which does not show one', () => {
-    mount('one', '/month')
-    fireEvent.click(screen.getByRole('button', { name: 'Pin week list' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Pin month list' }))
-    expect(screen.getByText('Book a service visit')).toBeInTheDocument()
-    expect(screen.queryByText('Read a book')).not.toBeInTheDocument()
   })
   it('unpins without changing tasks', () => {
     mount(); fireEvent.click(screen.getByRole('button', { name: 'Pin week list' })); fireEvent.click(screen.getAllByRole('button', { name: 'Unpin week list' })[0])

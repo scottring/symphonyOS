@@ -1,4 +1,5 @@
 // src/shell/DetailPanel.tsx
+import { Suspense } from 'react';
 import { useSelection } from './providers/SelectionProvider';
 import { resolveAppForSelection, type AppRegistry } from './appRegistry';
 
@@ -15,5 +16,5 @@ export function DetailPanel({ registry }: Props) {
   // Keying on the selection forces a fresh mount when the selection changes,
   // so panels reset their local state (active tab, optimistic edits, etc.)
   // without each panel having to handle prop-driven resets internally.
-  return <Component key={`${selection.kind}:${selection.id}`} selection={selection} />;
+  return <Suspense fallback={null}><Component key={`${selection.kind}:${selection.id}`} selection={selection} /></Suspense>;
 }

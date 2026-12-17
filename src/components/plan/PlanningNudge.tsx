@@ -25,10 +25,9 @@
 
 import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useHouseholdSeasons } from '@/hooks/useHouseholdSeasons'
 import { usePlanningSessionsIndex } from '@/hooks/usePlanningSessionsIndex'
 import { readCadenceConfig, localYmd } from '@/lib/cadence/config'
-import { planningNudge, type NudgeKind } from '@/lib/planning/nudges'
+import { planningNudge } from '@/lib/planning/nudges'
 
 export const PLAN_NUDGE_DISMISSED_KEY = (uid: string) => `symphony.planNudge.dismissed.${uid}`
 
@@ -36,15 +35,10 @@ const REFRESH_MS = 60_000
 
 interface PlanningNudgeProps {
   uid: string
-  /** Show only this kind of nudge — the module skips the others, so a year
-   *  candidate above the week in precedence does not silence it. Today
-   *  passes `week`. */
-  only?: Exclude<NudgeKind, 'first-use'>
 }
 
-export function PlanningNudge({ uid, only }: PlanningNudgeProps) {
-  const { seasons } = useHouseholdSeasons()
-  const { completed, neverPlanned, loading, error } = usePlanningSessionsIndex()
+export function PlanningNudge({ uid }: PlanningNudgeProps) {
+  const { completed, loading, error } = usePlanningSessionsIndex()
 
   const [dismissedToken, setDismissedToken] = useState<string | null>(null)
   useEffect(() => {
@@ -70,15 +64,12 @@ export function PlanningNudge({ uid, only }: PlanningNudgeProps) {
     if (loading || error) return null
     return planningNudge({
       now: new Date(),
-      seasons,
       weekStartsOn: readCadenceConfig().weekStartsOn,
       completed,
-      neverPlanned,
       dismissedToken,
-      only,
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `today` stands in for `new Date()`; the Date itself is deliberately not a dep.
-  }, [loading, error, seasons, completed, neverPlanned, dismissedToken, only, today])
+  }, [loading, error, completed, dismissedToken, today])
 
   const handleDismiss = useCallback(() => {
     if (!nudge) return
