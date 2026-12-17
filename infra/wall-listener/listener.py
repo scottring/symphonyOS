@@ -325,6 +325,7 @@ class Listener:
     now: Callable[[], time] = field(default_factory=lambda: (lambda: datetime.now().time()))
     state: str = "starting"
     muted: bool = False
+    _told_quiet: Optional[bool] = None  # what the page last heard about quiet hours
     _listen_now: threading.Event = field(default_factory=threading.Event)
     _cancel: threading.Event = field(default_factory=threading.Event)
     _finish: threading.Event = field(default_factory=threading.Event)
@@ -345,6 +346,7 @@ class Listener:
 
     def set_state(self, state: str) -> None:
         self.state = state
+        self._told_quiet = self.quiet
         self.send({"type": "state", "state": state, "wake": WAKE_LABEL if self.cfg.wake else None,
                    "muted": self.muted, "quiet": self.quiet})
 
@@ -418,7 +420,9 @@ class Listener:
             if not self.wake_on:
                 if self.source.is_open:
                     self.source.close()
-                if self.state != self.resting_state():
+                # Quiet hours can end while muted: the state stays "muted", but
+                # the page must hear it, or it says "quiet hours" all day.
+                if self.state != self.resting_state() or self._told_quiet != self.quiet:
                     self.set_state(self.resting_state())
                 clock.sleep(0.1)
                 continue

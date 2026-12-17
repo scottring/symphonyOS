@@ -11,6 +11,8 @@ Wants=pipewire.service
 WorkingDirectory=%h/wall-listener
 Environment=WALL_QUIET_HOURS=21:00-06:30
 Environment=WALL_VOICE=%h/wall-listener/voices/en_US-lessac-medium.onnx
+# The EMEET's own volume comes back as 0 after a restart.
+ExecStartPre=-/usr/bin/amixer -q -c Plus sset PCM 70%
 ExecStart=%h/wall-listener/venv/bin/python %h/wall-listener/listener.py
 Restart=on-failure
 RestartSec=5

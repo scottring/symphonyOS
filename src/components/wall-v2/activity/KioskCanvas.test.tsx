@@ -566,6 +566,12 @@ describe('Kitchen wall v2: the conversation dock', () => {
     expect(strip()).toHaveAttribute('data-strip', 'open')
   })
 
+  it('a mic switched off says so, even in quiet hours', async () => {
+    render(<Harness v1={v1Rest} voice={voice} />)
+    await act(async () => FakeSocket.last!.open({ state: 'muted', muted: true, quiet: true }))
+    expect(dock().getByRole('button', { name: /Talk to Symphony/ })).toHaveAccessibleName(/microphone is off/)
+  })
+
   it('More: listening on/off is a tile that mutes the listener', async () => {
     render(<Harness v1={v1Rest} voice={voice} />)
     await act(async () => FakeSocket.last!.open())

@@ -78,8 +78,10 @@ export function KioskDock(p: KioskDockProps) {
   const t = p.tell
   const l = t.listener
   const wake = l.wake ?? 'Hey Symphony'
-  const quiet = t.live && l.quiet && !t.isListening
   const muted = t.live && l.muted
+  // Switched off is the reason to give, whatever the hour (2026-12-17: it said
+  // "quiet hours" over a mic that had been off for two months).
+  const quiet = t.live && l.quiet && !muted && !t.isListening
   const off = quiet || muted
   const [typed, setTyped] = useState('')
   const input = useRef<HTMLInputElement>(null)

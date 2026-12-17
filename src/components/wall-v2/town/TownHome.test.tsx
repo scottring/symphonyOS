@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FamilyMember } from '@/types/family'
 import { PAINTED } from '@/lib/town/places'
@@ -78,17 +78,15 @@ describe("the kitchen wall's Overview", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Puzzles, done. Tap to undo' }))
     expect(onUndoRow).toHaveBeenCalledTimes(2)
   })
-  it('with nothing left today, the lawn says the next appointment, and only there', () => {
-    const base = props()
-    const a = (key: string, title: string, time: string) => ({ key, title, time, note: null, late: false, owners: [], ids: [], open: null })
-    render(<TownHome p={{ ...base, town: { ...base.town!, ahead: [a('1', 'Winter break', 'Fri'), a('2', 'Grandpa', 'Fri 4:00')] } }} night={false} />)
-    expect(screen.getByText('Next, Fri 4:00')).toBeTruthy()
+  it('Today has dinner at its time, between what is before it and after it, and the picture has neither', () => {
+    const onOpenDinner = vi.fn(), base = props({ dinner: { title: 'Turkey chili' } as never, onOpenDinner })
+    const a = (key: string, title: string, time: string | null) => ({ key, title, time, note: null, late: false, owners: [], ids: [], open: null })
+    render(<TownHome p={{ ...base, town: { ...base.town!, today: [a('1', 'Pick up', '5:15'), a('2', 'Puzzles', '6:45'), a('3', 'Sweep', null)], ahead: [a('4', 'Grandpa', 'Fri 4:00')] } }} night={false} />)
+    const list = within(screen.getByRole('region', { name: 'Today' }))
+    expect(list.getAllByText(/Pick up|Turkey chili|Puzzles|Sweep/).map((e) => e.textContent)).toEqual(['Pick up', 'Turkey chili', 'Puzzles', 'Sweep'])
+    expect(within(screen.getByRole('region', { name: 'The town' })).queryByText(/Turkey chili|Grandpa/)).toBeNull()
     expect(screen.getAllByText('Grandpa')).toHaveLength(1)
-  })
-  it('opens dinner from its card', () => {
-    const onOpenDinner = vi.fn()
-    render(<TownHome p={props({ dinner: { title: 'Turkey chili' } as never, onOpenDinner })} night={false} />)
-    fireEvent.click(screen.getByRole('button', { name: /^Dinner/ }))
+    fireEvent.click(list.getByText('Turkey chili'))
     expect(onOpenDinner).toHaveBeenCalled()
   })
 })

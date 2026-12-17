@@ -1,9 +1,9 @@
 // The kitchen wall's Overview, its resting screen (Scott, 2026-12-17: "Home
 // should be called Overview"; Home is the house in the middle of the town).
 // Left, the painted town: a lit room has something for the family, and a
-// building opens. On its lawn, the next thing and tonight's dinner. Right,
-// three lists, each thing once: School (due or late, and not ticked), the rest
-// of today, and what's coming up. Everything else (recipes, cooking, jobs,
+// building opens. Right, three lists, each thing once: School (due or late,
+// and not ticked), the rest of today with dinner at its time, and what's
+// coming up. Nothing is laid over the picture but the buildings' names. Everything else (recipes, cooking, jobs,
 // lists, lights, the mic) stays on the bar below. Presentation only.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
@@ -31,7 +31,7 @@ const SIGN: Record<string, [number, number]> = { station: [205, 196], school: [6
 /** The most each list shows. When they don't all fit whole, the days ahead
  *  give way first, then school's extra rows, then today; the heading counts
  *  the rest. */
-const MOST = { school: 6, today: 7, ahead: 6 }
+const MOST = { school: 6, today: 8, ahead: 6 }
 const LEAST = { school: 2, today: 3, ahead: 2 }
 type Caps = typeof MOST
 
@@ -101,6 +101,12 @@ function Ring({ done, label, onClick }: { done: boolean; label: string; onClick:
   return <button type="button" className={`th-ring${done ? ' is-on' : ''}`} aria-pressed={done} aria-label={label} onClick={onClick}>{done && <Check aria-hidden="true" strokeWidth={3.2} />}</button>
 }
 
+/** A row of Today or Coming up; dinner and what leads bring their own tap. */
+type DayRow = OverviewRow & { onTap?: () => void; dinner?: boolean }
+
+/** "6:30" → minutes, read as the next time the clock says it after `from`. */
+const mins = (t: string, from: number) => { const [h, m] = t.split(':').map(Number); const v = (h % 12) * 60 + (m || 0); return v >= from ? v : v + 720 }
+
 type Ticks<T extends { key: string }> = ReturnType<typeof useTicks<T>>
 
 function SchoolList({ p, ticks, later, cap, digest, night }: { p: KioskHomeV1Props; ticks: Ticks<SchoolTodo>; later: number; cap: number; digest: DigestLine | null; night: boolean }) {
@@ -143,20 +149,23 @@ function SchoolList({ p, ticks, later, cap, digest, night }: { p: KioskHomeV1Pro
   )
 }
 
-function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string; p: KioskHomeV1Props; ticks: Ticks<OverviewRow>; cap: number }) {
+function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string; p: KioskHomeV1Props; ticks: Ticks<DayRow>; cap: number }) {
   const { all, ticked, flip } = ticks
+  // Dinner is never the one left out.
+  const shown = all.slice(0, cap), dinner = all.find((r) => r.dinner)
+  if (dinner && !shown.includes(dinner)) shown.splice(-1, 1, dinner)
   return (
     <section aria-label={title}>
       <Head title={title} more={Math.max(0, all.length - cap)} onOpen={p.onOpenDay} />
-      {all.slice(0, cap).map((r, i) => {
+      {shown.map((r, i) => {
         const done = ticked.has(r.key)
         const who = r.owners.map((id) => p.members.find((m) => m.id === id)).filter((m): m is FamilyMember => !!m).map(first).filter((n) => !r.title.includes(n)).join(' and ')
         const note = [r.note, who].filter(Boolean).join(', ')
         const words = <><b>{r.title}</b>{note && <small className={r.late ? 'is-late' : ''}>{note}</small>}</>
         const open = r.open ?? r.ids[0]
-        const onOpen = !open ? undefined : open.startsWith('task-') && p.onOpenWork ? () => p.onOpenWork!(open.slice(5)) : () => p.onTapRow(open)
+        const onOpen = r.onTap ? r.onTap : !open ? undefined : open.startsWith('task-') && p.onOpenWork ? () => p.onOpenWork!(open.slice(5)) : () => p.onTapRow(open)
         return (
-          <div key={r.key} className={`th-row${done ? ' is-done' : ''}`}>
+          <div key={r.key} className={`th-row${done ? ' is-done' : ''}${r.dinner ? ' is-dinner' : ''}`}>
             {r.time && <span className="th-time">{r.time}</span>}
             {onOpen ? <button type="button" className="th-words" onClick={onOpen}>{words}</button> : <span className="th-words">{words}</span>}
             {r.ids.length > 0 && p.onCompleteRow && (
@@ -174,31 +183,37 @@ function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { notes, digest, onOpen, today, ahead, done } = p.town!
   const town = useTown().buildings
-  const { lead, rest, dinner } = dayCards(p, night)
+  const { lead, dinner } = dayCards(p, night)
   const school = schoolTodo({ kids: p.kids, notes, ahead: p.board?.school ?? [], loose: p.schoolLoose, now: p.now })
-  // What leads, and who carries it. Something under way while dinner is on
-  // leads too: the day cards leave it out.
-  const card = lead ?? rest[0] ?? null
-  const led = card ? today.find((r) => r.ids.includes(card.id) || r.key === card.id) : night ? undefined : today.find((r) => r.time)
-  const big = card ? { ...card, owners: led?.owners ?? card.owners } : led ? { id: led.key, lead: 'now', time: led.time!, title: led.title, owners: led.owners, line: null, onTap: () => p.onTapRow(led.open ?? led.key) } : null
   const planned = dinner && dinner.id !== 'no-dinner'
   const lit = new Set(notes.filter(isHot).map((n) => n.place))
   if (planned) lit.add('kitchen')
   if (school.length) lit.add('school')
   const due = schoolDue(school, p, done)
   const owed = due.filter((r) => r.kids.length || r.ids.length).length
-  // Each thing once: School's own are School's, and what leads is on the lawn.
+  // Each thing once: School's own are School's.
   const ids = new Set(school.flatMap((s) => [...s.ids, ...s.kids.map((k) => k.taskId)]).map((id) => `task-${id}`))
   const names = new Set(school.map((s) => s.title.trim().toLowerCase()))
   const schools = (r: OverviewRow) => ids.has(r.key) || (r.ids.length > 0 && r.ids.every((id) => ids.has(id))) || names.has(r.title.trim().toLowerCase())
-  const coming = ahead.filter((r) => !schools(r) && r.key !== big?.id)
   const inTown = notes.filter((n) => !ids.has(`task-${n.id}`))
-  // Nothing left today: the lawn says what's next, whatever day it is.
-  const nextUp = big ? null : coming.find((r) => /\d/.test(r.time ?? '')) ?? null
-  const who = (owners: string[]) => owners.map((id) => p.members.find((m) => m.id === id)).filter((m): m is FamilyMember => !!m).map(first).join(' and ')
+  const own = (c: NonNullable<typeof lead>, time: string, over: Partial<DayRow> = {}): DayRow => ({ key: c.id, title: c.title, time, note: c.line?.split('\n')[0] ?? null, late: false, owners: [], ids: [], open: null, onTap: c.onTap, ...over })
+  // Today, by the clock: what leads says when ("in 40 min"), and dinner is at
+  // its time, all day, eaten or not.
+  const day: DayRow[] = today.filter((r) => !schools(r))
+  const at = night || !lead ? -1 : day.findIndex((r) => r.key === lead.id || r.ids.includes(lead.id))
+  if (at !== -1 && lead?.lead && lead.lead !== 'next') day[at] = { ...day[at], note: lead.lead === 'now' ? 'Now' : lead.lead }
+  const door = lead?.id === 'door' ? lead : null
+  if (door && !night) day.unshift(own(door, door.time))
+  if (dinner) {
+    const from = Math.max(0, p.now.getHours() * 60 + p.now.getMinutes() - 60)
+    const after = day.findIndex((r) => !r.time || mins(r.time, from) > p.anchors.dinner)
+    day.splice(after === -1 ? day.length : after, 0, own(dinner, dinner.time, { key: 'dinner', note: 'Dinner', dinner: true }))
+  }
+  const coming: DayRow[] = ahead.filter((r) => !schools(r))
+  if (door && night) coming.unshift(own(door, `${(p.weekend.tomorrowLabel || 'Tomorrow').slice(0, 3)} ${door.time}`))
   const schoolTicks = useTicks(due)
-  const todayTicks = useTicks(today.filter((r) => !schools(r) && r !== led))
-  const aheadTicks = useTicks(coming.filter((r) => r !== nextUp))
+  const todayTicks = useTicks(day)
+  const aheadTicks = useTicks(coming)
   // Whole rows only: what doesn't fit is counted in its heading.
   const box = useRef<HTMLDivElement>(null)
   const [caps, setCaps] = useState<Caps>(MOST)
@@ -229,25 +244,10 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
             </button>
           )
         })}
-        <div className="th-cards">
-          <button type="button" className="th-card" onClick={big?.onTap ?? p.onOpenDay} disabled={!big?.onTap && !p.onOpenDay}>
-            {big
-              ? <><small>{big.lead === 'now' ? 'Now' : 'Next'}, {big.time}{big.lead && !['now', 'next'].includes(big.lead) && <em>{big.lead}</em>}</small><b>{big.title}</b><small>{[who(big.owners), big.line?.split('\n')[0]].filter(Boolean).join(', ') || ' '}</small></>
-              : nextUp
-                ? <><small>Next, {nextUp.time}</small><b>{nextUp.title}</b></>
-                : <><small>{night ? 'Tomorrow' : 'Today'}</small><b>{night ? 'Nothing on the clock' : 'Nothing else today'}</b></>}
-          </button>
-          {dinner && (
-            <button type="button" className={`th-card${dinner.photo ? ' has-photo' : ''}`} onClick={dinner.onTap} disabled={!dinner.onTap} aria-label={`Dinner, ${dinner.title}, ${dinner.time}`}>
-              {dinner.photo && <img src={dinner.photo} alt="" />}
-              <span><small>Dinner, {dinner.time}</small><b>{dinner.title}</b></span>
-            </button>
-          )}
-        </div>
       </section>
       <div ref={box} className="th-side">
         <SchoolList p={p} ticks={schoolTicks} later={school.length - due.length} cap={caps.school} digest={digest} night={night} />
-        <DayList title={night ? 'Left from today' : 'Today'} empty={big && !night ? 'Nothing else today.' : 'Nothing left today.'} p={p} ticks={todayTicks} cap={caps.today} />
+        <DayList title={night ? 'Left from today' : 'Today'} empty="Nothing left today." p={p} ticks={todayTicks} cap={caps.today} />
         <DayList title="Coming up" empty="Nothing in the next week." p={p} ticks={aheadTicks} cap={caps.ahead} />
       </div>
     </div>

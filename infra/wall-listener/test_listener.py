@@ -1,5 +1,6 @@
 """python -m unittest test_listener   (no microphone, no models)"""
 
+import threading
 import unittest
 from datetime import time
 
@@ -7,7 +8,7 @@ import numpy as np
 
 from endpoint import Endpointer
 from wake import match_wake, strip_wake, worth_a_command
-from listener import in_quiet_hours, origin_allowed, parse_quiet_hours
+from listener import Config, Listener, MicSource, in_quiet_hours, origin_allowed, parse_quiet_hours
 
 FRAME = 1280
 
@@ -81,6 +82,25 @@ class Rules(unittest.TestCase):
         self.assertFalse(in_quiet_hours(q, time(15, 0)))
         self.assertFalse(in_quiet_hours(None, time(23, 0)))
         self.assertIsNone(parse_quiet_hours("off"))
+
+
+    def test_muted_still_says_when_quiet_hours_end(self):
+        # 2026-12-17: muted before a 4 AM restart, the wall said "quiet hours" all afternoon.
+        told, clock = [], [time(4, 0)]
+        models = type("M", (), {"whisper": object()})()
+
+        def send(msg):
+            told.append((msg["state"], msg["quiet"]))
+            if len(told) == 1:
+                clock[0] = time(6, 30)
+            else:
+                l.stop()
+        l = Listener(Config(quiet_hours=parse_quiet_hours("21:00-06:30")), models, MicSource(None), send, now=lambda: clock[0], muted=True)
+        t = threading.Thread(target=l.run, daemon=True)
+        t.start()
+        t.join(2)
+        l.stop()
+        self.assertEqual(told, [("muted", True), ("muted", False)])
 
 
 if __name__ == "__main__":
