@@ -123,7 +123,8 @@ export function TiptapEditor({
   // (switching entities, programmatic updates).
   // emitUpdate: false avoids triggering onChange when syncing external content.
   useEffect(() => {
-    if (editor && !editor.isFocused && html !== editor.getHTML()) {
+    // A hidden panel's effects can run again on an editor that has already closed.
+    if (editor && !editor.isDestroyed && !editor.isFocused && html !== editor.getHTML()) {
       editor.commands.setContent(html, { emitUpdate: false })
     }
   }, [html, editor])
@@ -137,7 +138,7 @@ export function TiptapEditor({
   // echo persists an empty document over the real note. It destroyed a live
   // event note on 2026-08-05. Editability is not content; it must never write.
   useEffect(() => {
-    if (editor) {
+    if (editor && !editor.isDestroyed) {
       editor.setEditable(editable, false)
     }
   }, [editor, editable])

@@ -3,6 +3,14 @@ import React from 'react'
 import { cleanup } from '@testing-library/react'
 import { afterEach, vi } from 'vitest'
 
+// happy-dom answers '' when Node's own nodeName getter is asked about an element or text; browsers give its name.
+// DOMPurify asks exactly that way, and would strip most of what it cleans.
+const nodeName = Object.getOwnPropertyDescriptor(Node.prototype, 'nodeName')
+if (nodeName?.get) {
+  const ask = nodeName.get
+  Object.defineProperty(Node.prototype, 'nodeName', { ...nodeName, get(this: Node) { return ask.call(this) || (this.nodeType === 1 ? (this as Element).tagName : this.nodeType === 3 ? '#text' : '') } })
+}
+
 // Global mock for Supabase client - provides chainable query methods
 // Individual tests can override with more specific mocks if needed
 vi.mock('@/lib/supabase', () => {
