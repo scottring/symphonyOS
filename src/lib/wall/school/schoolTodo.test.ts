@@ -31,7 +31,7 @@ describe('what school still wants', () => {
     const ahead = [{ title: 'Return bazaar money', when: 'Tomorrow', inDays: 1, optional: false }, { title: 'Fluency homework due', when: 'Tomorrow', inDays: 1, optional: false }]
     const rows = schoolTodo({ kids: [kid('liam', { homework: [hw('a', 'Fluency homework', 17, 'Tomorrow')] })], notes: [], ahead, now })
     expect(rows.map((r) => r.title)).toEqual(['Fluency homework', 'Return bazaar money'])
-    expect(rows[1]).toMatchObject({ kids: [], ids: [] })
+    expect(rows[1]).toMatchObject({ group: 'Also in the digest', note: 'Tomorrow', kids: [], ids: [] })
   })
   it('keeps homework no child is named on', () => {
     expect(schoolTodo({ kids: [], notes: [], ahead: [], loose: [hw('z', 'Spelling', 17, 'Tomorrow')], now })[0]).toMatchObject({ title: 'Spelling', ids: ['z'] })

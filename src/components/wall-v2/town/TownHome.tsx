@@ -33,7 +33,8 @@ function sign(b: TownBuilding, notes: TownNote[], school: SchoolTodo[], bad: boo
   if (b.id === 'school') {
     const soon = school.filter((s) => s.group === 'Tomorrow' || s.group === 'Today').length
     if (soon) return { text: `${soon} by ${school.some((s) => s.group === 'Tomorrow') ? 'tomorrow' : 'tonight'}`, hot: true }
-    return school.length ? { text: `${school.length} still open`, hot: true } : bad ? { text: 'No digest', hot: true } : { text: 'All done', hot: false }
+    const open = school.filter((s) => s.group !== 'Also in the digest').length
+    return open ? { text: `${open} still open`, hot: true } : bad ? { text: 'No digest', hot: true } : { text: 'All done', hot: false }
   }
   const n = inBuilding(notes, b.id).filter(isHot).length
   if (n) return { text: b.id === 'home' ? `${n} to do` : `${n} this week`, hot: true }

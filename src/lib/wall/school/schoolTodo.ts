@@ -2,15 +2,15 @@
 // "school work from the digest remains very important"; an item "has to be
 // checked off to leave the to-do view"). Homework, papers and school errands
 // are tasks, so they stay until ticked, late or not. What a digest asks and
-// nobody has made a task of yet is listed too, without a tick, until its day
-// has passed. PURE: `now` comes in.
+// nobody has made a task of yet is listed last, without a tick, until its day
+// has passed: it never pushes work that's owed off the screen. PURE: `now` comes in.
 import type { FamilyMember } from '@/types/family'
 import type { V1Kid } from '@/components/wall-v2/activity/kioskHomeTypes'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import { isHot, type TownNote } from '@/lib/town/townNotes'
 import { sameSchoolThing, schoolOrder, type SchoolAhead } from './schoolAhead'
 
-export type SchoolGroup = 'Today' | 'Tomorrow' | 'Still open' | 'Coming up'
+export type SchoolGroup = 'Today' | 'Tomorrow' | 'Still open' | 'Coming up' | 'Also in the digest'
 export interface SchoolTodo {
   key: string
   title: string
@@ -23,7 +23,7 @@ export interface SchoolTodo {
   ids: string[]
 }
 
-const GROUPS: SchoolGroup[] = ['Today', 'Tomorrow', 'Still open', 'Coming up']
+const GROUPS: SchoolGroup[] = ['Today', 'Tomorrow', 'Still open', 'Coming up', 'Also in the digest']
 const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -61,8 +61,7 @@ export function schoolTodo(input: { kids: V1Kid[]; notes: TownNote[]; ahead: Sch
   }
   for (const a of ahead) {
     if (a.optional || out.some((r) => sameSchoolThing(r.title, a.title))) continue
-    const group: SchoolGroup = a.inDays === 0 ? 'Today' : a.inDays === 1 ? 'Tomorrow' : 'Coming up'
-    out.push({ key: `digest-${a.title}`, title: a.title, group, note: group === 'Coming up' ? a.when : null, order: schoolOrder(a), kids: [], ids: [] })
+    out.push({ key: `digest-${a.title}`, title: a.title, group: 'Also in the digest', note: a.when, order: schoolOrder(a), kids: [], ids: [] })
   }
   return out
     .sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group) || a.order - b.order)
