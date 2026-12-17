@@ -21,7 +21,7 @@
 // Presentation only: what a sentence does lives in useTellSymphony.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { Home, LayoutGrid, Mic, MicOff, Square, Undo2, ArrowLeft, Send, Calculator, ListChecks, StickyNote } from 'lucide-react'
+import { Map as MapIcon, LayoutGrid, Mic, MicOff, Square, Undo2, ArrowLeft, Send, Calculator, ListChecks, StickyNote } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { DockCopy } from '@/lib/wall/activity/dockCopy'
 import { TALK_IDLE_MS } from '@/lib/wall/wallTalk'
@@ -33,7 +33,8 @@ export interface KioskDockProps {
   /** The strip's text field is open (a tap on the mic). */
   typing: boolean
   setTyping: (on: boolean) => void
-  /** Away from Home only; without it the bar has no Home button. */
+  /** Back to the Overview, the wall's resting screen ("Home" is the house in
+   *  the town); only shown away from it. */
   onHome?: () => void
   onBack?: () => void
   moreOpen: boolean
@@ -205,7 +206,7 @@ export function KioskDock(p: KioskDockProps) {
       )}
       <footer className={`kw-dock ${open ? '' : 'is-calm'} ${p.places ? 'has-places' : ''} ${p.extra ? 'has-extra' : ''}`} aria-label="Kiosk">
         <nav className="kw-nav" aria-label="Wall">
-          {p.onHome && <NavButton icon={Home} label="Home" onClick={p.onHome} />}
+          {p.onHome && <NavButton icon={MapIcon} label="Overview" onClick={p.onHome} />}
           {p.onBack && <NavButton icon={ArrowLeft} label="Back" onClick={p.onBack} />}
           {p.places ? p.places.map((x) => <NavButton key={x.id} icon={x.icon} label={x.label} onClick={x.onSelect} current={x.current} />) : (
             <>

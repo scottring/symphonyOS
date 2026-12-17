@@ -203,8 +203,8 @@ describe('kiosk activity: never time out an activity in progress', () => {
 
 describe('kiosk activity: place labels', () => {
   it('names the activity on stage', () => {
-    expect(kioskPlace(initialKioskState('d'), ctx)).toBe('Home · Evening')
-    expect(kioskPlace(initialKioskState('d'), { ...ctx, daypartLabel: null })).toBe('Home')
+    expect(kioskPlace(initialKioskState('d'), ctx)).toBe('Overview · Evening')
+    expect(kioskPlace(initialKioskState('d'), { ...ctx, daypartLabel: null })).toBe('Overview')
     expect(kioskPlace(run([{ type: 'OPEN', stage: { kind: 'dinner' } }]), ctx)).toBe('Dinner · Turkey chili')
     const c = run([{ type: 'SET_SERVES', serves: 6 }, cook, { type: 'STEPS_LOADED', key: 'r1', stepCount: 6 }, { type: 'NEXT_STEP' }])
     expect(kioskPlace(c, ctx)).toBe('Cooking · Turkey chili for 6 · step 2 of 6')
@@ -223,7 +223,7 @@ describe('kiosk activity: place labels', () => {
     expect(kioskPlaceWithHold(calling, ctx)).toBe('Calling · cooking is held')
     const home = kioskReducer(calling, { type: 'HOME' })
     expect(showsHeldColumn(home)).toBe(false) // Home shows it as a chip only
-    expect(kioskPlaceWithHold(home, ctx)).toBe('Home · Evening')
+    expect(kioskPlaceWithHold(home, ctx)).toBe('Overview · Evening')
     expect(showsHeldColumn(run([cook]))).toBe(false)
     expect(showsHeldColumn(run([{ type: 'START_TIMER', id: 't', label: 'x', minutes: 1, now: T0 }, { type: 'OPEN', stage: { kind: 'dinner' } }]))).toBe(true)
   })

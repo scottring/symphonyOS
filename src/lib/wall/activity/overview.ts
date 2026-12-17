@@ -1,0 +1,112 @@
+// The kitchen wall's Overview: what the family needs at a glance (Scott,
+// 2026-12-17: "any school work/responsibilities that are due today, including
+// overdue (or non-checked-for-completion) items along with any non-daily
+// routines and current/upcoming appointments/responsibilities"). School has
+// its own list (schoolTodo.ts); these are the other two: the rest of today,
+// and the days ahead. PURE: `now` comes in.
+import type { TimelineItem } from '@/types/timeline'
+import type { FamilyMember } from '@/types/family'
+import type { WallDayData } from '@/hooks/useWallData'
+import { boardOwnersOf } from '@/components/wall-v2/wallLanes'
+import { HOUSEHOLD_ID } from '@/components/wall-v2/wallEventAttribution'
+import { currentTown, whereIs } from '@/lib/town/places'
+import { townWhen, type TownTask } from '@/lib/town/townNotes'
+import { wallClock, type WallAnytimeRow, type WallTodayRow } from '@/lib/wall/wallMomentsModel'
+
+export interface OverviewRow {
+  key: string
+  title: string
+  /** "5:15" today, "Fri 4:00" ahead, "Fri" for the whole day; null when it has no hour. */
+  time: string | null
+  /** "Was due Tuesday", "Was 5:15": only what the row doesn't already say. */
+  note: string | null
+  late: boolean
+  owners: string[]
+  /** The tasks and routines a tick finishes; none for an appointment. */
+  ids: string[]
+  /** What a tap opens. */
+  open: string | null
+}
+
+const DAY = 86_400_000
+const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY
+/** "5:15p" → "5:15", "4p" → "4:00". */
+const clock = (t: string) => { const m = t.match(/^(\d{1,2})(?::(\d{2}))?/); return m ? `${m[1]}:${m[2] ?? '00'}` : t }
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const ownersOf = (t: TownTask) => (t.assignedToAll?.length ? t.assignedToAll : t.assignedTo ? [t.assignedTo] : [])
+const wasDue = (d: Date, now: Date) => `Was due ${d.toLocaleDateString('en-US', dayNo(now) - dayNo(d) < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric' })}`
+
+/** Tasks kept in a building the family keeps off the wall (health, money,
+ *  work): their names never show here either, whatever day they're on. */
+export function offWallIds(tasks: TownTask[]): Set<string> {
+  const off = currentTown().offWall
+  return new Set(tasks.filter((t) => off.has(whereIs(t.place)?.building.id ?? '')).map((t) => `task-${t.id}`))
+}
+
+/** The rest of today, once each: what's still ahead by the clock, what's late,
+ *  what today's clock has passed and nobody has ticked, then the untimed. */
+export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow[]; tasks: TownTask[]; now: Date }): OverviewRow[] {
+  const { now } = o
+  const hidden = offWallIds(o.tasks)
+  const out: OverviewRow[] = []
+  const add = (r: OverviewRow) => {
+    const ids = r.ids.filter((id) => !hidden.has(id))
+    if (r.ids.length && !ids.length) return
+    if (ids.length && ids.every((id) => out.some((x) => x.ids.includes(id)))) return
+    const twin = out.find((x) => same(x.title, r.title) && x.time === r.time && x.note === r.note)
+    if (!twin) { out.push({ ...r, ids }); return }
+    // The same thing on two people's lists is one row, and one tick.
+    twin.ids.push(...ids.filter((id) => !twin.ids.includes(id)))
+    twin.owners = [...new Set([...twin.owners, ...r.owners])]
+  }
+  const timed = (r: WallTodayRow): OverviewRow => ({ key: r.id, title: r.title, time: clock(r.time), note: null, late: false, owners: r.owners, ids: r.kind === 'event' ? [] : [r.id], open: r.id })
+  for (const r of o.rows) if (!r.past) add(timed(r))
+  const late = o.tasks
+    .map((t) => ({ t, on: t.scheduledFor ?? t.dueOn ?? null }))
+    .filter((x): x is { t: TownTask; on: Date } => !!x.on && dayNo(x.on) < dayNo(now))
+    .sort((a, b) => b.on.getTime() - a.on.getTime())
+  for (const { t, on } of late) add({ key: `task-${t.id}`, title: t.title, time: null, note: wasDue(on, now), late: true, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
+  for (const r of o.rows) if (r.past && r.kind !== 'event') add({ ...timed(r), time: null, note: `Was ${clock(r.time)}`, late: true })
+  for (const t of o.tasks) if (t.dueOn && dayNo(t.dueOn) === dayNo(now)) add({ key: `task-${t.id}`, title: t.title, time: null, note: 'Due today', late: false, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
+  const untimed = [...o.anytime].sort((a, b) => Number(b.ids[0]?.startsWith('task-')) - Number(a.ids[0]?.startsWith('task-')))
+  for (const a of untimed) add({ key: `any-${a.title}`, title: a.title, time: null, note: null, late: false, owners: a.owners, ids: a.ids, open: null })
+  return out
+}
+
+/** The six days after today: appointments, and tasks with a day on them, then
+ *  what's on this week's list with no day. Routines wait for their own day. */
+export function overviewAhead(o: { days: WallDayData[]; tasks: TownTask[]; members: FamilyMember[]; now: Date }): OverviewRow[] {
+  const { now } = o
+  const hidden = offWallIds(o.tasks)
+  const out: (OverviewRow & { at: number })[] = []
+  const put = (r: OverviewRow & { at: number }) => { if (!out.some((x) => x.key === r.key || (same(x.title, r.title) && x.time === r.time))) out.push(r) }
+  const name = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short' })
+  for (const d of o.days) {
+    const inDays = dayNo(d.date) - dayNo(now)
+    if (inDays < 1 || inDays > 6) continue
+    const all: TimelineItem[] = Object.values(d.items).flat()
+    const ids = new Set(all.map((it) => it.id))
+    for (const it of all) {
+      if (it.type === 'routine' || it.completed || hidden.has(it.id) || /^specials\b/i.test(it.title)) continue
+      if (it.isSubtask && it.parentTaskId && ids.has(`task-${it.parentTaskId}`)) continue
+      const start = it.startTime && !it.allDay ? new Date(it.startTime) : null
+      // Several days long, it is said once, on its first.
+      if (!start && out.some((x) => same(x.title, it.title))) continue
+      put({
+        key: it.id, title: it.title, time: start ? `${name(d.date)} ${clock(wallClock(start))}` : name(d.date), note: null, late: false,
+        owners: boardOwnersOf(it, o.members).filter((id) => id !== HOUSEHOLD_ID), ids: [], open: it.type === 'task' ? it.id : null,
+        at: start ? start.getTime() : new Date(d.date).setHours(0, 0, 0, 0),
+      })
+    }
+  }
+  for (const t of o.tasks) {
+    if (hidden.has(`task-${t.id}`) || t.scheduledFor) continue
+    const inDays = t.dueOn ? dayNo(t.dueOn) - dayNo(now) : null
+    if (inDays != null ? inDays < 1 || inDays > 6 : townWhen(t, now) !== 'week' || !t.weekStart) continue
+    put({
+      key: `task-${t.id}`, title: t.title, time: t.dueOn ? name(t.dueOn) : null, note: t.dueOn ? 'Due' : 'This week', late: false,
+      owners: ownersOf(t), ids: [], open: `task-${t.id}`, at: t.dueOn ? new Date(t.dueOn).setHours(23, 59) : Infinity,
+    })
+  }
+  return out.sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ at: _at, ...r }) => r)
+}

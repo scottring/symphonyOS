@@ -203,7 +203,7 @@ describe('kidSchoolWork', () => {
 })
 
 describe('wallAnytimeRows', () => {
-  it('lists untimed routines and untimed tasks due today, merging a title two kids carry', () => {
+  it('lists non-daily untimed routines and untimed tasks due today, merging a title two kids carry', () => {
     const rows = wallAnytimeRows({
       morning: [
         item({ id: 'task-1', type: 'task', title: 'Return picture day order form', assignedTo: members[1].id }),
@@ -211,7 +211,8 @@ describe('wallAnytimeRows', () => {
         item({ id: 'task-3', type: 'task', title: 'Call the plumber', startTime: at(14).toISOString() }),
         item({ id: 'task-4', type: 'task', title: 'Done already', completed: true }),
         item({ id: 'task-5', type: 'task', title: 'A step', isSubtask: true, parentTaskId: '1' }),
-        item({ id: 'routine-1', type: 'routine', title: 'Water the plants' }),
+        item({ id: 'routine-1', type: 'routine', title: 'Water the plants', recurrencePattern: { type: 'weekly', days: ['sun'] } as never }),
+        item({ id: 'routine-2', type: 'routine', title: 'Tidy bedrooms', recurrencePattern: { type: 'daily' } as never }),
         item({ id: 'event-1', type: 'event', title: 'Picnic', allDay: true }),
       ],
     } as Record<string, TimelineItem[]>, members)

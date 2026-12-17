@@ -242,7 +242,7 @@ describe('talking to the wall: the change card', () => {
     expect(strip()).toHaveAttribute('data-strip', 'open')
     expect(dock().getByText('Say “approve”, or say what to change')).toBeInTheDocument()
     // Planning is away from Home: Home is in the bar.
-    expect(dock().getByRole('button', { name: 'Home' })).toBeInTheDocument()
+    expect(dock().getByRole('button', { name: 'Overview' })).toBeInTheDocument()
   })
 
   it('Approve applies through the shared apply, then Undo reverses it', async () => {
@@ -390,13 +390,13 @@ describe('talking to the wall: ending', () => {
     expect(screen.queryByRole('region', { name: 'Talking with Symphony' })).toBeNull()
     // The strip folds back to the mic, and Home leaves the bar.
     expect(dock().getByRole('button', { name: /Talk to Symphony/ }).closest('.kw-talk')).toHaveAttribute('data-strip', 'collapsed')
-    expect(dock().queryByRole('button', { name: 'Home' })).toBeNull()
+    expect(dock().queryByRole('button', { name: 'Overview' })).toBeNull()
   })
 
   it('Home ends it', async () => {
     setup(async (t, h) => reply(t, h, 'Swim at 10.'))
     await type('What do we have tomorrow?')
-    fireEvent.click(dock().getByRole('button', { name: 'Home' }))
+    fireEvent.click(dock().getByRole('button', { name: 'Overview' }))
     expect(screen.queryByRole('region', { name: 'Talking with Symphony' })).toBeNull()
   })
 })

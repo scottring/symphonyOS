@@ -104,7 +104,7 @@ export function parseKioskCommand(input: string): KioskCommand | null {
     return { type: 'show-dinner' }
   }
 
-  if (/^(go )?home$|\bgo home\b|\bhome screen\b|\bhousehold view\b/.test(t)) return { type: 'home' }
+  if (/^(go )?home$|^(go to |show )?(the )?overview$|\bgo home\b|\bhome screen\b|\bhousehold view\b/.test(t)) return { type: 'home' }
   if (/^(go )?back$/.test(t)) return { type: 'back' }
   return null
 }
@@ -121,7 +121,7 @@ export function describeKioskCommand(c: KioskCommand): string {
     case 'start-timer': return `Timer · ${c.minutes} min`
     case 'stop-timer': return 'Timer stopped'
     case 'resume-cooking': return 'Back to cooking'
-    case 'home': return 'Home'
+    case 'home': return 'Overview'
     case 'back': return 'Back'
   }
 }
@@ -137,7 +137,7 @@ export const KIOSK_PHRASES: { label: string; command: KioskCommand }[] = [
   { label: 'Timer 5 minutes', command: { type: 'start-timer', minutes: 5 } },
   { label: 'Timer 10 minutes', command: { type: 'start-timer', minutes: 10 } },
   { label: 'Back to cooking', command: { type: 'resume-cooking' } },
-  { label: 'Home', command: { type: 'home' } },
+  { label: 'Overview', command: { type: 'home' } },
 ]
 
 // ─── Speech opt-in ────────────────────────────────────────────────

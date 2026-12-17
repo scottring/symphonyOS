@@ -10,6 +10,7 @@ import type { KidRow } from '@/lib/wall/kidDayModel'
 import type { WallTodayRow, KidSchoolWork } from '@/lib/wall/wallMomentsModel'
 import type { KidHomeworkRow } from '@/lib/wall/kidDayModel'
 import type { TownNote } from '@/lib/town/townNotes'
+import type { OverviewRow } from '@/lib/wall/activity/overview'
 import type { DigestLine } from '@/lib/wall/school/schoolTodo'
 import type { BedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import type { DayAnchors, KioskScreenPick } from '@/lib/wall/activity/kioskScreen'
@@ -82,7 +83,7 @@ export interface KioskHomeV1Props {
    *  own line, and the way into a building. Absent, Home is the paper sheet. */
   /** School work nobody has put a child on: it must not go missing. */
   schoolLoose?: KidHomeworkRow[]
-  town?: { notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void }
+  town?: { notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void; today: OverviewRow[]; ahead: OverviewRow[]; /** Tasks ticked off today, by name. */ done: string[] }
   /** The scratchpad: the night's talk-abouts open it. */
   onNotes: () => void
   /** More, in place of the side column (Kitchen wall v2). */

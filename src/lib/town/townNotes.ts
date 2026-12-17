@@ -16,6 +16,8 @@ export interface TownTask {
   bucket?: string | null
   /** "2026-12-12", the first day of the week it was put on. */
   weekStart?: string | null
+  /** A day it's due by, for a task with no day of its own. */
+  dueOn?: Date | null
   assignedTo?: string | null
   assignedToAll?: string[] | null
   createdAt?: Date | null

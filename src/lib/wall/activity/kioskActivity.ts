@@ -347,7 +347,7 @@ export function kioskPlace(s: KioskState, ctx: PlaceContext): string {
   const stage = currentStage(s)
   switch (stage.kind) {
     case 'home':
-      return ctx.daypartLabel ? `Home · ${ctx.daypartLabel}` : 'Home'
+      return ctx.daypartLabel ? `Overview · ${ctx.daypartLabel}` : 'Overview'
     case 'dinner':
       return ctx.dinnerTitle ? `Dinner · ${ctx.dinnerTitle}` : 'Dinner'
     case 'groceries':

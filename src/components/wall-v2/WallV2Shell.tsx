@@ -1362,6 +1362,7 @@ export function WallV2Shell() {
           loadEnergyPeriod={fetchEnergyPeriod}
           lights={homeLights}
           house={house.tasks}
+          days={wallData.days}
           schoolDigests={schoolDigests.loading ? undefined : schoolDigests.digests}
           onRefreshDigests={() => { void schoolDigests.refresh(); }}
         />

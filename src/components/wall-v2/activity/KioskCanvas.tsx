@@ -22,7 +22,7 @@
 // one adult's own tasks dropped by wallTodayRows). Nothing here adds a query.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, Home, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart, Star, Lightbulb } from 'lucide-react'
+import { ArrowLeft, Home, Map as MapIcon, ChevronRight, Timer, Phone, ShoppingCart, ChefHat, MoreHorizontal, X, Mic, MicOff, CalendarDays, BookOpen, Calculator, Zap, GraduationCap, Utensils, StickyNote, Plus, MessageCircleHeart, Star, Lightbulb } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import type { WallMoment } from '@/lib/wall/wallMoment'
@@ -62,6 +62,8 @@ import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
 import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
+import { overviewAhead, overviewToday } from '@/lib/wall/activity/overview'
+import type { WallDayData } from '@/hooks/useWallData'
 import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
 import { useDragScroll } from './useDragScroll'
 import { KioskPaged } from './KioskPaged'
@@ -181,6 +183,8 @@ export interface KioskCanvasProps {
   /** The family's open things that hang in the town (useHouseNotes); absent
    *  hides the house. */
   house?: TownTask[] | null
+  /** The wall's seven days, for what's coming up. */
+  days?: WallDayData[]
   /** One child's part of a school task. */
   onKidDone?: (taskId: string, kidId: string, done: boolean) => void
   /** Re-read them (the wall never "comes back" to a tab, so it asks on open). */
@@ -256,6 +260,15 @@ export function KioskCanvas(p: KioskCanvasProps) {
   })
   const chips = heldChips(state, nowMs, hold)
   const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now).filter(onKitchenWall) : null), [p.house, p.v1?.at, p.now])
+  // The Overview's two lists: the rest of today, and the days ahead.
+  const overview = useMemo(() => {
+    const now = p.v1?.at ?? p.now, tasks = p.house ?? []
+    return {
+      today: p.v1 ? overviewToday({ rows: p.v1.weekend.rows, anytime: p.v1.weekend.anytime.map((a) => ({ ...a, ids: a.ids ?? [] })), tasks, now }) : [],
+      done: (p.days ?? []).filter((d) => d.isToday).flatMap((d) => Object.values(d.items).flat()).filter((it) => it.type === 'task' && it.completed).map((it) => it.title),
+      ahead: overviewAhead({ days: p.days ?? [], tasks, members: p.members, now }),
+    }
+  }, [p.v1, p.now, p.house, p.days, p.members])
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
   // Home is the town, unless a pot on the stove has the side column.
@@ -340,7 +353,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
         return 'Back to cooking'
       case 'home':
         dispatch({ type: 'HOME' })
-        return 'Home'
+        return 'Overview'
       case 'back':
         dispatch({ type: 'BACK' })
         return 'Back'
@@ -471,6 +484,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       onApprove={() => void tell.approveCard()} onUndo={() => void tell.undoCard()} onBack={takeover ? undefined : endTalk} />
   ) : null
 
+  const openSchool = () => { setMoreOpen(false); p.onRefreshDigests?.(); dispatch({ type: 'OPEN', stage: { kind: 'digest' } }) }
   let content: ReactNode
   switch (stage.kind) {
     case 'home':
@@ -479,7 +493,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
           {...p.v1} now={p.v1.at ?? p.now} members={p.members} dinner={p.dinner} bedtime={p.bedtime}
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
           onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onKidDone={p.onKidDone}
-          town={townOn ? { notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), onOpen: (building) => dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) } : undefined}
+          town={townOn ? {
+            notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), ...overview,
+            // The school opens its own page: the digest, each child's homework.
+            onOpen: (building) => { if (building === 'school' && p.schoolDigests) openSchool(); else dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) },
+          } : undefined}
           onOpenKid={(m) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId: m.id } })}
           onToggleHave={(index) => dispatch({ type: 'TOGGLE_HAVE', index })}
           onScale={(n) => { if (p.dinner) dispatch({ type: 'SET_SERVES', serves: p.dinner.baseServes * n }) }}
@@ -491,7 +509,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           math={math}
           onOpenMath={(m) => openMath(m.id)}
           onOpenDay={p.agenda && p.onSetDone ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: p.now.getDay() === 0 || p.now.getDay() === 6 ? 'weekend' : 'today' } }) } : undefined}
-          onOpenSchool={p.schoolDigests ? () => { setMoreOpen(false); p.onRefreshDigests?.(); dispatch({ type: 'OPEN', stage: { kind: 'digest' } }) } : undefined}
+          onOpenSchool={p.schoolDigests ? openSchool : undefined}
           onOpenDinner={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'dinner' } }) }}
           onOpenJobs={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'jobs' } }) }}
           onOpenComic={(comic) => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'howto', comic } }) }}
@@ -776,7 +794,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       </div>
 
       <nav className="kc-bar" aria-label="Kiosk">
-        <button type="button" className="kc-nb" onClick={() => dispatch({ type: 'HOME' })} aria-current={stage.kind === 'home' ? 'page' : undefined}><Home aria-hidden="true" />Home</button>
+        <button type="button" className="kc-nb" onClick={() => dispatch({ type: 'HOME' })} aria-current={stage.kind === 'home' ? 'page' : undefined}><MapIcon aria-hidden="true" />Overview</button>
         <button type="button" className="kc-nb" onClick={() => dispatch({ type: 'BACK' })} disabled={state.stack.length < 2}><ArrowLeft aria-hidden="true" />Back</button>
         <div className="kc-chips-held" aria-label="Held activities">{heldEls}</div>
         <div className="kc-tools" role="group" aria-label="Household tools">

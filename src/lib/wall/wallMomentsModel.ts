@@ -5,7 +5,7 @@
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember } from '@/types/family'
 import type { WallDayData } from '@/hooks/useWallData'
-import { routineEarnsTheWall } from '@/lib/routineUtils'
+import { routineOnWallLists } from '@/lib/routineUtils'
 import { boardOwnersOf } from '@/components/wall-v2/wallLanes'
 import { titleForMember, HOUSEHOLD_ID } from '@/components/wall-v2/wallEventAttribution'
 import { bandForTime, type MemberDayModel, type KidRow, type KidPaperRow } from './kidDayModel'
@@ -41,7 +41,7 @@ export interface WallTodayRow {
 
 /**
  * Today's timed things in order. A routine that runs most days is the week's
- * shape, not news, and stays off (the board's rule, routineEarnsTheWall); a
+ * shape, not news, and stays off (the board's rule, routineOnWallLists); a
  * collection step never stands alone, and neither does a task's step: it
  * folds into its task's row as "3 steps" (2026-10-07 — a task and its three
  * steps were four rows at 8:30). Every timed family task is on it, whoever
@@ -68,7 +68,7 @@ export function wallTodayRows(items: Record<string, TimelineItem[]>, members: Fa
   for (const it of all) {
     if (!it.startTime || it.allDay || seen.has(it.id)) continue
     if (it.isSubtask && it.parentTaskId && ids.has(`task-${it.parentTaskId}`)) continue
-    if (it.type === 'routine' && (it.originalRoutine?.parent_routine_id != null || !routineEarnsTheWall(it.recurrencePattern))) continue
+    if (it.type === 'routine' && (!routineOnWallLists(it.recurrencePattern, it.originalRoutine))) continue
     if (it.completed && it.type !== 'event') continue
     const owners = boardOwnersOf(it, members).filter((id) => id !== HOUSEHOLD_ID)
     seen.add(it.id)
@@ -113,7 +113,7 @@ export function wallAnytimeRows(items: Record<string, TimelineItem[]>, members: 
   for (const it of all) {
     if (it.completed || (it.startTime && !it.allDay)) continue
     if (it.type === 'routine') {
-      if (it.startTime || it.originalRoutine?.parent_routine_id != null) continue
+      if (it.startTime || !routineOnWallLists(it.recurrencePattern, it.originalRoutine)) continue
     } else if (it.type === 'task') {
       if (it.isSubtask && it.parentTaskId && ids.has(`task-${it.parentTaskId}`)) continue
     } else continue

@@ -17,10 +17,10 @@ vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeT
 
 
 const PLACE: Record<string, RegExp> = {
-  'home-morning': /^Home · Morning$/,
-  'home-afternoon': /^Home · Afternoon$/,
-  'home-evening': /^Home · Evening$/,
-  quiet: /^Home$/,
+  'home-morning': /^Overview · Morning$/,
+  'home-afternoon': /^Overview · Afternoon$/,
+  'home-evening': /^Overview · Evening$/,
+  quiet: /^Overview$/,
   dinner: /^Dinner · Turkey chili$/,
   groceries: /^Dinner · Groceries$/,
   cooking: /^Cooking · Turkey chili for 6 · step 4 of 8$/,

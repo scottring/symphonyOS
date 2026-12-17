@@ -87,12 +87,12 @@ describe('KioskCanvas frame', () => {
 
   it('keeps the approved frame: clock, YOU ARE IN place, Household, then Home · Back · Call · Groceries · Recipes · More · Talk to Symphony · NEXT', () => {
     render(<Harness />)
-    expect(place()).toBe('Home · Evening')
+    expect(place()).toBe('Overview · Evening')
     expect(screen.getByText('YOU ARE IN')).toBeInTheDocument()
     expect(screen.getByText('Household')).toBeInTheDocument()
     expect(screen.getByText('5:30 PM')).toBeInTheDocument()
     const names = bar().getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent)
-    expect(names).toEqual(['Home', 'Back', 'Call — kidsPhone', 'Groceries', 'Recipes', 'More', 'Talk to Symphony — Voice off · tap for commands'])
+    expect(names).toEqual(['Overview', 'Back', 'Call — kidsPhone', 'Groceries', 'Recipes', 'More', 'Talk to Symphony — Voice off · tap for commands'])
     expect(bar().getByRole('button', { name: /Back/ })).toBeDisabled()
     expect(bar().getByText('7p · Soccer pickup · Ella')).toBeInTheDocument()
     // No row of tool icons on the stage.
@@ -157,7 +157,7 @@ describe('KioskCanvas frame', () => {
   it('Home shows held cooking as a chip only, not a column', () => {
     render(<Harness />)
     fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }))
-    fireEvent.click(bar().getByRole('button', { name: 'Home' }))
+    fireEvent.click(bar().getByRole('button', { name: 'Overview' }))
     expect(screen.queryByRole('complementary', { name: 'Cooking, held' })).toBeNull()
     expect(bar().getByRole('button', { name: /Cooking · step 1/ })).toBeInTheDocument()
   })
@@ -223,11 +223,11 @@ describe('KioskCanvas frame', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }))
     act(() => { vi.advanceTimersByTime(30 * 60_000) })
     expect(place()).toMatch(/^Cooking/)
-    fireEvent.click(bar().getByRole('button', { name: 'Home' }))
+    fireEvent.click(bar().getByRole('button', { name: 'Overview' }))
     fireEvent.click(screen.getByRole('button', { name: 'Ingredients' }))
     expect(place()).toBe('Dinner · Turkey chili · cooking is held')
     act(() => { vi.advanceTimersByTime(120_000) })
-    expect(place()).toBe('Home · Evening')
+    expect(place()).toBe('Overview · Evening')
     expect(bar().getByRole('button', { name: /Cooking · step 1/ })).toBeInTheDocument()
   })
 
@@ -242,7 +242,7 @@ describe('KioskCanvas frame', () => {
     expect(within(panel).getByText(/Rings the kidsPhone handset/)).toBeInTheDocument()
     fireEvent.click(within(panel).getByRole('button', { name: 'Cancel' }))
     fireEvent.click(bar().getByRole('button', { name: /Back/ }))
-    expect(place()).toBe('Home · Evening')
+    expect(place()).toBe('Overview · Evening')
     expect(placeCall).not.toHaveBeenCalled()
   })
 })
@@ -366,12 +366,12 @@ describe('Kitchen wall v2: the frame', () => {
     // The calm wall's places (2026-11-10) ride the bar on every screen.
     expect(navNames()).toEqual(['Dinner', 'Relish', 'More'])
     fireEvent.click(dock().getByRole('button', { name: 'More' }))
-    expect(navNames()).toEqual(['Home', 'Dinner', 'Relish', 'More'])
-    fireEvent.click(dock().getByRole('button', { name: 'Home' }))
+    expect(navNames()).toEqual(['Overview', 'Dinner', 'Relish', 'More'])
+    fireEvent.click(dock().getByRole('button', { name: 'Overview' }))
     expect(navNames()).toEqual(['Dinner', 'Relish', 'More'])
     fireEvent.click(dock().getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('button', { name: /^Call/ }))
-    expect(navNames()).toEqual(['Home', 'Back', 'Dinner', 'Relish', 'More'])
+    expect(navNames()).toEqual(['Overview', 'Back', 'Dinner', 'Relish', 'More'])
   })
 
   it('without a listener, a tap on the mic opens the strip with the field focused; what is typed runs like speech', () => {
@@ -551,7 +551,7 @@ describe('Kitchen wall v2: the conversation dock', () => {
     expect(within(band).getByText(long)).toBeInTheDocument()
     expect(within(band).getByText(long)).toHaveClass('is-mid')
     // An answer is away from Home: Home is back in the bar.
-    expect(dock().getByRole('button', { name: 'Home' })).toBeInTheDocument()
+    expect(dock().getByRole('button', { name: 'Overview' })).toBeInTheDocument()
   })
 
   it('quiet hours: a collapsed, outlined mic with a slash; a tap still talks', async () => {
