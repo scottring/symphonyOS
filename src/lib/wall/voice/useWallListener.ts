@@ -7,7 +7,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type ListenerState = 'starting' | 'ready' | 'listening' | 'thinking' | 'speaking' | 'muted' | 'quiet'
-export interface Heard { id: string; text: string; via: 'wake' | 'tap' }
+export interface Heard {
+  id: string; text: string; via: 'wake' | 'tap'
+  /** Set when the Pi checks voices and this one is not a grown-up it knows, or
+   *  it can't tell: who may save by voice. Absent = may do everything. */
+  onlyFor?: string[]
+}
 
 export interface WallListener {
   connected: boolean
@@ -55,7 +60,10 @@ export function useWallListener(onHeard: (h: Heard) => void, onNothing?: (reason
         if (m.type === 'state') {
           setStatus({ state: (m.state as ListenerState) ?? 'ready', muted: !!m.muted, quiet: !!m.quiet, wake: (m.wake as string | null) ?? null })
         } else if (m.type === 'heard' && typeof m.text === 'string') {
-          heard.current({ id: String(m.id ?? ''), text: m.text, via: m.via === 'tap' ? 'tap' : 'wake' })
+          heard.current({
+            id: String(m.id ?? ''), text: m.text, via: m.via === 'tap' ? 'tap' : 'wake',
+            ...(m.guarded && !m.who ? { onlyFor: Array.isArray(m.voices) ? m.voices.map(String) : [] } : {}),
+          })
         } else if (m.type === 'nothing') {
           nothing.current?.(String(m.reason ?? 'silence'))
         }

@@ -109,6 +109,13 @@ export function parseKioskCommand(input: string): KioskCommand | null {
   return null
 }
 
+/** What any voice may do: look around and set a timer. Everything else here
+ *  changes the cooking, a timer already running, or the grocery list, and
+ *  waits for a voice the wall knows (Scott, 2026-12-17). */
+export function anyVoiceMay(c: KioskCommand): boolean {
+  return c.type === 'show-dinner' || c.type === 'home' || c.type === 'back' || c.type === 'start-timer'
+}
+
 /** What the wall says back, in plain words, once a command runs. */
 export function describeKioskCommand(c: KioskCommand): string {
   switch (c.type) {

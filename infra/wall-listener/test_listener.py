@@ -1,12 +1,15 @@
 """python -m unittest test_listener   (no microphone, no models)"""
 
+import tempfile
 import threading
 import unittest
 from datetime import time
+from pathlib import Path
 
 import numpy as np
 
 from endpoint import Endpointer
+from speaker import Speakers, save_voice, unit
 from wake import match_wake, strip_wake, worth_a_command
 from listener import Config, Listener, MicSource, in_quiet_hours, origin_allowed, parse_quiet_hours
 
@@ -101,6 +104,51 @@ class Rules(unittest.TestCase):
         t.join(2)
         l.stop()
         self.assertEqual(told, [("muted", True), ("muted", False)])
+
+
+
+class WhoseVoice(unittest.TestCase):
+    """Voices as two directions; `embed` tells them apart by the sound's level."""
+
+    def setUp(self):
+        self.file = Path(tempfile.mkdtemp()) / "voices.json"
+        self.embed = lambda a: unit(np.array([1.0, 0.0]) if np.abs(a).mean() > 2000 else np.array([0.0, 1.0]))
+
+    def say(self, *turns):
+        return np.concatenate([f for level, s in turns for f in frames(level, s)])
+
+    def test_until_someone_is_enrolled_nothing_is_guarded(self):
+        s = Speakers(self.file, self.embed)
+        self.assertFalse(s.on)
+
+    def test_the_grown_up_is_known_and_a_child_is_not(self):
+        save_voice("Ana", np.array([1.0, 0.1]), self.file)
+        s = Speakers(self.file, self.embed)
+        self.assertEqual(s.who(self.say((3000, 2))), "Ana")
+        self.assertIsNone(s.who(self.say((1000, 2))))
+
+    def test_a_child_adding_to_a_grown_ups_sentence_is_not_the_grown_up(self):
+        save_voice("Ana", np.array([1.0, 0.1]), self.file)
+        s = Speakers(self.file, self.embed)
+        self.assertIsNone(s.who(self.say((4000, 3), (0, 1), (1000, 1))))
+
+    def test_unsure_is_a_stranger(self):
+        save_voice("Ana", np.array([1.0, 0.1]), self.file)
+        s = Speakers(self.file, self.embed)
+        self.assertIsNone(s.who(self.say((3000, 0.4))))
+        self.assertIsNone(s.who(np.zeros(0, dtype=np.int16)))
+
+    def test_a_broken_file_or_model_lets_nobody_save(self):
+        self.file.write_text("not json")
+        s = Speakers(self.file, self.embed)
+        self.assertTrue(s.on)
+        self.assertIsNone(s.who(self.say((3000, 2))))
+
+        def broken(_):
+            raise RuntimeError("no model")
+        save = self.file.with_name("ok.json")
+        save_voice("Ana", np.array([1.0, 0.0]), save)
+        self.assertIsNone(Speakers(save, broken).who(self.say((3000, 2))))
 
 
 if __name__ == "__main__":

@@ -11,7 +11,7 @@ HOST=${1:-pi@symphony-wall.local}
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 ssh "$HOST" 'mkdir -p ~/wall-listener/voices ~/.config/systemd/user'
-scp -q "$HERE"/listener.py "$HERE"/endpoint.py "$HERE"/wake.py "$HERE"/requirements.txt "$HOST":wall-listener/
+scp -q "$HERE"/listener.py "$HERE"/endpoint.py "$HERE"/wake.py "$HERE"/speaker.py "$HERE"/enroll.py "$HERE"/requirements.txt "$HOST":wall-listener/
 scp -q "$HERE"/wall-listener.service "$HOST":.config/systemd/user/wall-listener.service
 
 ssh "$HOST" 'bash -s' <<'REMOTE'
@@ -29,6 +29,12 @@ done < requirements.txt
 # Models now, not on first boot.
 $LOW venv/bin/python -c "from faster_whisper import WhisperModel as W; W('tiny.en', compute_type='int8'); W('base.en', compute_type='int8')"
 [ -f voices/en_US-lessac-medium.onnx ] || $LOW venv/bin/python -m piper.download_voices --download-dir voices en_US-lessac-medium
+# Whose voice it is (speaker.py), 26 MB.
+SV=voices/wespeaker_en_voxceleb_resnet34_LM.onnx
+if [ ! -f "$SV" ]; then
+  $LOW curl -fsSL -o "$SV.part" https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx
+  echo "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b  $SV.part" | sha256sum -c - && mv "$SV.part" "$SV"
+fi
 systemctl --user daemon-reload
 systemctl --user enable --now wall-listener
 sleep 3

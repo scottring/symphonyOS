@@ -400,3 +400,69 @@ describe('talking to the wall: ending', () => {
     expect(screen.queryByRole('region', { name: 'Talking with Symphony' })).toBeNull()
   })
 })
+
+// What the Pi's listener hands over, with whose voice it was.
+class FakeSocket {
+  static last: FakeSocket | null = null
+  static OPEN = 1
+  readyState = 1
+  onopen: (() => void) | null = null
+  onmessage: ((e: { data: string }) => void) | null = null
+  onclose: (() => void) | null = null
+  constructor() { FakeSocket.last = this }
+  send() {}
+  close() {}
+  emit(m: object) { this.onmessage?.({ data: JSON.stringify(m) }) }
+}
+
+describe('whose voice it is', () => {
+  const realWS = globalThis.WebSocket
+  beforeEach(() => { localStorage.clear(); vi.mocked(askWall).mockClear(); (globalThis as { WebSocket: unknown }).WebSocket = FakeSocket })
+  afterEach(() => { (globalThis as { WebSocket: unknown }).WebSocket = realWS })
+  const hear = (text: string, over: object) => act(async () => {
+    FakeSocket.last!.onopen?.()
+    FakeSocket.last!.emit({ type: 'heard', id: 'h', text, via: 'wake', ...over })
+    FakeSocket.last!.emit({ type: 'state', state: 'ready', wake: 'Hey Symphony', muted: false, quiet: false })
+  })
+  const stranger = { guarded: true, who: null, voices: ['Scott', 'Iris'] }
+  const says = () => screen.getByRole('status', { name: 'Symphony says' })
+
+  it('a voice it does not know saves nothing, whatever it says, and never reaches the agent', async () => {
+    const { ask, save } = setup(async (t, h) => reply(t, h, 'never'))
+    for (const t of ['add ice cream to the grocery list', 'remind us to buy a puppy', 'note that school is cancelled', 'we should talk about candy', 'add what’s missing', 'start cooking', 'stop the timer', 'we have 12 people', 'plan the week']) {
+      await hear(t, stranger)
+      expect(says()).toHaveTextContent('I only make changes for Scott or Iris, and I wasn’t sure that was you. Nothing was saved.')
+    }
+    vi.mocked(askWall).mockResolvedValueOnce({ change: 'Cancel swim' })
+    await hear('cancel swim tomorrow', stranger)
+    expect(says()).toHaveTextContent('Nothing was saved')
+    expect(save).not.toHaveBeenCalled()
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('it cannot approve a card, or wave it away; a grown-up then can', async () => {
+    const { applyChanges } = setup(async (t, h) => reply(t, h, 'On the card.', { changeSet: SET }))
+    await hear('move swim to Friday', { guarded: true, who: 'Iris', voices: ['Scott', 'Iris'] })
+    await hear('approve', stranger)
+    await hear('never mind', stranger)
+    expect(applyChanges).not.toHaveBeenCalled()
+    await hear('approve', { guarded: true, who: 'Scott', voices: ['Scott', 'Iris'] })
+    expect(applyChanges).toHaveBeenCalledTimes(1)
+  })
+
+  it('it can ask and set a timer', async () => {
+    const { ask } = setup(async (t, h) => reply(t, h, 'never'))
+    await hear('when is swim', stranger)
+    expect(says()).toHaveTextContent('Swim is at 10 tomorrow.')
+    await hear('timer 5 minutes', stranger)
+    expect(says()).toHaveTextContent('Timer · 5 min')
+    expect(ask).not.toHaveBeenCalled()
+  })
+
+  it('a grown-up it knows, and every voice until one is enrolled, can do everything', async () => {
+    const { save } = setup(async (t, h) => reply(t, h, 'never'))
+    await hear('add milk to the grocery list', { guarded: true, who: 'Iris', voices: ['Scott', 'Iris'] })
+    await hear('add eggs to the grocery list', { guarded: false, who: null, voices: [] })
+    expect(save).toHaveBeenCalledTimes(2)
+  })
+})

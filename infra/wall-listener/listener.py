@@ -17,7 +17,9 @@ Protocol (JSON text frames, ws://127.0.0.1:8765):
   listener -> page
     {"type":"state","state":"starting|ready|listening|thinking|speaking|muted|quiet",
      "wake":"Hey Symphony"|null,"muted":bool,"quiet":bool}
-    {"type":"heard","id":"<uuid>","text":"add milk","via":"wake|tap"}
+    {"type":"heard","id":"<uuid>","text":"add milk","via":"wake|tap",
+     "who":"<name>"|null,"guarded":bool,"voices":["<name>",...]}
+    (guarded: only the voices named may save; false until someone is enrolled)
     {"type":"nothing","reason":"silence|too-short"}
     {"type":"error","message":"..."}
   page -> listener
@@ -53,6 +55,7 @@ from typing import Callable, Iterable, Optional
 import numpy as np
 
 from endpoint import Endpointer
+from speaker import Speakers
 from wake import WAKE_LABEL, match_wake, strip_wake, worth_a_command
 
 log = logging.getLogger("wall-listener")
@@ -325,6 +328,7 @@ class Listener:
     now: Callable[[], time] = field(default_factory=lambda: (lambda: datetime.now().time()))
     state: str = "starting"
     muted: bool = False
+    speakers: Optional[Speakers] = None  # whose voice may save; None = not set up
     _told_quiet: Optional[bool] = None  # what the page last heard about quiet hours
     _listen_now: threading.Event = field(default_factory=threading.Event)
     _cancel: threading.Event = field(default_factory=threading.Event)
@@ -529,16 +533,19 @@ class Listener:
             self.set_state(self.resting_state())
             return
         self.set_state("thinking")
-        text = strip_wake(self.models.transcribe(np.concatenate(audio)))
-        del audio  # nothing kept
-        self._hand_over(text, via)
+        said = np.concatenate(audio)
+        text = strip_wake(self.models.transcribe(said))
+        who = self.speakers.who(said) if self.speakers else None
+        del audio, said  # nothing kept
+        self._hand_over(text, via, who)
 
-    def _hand_over(self, text: str, via: str) -> None:
+    def _hand_over(self, text: str, via: str, who: Optional[str] = None) -> None:
         if len(text) < 2:
             self.send({"type": "nothing", "reason": "too-short"})
             self.set_state(self.resting_state())
             return
-        self.send({"type": "heard", "id": str(uuid.uuid4()), "text": text, "via": via})
+        self.send({"type": "heard", "id": str(uuid.uuid4()), "text": text, "via": via,
+                   "who": who, "guarded": bool(self.speakers and self.speakers.on), "voices": self.speakers.names if self.speakers else []})
         # The page answers with "say"/"play" or "done"; until then, thinking.
 
 
@@ -591,7 +598,7 @@ async def serve(cfg: Config) -> None:
         source = PipeWireSource(None if cfg.input_device in (None, "pipewire") else cfg.input_device)
     else:
         source = MicSource(None if cfg.input_device == "portaudio" else cfg.input_device)
-    listener = Listener(cfg, Models(cfg), source, send, muted=bool(load_state().get("muted")))
+    listener = Listener(cfg, Models(cfg), source, send, muted=bool(load_state().get("muted")), speakers=Speakers())
 
     async def handler(ws):
         origin = ws.request.headers.get("Origin")

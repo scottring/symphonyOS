@@ -12,7 +12,7 @@
 // recognition behind the old opt-in; typing works either way.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { describeKioskCommand, readVoiceOptIn, writeVoiceOptIn, type KioskCommand } from '@/lib/wall/activity/kioskCommands'
+import { anyVoiceMay, describeKioskCommand, readVoiceOptIn, writeVoiceOptIn, type KioskCommand } from '@/lib/wall/activity/kioskCommands'
 import { readUtterance, type WallUtterance } from '@/lib/wall/voice/wallUtterance'
 import { useWallListener, type Heard, type WallListener } from '@/lib/wall/voice/useWallListener'
 import { askWall, speechFor, type VoiceSave } from '@/lib/wall/voice/wallVoiceActions'
@@ -77,6 +77,10 @@ export type ListenerPreview = 'idle' | 'listening' | 'quiet' | 'muted'
 
 const UNDO_MS = 10_000
 
+/** Said when a voice the wall doesn't know asks it to change something. */
+export const onlyForSaid = (names: string[]) =>
+  `I only make changes for ${names.length ? `${names.slice(0, -1).join(', ')}${names.length > 1 ? ' or ' : ''}${names.at(-1)}` : 'a grown-up'}, and I wasn’t sure that was you. Nothing was saved.`
+
 export function useTellSymphony(onCommand: (c: KioskCommand) => string, voice?: WallVoice, preview?: ListenerPreview) {
   const [open, setOpen] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
@@ -108,6 +112,24 @@ export function useTellSymphony(onCommand: (c: KioskCommand) => string, voice?: 
     return asked.answer
   }, [voice])
 
+  /** A voice the wall doesn't know (a child, a guest, or it can't tell): it may
+   *  ask, look around and set a timer. Nothing saves, and it never reaches the
+   *  agent, whose turns can save and whose cards it must not approve. */
+  const strangerAsks = useCallback(async (text: string, names: string[]): Promise<string> => {
+    const no = onlyForSaid(names)
+    const u = readUtterance(text)
+    // Approve, not now, plan the week, that's it: all act on the plan.
+    if (talkIntent(text, true, true)) return no
+    if (u.kind === 'command') return anyVoiceMay(u.command) ? onCommand(u.command) || describeKioskCommand(u.command) : no
+    if ((u.kind !== 'question' && u.kind !== 'unknown') || !voice) return no
+    if (!u.text.trim()) return 'Didn’t catch that.'
+    setBusy(true)
+    const asked = await askWall(u.text, voice.snapshot()).catch(() => ({ answer: 'Sorry, I couldn’t answer that just now.' })).finally(() => setBusy(false))
+    if ('change' in asked) return no
+    setAnswer(asked.answer)
+    return asked.answer
+  }, [voice, onCommand])
+
   const talk = useWallTalk(voice?.agent)
 
   /** A turn with Symphony; if it fails or takes over ~20s, wall-ask answers
@@ -135,12 +157,18 @@ export function useTellSymphony(onCommand: (c: KioskCommand) => string, voice?: 
    *  commands, groceries, notes, talk-abouts and Inbox captures ("remind us
    *  to…") stay instant and local — a clear single item happens at once; with
    *  the agent, everything else is a turn with Symphony. */
-  const handle = useCallback(async (text: string, spoken: boolean) => {
+  const handle = useCallback(async (text: string, spoken: boolean, onlyFor?: string[]) => {
     const u = readUtterance(text)
     setHeard(text.trim() || null)
     setAnswer(null)
     setUndo(null)
     setOpen(false)
+    if (onlyFor) {
+      const reply = await strangerAsks(text, onlyFor)
+      setFeedback(reply)
+      if (spoken) replyRef.current(reply)
+      return
+    }
     let said: string | null
     let speak: string | null = null
     const intent = talk.enabled ? talkIntent(text, !!talk.card, talk.planning) : null
@@ -185,9 +213,9 @@ export function useTellSymphony(onCommand: (c: KioskCommand) => string, voice?: 
     if (said === null) return
     setFeedback(said)
     if (spoken) replyRef.current(speak ?? said)
-  }, [onCommand, voice, askAbout, talk, converse])
+  }, [onCommand, voice, askAbout, talk, converse, strangerAsks])
 
-  const onHeard = useCallback((h: Heard) => { void handle(h.text, true) }, [handle])
+  const onHeard = useCallback((h: Heard) => { void handle(h.text, true, h.onlyFor) }, [handle])
   const onNothing = useCallback((reason: string) => {
     setHeard(null); setAnswer(null); setUndo(null)
     setFeedback(reason === 'silence' ? 'Didn’t hear anything.' : 'Didn’t catch that.')

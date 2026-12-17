@@ -14,6 +14,13 @@ answers a question from what the wall shows, and the reply is spoken.
   voiced by `wall-say` (only the reply text is sent).
 - **Off:** the wall's mic button (remembered across reboots), and quiet hours
   (default 21:00–06:30) when the mic is closed — a tap still works.
+- **Whose voice:** once a grown-up is enrolled (`enroll.py`, on the Pi only,
+  never from the wall's screen), only a voice it knows can save, approve or
+  change the cooking. Anyone else, or a voice it isn't sure of, can ask, look
+  around and set a timer. Voices are kept as numbers in
+  `~/.config/symphony-wall-listener/voices.json`, never as sound. It stops
+  children changing things by talking; it is not a lock, and taps stay open
+  to everyone. Delete the file to go back to every voice.
 - **Hardware:** EMEET OfficeCore M0 Plus over USB. Record through PipeWire
   (the default device); reading its ALSA device directly returns silence.
 
