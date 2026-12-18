@@ -110,6 +110,8 @@ struct TownView: View {
     var onControl: (() -> Void)?
     /// A phone: the town fills the height and swipes sideways.
     var fill = false
+    /// Inside the station: what its board and screens show.
+    var trips: [Trip] = []
 
     @State private var pan: CGFloat = 0
     @State private var dragged: CGFloat = 0
@@ -259,8 +261,10 @@ struct TownView: View {
             Button { room = room == r.id ? nil : r.id } label: { Color.clear.contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .frame(width: box.width, height: box.height)
-                .overlay(alignment: .topTrailing) {
-                    if room == nil { NoteStack(notes: here.filter { $0.when == .today || $0.when == .week }, box: box.size, onOpen: onOpen) { room = r.id }.padding(4) }
+                .overlay(alignment: b.id == "station" && Trips.rooms.contains(r.id) ? .center : .topTrailing) {
+                    if b.id == "station" && Trips.rooms.contains(r.id) {
+                        if room == nil || room == r.id { screen(r.id, box) }
+                    } else if room == nil { NoteStack(notes: here.filter { $0.when == .today || $0.when == .week }, box: box.size, onOpen: onOpen) { room = r.id }.padding(4) }
                 }
                 .overlay(alignment: .bottomLeading) { if box.width >= 66 && !plain { tag(r.name, count: here.count, tight: box.width < 84) } }
                 .dropDestination(for: String.self) { ids, _ in
@@ -269,6 +273,19 @@ struct TownView: View {
                 }
                 .offset(x: box.minX, y: box.minY)
                 .accessibilityLabel(here.isEmpty ? r.name : "\(r.name), \(here.count) \(here.count == 1 ? "note" : "notes")")
+        }
+    }
+
+    /// The board hung in the train shed and the screen in the hangar, painted into the room.
+    @ViewBuilder private func screen(_ id: String, _ box: CGRect) -> some View {
+        if box.width >= 70 {
+            Group {
+                // Walked into the room, the board is near enough to read its numbers.
+                if id == "trains" { DepartureBoard(rows: Trips.board(trips.filter { !$0.flies }), small: room != id, width: box.width * 0.86) }
+                else { FlightScreen(rows: Trips.board(trips.filter(\.flies)), small: room != id, width: box.width * (room == id ? 0.8 : 0.66)) }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
         }
     }
 

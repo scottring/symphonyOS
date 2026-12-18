@@ -89,6 +89,11 @@ struct TownShell: View {
     private var date: Date { appState.selectedDate }
     private var who: TownWho { TownWho.from(whose, members: members) }
     private var notes: TownNotes { TownNotes(tasks: tasks, me: me, domain: domain, who: who) }
+    /// Trips not yet over, among what this person sees.
+    private func trips(_ notes: TownNotes) -> [Trip] {
+        let ids = Set(notes.notes.map(\.id))
+        return Trips.build(tasks).filter { ids.contains($0.id) }
+    }
     private var wide: Bool { size.width >= 600 && size.height >= 520 }
     /// Wide and tall enough for the town and your day side by side (the Mac, a big iPad).
     private var roomy: Bool { size.width >= 1080 }
@@ -400,7 +405,8 @@ struct TownShell: View {
 
     private func picture(_ notes: TownNotes, bottom: CGFloat, fill: Bool = false) -> some View {
         TownView(notes: notes, week: week, building: $building, room: $room, clear: (building == nil ? top : inTop, bottom),
-                 onOpen: { opened = $0 }, onDrop: drop, onControl: map.mine.controlRoomURL == nil ? nil : { showControl = true }, fill: fill)
+                 onOpen: { opened = $0 }, onDrop: drop, onControl: map.mine.controlRoomURL == nil ? nil : { showControl = true }, fill: fill,
+                 trips: building == "station" ? trips(notes) : [])
             .overlay(alignment: .topLeading) {
                 Group { if building == nil { headline(notes) } else { wayBack } }
                     .padding(.horizontal, 18).padding(.top, wide ? 62 : 8)
@@ -468,16 +474,20 @@ struct TownShell: View {
     /// Beside the town on a big window: your day, or the place you've walked into.
     @ViewBuilder private func side(_ notes: TownNotes) -> some View {
         if let building {
-            let here = room.map(notes.inside(room:)) ?? notes.inside(building)
+            let station = building == "station" && (room == nil || Trips.rooms.contains(room ?? ""))
+            let going = station ? trips(notes).filter { room == nil || $0.task.place == room } : []
+            // A trip unfolds above; it isn't listed again below.
+            let here = (room.map(notes.inside(room:)) ?? notes.inside(building)).filter { n in !going.contains { $0.id == n.id } }
             VStack(alignment: .leading, spacing: 0) {
                 Text(TownMap.room(room)?.name ?? TownMap.byId[building]?.name ?? "").font(.displayLarge).foregroundStyle(Color.textPrimary).padding(.trailing, writer.people.count > 1 ? 100 : 50)
+                if station { stationRoom(notes, going) }
                 ForEach(TownNotes.grouped(here), id: \.name) { name, rows in
                     if !rows.isEmpty {
                         TownHeading(text: name, count: rows.count)
                         TownSheet { ForEach(rows) { TownRow(task: $0.task, showsPlace: room == nil, pictured: false, writer: writer, onOpen: { opened = $0 }) } }
                     }
                 }
-                if here.isEmpty { Text("Nothing here. Add something below and it will hang here.").font(.bodyMedium).foregroundStyle(Color.textSecondary).padding(.top, 10) }
+                if here.isEmpty && going.isEmpty { Text("Nothing here. Add something below and it will hang here.").font(.bodyMedium).foregroundStyle(Color.textSecondary).padding(.top, 10) }
             }
         } else if wide { pageBody(.today, wide: false) } else {
             // The phone has Today on its own tab: here, only what's keeping the lights on.
@@ -487,6 +497,21 @@ struct TownShell: View {
                 if hot.isEmpty { Text("All the lights are off.").font(.bodyLarge).foregroundStyle(Color.textSecondary) }
             }
         }
+    }
+
+    /// The station working: its board and screens, then each trip and everything it brings with it.
+    @ViewBuilder private func stationRoom(_ notes: TownNotes, _ going: [Trip]) -> some View {
+        let all = trips(notes)
+        let width = min(roomy ? 364 : size.width - 36, 560)
+        VStack(alignment: .leading, spacing: 12) {
+            if room != "fly" { DepartureBoard(rows: Trips.board(all.filter { !$0.flies }), width: width) }
+            if room == "fly" || (room == nil && all.contains(where: \.flies)) { FlightScreen(rows: Trips.board(all.filter(\.flies)), width: width) }
+            ForEach(going) { trip in
+                // The whole family is away, so everyone's things on those days count, not only yours.
+                TripUnfold(trip: trip, all: tasks.filter { domain == nil || $0.context == domain }, writer: writer, onOpen: { opened = $0 }).padding(.top, 12)
+            }
+        }
+        .padding(.top, 10)
     }
 
     /// A phone: the town fills the screen and swipes sideways; what's lit sits in a sheet over the grass,

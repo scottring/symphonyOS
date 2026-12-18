@@ -352,6 +352,18 @@ enum DemoMode {
             s.completed = done
         }
 
+        // A trip in the station: the going and coming back by train, a place to eat, and a thing at home on a day away.
+        let trip = task("Family trip to Boston", "family", bucket: "timed", on: PlanCalendar.addDays(today, 5), created: 30)
+        trip.place = "trains"; trip.endsOn = PlanCalendar.addDays(today, 8)
+        for (i, (title, day, hour, minute)) in [("Train 2153 to Boston South Station", 5, 9, 15), ("Train 2170 to New York Penn", 8, 16, 40)].enumerated() {
+            let leg = task(title, "family", bucket: "timed", on: cal.date(bySettingHour: hour, minute: minute, second: 0, of: PlanCalendar.addDays(today, day)), allDay: false, created: 31 + i)
+            leg.parentTaskId = trip.id; leg.place = "trains"
+        }
+        let eat = task("Neptune Oyster", "family", created: 33)
+        eat.parentTaskId = trip.id; eat.place = "eat"
+        let home = task("Gutters cleaned", "family", iris, bucket: "timed", on: PlanCalendar.addDays(today, 6), created: 34)
+        home.place = "yard"
+
         // Unfinished from yesterday
         task("Return the library books", "family", liam, bucket: "timed", on: PlanCalendar.addDays(today, -1))
 
