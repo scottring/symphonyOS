@@ -80,7 +80,8 @@
 /* The name, while a finger is on the building (or a pointer over it). */
 .th-name { position: absolute; top: calc(74 * var(--p)); left: 50%; transform: translateX(-50%); padding: calc(6 * var(--p)) calc(14 * var(--p)); border-radius: calc(12 * var(--p)); background: #1b2a2e; color: #fff; white-space: nowrap; text-align: center; font: normal 600 calc(24 * var(--p)) / 1.15 var(--kw-sans); opacity: 0; pointer-events: none; transition: opacity .15s; }
 .th-name span { display: block; margin-top: calc(2 * var(--p)); font: 500 calc(20 * var(--p)) / 1.15 var(--kw-sans); color: #e6ebe9; }
-.th-building:active .th-name, .th-building:hover .th-name, .th-building:focus-visible .th-name { opacity: 1; }
+/* No :hover: the wall's touch screen reports as a mouse, so the last tapped sign would keep its name up. */
+.th-building:active .th-name, .th-building:focus-visible .th-name { opacity: 1; }
 @media (prefers-reduced-motion: reduce) { .th-name { transition: none; } }
 .th-side { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(20 * var(--p)) calc(36 * var(--p)) 0; }
 .th-side > section + section { padding-top: calc(14 * var(--p)); border-top: calc(2 * var(--p)) solid var(--kq-row-line); }
