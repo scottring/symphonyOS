@@ -13,6 +13,9 @@ export function placeQuestion(title: string, rows: TownMapRow[]): { places: Reco
 Rooms (id: building: room):
 ${list}
 Groceries to buy are food; a meal out, a table to book or a place to try is eat. Presents are gifts. Things to buy go to the shop that sells them, not the room that needs them.
+A trip, vacation, hotel or visit out of town is travel: fly (flights and planning trips), trains, or pack (packing and hotels), even when family or friends go along.
+Relatives, birthdays and calls to family are fam; parties, playdates and having people over are host.
+Doctors, dentists and therapists are appt. The family's own lawyer, will or contract is law; the business's is blaw. Clients and prospects are clients.
 Answer with the room id only. If no room is clearly right, answer none.`
   return { places, body: { model: PLACE_MODEL, max_tokens: 12, system, messages: [{ role: 'user', content: title.slice(0, 300) }] } }
 }

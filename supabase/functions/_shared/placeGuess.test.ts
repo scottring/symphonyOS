@@ -10,6 +10,7 @@ describe('placeGuess', () => {
     expect(body.model).toBe(PLACE_MODEL)
     expect(String(body.system)).toContain('law: Administrative: Legal')
     expect(body.messages).toEqual([{ role: 'user', content: 'call the lawyer' }])
+    expect(String(body.system)).toContain('A trip, vacation, hotel or visit out of town is travel')
   })
 
   it("uses the person's own names and leaves out rooms they switched off", () => {
