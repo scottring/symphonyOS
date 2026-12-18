@@ -406,10 +406,16 @@ struct TownAddBar: View {
         words = ""; doer = nil
         let writer = writer
         desk.say("Added “\(t.title)”: \(line)\(whose)") { TaskViewModel(modelContext: writer.context).deleteTask(t) }
-        // Nobody chose a room: the assistant picks one, as it does for Siri. Nothing changes if it can't.
+        // Nobody chose a room: the assistant picks one, as it does for Siri, and who sees it unless
+        // that was chosen too. Nothing changes if it can't, or if it was changed meanwhile.
         if place == nil {
             let title = t.title
-            Task { if let room = await RoomGuess.guess(title), t.place == nil, !t.isDeleted { writer.hang(t, in: room.id) } }
+            let was = t.context, chose = sharing != nil || !writer.together
+            Task {
+                guard let g = await RoomGuess.guess(title), !t.isDeleted else { return }
+                if let room = g.id, t.place == nil { writer.hang(t, in: room) }
+                if let s = RoomGuess.sharing(g, chose: chose, was: was, now: t.context) { writer.share(t, s) }
+            }
         }
     }
 }

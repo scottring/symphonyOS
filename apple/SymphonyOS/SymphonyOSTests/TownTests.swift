@@ -391,4 +391,13 @@ final class TownTests: XCTestCase {
         XCTAssertFalse(SyncEngine.placeMoved(sent: "dirty:law", now: nil))
         XCTAssertFalse(SyncEngine.placeMoved(sent: nil, now: nil))
     }
+    /// The guess sets who sees it only when nobody chose, and nothing changed it while it was asked.
+    func testTheGuessSaysWhoSeesItOnlyWhenNobodyChose() {
+        let fam = RoomGuess.Guess(place: "fly", name: "Travel: Flights", sharing: "family")
+        XCTAssertEqual(RoomGuess.sharing(fam, chose: false, was: "personal", now: "personal"), "family")
+        XCTAssertNil(RoomGuess.sharing(fam, chose: true, was: "personal", now: "personal"))
+        XCTAssertNil(RoomGuess.sharing(fam, chose: false, was: "personal", now: "work"))
+        XCTAssertNil(RoomGuess.sharing(fam, chose: false, was: "family", now: "family"))
+        XCTAssertNil(RoomGuess.sharing(RoomGuess.Guess(place: "fly", name: "Travel: Flights", sharing: nil), chose: false, was: "personal", now: "personal"))
+    }
 }

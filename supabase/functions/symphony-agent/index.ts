@@ -19,7 +19,7 @@ import { PROPOSE_CHOICE_CHANGES_TOOL, READ_CHOICES_TOOL, choiceSetFromInput, loa
 import { POINT_TOOL, pointAt } from './pointing.ts'
 import { planningWeekStart } from './planning.ts'
 import { PLACE_IDS, PLACES_LINE, mapLine, type TownMapRow } from '../_shared/townPlaces.ts'
-import { placeFromReply, placeQuestion } from '../_shared/placeGuess.ts'
+import { placeFromReply, sharingFromReply, placeQuestion } from '../_shared/placeGuess.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildDraftPayload, clampMaxResults } from '../_shared/gmail-tools.ts'
 import { assembleContext } from '../_shared/context-graph/assemble.ts'
@@ -1478,8 +1478,9 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify(q.body),
     }).catch(() => null)
-    const place = res?.ok ? placeFromReply(await res.json().catch(() => null), q.places) : null
-    return json({ place, name: place ? q.places[place] : null })
+    const reply = res?.ok ? await res.json().catch(() => null) : null
+    const place = placeFromReply(reply, q.places)
+    return json({ place, name: place ? q.places[place] : null, sharing: sharingFromReply(reply, place) })
   }
   // Every tool reads and writes through this client. On the wall it is fenced
   // to the household's family layer; elsewhere it IS the user's client.

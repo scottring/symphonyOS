@@ -110,6 +110,8 @@ struct CaptureTaskIntent: AppIntent {
             let scheduled_for: String?
             let is_all_day: Bool
             let place: String?
+            let context: String?
+            let scope: String
         }
 
         let newTask = NewTask(
@@ -119,7 +121,9 @@ struct CaptureTaskIntent: AppIntent {
             completed: false,
             scheduled_for: scheduledISO,
             is_all_day: parsed.date != nil ? !parsed.hasTime : false,
-            place: room?.id
+            place: room?.id,
+            context: room?.sharing,
+            scope: ScopeRule.scopeForDomain(context: room?.sharing, assignees: [], selfMemberId: nil)
         )
 
         do {
@@ -141,21 +145,31 @@ struct CaptureTaskIntent: AppIntent {
 /// from the words and the person's own map (symphony-agent, mode "place"). It never holds anything up
 /// for long: no answer in 4 seconds is no room.
 enum RoomGuess {
-    private struct Reply: Decodable { let place: String?; let name: String? }
+    /// The room (if one is clearly right) and who sees it: personal, family or work.
+    struct Guess: Decodable, Equatable {
+        let place: String?; let name: String?; let sharing: String?
+        var id: String? { place }
+    }
 
-    static func guess(_ title: String) async -> (id: String, name: String)? {
-        await withTaskGroup(of: (id: String, name: String)?.self) { group in
+    static func guess(_ title: String) async -> Guess? {
+        await withTaskGroup(of: Guess?.self) { group in
             group.addTask {
-                guard let reply: Reply = try? await supabase.functions.invoke(
+                guard let reply: Guess = try? await supabase.functions.invoke(
                     "symphony-agent", options: FunctionInvokeOptions(body: ["mode": "place", "title": title])),
-                      let id = reply.place, let name = reply.name else { return nil }
-                return (id, name)
+                      reply.place != nil || reply.sharing != nil else { return nil }
+                return reply
             }
             group.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
             let first = await group.next() ?? nil
             group.cancelAll()
             return first
         }
+    }
+
+    /// The guessed sharing to apply: only when nobody chose one and it is still as it was saved.
+    static func sharing(_ g: Guess, chose: Bool, was: String?, now: String?) -> String? {
+        guard !chose, let s = g.sharing, now == was, s != now else { return nil }
+        return s
     }
 
     /// What Siri says back: "Added “call the lawyer” to Administrative, Legal."

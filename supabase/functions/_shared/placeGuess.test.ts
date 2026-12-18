@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeFromReply, placeQuestion, PLACE_MODEL } from './placeGuess.ts'
+import { placeFromReply, placeQuestion, PLACE_MODEL, sharingFromReply } from './placeGuess.ts'
 
 const reply = (text: string) => ({ content: [{ type: 'text', text }] })
 
@@ -29,6 +29,16 @@ describe('placeGuess', () => {
     expect(placeFromReply(reply('music'), places)).toBeNull()
     expect(placeFromReply(reply('the kitchen'), places)).toBeNull()
     expect(placeFromReply(null, places)).toBeNull()
+  })
+
+  it('says who sees it, and presents stay personal', () => {
+    const { places } = placeQuestion('x', [])
+    expect(placeFromReply(reply('fly family'), places)).toBe('fly')
+    expect(sharingFromReply(reply('fly family'), 'fly')).toBe('family')
+    expect(sharingFromReply(reply('none work'), null)).toBe('work')
+    expect(sharingFromReply(reply('gifts family'), 'gifts')).toBe('personal')
+    expect(sharingFromReply(reply('law'), 'law')).toBeNull()
+    expect(sharingFromReply(reply('law everyone'), 'law')).toBeNull()
   })
 
   it('keeps a long title short', () => {
