@@ -83,7 +83,11 @@ struct TimelineItemCard: View {
                         eventLocation: item.location,
                         recurringEventId: item.recurringEventId,
                         date: date,
-                        userId: userId
+                        userId: userId,
+                        isAllDay: item.isAllDay,
+                        eventEnd: item.endTime,
+                        firstDay: item.eventFirstDay,
+                        lastDay: item.eventLastDay
                     )
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {

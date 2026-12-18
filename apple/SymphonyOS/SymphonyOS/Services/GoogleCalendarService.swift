@@ -266,8 +266,18 @@ struct GoogleCalendarEvent: Decodable {
             location: location,
             eventKey: googleEventId,
             recurringEventId: recurringEventId,
-            endTime: isAllDay ? nil : endTime.flatMap(Self.parseISO)
+            endTime: isAllDay ? nil : endTime.flatMap(Self.parseISO),
+            eventFirstDay: isAllDay ? Self.day(startTime) : nil,
+            // Google's all-day end is the day after the last.
+            eventLastDay: isAllDay ? endTime.flatMap(Self.day).map { PlanCalendar.addDays($0, -1) } : nil
         )
+    }
+
+    /// The local day in an all-day time's "YYYY-MM-DD…", never shifted by the time zone.
+    static func day(_ s: String) -> Date? {
+        let parts = s.prefix(10).split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return nil }
+        return PlanCalendar.calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
     /// The event's day and title for the calendar sheet. An all-day event's

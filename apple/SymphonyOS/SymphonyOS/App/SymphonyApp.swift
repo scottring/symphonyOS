@@ -191,10 +191,11 @@ struct SymphonyShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: CaptureTaskIntent(),
+            // Not "Add to …": Siri hears that as a Reminders list called Symphony.
             phrases: [
-                "Add to \(.applicationName)",
                 "Capture in \(.applicationName)",
                 "New task in \(.applicationName)",
+                "Tell \(.applicationName)",
             ],
             shortTitle: "Capture",
             systemImageName: "plus.circle"

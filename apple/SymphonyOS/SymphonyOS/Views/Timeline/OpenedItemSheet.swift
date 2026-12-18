@@ -34,7 +34,8 @@ struct OpenedItemSheet: View {
                 NavigationStack {
                     EventDetailView(googleEventId: key, eventTitle: item.title, eventStart: item.startTime,
                                     eventLocation: item.location, recurringEventId: item.recurringEventId,
-                                    date: date, userId: userId)
+                                    date: date, userId: userId, isAllDay: item.isAllDay, eventEnd: item.endTime,
+                                    firstDay: item.eventFirstDay, lastDay: item.eventLastDay)
                         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 }
                 .presentationDetents([.large, .medium])

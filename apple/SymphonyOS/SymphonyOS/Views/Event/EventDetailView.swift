@@ -1,9 +1,10 @@
 import SwiftUI
 import SwiftData
+import Supabase
 
 /// Detail card for a Google Calendar event — the event equivalent of
-/// `TaskDetailView`. The event header (title/time/location) is read-only (no
-/// write-back to Google); below it the user attaches Symphony context — notes,
+/// `TaskDetailView`. Its title, days or times and place are edited here and saved back to the
+/// calendar it came from (google-calendar-create-event's update); below it the user attaches Symphony context — notes,
 /// links, photos — persisted to the `event_notes` table + `attachments`
 /// (`entity_type = 'event_note'`) keyed by the Google event id, exactly the
 /// storage the web uses, so everything round-trips across devices.
@@ -22,6 +23,11 @@ struct EventDetailView: View {
     /// The day this card was opened for — the Skip action attaches to it.
     let date: Date
     let userId: UUID
+    /// What the calendar says about its time, so it can be changed here.
+    var isAllDay: Bool = false
+    var eventEnd: Date? = nil
+    var firstDay: Date? = nil
+    var lastDay: Date? = nil
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
@@ -34,6 +40,20 @@ struct EventDetailView: View {
     @State private var newLinkTitle = ""
     @State private var isFree = false
     @State private var people: [UUID] = []
+    // Editing the event itself, written to the calendar it came from.
+    @State private var title = ""
+    @State private var allDay = false
+    @State private var from = Date()
+    @State private var to = Date()
+    @State private var place = ""
+    @State private var was: Edit?
+    @State private var saving = false
+    @State private var said: String?
+    @State private var askDelete = false
+
+    private struct Edit: Equatable { var title: String; var allDay: Bool; var from: Date; var to: Date; var place: String }
+    private var now: Edit { Edit(title: title, allDay: allDay, from: from, to: to, place: place) }
+    private var changed: Bool { was != nil && was != now }
     @Query(sort: \FamilyMember.name) private var familyMembers: [FamilyMember]
 
     /// Where the Free flag is written: the series when recurring, else the
@@ -43,7 +63,7 @@ struct EventDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                header
+                editSection
                 if !familyMembers.isEmpty { peopleSection }
                 freeSection
                 Divider()
@@ -52,11 +72,122 @@ struct EventDetailView: View {
                 linksSection
                 Divider()
                 skipButton
+                deleteButton
             }
             .padding(20)
         }
         .background(Color.bgBase)
         .onAppear(perform: loadIfNeeded)
+        .confirmationDialog("Delete “\(was?.title ?? eventTitle)” from your calendar?", isPresented: $askDelete, titleVisibility: .visible) {
+            Button("Delete event", role: .destructive) { Task { await deleteEvent() } }
+        } message: { Text(recurringEventId == nil ? "It comes off Google Calendar too." : "Only this day's; the rest of the series stays.") }
+    }
+
+    // MARK: - The event itself (title, days or times, place), saved to the calendar
+
+    private var editSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Title", text: $title, axis: .vertical)
+                .font(.displayMedium).foregroundStyle(Color.textPrimary)
+                .textFieldStyle(.plain)
+            Toggle("All day", isOn: $allDay).font(.bodyMedium).tint(Color.ink)
+            if allDay {
+                DatePicker("From", selection: $from, displayedComponents: .date).font(.bodyMedium)
+                DatePicker("To", selection: $to, in: from..., displayedComponents: .date).font(.bodyMedium)
+            } else {
+                DatePicker("Starts", selection: $from).font(.bodyMedium)
+                DatePicker("Ends", selection: $to, in: from...).font(.bodyMedium)
+            }
+            HStack(spacing: 6) {
+                Image(systemName: isMeetingLink(place) ? "video" : "mappin").font(.system(size: 12)).foregroundStyle(Color.textSecondary)
+                TextField("Place", text: $place).font(.bodyMedium).textFieldStyle(.plain)
+                if !place.isEmpty {
+                    Button { openLocation(place) } label: { Image(systemName: "arrow.up.right.square") }
+                        .buttonStyle(.plain).foregroundStyle(Color.primaryTint).accessibilityLabel("Open")
+                }
+            }
+            if recurringEventId != nil { Text("It repeats: a change here is for this day only.").font(.bodySmall).foregroundStyle(Color.textTertiary) }
+            if changed || saving || said != nil {
+                HStack(spacing: 12) {
+                    if changed {
+                        Button { Task { await saveEvent() } } label: {
+                            Text(saving ? "Saving…" : "Save to calendar").font(.bodyMediumBold).foregroundStyle(.white)
+                                .padding(.horizontal, 16).frame(minHeight: 40).background(Color.ink, in: Capsule())
+                        }
+                        .buttonStyle(.plain).disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                    if let said { Text(said).font(.bodySmall).foregroundStyle(Color.textSecondary) }
+                }
+            }
+        }
+        .onChange(of: allDay) { _, on in
+            // Switching keeps the same day: all day runs that day; timed starts at 9 for an hour.
+            if on { from = PlanCalendar.day(from); to = max(PlanCalendar.day(to), from) }
+            else { from = PlanCalendar.calendar.date(byAdding: .hour, value: 9, to: PlanCalendar.day(from)) ?? from; to = from.addingTimeInterval(3600) }
+        }
+    }
+
+    private struct CalendarReply: Decodable { let error: String?; let needsReconnect: Bool? }
+
+    private func saveEvent() async {
+        guard let was else { return }
+        saving = true; said = nil
+        var body: [String: String] = ["eventId": googleEventId]
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name != was.title { body["title"] = name }
+        if place != was.place { body["location"] = place }
+        if allDay != was.allDay || from != was.from || to != was.to {
+            if allDay {
+                body["startDate"] = PlanCalendar.ymd(from)
+                body["endDate"] = PlanCalendar.ymd(PlanCalendar.addDays(PlanCalendar.day(to), 1))   // Google's end is the day after
+            } else {
+                let iso = ISO8601DateFormatter()
+                body["startTime"] = iso.string(from: from)
+                body["endTime"] = iso.string(from: to)
+                body["timeZone"] = TimeZone.current.identifier
+            }
+        }
+        do {
+            let reply: CalendarReply = try await supabase.functions.invoke("google-calendar-create-event", options: FunctionInvokeOptions(body: body))
+            if let error = reply.error {
+                said = reply.needsReconnect == true ? "The calendar needs reconnecting in Settings." : "Not saved: \(error)"
+            } else {
+                self.was = now
+                said = "Saved to your calendar"
+                await refreshCalendar(around: was.from)
+            }
+        } catch {
+            said = "Not saved. Check the connection and try again."
+        }
+        saving = false
+    }
+
+    private func deleteEvent() async {
+        do {
+            let reply: CalendarReply = try await supabase.functions.invoke("google-calendar-delete-event", options: FunctionInvokeOptions(body: ["eventId": googleEventId]))
+            if let error = reply.error { said = "Not deleted: \(error)"; return }
+            await refreshCalendar(around: from)
+            dismiss()
+        } catch {
+            said = "Not deleted. Check the connection and try again."
+        }
+    }
+
+    /// The days it was and is on, read again so every screen shows the change.
+    private func refreshCalendar(around old: Date) async {
+        let days = Set([old, from, to, date].map(PlanCalendar.day))
+        for d in days { await GoogleCalendarService.shared.refresh(d, maxAge: 0) }
+    }
+
+    private var deleteButton: some View {
+        Button { askDelete = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "trash").font(.system(size: 16))
+                Text("Delete event").font(.bodyMedium)
+            }
+            .foregroundStyle(Color.red.opacity(0.85))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Header (read-only)
@@ -118,6 +249,7 @@ struct EventDetailView: View {
                                 .background(on ? Color.ink : Color.bgWarm, in: Capsule())
                         }
                         .buttonStyle(.plain)
+                        .focusEffectDisabled()   // the Mac's focus ring made the first name look chosen
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
@@ -284,6 +416,17 @@ struct EventDetailView: View {
     private func loadIfNeeded() {
         guard !loaded else { return }
         loaded = true
+        title = eventTitle
+        allDay = isAllDay || eventStart == nil
+        if allDay {
+            from = firstDay ?? PlanCalendar.day(date)
+            to = max(lastDay ?? from, from)
+        } else {
+            from = eventStart ?? date
+            to = max(eventEnd ?? from.addingTimeInterval(3600), from)
+        }
+        place = eventLocation ?? ""
+        was = now
         let allNotes = (try? modelContext.fetch(FetchDescriptor<EventNote>())) ?? []
         if let note = allNotes.first(where: { $0.googleEventId == googleEventId }) {
             // Notes are stored as Tiptap HTML (or markdown-style text — the

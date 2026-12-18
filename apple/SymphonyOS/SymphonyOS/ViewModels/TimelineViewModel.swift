@@ -256,6 +256,9 @@ struct TimelineItem: Identifiable {
     /// When a calendar event ends, for the day drawn to scale. Tasks and
     /// routines have none (they take half an hour there, as on the web).
     var endTime: Date? = nil
+    /// An all-day event's first and last day (local midnight, inclusive), so it can be edited.
+    var eventFirstDay: Date? = nil
+    var eventLastDay: Date? = nil
 
     enum ItemType: String {
         case task

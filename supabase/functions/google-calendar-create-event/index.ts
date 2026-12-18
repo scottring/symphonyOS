@@ -109,6 +109,9 @@ interface UpdateEventRequest {
   location?: string | null  // null to remove location
   startTime?: string  // ISO 8601 datetime string
   endTime?: string    // ISO 8601 datetime string
+  /** All day instead: the first day and Google's end (the day after the last), YYYY-MM-DD. */
+  startDate?: string
+  endDate?: string
   timeZone?: string   // IANA timezone (e.g., 'America/New_York')
   calendarId?: string  // Calendar ID (defaults to 'primary')
 }
@@ -141,7 +144,7 @@ serve(async (req) => {
     if (isUpdate) {
       // Handle update request
       const updateBody: UpdateEventRequest = body
-      const { eventId, title, location, startTime, endTime, timeZone, calendarId = 'primary' } = updateBody
+      const { eventId, title, location, startTime, endTime, startDate, endDate, timeZone, calendarId = 'primary' } = updateBody
 
       if (!eventId) {
         return new Response(JSON.stringify({ error: 'Missing required field: eventId' }), {
@@ -203,11 +206,18 @@ serve(async (req) => {
       if (location !== undefined) {
         updatePatchBody.location = location === null ? '' : location
       }
-      if (startTime) {
-        updatePatchBody.start = { dateTime: startTime, timeZone: timeZone ?? 'UTC' }
-      }
-      if (endTime) {
-        updatePatchBody.end = { dateTime: endTime, timeZone: timeZone ?? 'UTC' }
+      // An event switching between all day and timed must clear the other field.
+      const DAY = /^\d{4}-\d{2}-\d{2}$/
+      if (startDate && endDate && DAY.test(startDate) && DAY.test(endDate)) {
+        updatePatchBody.start = { date: startDate, dateTime: null }
+        updatePatchBody.end = { date: endDate, dateTime: null }
+      } else {
+        if (startTime) {
+          updatePatchBody.start = { dateTime: startTime, timeZone: timeZone ?? 'UTC', date: null }
+        }
+        if (endTime) {
+          updatePatchBody.end = { dateTime: endTime, timeZone: timeZone ?? 'UTC', date: null }
+        }
       }
 
       if (Object.keys(updatePatchBody).length === 0) {
