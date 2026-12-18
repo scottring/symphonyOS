@@ -17,7 +17,7 @@ describe('the house on the kitchen wall', () => {
   it('says which places have something this week, and opens', () => {
     const onOpen = vi.fn()
     const { container } = render(<HouseChip notes={notes} onOpen={onOpen} />)
-    fireEvent.click(screen.getByRole('button', { name: 'The house. This week: Kitchen, Shops and restaurants' }))
+    fireEvent.click(screen.getByRole('button', { name: 'The house. Next 7 days: Kitchen, Shops and restaurants' }))
     expect(onOpen).toHaveBeenCalled()
     expect(container.querySelectorAll('.kt-light')).toHaveLength(1)
   })

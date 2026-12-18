@@ -47,7 +47,7 @@ function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, din
   const mine = inBuilding(notes, b.id).filter(isHot)
   const today = mine.filter((n) => n.when === 'today').length
   if (today) return { text: `${today} today`, hot: true, badge: String(today) }
-  if (mine.length) return { text: `${mine.length} this week`, hot: true, badge: String(mine.length) }
+  if (mine.length) return { text: `${mine.length} in 7 days`, hot: true, badge: String(mine.length) }
   return { text: b.id === 'home' ? dinner : null, hot: false, badge: null }
 }
 

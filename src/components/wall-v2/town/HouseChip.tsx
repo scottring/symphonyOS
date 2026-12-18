@@ -16,7 +16,7 @@ export function HouseChip({ notes, onOpen }: { notes: TownNote[]; onOpen: () => 
     ? places.slice(0, NAMES).join(', ') + (places.length > NAMES ? ` and ${places.length - NAMES} more` : '')
     : 'All the lights are off'
   return (
-    <button type="button" className="kt-chip" onClick={onOpen} aria-label={`The house. ${places.length ? `This week: ${words}` : words}`}>
+    <button type="button" className="kt-chip" onClick={onOpen} aria-label={`The house. ${places.length ? `Next 7 days: ${words}` : words}`}>
       <span className="kt-mini" aria-hidden="true">
         <img src="/town/house-off.jpg" alt="" />
         {HOME.rooms.filter((r) => lit.has(r.id)).map((r) => {

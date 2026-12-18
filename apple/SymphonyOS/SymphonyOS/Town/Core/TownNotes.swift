@@ -109,7 +109,7 @@ struct TownNotes {
     /// What hangs in one place, under the same headings as everywhere else.
     static func grouped(_ here: [Note]) -> [(name: String, rows: [Note])] {
         let undated = here.filter { $0.when == .none }
-        return [("Today", here.filter { $0.when == .today }), ("This week", here.filter { $0.when == .week }),
+        return [("Today", here.filter { $0.when == .today }), ("Next 7 days", here.filter { $0.when == .week }),
                 ("On a date", here.filter { $0.when == .later }),
                 (TownLater.undecidedName, undated.filter { !TownLater.isDecided($0.task) }),
                 ("Later", undated.filter { TownLater.isDecided($0.task) })]
@@ -119,7 +119,7 @@ struct TownNotes {
     /// "Six places need you today".
     func headline(week: Bool) -> String {
         let n = Set(hot(week: week).compactMap { TownMap.building(of: $0.place)?.id }).count
-        let span = week ? "this week" : "today"
+        let span = week ? "in the next 7 days" : "today"
         let words = ["Nothing needs", "One place needs", "Two places need", "Three places need", "Four places need",
                      "Five places need", "Six places need", "Seven places need", "All eight places need"]
         return "\(words[min(n, 8)]) you \(span)"

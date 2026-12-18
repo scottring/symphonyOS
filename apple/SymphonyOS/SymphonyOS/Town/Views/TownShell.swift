@@ -417,10 +417,10 @@ struct TownShell: View {
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Button { withAnimation { week.toggle() } } label: {
-                Text(week ? "This week" : "Today").font(.bodySmallBold).foregroundStyle(Color.townNight)
+                Text(week ? "Next 7 days" : "Today").font(.bodySmallBold).foregroundStyle(Color.townNight)
                     .padding(.horizontal, 12).frame(minHeight: 34).background(.white.opacity(0.92), in: Capsule()).frame(minHeight: 44)
             }
-            .buttonStyle(.plain).accessibilityHint("Lights for today, or for the whole week")
+            .buttonStyle(.plain).accessibilityHint("Lights for today, or for the next 7 days")
             if !wide { TownWhoMenu(people: writer.people, onPicture: true) }
             Button { showMap = true } label: {
                 Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.townNight)

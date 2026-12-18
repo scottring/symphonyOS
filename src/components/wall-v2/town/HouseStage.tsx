@@ -23,7 +23,7 @@ const PICTURE = [0, 0, CLOSE_UP.w, CLOSE_UP.h] as const
 const PRIVATE: Record<string, string> = { clinic: 'Health things stay on phones and computers, not here.', bank: 'Bills and papers stay on phones and computers, not here.', stacks: 'Work stays on phones and computers, not here.' }
 const PAINTED_NAME = Object.fromEntries(PAINTED.map((b) => [b.id, b.name]))
 const KEPT_OFF = 'These stay on phones and computers, not here.'
-const GROUPS = [{ id: 'today', name: 'Today' }, { id: 'week', name: 'This week' }, { id: 'later', name: 'Later' }] as const
+const GROUPS = [{ id: 'today', name: 'Today' }, { id: 'week', name: 'Next 7 days' }, { id: 'later', name: 'Later' }] as const
 const groupOf = (n: TownNote) => (n.when === 'none' ? 'later' : n.when)
 
 const when = (n: TownNote) =>
