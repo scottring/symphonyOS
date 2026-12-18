@@ -222,6 +222,9 @@ actor SyncEngine {
                 // The links this push sends, to compare with the row after the
                 // network await (a Move or Pull up can re-link it meanwhile).
                 let sentLinks = Self.linkStamp(table: change.tableName, id: change.recordId, context: context)
+                // Likewise the room: one set during the await (the town's room guess lands while the
+                // new task's own push is in flight) was never sent, so the change stays queued.
+                let sentPlace = Self.placeStamp(table: change.tableName, id: change.recordId, context: context)
                 do {
                     try await pushChange(change, context: context)
                     if change.changeType == "insert" { queuedInserts[change.recordId] = nil }
@@ -233,7 +236,11 @@ actor SyncEngine {
                     let linksNow = Self.linkStamp(table: change.tableName, id: change.recordId,
                                                   context: ModelContext(modelContainer))
                     let outcome = Self.afterPush(changeType: change.changeType, sent: sentLinks, now: linksNow)
+                    let placeMoved = Self.placeMoved(sent: sentPlace, now: Self.placeStamp(table: change.tableName, id: change.recordId,
+                                                                                          context: ModelContext(modelContainer)))
                     switch outcome {
+                    case .done where placeMoved:
+                        break   // the new room goes up on the next pass
                     case .done:
                         context.delete(change)
                     case .queueUpdateThenDone:
@@ -252,7 +259,7 @@ actor SyncEngine {
                         task.placementDirty = false
                         task.completedAtDirty = false
                         task.dismissedAtDirty = false
-                        task.placeDirty = false
+                        if !placeMoved { task.placeDirty = false }
                         task.sortOrderDirty = false
                     }
                     if outcome == .done {
@@ -1114,6 +1121,18 @@ actor SyncEngine {
 // MARK: - Push order: parents before children
 
 extension SyncEngine {
+    /// A task's room as a push would send it: "dirty:<room>" when set here, "clean" when not sent.
+    static func placeStamp(table: String, id: UUID, context: ModelContext) -> String? {
+        guard table == "tasks", let t = task(id, in: context) else { return nil }
+        return t.placeDirty ? "dirty:\(t.place ?? "")" : "clean"
+    }
+
+    /// True when a room was set here after the row was built, so the push did not carry it.
+    static func placeMoved(sent: String?, now: String?) -> Bool {
+        guard let now, now.hasPrefix("dirty:") else { return false }
+        return now != sent
+    }
+
     private static func task(_ id: UUID, in context: ModelContext) -> SymphonyTask? {
         var descriptor = FetchDescriptor<SymphonyTask>(predicate: #Predicate { $0.id == id })
         descriptor.fetchLimit = 1

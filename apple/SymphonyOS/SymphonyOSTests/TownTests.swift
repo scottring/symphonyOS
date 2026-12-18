@@ -382,4 +382,13 @@ final class TownTests: XCTestCase {
         XCTAssertFalse(CaptureParser.parse("pay the bill on Friday").hasTime)
         XCTAssertEqual(CaptureParser.parse("pay the bill on Friday").title, "pay the bill")
     }
+    /// A room set while the task's own push was in flight wasn't in that push: it stays queued.
+    func testARoomSetDuringAPushStaysQueued() {
+        XCTAssertTrue(SyncEngine.placeMoved(sent: "clean", now: "dirty:law"))
+        XCTAssertTrue(SyncEngine.placeMoved(sent: "dirty:food", now: "dirty:law"))
+        XCTAssertFalse(SyncEngine.placeMoved(sent: "dirty:law", now: "dirty:law"))
+        XCTAssertFalse(SyncEngine.placeMoved(sent: "clean", now: "clean"))
+        XCTAssertFalse(SyncEngine.placeMoved(sent: "dirty:law", now: nil))
+        XCTAssertFalse(SyncEngine.placeMoved(sent: nil, now: nil))
+    }
 }
