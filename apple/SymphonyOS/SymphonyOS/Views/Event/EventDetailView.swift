@@ -78,6 +78,7 @@ struct EventDetailView: View {
         }
         .background(Color.bgBase)
         .onAppear(perform: loadIfNeeded)
+        .onDisappear(perform: saveOnClose)
         .confirmationDialog("Delete “\(was?.title ?? eventTitle)” from your calendar?", isPresented: $askDelete, titleVisibility: .visible) {
             Button("Delete event", role: .destructive) { Task { await deleteEvent() } }
         } message: { Text(recurringEventId == nil ? "It comes off Google Calendar too." : "Only this day's; the rest of the series stays.") }
@@ -116,7 +117,7 @@ struct EventDetailView: View {
                         }
                         .buttonStyle(.plain).disabled(saving || title.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                    if let said { Text(said).font(.bodySmall).foregroundStyle(Color.textSecondary) }
+                    if let said { Text(said).font(.bodySmallBold).foregroundStyle(said.hasPrefix("Saved") ? Color.textSecondary : Color.orange) }
                 }
             }
         }
@@ -129,9 +130,9 @@ struct EventDetailView: View {
 
     private struct CalendarReply: Decodable { let error: String?; let needsReconnect: Bool? }
 
-    private func saveEvent() async {
-        guard let was else { return }
-        saving = true; said = nil
+    /// What to send for the changes since `was`; nil when there are none (or no title).
+    private func pendingBody() -> [String: String]? {
+        guard let was, was != now else { return nil }
         var body: [String: String] = ["eventId": googleEventId]
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if name != was.title { body["title"] = name }
@@ -147,17 +148,42 @@ struct EventDetailView: View {
                 body["timeZone"] = TimeZone.current.identifier
             }
         }
+        if let n = body["title"], n.isEmpty { body["title"] = nil }
+        return body.count > 1 ? body : nil
+    }
+
+    /// Nil when the calendar took it, else what to tell the person.
+    private static func send(_ body: [String: String]) async -> String? {
         do {
             let reply: CalendarReply = try await supabase.functions.invoke("google-calendar-create-event", options: FunctionInvokeOptions(body: body))
-            if let error = reply.error {
-                said = reply.needsReconnect == true ? "The calendar needs reconnecting in Settings." : "Not saved: \(error)"
-            } else {
-                self.was = now
-                said = "Saved to your calendar"
-                await refreshCalendar(around: was.from)
-            }
+            guard let error = reply.error else { return nil }
+            return reply.needsReconnect == true ? "The calendar needs reconnecting in Settings." : "Not saved: \(error)"
         } catch {
-            said = "Not saved. Check the connection and try again."
+            return "Not saved. Check the connection and try again."
+        }
+    }
+
+    /// Done, or closing the sheet any other way, saves what was changed: the big Done button
+    /// used to close it without a word and the change was lost.
+    private func saveOnClose() {
+        guard !saving, let was, let body = pendingBody() else { return }
+        let days = Set([was.from, from, to, date].map(PlanCalendar.day))
+        Task {
+            if await Self.send(body) == nil {
+                for d in days { await GoogleCalendarService.shared.refresh(d, maxAge: 0) }
+            }
+        }
+    }
+
+    private func saveEvent() async {
+        guard let was, let body = pendingBody() else { return }
+        saving = true; said = nil
+        if let error = await Self.send(body) {
+            said = error
+        } else {
+            self.was = now
+            said = "Saved to your calendar"
+            await refreshCalendar(around: was.from)
         }
         saving = false
     }
