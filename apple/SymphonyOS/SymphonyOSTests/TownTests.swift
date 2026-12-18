@@ -400,4 +400,62 @@ final class TownTests: XCTestCase {
         XCTAssertNil(RoomGuess.sharing(fam, chose: false, was: "family", now: "family"))
         XCTAssertNil(RoomGuess.sharing(RoomGuess.Guess(place: "fly", name: "Travel: Flights", sharing: nil), chose: false, was: "personal", now: "personal"))
     }
+    /// "Dec 24-27" is one task from the 24th through the 27th, not just the 24th.
+    func testADateRangeIsReadWithItsLastDay() {
+        let trip = CaptureParser.parse("family trip to NYC dec 24-27")
+        XCTAssertEqual(trip.title, "family trip to NYC")
+        XCTAssertFalse(trip.hasTime)
+        let first = try! XCTUnwrap(trip.date.map(PlanCalendar.day)), last = try! XCTUnwrap(trip.endDate)
+        XCTAssertEqual(PlanCalendar.calendar.dateComponents([.day], from: first, to: last).day, 3)
+        XCTAssertEqual(PlanCalendar.calendar.component(.day, from: last), 27)
+        XCTAssertNotNil(CaptureParser.parse("ski week from Jan 3 to Jan 7").endDate)
+        XCTAssertNil(CaptureParser.parse("dentist dec 24").endDate)
+        XCTAssertNil(CaptureParser.parse("lunch with mom and gary at noon").endDate)
+    }
+
+    /// A range shows on each of its days, lights its room while it's under way, and isn't late until it's over.
+    func testARangeCoversEachOfItsDays() throws {
+        let trip = task("trip", on: -1, place: "fly")
+        trip.endsOn = PlanCalendar.addDays(today, 2)
+        XCTAssertTrue(trip.isRange)
+        XCTAssertTrue(trip.covers(today)); XCTAssertTrue(trip.covers(PlanCalendar.addDays(today, 2)))
+        XCTAssertFalse(trip.covers(PlanCalendar.addDays(today, 3))); XCTAssertFalse(trip.covers(PlanCalendar.addDays(today, -2)))
+        XCTAssertEqual(TownNotes.when(trip, today: today), .today)
+        XCTAssertEqual(TownWhen.of(trip, today: today), .today)
+        let note = try XCTUnwrap(TownNotes(tasks: [trip], me: me).notes.first)
+        XCTAssertFalse(note.late)
+        let one = task("one day", on: 0)
+        XCTAssertFalse(one.isRange); XCTAssertNil(one.rangeLabel)
+        one.endsOn = PlanCalendar.addDays(today, -1)          // an end before the start is no range
+        XCTAssertFalse(one.isRange); XCTAssertEqual(one.lastDay, today)
+    }
+
+    func testARangeSaysItsDays() {
+        var c = DateComponents(); c.year = 2026; c.month = 12; c.day = 24
+        let t = SymphonyTask(userId: user, title: "trip", scheduledFor: PlanCalendar.calendar.date(from: c))
+        c.day = 27; t.endsOn = PlanCalendar.calendar.date(from: c)
+        XCTAssertEqual(t.rangeLabel, "Dec 24–27")
+        c.year = 2027; c.month = 1; c.day = 2; t.endsOn = PlanCalendar.calendar.date(from: c)
+        c.year = 2026; c.month = 12; c.day = 30; t.scheduledFor = PlanCalendar.calendar.date(from: c)
+        XCTAssertEqual(t.rangeLabel, "Dec 30 – Jan 2")
+    }
+
+    /// Moving a range keeps its length; taking its day away ends the range.
+    func testMovingARangeKeepsItsLength() throws {
+        let ctx = try store()
+        let t = task("trip", on: 3); t.endsOn = PlanCalendar.addDays(today, 6); ctx.insert(t)
+        let plan = PlanWriter(context: ctx, userId: user)
+        plan.move(t, to: .day(PlanCalendar.addDays(today, 4), allDay: true))
+        XCTAssertEqual(t.endsOn, PlanCalendar.addDays(today, 7))
+        XCTAssertTrue(t.endsOnDirty)
+        plan.move(t, to: .someday)
+        XCTAssertNil(t.endsOn)
+    }
+    /// A range typed in the town box goes up with the new task.
+    func testATypedRangeIsSent() throws {
+        let ctx = try store()
+        let w = TownWriter(context: ctx, userId: user)
+        let t = try XCTUnwrap(w.add("family trip to NYC dec 24-27", when: .later, place: nil, sharing: "family"))
+        XCTAssertNotNil(t.endsOn); XCTAssertTrue(t.endsOnDirty); XCTAssertTrue(t.isRange)
+    }
 }

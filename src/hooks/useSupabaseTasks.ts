@@ -159,6 +159,7 @@ export interface DbTask {
   week_deferred_at: string | null
   weekend_start?: string | null
   week_start: string | null
+  ends_on?: string | null
   month_start: string | null
   season_start: string | null
   is_goal: boolean | null
@@ -261,6 +262,7 @@ export function dbTaskToTask(dbTask: DbTask): Task {
     // A `date` column — parse to LOCAL midnight, never `new Date(str)` (that's UTC).
     weekendStart: dbTask.weekend_start ? parseLocalYmd(dbTask.weekend_start) : undefined,
     weekStart: dbTask.week_start ? parseLocalYmd(dbTask.week_start) : undefined,
+    endsOn: dbTask.ends_on ? parseLocalYmd(dbTask.ends_on) : undefined,
     monthStart: dbTask.month_start ? parseLocalYmd(dbTask.month_start) : undefined,
     seasonStart: dbTask.season_start ? parseLocalYmd(dbTask.season_start) : undefined,
     isGoal: dbTask.is_goal ?? false,
@@ -827,6 +829,8 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
 
   // Options for creating linked tasks
   interface AddTaskOptions {
+  /** Last day of a task that runs over several days (scheduledFor is the first). */
+  endsOn?: Date
     linkedTo?: LinkedActivity
     linkType?: LinkType
     assignedTo?: string | null  // Family member ID to assign task to (null = no assignment, undefined = use default)
@@ -917,6 +921,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
       contactId,
       projectId,
       scheduledFor,
+      endsOn: scheduledFor ? options?.endsOn : undefined,
       weekStart: !scheduledFor && options?.bucket === 'week' ? options?.weekStart : undefined,
       monthStart: !scheduledFor && options?.bucket === 'month' ? (options?.monthStart ?? monthStartOf(now)) : undefined,
       seasonStart: !scheduledFor && options?.bucket === 'quarter' ? (options?.seasonStart ?? seasonStartFor(now, readSeasons())) : undefined,
@@ -971,6 +976,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
         contact_id: contactId ?? null,
         project_id: projectId ?? null,
         scheduled_for: scheduledFor?.toISOString() ?? null,
+        ...(scheduledFor && options?.endsOn ? { ends_on: localYmd(options.endsOn) } : {}),
         // `week_start` is a DATE column — localYmd, not toISOString (which shifts the day west of Greenwich).
         week_start: !scheduledFor && options?.bucket === 'week' && options?.weekStart ? localYmd(options.weekStart) : null,
         month_start: !scheduledFor && options?.bucket === 'month'

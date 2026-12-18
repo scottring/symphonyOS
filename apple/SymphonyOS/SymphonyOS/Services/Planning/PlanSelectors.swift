@@ -97,7 +97,7 @@ struct PlanSnapshot {
     }
 
     func isDated(_ task: SymphonyTask, on date: Date) -> Bool {
-        PlanCalendar.sameDay(task.scheduledFor, date)
+        task.covers(date)
     }
 
     // MARK: Day
@@ -108,7 +108,8 @@ struct PlanSnapshot {
         guard PlanCalendar.calendar.isDateInToday(date) else { return [] }
         let today = PlanCalendar.day(date)
         return lensTasks.filter { t in
-            guard !t.completed, !t.isGoal, let s = t.scheduledFor, !isFocused(t, on: date) else { return false }
+            // A range counts from its last day: a trip still under way isn't unfinished.
+            guard !t.completed, !t.isGoal, let s = t.lastDay, !isFocused(t, on: date) else { return false }
             let age = PlanCalendar.calendar.dateComponents([.day], from: PlanCalendar.day(s), to: today).day ?? 0
             return age > 0 && age <= TimelineViewModel.graceDays
         }

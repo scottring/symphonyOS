@@ -13,14 +13,15 @@ enum TownWhen: String, CaseIterable, Identifiable {
     static func of(_ t: SymphonyTask, today: Date = Date()) -> TownWhen? {
         if let on = t.scheduledFor.map(PlanCalendar.day) {
             let day = PlanCalendar.day(today)
-            return on == day ? .today : on == PlanCalendar.addDays(day, 1) ? .tomorrow : nil
+            return t.covers(day) ? .today : on == PlanCalendar.addDays(day, 1) ? .tomorrow : nil
         }
         if TownNotes.when(t, today: PlanCalendar.day(today)) == .week { return .week }
         return TownLater.isDecided(t) ? .later : nil
     }
     /// "Wednesday, Jan 6, 10:00 AM": the day and time Symphony understood, to check at a glance.
-    static func said(_ date: Date, hasTime: Bool) -> String {
+    static func said(_ date: Date, hasTime: Bool, until last: Date? = nil) -> String {
         let day = date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+        if let last { return "\(day) to \(last.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))" }
         return hasTime ? "\(day), \(date.formatted(date: .omitted, time: .shortened))" : day
     }
     /// "“Put down sand” is already in Later."
@@ -78,7 +79,7 @@ struct TownWriter {
         if let place { t.place = place; t.placeDirty = true }
         context.insert(t)
         context.queueSync(table: "tasks", recordId: t.id, type: "insert")
-        if let date = said.date { plan.move(t, to: .day(date, allDay: !said.hasTime)) }
+        if let date = said.date { plan.move(t, to: .day(date, allDay: !said.hasTime)); t.endsOn = said.endDate; t.endsOnDirty = said.endDate != nil }
         else { put(t, fallback, now: now, fresh: place != nil) }
         try? context.save()
         return t

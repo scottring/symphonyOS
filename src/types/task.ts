@@ -81,6 +81,8 @@ export interface Task {
   /** Flexible Saturday–Sunday commitment; never an appointment or automatic carry-forward. */
   weekendStart?: Date
   scheduledFor?: Date // When this task is scheduled (only set when bucket='timed')
+  /** Last day (local midnight, inclusive) of a task that runs over several days; scheduledFor is the first. */
+  endsOn?: Date
   deferredUntil?: Date // Legacy — kept for backwards compat, prefer bucket
   deferCount?: number // Times this task has been deferred
   weekDeferredAt?: Date // Set when an item already in 'week' bucket is bumped to next week — sinks it to the bottom of the This Week popover

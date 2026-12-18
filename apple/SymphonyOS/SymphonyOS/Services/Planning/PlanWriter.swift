@@ -37,6 +37,7 @@ struct PlanWriter {
             let scope: String?
             var dismissedAt: Date? = nil
             var sortOrder: Int? = nil
+            var endsOn: Date? = nil
         }
         var tasks: [TaskState] = []
         var createdCommitments: [UUID] = []
@@ -56,7 +57,8 @@ struct PlanWriter {
         .init(id: t.id, bucket: t.bucket, scheduledFor: t.scheduledFor, isAllDay: t.isAllDay,
               isSomeday: t.isSomeday, weekStart: t.weekStart, monthStart: t.monthStart,
               seasonStart: t.seasonStart, weekendStart: t.weekendStart, deferCount: t.deferCount,
-              context: t.context, scope: t.scope, dismissedAt: t.dismissedAt, sortOrder: t.sortOrder)
+              context: t.context, scope: t.scope, dismissedAt: t.dismissedAt, sortOrder: t.sortOrder,
+              endsOn: t.endsOn)
     }
 
     // MARK: Destinations
@@ -102,6 +104,7 @@ struct PlanWriter {
             let ws = PlanCalendar.weekStart(Date())
             task.bucket = "week"
             task.scheduledFor = nil
+            task.endsOn = nil
             task.isAllDay = false
             task.isSomeday = false
             task.weekStart = ws
@@ -113,6 +116,7 @@ struct PlanWriter {
             snap.merge(removeOpenCommitments(task))
             task.bucket = "someday"
             task.scheduledFor = nil
+            task.endsOn = nil
             task.isAllDay = false
             task.isSomeday = true
         }
@@ -150,6 +154,7 @@ struct PlanWriter {
         var snap = Snapshot(tasks: [capture(task)])
         task.bucket = "week"
         task.scheduledFor = nil
+        task.endsOn = nil
         task.isAllDay = false
         task.isSomeday = false
         task.weekStart = ws
@@ -241,6 +246,13 @@ struct PlanWriter {
 
     private func placeOnDay(_ task: SymphonyTask, day: Date, allDay: Bool) {
         task.bucket = "timed"
+        // A range keeps its length: a trip moved a day later ends a day later.
+        let end = task.endsOn
+        if let end, let was = task.scheduledFor {
+            let shift = PlanCalendar.calendar.dateComponents([.day], from: PlanCalendar.day(was), to: PlanCalendar.day(day)).day ?? 0
+            task.endsOn = PlanCalendar.addDays(PlanCalendar.day(end), shift)
+        } else { task.endsOn = nil }
+        if task.endsOn != end { task.endsOnDirty = true }
         task.scheduledFor = day
         task.isAllDay = allDay
         task.isSomeday = false
@@ -257,6 +269,7 @@ struct PlanWriter {
             guard let t = tasks.first(where: { $0.id == state.id }) else { continue }
             t.bucket = state.bucket
             t.scheduledFor = state.scheduledFor
+            if t.endsOn != state.endsOn { t.endsOn = state.endsOn; t.endsOnDirty = true }
             t.isAllDay = state.isAllDay
             t.isSomeday = state.isSomeday
             t.weekStart = state.weekStart
@@ -455,6 +468,7 @@ struct PlanWriter {
         snap.merge(ensureCommitment(task, level: "week", periodStart: ws))
         task.bucket = "week"
         task.scheduledFor = nil
+        task.endsOn = nil
         task.isAllDay = false
         task.weekStart = ws
         task.weekendStart = nil
@@ -475,6 +489,7 @@ struct PlanWriter {
         snap.merge(removeOpenCommitments(task))
         task.bucket = "someday"
         task.scheduledFor = nil
+        task.endsOn = nil
         task.isAllDay = false
         task.isSomeday = true
         task.weekStart = nil
@@ -507,6 +522,7 @@ struct PlanWriter {
         if !stillHeld {
             task.bucket = "someday"
             task.scheduledFor = nil
+            task.endsOn = nil
             task.isAllDay = false
             task.isSomeday = true
             // Off every period: its stamps go with it, pushed nulls included.

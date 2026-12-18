@@ -247,7 +247,7 @@ struct TownWeekPage: View {
     }
 
     private func day(_ d: Date) -> some View {
-        let on = mine.filter { PlanCalendar.sameDay($0.scheduledFor, d) }.sorted { ($0.isAllDay ? 1 : 0, $0.scheduledFor!) < ($1.isAllDay ? 1 : 0, $1.scheduledFor!) }
+        let on = mine.filter { $0.covers(d) }.sorted { ($0.isAllDay ? 1 : 0, $0.scheduledFor!) < ($1.isAllDay ? 1 : 0, $1.scheduledFor!) }
         let clock = events(d)
         return VStack(alignment: .leading, spacing: 0) {
             Button { onDay(d) } label: {

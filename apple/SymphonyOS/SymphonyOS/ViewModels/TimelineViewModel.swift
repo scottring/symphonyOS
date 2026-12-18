@@ -68,7 +68,7 @@ final class TimelineViewModel {
             if task.parentTaskId != nil { continue }
 
             let chosen = focusedIds.contains(task.id)
-            guard chosen || (task.scheduledFor.map { cal.isDate($0, inSameDayAs: date) } ?? false) else {
+            guard chosen || task.covers(date) else {
                 // Not on this day. Undated inbox work is collected for the
                 // Inbox; past-dated work is reviewed via `plan.unfinished`.
                 if !task.completed && task.scheduledFor == nil && task.bucket == "inbox" {
@@ -86,9 +86,10 @@ final class TimelineViewModel {
                 type: .task,
                 title: task.title,
                 // A task chosen for this day but dated elsewhere lists untimed.
-                startTime: (task.isAllDay || chosen && !(task.scheduledFor.map { cal.isDate($0, inSameDayAs: date) } ?? false))
+                // So does a range on its later days.
+                startTime: (task.isAllDay || !(task.scheduledFor.map { cal.isDate($0, inSameDayAs: date) } ?? false))
                     ? nil : task.scheduledFor,
-                isAllDay: task.isAllDay || chosen,
+                isAllDay: task.isAllDay || chosen || task.isRange,
                 completed: task.completed,
                 context: task.context,
                 entityId: task.id,

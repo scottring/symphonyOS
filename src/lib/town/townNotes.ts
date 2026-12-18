@@ -4,6 +4,7 @@
 
 import { currentTown, whereIs } from './places'
 import { localYmd, parseLocalYmd, readCadenceConfig, weekOf, type WeekStart } from '@/lib/cadence/config'
+import { covers, lastDayOf } from '@/lib/tasks/dateRange'
 
 export type TownWhen = 'today' | 'week' | 'later' | 'none'
 const ORDER: TownWhen[] = ['today', 'week', 'later', 'none']
@@ -18,6 +19,8 @@ export interface TownTask {
   weekStart?: string | null
   /** A day it's due by, for a task with no day of its own. */
   dueOn?: Date | null
+  /** The last day of one that runs over several days. */
+  endsOn?: Date | null
   assignedTo?: string | null
   assignedToAll?: string[] | null
   createdAt?: Date | null
@@ -29,9 +32,12 @@ const dayOf = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) 
 
 /** Today: due or planned by now. A slip of more than a week waits under This
  *  week, so old ones don't keep every light on. */
-export function townWhen(t: Pick<TownTask, 'scheduledFor' | 'bucket' | 'weekStart'>, now: Date, startsOn: WeekStart = readCadenceConfig().weekStartsOn): TownWhen {
+export function townWhen(t: Pick<TownTask, 'scheduledFor' | 'bucket' | 'weekStart' | 'endsOn'>, now: Date, startsOn: WeekStart = readCadenceConfig().weekStartsOn): TownWhen {
   if (t.scheduledFor) {
-    const days = dayOf(t.scheduledFor) - dayOf(now)
+    if (covers(t, now)) return 'today'
+    // Past: counted from its last day (a range still under way is today's, above).
+    const from = dayOf(t.scheduledFor) > dayOf(now) ? t.scheduledFor : (lastDayOf(t) ?? t.scheduledFor)
+    const days = dayOf(from) - dayOf(now)
     if (days <= 0) return days >= -7 ? 'today' : 'week'
     return days <= 7 ? 'week' : 'later'
   }
@@ -47,7 +53,7 @@ export function townNotes(tasks: TownTask[], now: Date): TownNote[] {
   return tasks
     .filter((t) => whereIs(t.place))
     .map((t) => ({
-      ...t, when: townWhen(t, now), late: !!t.scheduledFor && dayOf(t.scheduledFor) < dayOf(now),
+      ...t, when: townWhen(t, now), late: !!t.scheduledFor && dayOf(lastDayOf(t) ?? t.scheduledFor) < dayOf(now),
       owners: t.assignedToAll?.length ? t.assignedToAll : t.assignedTo ? [t.assignedTo] : [],
     }))
     .sort((a, b) =>

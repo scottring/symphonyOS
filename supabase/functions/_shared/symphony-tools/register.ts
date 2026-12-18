@@ -124,6 +124,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       location: row.location,
       deferCount: row.defer_count,
       dueOn: row.due_on,
+      endsOn: row.ends_on ?? null,
       scope: row.scope,
       letGoAt: row.dismissed_at,
       createdAt: row.created_at,
@@ -151,6 +152,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     - null: untagged
 
   due_on is a deadline (YYYY-MM-DD), separate from the day it is planned for.
+  ends_on is the last day of something that runs over several days (a trip Dec 24-27): scheduled_for is the first day (all day), ends_on the last.
 
   Category:
     - "task" (default), "chore", "errand", "event", "activity"`,
@@ -158,6 +160,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       title: z.string().describe('Task title'),
       bucket: z.enum(BUCKETS).default('inbox').describe('Planning bucket'),
       due_on: z.string().regex(DATE_ONLY).optional().describe('Deadline, YYYY-MM-DD'),
+      ends_on: z.string().regex(DATE_ONLY).optional().describe('Last day, YYYY-MM-DD, of something that runs over several days; needs scheduled_for (the first day)'),
       scope: z.enum(SCOPES).optional().describe('Who sees it. Default: Family is shared with the household, Work and Personal are private'),
       scheduled_for: z.string().optional().describe('ISO date for timed tasks (YYYY-MM-DD or ISO8601)'),
       is_all_day: z.boolean().default(true).describe('All-day task (true) or specific time (false)'),
@@ -265,6 +268,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       bucket: z.enum(BUCKETS).optional(),
       scheduled_for: z.string().optional().nullable().describe('ISO date or null to clear'),
       due_on: z.string().regex(DATE_ONLY).optional().nullable().describe('Deadline, YYYY-MM-DD, or null to clear'),
+      ends_on: z.string().regex(DATE_ONLY).optional().nullable().describe('Last day of a span of days, YYYY-MM-DD, or null to make it one day. Moving scheduled_for moves it too'),
       scope: z.enum(SCOPES).optional().describe('Who sees it'),
       let_go: z.boolean().optional().describe('true archives the task (hidden everywhere, kept); false brings it back'),
       is_all_day: z.boolean().optional(),

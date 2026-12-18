@@ -110,6 +110,7 @@ struct CaptureTaskIntent: AppIntent {
             let scheduled_for: String?
             let is_all_day: Bool
             let place: String?
+            let ends_on: String?
             let context: String?
             let scope: String
         }
@@ -122,6 +123,7 @@ struct CaptureTaskIntent: AppIntent {
             scheduled_for: scheduledISO,
             is_all_day: parsed.date != nil ? !parsed.hasTime : false,
             place: room?.id,
+            ends_on: parsed.endDate.map(PlanCalendar.ymd),
             context: room?.sharing,
             scope: ScopeRule.scopeForDomain(context: room?.sharing, assignees: [], selfMemberId: nil)
         )
@@ -132,7 +134,8 @@ struct CaptureTaskIntent: AppIntent {
                 let style: Date.FormatStyle = parsed.hasTime
                     ? .dateTime.weekday(.abbreviated).hour().minute()
                     : .dateTime.weekday(.wide).month().day()
-                return .result(dialog: "\(RoomGuess.said(parsed.title, room: room?.name, when: date.formatted(style)))")
+                let when = parsed.endDate.map { "\(date.formatted(style)) to \($0.formatted(style))" } ?? date.formatted(style)
+                return .result(dialog: "\(RoomGuess.said(parsed.title, room: room?.name, when: when))")
             }
             return .result(dialog: "\(RoomGuess.said(parsed.title, room: room?.name, when: nil))")
         } catch {

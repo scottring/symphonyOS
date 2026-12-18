@@ -7,11 +7,12 @@
 //   weekend         "Sometime this weekend": the weekend's window work, once —
 //                   Weekend-rule routines nobody has given a day or done, and
 //                   tasks planned for the weekend with no day
+import { covers, isRange } from '@/lib/tasks/dateRange'
 import type { Task } from '@/types/task'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import type { ActionableInstance } from '@/types/actionable'
 import type { TimelineItem } from '@/types/timeline'
-import { localYmd } from '@/lib/cadence/config'
+import { localYmd, parseLocalYmd } from '@/lib/cadence/config'
 import { focusDays } from '@/lib/placement/model'
 import { eventDays, isMultiDayEvent } from '@/lib/week/journalSpread'
 import { routineDayIndex, routineDayState, routineIdOf } from '@/lib/planning/weekDensity'
@@ -104,6 +105,15 @@ export function buildJournalDays(a: BuildJournalDaysArgs): { days: JournalDay[];
     const entry = (time?: Date): JournalEntry => ({
       id: `task-${t.id}`, kind: 'task', time, end: time ? (t as Task & { endTime?: Date }).endTime : undefined, title: t.title, subtitle: a.labelFor(t), completed: t.completed, task: t, people: assigneesOf(t),
     })
+    // A range is on each of its days that the page shows, without a time.
+    if (isRange(t)) {
+      const keys = [...byKey.keys()].filter((k) => covers(t, parseLocalYmd(k)))
+      if (keys.length) {
+        seen.add(t.id)
+        for (const k of keys) untimed.get(k)!.push(entry())
+        continue
+      }
+    }
     if (t.scheduledFor) {
       const key = localYmd(t.scheduledFor)
       if (byKey.has(key)) {

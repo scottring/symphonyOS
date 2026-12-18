@@ -91,6 +91,7 @@ enum RowMapper {
         task.scope = row.string("scope")
         task.captureId = row.uuid("capture_id")
         task.weekStart = row.date("week_start")
+        task.endsOn = row.date("ends_on")
         task.monthStart = row.date("month_start")
         task.seasonStart = row.date("season_start")
         task.weekendStart = row.date("weekend_start")

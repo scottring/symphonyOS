@@ -159,7 +159,7 @@ Symphony domain model:
 - Tasks have a context: work, family, or personal. An unscheduled task (bucket "inbox") needs triage; a scheduled task has bucket "timed" and a scheduled_for date.
 - contact_id = who the task is ABOUT. assigned_to = who should DO it (a household member id). They are different.
 - To schedule a task, set scheduled_for; the system files it as "timed" automatically.
-- Where a task stands is its status on the week sheet: started (in progress), waiting (on someone: waiting_for, optionally a check_back day), or not started. Set it with symphony_update_task status; never with notes. owed_to is someone waiting on US for it; needed_on is the day it is needed (shown that day without a time); due_on is the day it must be done BY (a return window, a deadline), shown on Today from three days before. Report these from the read tools when asked what is in progress or what is waiting.
+- Where a task stands is its status on the week sheet: started (in progress), waiting (on someone: waiting_for, optionally a check_back day), or not started. Set it with symphony_update_task status; never with notes. owed_to is someone waiting on US for it; needed_on is the day it is needed (shown that day without a time); due_on is the day it must be done BY (a return window, a deadline), shown on Today from three days before. Something that runs over several days (a trip Dec 24-27, a conference March 3-5) is one task: scheduled_for the first day (all day) and ends_on the last; it shows on each of those days. Report these from the read tools when asked what is in progress or what is waiting.
 - The Week list ("sometime this week") and Today's week sheet have a manual order the person sets by dragging. When asked to prioritize or reorder one, say the order you suggest, and when they agree (or asked you to order it), write it with symphony_order_tasks, passing every task on that list, top first. Reordering is a direct write: it changes only the order and the person can drag to undo.
 - When unsure which context or date the user means, ask one short question rather than guessing.
 - Dates are ISO (YYYY-MM-DD). Today's date is provided in the first user message.
@@ -278,6 +278,7 @@ const TOOLS = [
         owed_to: TASK_STATUS_PROPERTIES.owed_to,
         needed_on: TASK_STATUS_PROPERTIES.needed_on,
         due_on: TASK_STATUS_PROPERTIES.due_on,
+        ends_on: { type: 'string', description: 'YYYY-MM-DD: the last day of something that runs over several days (a trip Dec 24-27). scheduled_for is the first day, all day.' },
         parent_task_id: {
           type: 'string',
           description:
@@ -297,6 +298,7 @@ const TOOLS = [
         title: { type: 'string' },
         completed: { type: 'boolean' },
         scheduled_for: { type: ['string', 'null'] },
+        ends_on: { type: ['string', 'null'], description: 'YYYY-MM-DD last day of a span of days, or null to make it one day. Moving scheduled_for moves it too.' },
         is_all_day: { type: 'boolean' },
         bucket: { type: 'string', enum: ['inbox', 'week', 'someday'], description: 'Where it waits when it has no day (also send scheduled_for null): "week" = this week, "someday" = Later' },
         place: { ...PLACE_PROPERTY, type: ['string', 'null'], enum: [...PLACE_IDS, null] },
@@ -738,7 +740,7 @@ async function runTool(
           : (() => { const d = new Date(`${today}T12:00:00Z`); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 1) % 7)); return d.toISOString().slice(0, 10) })()
         const { end, lastStart } = weekWindow(start)
         const shift = (ymd: string, n: number) => { const d = new Date(`${ymd}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }
-        const cols = 'id, title, scheduled_for, is_all_day, bucket, week_start, completed, assigned_to, updated_at, sort_order, started_at, is_waiting, waiting_for, owed_to, needed_on, due_on'
+        const cols = 'id, title, scheduled_for, is_all_day, bucket, week_start, completed, assigned_to, updated_at, sort_order, started_at, is_waiting, waiting_for, owed_to, needed_on, due_on, ends_on'
         const [dated, week, inbox, events, routines, talks, members] = await Promise.all([
           // A day wider each side: stored times are UTC; shapeWeek files them by local day.
           db.from('tasks').select(cols).gte('scheduled_for', `${shift(lastStart, -1)}T00:00:00Z`).lt('scheduled_for', `${shift(end, 1)}T00:00:00Z`).limit(300),

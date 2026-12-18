@@ -95,12 +95,13 @@ struct TownRow: View {
         .draggable(task.id.uuidString)
     }
 
-    private var late: Bool { task.scheduledFor.map { PlanCalendar.day($0) < PlanCalendar.day(Date()) } ?? false }
+    private var late: Bool { task.lastDay.map { $0 < PlanCalendar.day(Date()) } ?? false }
 
     private var small: String {
         var bits: [String] = []
         if let at = task.scheduledFor {
             if late { bits.append("From \(at.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))") }
+            else if let span = task.rangeLabel { bits.append(span) }
             else {
                 if showsDay { bits.append(at.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())) }
                 if !task.isAllDay { bits.append(at.formatted(date: .omitted, time: .shortened)) }
@@ -382,7 +383,7 @@ struct TownAddBar: View {
     }
     private var where_: String {
         let said = CaptureParser.parse(words)
-        let day = said.date.map { TownWhen.said($0, hasTime: said.hasTime) } ?? when.rawValue
+        let day = said.date.map { TownWhen.said($0, hasTime: said.hasTime, until: said.endDate) } ?? when.rawValue
         guard let room = TownMap.label(place) else { return day }
         return said.date == nil && when == .later ? room : "\(day), \(room)"
     }

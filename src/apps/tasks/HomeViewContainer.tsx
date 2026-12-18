@@ -483,6 +483,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
         // as a timed block at 12:00 AM. No date at all → our default day
         // (today), all-day.
         isAllDay: allDayFromParse(parsed) ?? true,
+        endsOn: parsed.endsOn,
         // Added from Today with no other day named: chosen for today, so it
         // lands on the main list rather than waiting in the pin.
         plannedOn: sameLocalDay(scheduledFor, today) ? today : undefined,

@@ -12,12 +12,12 @@ import { loadTown } from './useTown'
 import type { TownTask } from '@/lib/town/townNotes'
 
 interface Row {
-  id: string; title: string; place: string | null; scheduled_for: string | null; bucket: string | null; week_start: string | null; due_on: string | null
+  id: string; title: string; place: string | null; scheduled_for: string | null; bucket: string | null; week_start: string | null; due_on: string | null; ends_on?: string | null
   assigned_to: string | null; assigned_to_all: string[] | null; created_at: string
 }
 
 export const houseTask = (r: Row): TownTask => ({
-  id: r.id, title: r.title, place: r.place, scheduledFor: r.scheduled_for ? new Date(r.scheduled_for) : null, bucket: r.bucket, weekStart: r.week_start, dueOn: r.due_on ? parseLocalYmd(r.due_on) : null,
+  id: r.id, title: r.title, place: r.place, scheduledFor: r.scheduled_for ? new Date(r.scheduled_for) : null, bucket: r.bucket, weekStart: r.week_start, dueOn: r.due_on ? parseLocalYmd(r.due_on) : null, endsOn: r.ends_on ? parseLocalYmd(r.ends_on) : null,
   assignedTo: r.assigned_to, assignedToAll: r.assigned_to_all, createdAt: new Date(r.created_at),
 })
 
@@ -28,7 +28,7 @@ export function useHouseNotes(refreshKey: unknown) {
     await loadTown(true).catch(() => {}) // the names first, so the notes land in the right rooms
     const { data, error } = await supabase
       .from('tasks')
-      .select('id, title, place, scheduled_for, bucket, week_start, due_on, assigned_to, assigned_to_all, created_at')
+      .select('id, title, place, scheduled_for, bucket, week_start, due_on, ends_on, assigned_to, assigned_to_all, created_at')
       .eq('context', 'family')
       .eq('completed', false)
       .is('dismissed_at', null)

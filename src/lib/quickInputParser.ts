@@ -14,6 +14,7 @@ export interface ParsedQuickInput {
   dueDate?: Date                     // Parsed date
   dueDateMatch?: string              // What text matched (e.g., "tomorrow")
   hasTime: boolean                   // True only when chrono was certain of an hour (vs. a date-only match)
+  endsOn?: Date                      // Last day of a date range ("dec 24-27"), local midnight, after dueDate's day
   recurrence?: RecurrencePattern     // "every tuesday and thurs" — only when the surface opted in (ParserContext.recurrence)
   recurrenceMatch?: string           // What text matched (e.g., "every tuesday and thurs")
   durationMinutes?: number           // Parsed duration ("45m", "1h30m", "for 45 minutes", or a chrono range)
@@ -271,7 +272,13 @@ export function parseQuickInput(
     workingText = workingText.replace(/\s+(for|on|by|until|till|at)\s*$/i, '').trim()
     // A chrono range ("2pm-3:30pm") carries the end time — derive a duration
     // from it unless an explicit duration token already won.
-    if (dateMatch.end && result.durationMinutes === undefined) {
+    // A range of days ("dec 24-27", "Friday to Sunday") is one thing over
+    // several days: its last day, not a 4,320-minute block.
+    if (dateMatch.end && !result.hasTime) {
+      const last = dateMatch.end.date()
+      last.setHours(0, 0, 0, 0)
+      if (last > result.dueDate) result.endsOn = last
+    } else if (dateMatch.end && result.durationMinutes === undefined) {
       const rangeMinutes = Math.round((dateMatch.end.date().getTime() - dateMatch.start.date().getTime()) / 60000)
       if (rangeMinutes > 0) result.durationMinutes = rangeMinutes
     }

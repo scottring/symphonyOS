@@ -1,3 +1,4 @@
+import { covers, lastDayOf } from '@/lib/tasks/dateRange'
 import type { Task } from '@/types/task'
 
 export type Match = (assignedTo: string | null | undefined, assignedToAll?: readonly string[] | null) => boolean
@@ -70,7 +71,8 @@ export function selectOverdue(tasks: Task[], isToday: boolean, match: Match, now
   const isOverdue = (task: Task): boolean => {
     if (!task.scheduledFor) return false
     if (!match(task.assignedTo, task.assignedToAll)) return false
-    const taskDate = new Date(task.scheduledFor)
+    // A range is late only once its last day has passed.
+    const taskDate = new Date(lastDayOf(task) ?? task.scheduledFor)
     taskDate.setHours(0, 0, 0, 0)
     if (task.completed) {
       const completedDate = new Date(task.updatedAt)
@@ -106,7 +108,7 @@ export function selectCarriedOver(
   now: Date = new Date(), graceDays: number = GRACE_DAYS,
 ): Task[] {
   return selectOverdue(tasks, isToday, match, now)
-    .filter((t) => daysBetween(t.scheduledFor as Date, now) <= graceDays)
+    .filter((t) => daysBetween(lastDayOf(t) ?? (t.scheduledFor as Date), now) <= graceDays)
 }
 
 /** Overdue past the grace window — the slipped review queue, NOT on Today. */
@@ -115,7 +117,7 @@ export function selectSlipped(
   now: Date = new Date(), graceDays: number = GRACE_DAYS,
 ): Task[] {
   return selectOverdue(tasks, isToday, match, now)
-    .filter((t) => daysBetween(t.scheduledFor as Date, now) > graceDays)
+    .filter((t) => daysBetween(lastDayOf(t) ?? (t.scheduledFor as Date), now) > graceDays)
 }
 
 /** Ports TodaySchedule.completedInboxTasks (~697-713). */
@@ -148,7 +150,7 @@ export function selectTimed(tasks: Task[], viewedDate: Date, match: Match): Task
   const result: Task[] = []
   for (const task of tasks) {
     if (!match(task.assignedTo, task.assignedToAll)) continue
-    if (task.bucket === 'timed' && isOnViewedDate(task.scheduledFor)) result.push(task)
+    if (task.bucket === 'timed' && (isOnViewedDate(task.scheduledFor) || covers(task, viewedDate))) result.push(task)
     if (task.subtasks) {
       for (const subtask of task.subtasks) {
         if (hasCopiedParentDate(subtask, task)) continue

@@ -516,3 +516,22 @@ describe('parseQuickInput recurrence (opt-in via ctx.recurrence)', () => {
     expect(r.recurrence).toBeUndefined()
   })
 })
+
+describe('date ranges', () => {
+  const ctx = { projects: [], contacts: [], familyMembers: [] }
+  beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 11, 18, 9)) })
+  afterEach(() => { vi.useRealTimers() })
+  it('reads "dec 24-27" as the 24th through the 27th, not a 3-day block', () => {
+    const p = parseQuickInput('family trip to NYC dec 24-27', ctx)
+    expect(p.title).toBe('family trip to NYC')
+    expect(p.dueDate?.getDate()).toBe(24)
+    expect(p.endsOn?.getDate()).toBe(27)
+    expect(p.hasTime).toBe(false)
+    expect(p.durationMinutes).toBeUndefined()
+  })
+  it('keeps a time range a duration on one day', () => {
+    const p = parseQuickInput('meeting tomorrow 2pm-3:30pm', ctx)
+    expect(p.endsOn).toBeUndefined()
+    expect(p.durationMinutes).toBe(90)
+  })
+})

@@ -129,6 +129,13 @@ final class SymphonyTask {
     /// `scopeDirty`: an UPDATE otherwise leaves those columns alone, so an
     /// ordinary edit here never nulls a placement made on the web.
     var placementDirty: Bool = false
+    /// The last day (local midnight, inclusive) of a task that runs over several days, such as a
+    /// trip from Dec 24 to 27; `scheduledFor` is the first. Nil for a one-day or undated task.
+    /// Sent as the DATE column `ends_on` when set here (endsOnDirty) or with a placement.
+    var endsOn: Date? = nil
+    /// True when `endsOn` changed here and hasn't pushed yet. Otherwise the column is left alone,
+    /// and the server moves a range with its first day (tasks_keep_range).
+    var endsOnDirty: Bool = false
     /// The shared manual order (web `tasks.sort_order`, gaps of 1000): the
     /// Week list's order, and a day's and Today's. nil = never ordered.
     /// Pushed only when `sortOrderDirty`, so an ordinary edit never sends a
@@ -244,6 +251,7 @@ extension SymphonyTask {
         "scope": "scope",
         "captureId": "capture_id",
         "weekStart": "week_start",
+        "endsOn": "ends_on",
         "linkedTo": "linked_to",
         "linkType": "link_type",
         "createdAt": "created_at",
@@ -280,5 +288,30 @@ extension SymphonyTask {
     static func bucketPlaces(_ bucket: String?) -> Bool {
         guard let bucket else { return false }
         return bucket != "someday" && bucket != "inbox"
+    }
+}
+
+extension SymphonyTask {
+    /// Its last day: the end of a range, or its own day. Nil when it has no day.
+    var lastDay: Date? {
+        guard let first = scheduledFor.map(PlanCalendar.day) else { return nil }
+        guard let end = endsOn.map(PlanCalendar.day), end > first else { return first }
+        return end
+    }
+    /// True when it runs over more than one day.
+    var isRange: Bool { lastDay != nil && lastDay != scheduledFor.map(PlanCalendar.day) }
+    /// True on each of its days: its own day, or every day from the first through the last.
+    func covers(_ day: Date) -> Bool {
+        guard let first = scheduledFor.map(PlanCalendar.day), let last = lastDay else { return false }
+        let d = PlanCalendar.day(day)
+        return first <= d && d <= last
+    }
+    /// "Dec 24–27", or "Dec 30 – Jan 2" across a month. Nil for a one-day task.
+    var rangeLabel: String? {
+        guard isRange, let first = scheduledFor, let last = lastDay else { return nil }
+        let cal = PlanCalendar.calendar
+        let a = first.formatted(.dateTime.month(.abbreviated).day())
+        if cal.isDate(first, equalTo: last, toGranularity: .month) { return "\(a)–\(last.formatted(.dateTime.day()))" }
+        return "\(a) – \(last.formatted(.dateTime.month(.abbreviated).day()))"
     }
 }

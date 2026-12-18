@@ -1,3 +1,4 @@
+import { covers } from '@/lib/tasks/dateRange'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { withDayKeys } from '@/lib/recurrenceDays'
 import { supabase } from '@/lib/supabase'
@@ -36,7 +37,7 @@ const FAMILY_LAYER: ReadonlySet<Layer> = new Set(['family'])
 // sort_order: the day's order dragged on Today or the Week page, which the
 // untimed list follows (Task 13). Exported for its test only.
 export const TASK_COLUMNS =
-  'id, title, completed, created_at, updated_at, scheduled_for, needed_on, is_all_day, is_waiting, context, category, notes, phone_number, contact_id, assigned_to, assigned_to_all, project_id, parent_task_id, location, location_place_id, sort_order, held_by, dismissed_at, completed_at'
+  'id, title, completed, created_at, updated_at, scheduled_for, needed_on, is_all_day, is_waiting, context, category, notes, phone_number, contact_id, assigned_to, assigned_to_all, project_id, parent_task_id, location, location_place_id, sort_order, held_by, dismissed_at, completed_at, ends_on'
 
 /** One snake_case → Task mapper for every task query on the wall, so a column
  *  added to TASK_COLUMNS can't reach one list and silently miss another.
@@ -50,6 +51,7 @@ export function rowToTask(t: any): Task {
     createdAt: new Date(t.created_at),
     updatedAt: new Date(t.updated_at),
     scheduledFor: t.scheduled_for ? new Date(t.scheduled_for) : undefined,
+    endsOn: t.ends_on ? parseLocalYmd(t.ends_on) : undefined,
     // `needed_on` is a DATE column — parse it as a local day, never `new
     // Date(str)` (which reads it as UTC midnight and can land yesterday).
     neededOn: t.needed_on ? parseLocalYmd(t.needed_on) : undefined,
@@ -531,9 +533,10 @@ export function useWallData(options: UseWallDataOptions = {}): UseWallDataReturn
         const isToday = dateStr === todayStr
 
         // Filter tasks for this day
+        // A trip from the 24th to the 27th is on each of those days.
         const dayTasks = tasks.filter(t => {
           if (!t.scheduledFor) return false
-          return toDateString(new Date(t.scheduledFor)) === dateStr
+          return toDateString(new Date(t.scheduledFor)) === dateStr || covers(t, date)
         })
 
         // Get routines for this day. Two overrides at this ONE call site,

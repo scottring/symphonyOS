@@ -92,6 +92,7 @@ final class TaskViewModel {
         task.deferredUntil = date
         task.deferCount += 1
         task.scheduledFor = nil
+        task.endsOn = nil
         task.updatedAt = Date()
         task.syncStatus = .pending
         queueChange(tableName: "tasks", recordId: task.id, type: "update")
@@ -101,6 +102,7 @@ final class TaskViewModel {
     func markSomeday(_ task: SymphonyTask) {
         task.isSomeday = true
         task.scheduledFor = nil
+        task.endsOn = nil
         task.bucket = "someday"   // out of the inbox bucket, into someday
         task.updatedAt = Date()
         task.syncStatus = .pending
@@ -114,6 +116,7 @@ final class TaskViewModel {
         if SymphonyTask.bucketPlaces(bucket) { task.bringBackIfLetGo() }
         task.bucket = bucket
         task.scheduledFor = nil
+        task.endsOn = nil
         task.isSomeday = bucket == "someday"
         task.updatedAt = Date()
         task.syncStatus = .pending

@@ -17,7 +17,7 @@ export function laterSections(tasks: Task[], now: Date, search = ''): LaterSecti
   for (const t of tasks) {
     if (t.completed || t.parentTaskId || t.category === 'paper' || isLetGo(t)) continue
     if (needle && !t.title.toLowerCase().includes(needle)) continue
-    const when = townWhen({ scheduledFor: t.scheduledFor, bucket: t.bucket, weekStart: t.weekStart ? localYmd(t.weekStart) : null }, now)
+    const when = townWhen({ scheduledFor: t.scheduledFor, bucket: t.bucket, weekStart: t.weekStart ? localYmd(t.weekStart) : null, endsOn: t.endsOn }, now)
     if (when === 'later') out.dated.push(t)
     else if (when === 'none') (t.bucket === 'someday' ? out.rest : out.fresh).push(t)
   }

@@ -30,7 +30,7 @@ struct TownNotes {
             .filter { Self.isOpen($0) && who.shows(Self.doers($0), me: me) && (domain == nil || $0.context == domain) }
             .map { task in
                 let when = Self.when(task, today: day)
-                return Note(task: task, when: when, late: task.scheduledFor.map { PlanCalendar.day($0) < day } ?? false)
+                return Note(task: task, when: when, late: task.lastDay.map { $0 < day } ?? false)
             }
             .sorted(by: Self.before)
     }
@@ -66,7 +66,10 @@ struct TownNotes {
     /// don't keep every light on (the same rule as the map on the Mac).
     static func when(_ t: SymphonyTask, today: Date) -> When {
         if let on = t.scheduledFor {
-            let days = PlanCalendar.calendar.dateComponents([.day], from: today, to: PlanCalendar.day(on)).day ?? 0
+            if t.covers(today) { return .today }
+            // Past: counted from its last day (a range still under way is today's, above).
+            let from = PlanCalendar.day(on) > today ? PlanCalendar.day(on) : (t.lastDay ?? on)
+            let days = PlanCalendar.calendar.dateComponents([.day], from: today, to: PlanCalendar.day(from)).day ?? 0
             if days <= 0 { return days >= -7 ? .today : .week }
             return days <= 7 ? .week : .later
         }

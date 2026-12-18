@@ -116,6 +116,8 @@ enum CaptureParser {
         let title: String
         let date: Date?
         let hasTime: Bool
+        /// The last day of a range ("Dec 24-27", "Friday to Sunday"): local midnight, after `date`'s day.
+        var endDate: Date? = nil
     }
 
     static func parse(_ raw: String) -> Result {
@@ -144,6 +146,15 @@ enum CaptureParser {
             || matched.range(of: #"\b(noon|midday|midnight)\b"#, options: .regularExpression) != nil
             || matched.range(of: #"\bat\s+\d{1,2}\b"#, options: .regularExpression) != nil
 
-        return Result(title: cleaned.isEmpty ? text : cleaned, date: date, hasTime: hasTime)
+        return Result(title: cleaned.isEmpty ? text : cleaned, date: date, hasTime: hasTime,
+                      endDate: hasTime ? nil : lastDay(from: date, lasting: match.duration))
+    }
+
+    /// The detector reads "Dec 24-27" as Dec 24 lasting three days: the last day is the 27th.
+    static func lastDay(from date: Date, lasting duration: TimeInterval) -> Date? {
+        guard duration >= 86_400 * 0.9 else { return nil }
+        let first = PlanCalendar.day(date)
+        let last = PlanCalendar.day(date.addingTimeInterval(duration))
+        return last > first ? last : nil
     }
 }

@@ -257,6 +257,7 @@ actor SyncEngine {
                        let task = (try? context.fetch(FetchDescriptor<SymphonyTask>()))?.first(where: { $0.id == change.recordId }) {
                         task.scopeDirty = false
                         task.placementDirty = false
+                        task.endsOnDirty = false
                         task.completedAtDirty = false
                         task.dismissedAtDirty = false
                         if !placeMoved { task.placeDirty = false }
@@ -696,6 +697,7 @@ actor SyncEngine {
         // stamp — nulls included, so moving a weekend task to a weekday clears
         // `weekend_start`. Otherwise only a set week_start rides along, so an
         // ordinary edit never nulls a placement made on the web.
+        if t.endsOnDirty || t.placementDirty { row["ends_on"] = dateOnly(t.endsOn) }
         if t.placementDirty {
             row["week_start"] = dateOnly(t.weekStart)
             row["month_start"] = dateOnly(t.monthStart)
