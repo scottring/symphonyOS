@@ -99,6 +99,8 @@ struct CaptureTaskIntent: AppIntent {
         // 3pm" → scheduled; otherwise it lands in the inbox.
         let parsed = CaptureParser.parse(trimmed)
         let scheduledISO = parsed.date.map { ISO8601DateFormatter().string(from: $0) }
+        // Which room of the town it hangs in, so it shows in a building and not only the inbox.
+        let room = await RoomGuess.guess(parsed.title)
 
         struct NewTask: Encodable {
             let user_id: String
@@ -107,6 +109,7 @@ struct CaptureTaskIntent: AppIntent {
             let completed: Bool
             let scheduled_for: String?
             let is_all_day: Bool
+            let place: String?
         }
 
         let newTask = NewTask(
@@ -115,7 +118,8 @@ struct CaptureTaskIntent: AppIntent {
             bucket: parsed.date != nil ? "timed" : "inbox",
             completed: false,
             scheduled_for: scheduledISO,
-            is_all_day: parsed.date != nil ? !parsed.hasTime : false
+            is_all_day: parsed.date != nil ? !parsed.hasTime : false,
+            place: room?.id
         )
 
         do {
@@ -124,11 +128,44 @@ struct CaptureTaskIntent: AppIntent {
                 let style: Date.FormatStyle = parsed.hasTime
                     ? .dateTime.weekday(.abbreviated).hour().minute()
                     : .dateTime.weekday(.wide).month().day()
-                return .result(dialog: "Added “\(parsed.title)” for \(date.formatted(style)).")
+                return .result(dialog: "\(RoomGuess.said(parsed.title, room: room?.name, when: date.formatted(style)))")
             }
-            return .result(dialog: "Added “\(parsed.title)” to your Symphony inbox.")
+            return .result(dialog: "\(RoomGuess.said(parsed.title, room: room?.name, when: nil))")
         } catch {
             return .result(dialog: "Couldn't add that right now — try again in a moment.")
+        }
+    }
+}
+
+/// The room a new task hangs in when nobody chose one (Siri, the town's box): the assistant picks it
+/// from the words and the person's own map (symphony-agent, mode "place"). It never holds anything up
+/// for long: no answer in 4 seconds is no room.
+enum RoomGuess {
+    private struct Reply: Decodable { let place: String?; let name: String? }
+
+    static func guess(_ title: String) async -> (id: String, name: String)? {
+        await withTaskGroup(of: (id: String, name: String)?.self) { group in
+            group.addTask {
+                guard let reply: Reply = try? await supabase.functions.invoke(
+                    "symphony-agent", options: FunctionInvokeOptions(body: ["mode": "place", "title": title])),
+                      let id = reply.place, let name = reply.name else { return nil }
+                return (id, name)
+            }
+            group.addTask { try? await Task.sleep(for: .seconds(4)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
+    }
+
+    /// What Siri says back: "Added “call the lawyer” to Administrative, Legal."
+    static func said(_ title: String, room: String?, when: String?) -> String {
+        let place = room.map { $0.replacingOccurrences(of: ": ", with: ", ") }
+        switch (place, when) {
+        case let (p?, w?): return "Added “\(title)” for \(w), in \(p)."
+        case let (p?, nil): return "Added “\(title)” to \(p)."
+        case let (nil, w?): return "Added “\(title)” for \(w)."
+        case (nil, nil): return "Added “\(title)” to your Symphony inbox."
         }
     }
 }

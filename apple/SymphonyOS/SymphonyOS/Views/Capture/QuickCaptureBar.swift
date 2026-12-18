@@ -135,10 +135,14 @@ enum CaptureParser {
         cleaned = cleaned
             .replacingOccurrences(of: "  ", with: " ")
             .trimmingCharacters(in: CharacterSet(charactersIn: " ,.-\t"))
+        // The words that led into the date go with it: "lunch at noon" is "lunch", not "lunch at".
+        cleaned = cleaned.replacingOccurrences(of: #"(?i)\s+(at|on|by|for|from)$"#, with: "", options: .regularExpression)
 
         let matched = (text as NSString).substring(with: match.range).lowercased()
         let hasTime = matched.contains(":") || matched.contains("am") || matched.contains("pm")
             || matched.range(of: #"\b\d{1,2}\s*o'?clock\b"#, options: .regularExpression) != nil
+            || matched.range(of: #"\b(noon|midday|midnight)\b"#, options: .regularExpression) != nil
+            || matched.range(of: #"\bat\s+\d{1,2}\b"#, options: .regularExpression) != nil
 
         return Result(title: cleaned.isEmpty ? text : cleaned, date: date, hasTime: hasTime)
     }

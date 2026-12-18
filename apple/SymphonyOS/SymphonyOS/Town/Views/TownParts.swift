@@ -406,6 +406,11 @@ struct TownAddBar: View {
         words = ""; doer = nil
         let writer = writer
         desk.say("Added “\(t.title)”: \(line)\(whose)") { TaskViewModel(modelContext: writer.context).deleteTask(t) }
+        // Nobody chose a room: the assistant picks one, as it does for Siri. Nothing changes if it can't.
+        if place == nil {
+            let title = t.title
+            Task { if let room = await RoomGuess.guess(title), t.place == nil, !t.isDeleted { writer.hang(t, in: room.id) } }
+        }
     }
 }
 

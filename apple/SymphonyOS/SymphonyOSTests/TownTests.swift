@@ -365,4 +365,21 @@ final class TownTests: XCTestCase {
         XCTAssertEqual(TownInvite(id: UUID(), email: "", token: t, expires_at: "").link.absoluteString, "https://app.symphony-os.com/join/11111111-abcd-4111-8111-111111111111")
         XCTAssertTrue(TownInvite.message(from: "Ana", to: "Ben").hasPrefix("Ben, I’d like"))
     }
+    func testSiriSaysWhichRoomItWentTo() {
+        XCTAssertEqual(RoomGuess.said("call the lawyer", room: "Administrative: Legal", when: nil), "Added “call the lawyer” to Administrative, Legal.")
+        XCTAssertEqual(RoomGuess.said("dentist", room: "Health, exercise & nutrition: Appointments", when: "Tue 3:00 PM"), "Added “dentist” for Tue 3:00 PM, in Health, exercise & nutrition, Appointments.")
+        XCTAssertEqual(RoomGuess.said("milk", room: nil, when: nil), "Added “milk” to your Symphony inbox.")
+        XCTAssertEqual(RoomGuess.said("milk", room: nil, when: "Friday"), "Added “milk” for Friday.")
+    }
+    func testNoonIsATimeAndLeavesNoDanglingAt() {
+        let lunch = CaptureParser.parse("lunch with mom and gary at noon")
+        XCTAssertEqual(lunch.title, "lunch with mom and gary")
+        XCTAssertTrue(lunch.hasTime)
+        XCTAssertEqual(lunch.date.map { Calendar.current.component(.hour, from: $0) }, 12)
+        let call = CaptureParser.parse("call the lawyer at 3pm")
+        XCTAssertEqual(call.title, "call the lawyer"); XCTAssertTrue(call.hasTime)
+        XCTAssertEqual(CaptureParser.parse("call the lawyer").title, "call the lawyer")
+        XCTAssertFalse(CaptureParser.parse("pay the bill on Friday").hasTime)
+        XCTAssertEqual(CaptureParser.parse("pay the bill on Friday").title, "pay the bill")
+    }
 }

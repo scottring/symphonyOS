@@ -19,6 +19,7 @@ import { PROPOSE_CHOICE_CHANGES_TOOL, READ_CHOICES_TOOL, choiceSetFromInput, loa
 import { POINT_TOOL, pointAt } from './pointing.ts'
 import { planningWeekStart } from './planning.ts'
 import { PLACE_IDS, PLACES_LINE, mapLine, type TownMapRow } from '../_shared/townPlaces.ts'
+import { placeFromReply, placeQuestion } from '../_shared/placeGuess.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildDraftPayload, clampMaxResults } from '../_shared/gmail-tools.ts'
 import { assembleContext } from '../_shared/context-graph/assemble.ts'
@@ -1463,6 +1464,23 @@ Deno.serve(async (req) => {
   const display = identity === 'display'
   const surface = display ? 'wall' : surfaceParsed.surface
   const wall = surface === 'wall'
+  // mode:'place': which room a new task hangs in (placeGuess.ts), for an add
+  // that had no conversation, such as Siri. Reads the person's own map through
+  // their own client and writes nothing; any failure is simply no room.
+  if (body.mode === 'place') {
+    if (wall) return json({ error: 'Not on the wall' }, 403)
+    const title = typeof body.title === 'string' ? body.title.trim() : ''
+    if (!title) return json({ error: 'title is required' }, 400)
+    const { data: maps } = await db.from('town_maps').select('household_id, choices')
+    const q = placeQuestion(title, (maps ?? []) as unknown as TownMapRow[])
+    const res = await paidFetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify(q.body),
+    }).catch(() => null)
+    const place = res?.ok ? placeFromReply(await res.json().catch(() => null), q.places) : null
+    return json({ place, name: place ? q.places[place] : null })
+  }
   // Every tool reads and writes through this client. On the wall it is fenced
   // to the household's family layer; elsewhere it IS the user's client.
   const tdb = wall ? fenceDb(db, await loadWallFence(db, user.id, display)) : db
