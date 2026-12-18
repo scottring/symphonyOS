@@ -17,6 +17,7 @@ import { registerSchoolTools, SCHOOL_TOOL_NAMES } from './school.ts'
 import { registerRoutineTools, routinesDueOn, ROUTINE_TOOL_NAMES } from './routines.ts'
 import { describePattern } from '../repeatRule.ts'
 import { PLACE_IDS, PLACES_LINE, namedPlaces, type TownMapRow } from '../townPlaces.ts'
+import { remember, REMEMBER_TITLE } from '../remember.ts'
 
 /** Every tool, in registration order. */
 export const SYMPHONY_TOOL_NAMES = [
@@ -45,6 +46,7 @@ export const SYMPHONY_TOOL_NAMES = [
   'symphony_list_lists',
   'symphony_add_list_item',
   'symphony_get_note_by_title',
+  'symphony_remember',
   'symphony_upsert_note',
   ...SCHOOL_TOOL_NAMES,
   ...ROUTINE_TOOL_NAMES,
@@ -911,6 +913,16 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
         .maybeSingle()
       if (error) return fail(error)
       return ok(data ?? { found: false, title: params.title })
+    }
+  )
+
+  server.tool(
+    'symphony_remember',
+    `Save one standing fact about this person's life so Symphony files new things right from now on: who someone is ("Gary is Mom's husband, family"), where something goes ("trips go in Travel"), what is shared ("anything with the kids is Family"). Use it when they say "remember that" or "from now on", or correct how something was filed. Kept in their private note "${REMEMBER_TITLE}", which Siri's and the town's room guess read every time. Not for to-dos.`,
+    { fact: z.string().describe('One short fact in plain words') },
+    async (params) => {
+      const done = await remember(supabase, userId, params.fact)
+      return done.ok ? ok({ remembered: params.fact, note: REMEMBER_TITLE, known: done.known }) : fail({ message: done.error })
     }
   )
 

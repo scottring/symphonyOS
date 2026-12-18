@@ -458,4 +458,10 @@ final class TownTests: XCTestCase {
         let t = try XCTUnwrap(w.add("family trip to NYC dec 24-27", when: .later, place: nil, sharing: "family"))
         XCTAssertNotNil(t.endsOn); XCTAssertTrue(t.endsOnDirty); XCTAssertTrue(t.isRange)
     }
+    /// "Remember that…" teaches Symphony; "remember to…" is still a to-do.
+    func testRememberThatGoesToSymphony() {
+        XCTAssertEqual(TownAsk.job("remember that Gary is family", known: { [] }), .change)
+        XCTAssertEqual(TownAsk.job("From now on trips go in Travel", known: { [] }), .change)
+        XCTAssertNil(TownAsk.job("remember to buy milk", known: { [] }))
+    }
 }

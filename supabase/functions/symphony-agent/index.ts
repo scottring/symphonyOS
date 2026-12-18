@@ -19,7 +19,8 @@ import { PROPOSE_CHOICE_CHANGES_TOOL, READ_CHOICES_TOOL, choiceSetFromInput, loa
 import { POINT_TOOL, pointAt } from './pointing.ts'
 import { planningWeekStart } from './planning.ts'
 import { PLACE_IDS, PLACES_LINE, mapLine, type TownMapRow } from '../_shared/townPlaces.ts'
-import { placeFromReply, sharingFromReply, placeQuestion } from '../_shared/placeGuess.ts'
+import { placeFromReply, sharingFromReply, placeQuestion, type Past } from '../_shared/placeGuess.ts'
+import { readKnown, remember } from '../_shared/remember.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildDraftPayload, clampMaxResults } from '../_shared/gmail-tools.ts'
 import { assembleContext } from '../_shared/context-graph/assemble.ts'
@@ -159,7 +160,7 @@ Symphony domain model:
 - Tasks have a context: work, family, or personal. An unscheduled task (bucket "inbox") needs triage; a scheduled task has bucket "timed" and a scheduled_for date.
 - contact_id = who the task is ABOUT. assigned_to = who should DO it (a household member id). They are different.
 - To schedule a task, set scheduled_for; the system files it as "timed" automatically.
-- Where a task stands is its status on the week sheet: started (in progress), waiting (on someone: waiting_for, optionally a check_back day), or not started. Set it with symphony_update_task status; never with notes. owed_to is someone waiting on US for it; needed_on is the day it is needed (shown that day without a time); due_on is the day it must be done BY (a return window, a deadline), shown on Today from three days before. Something that runs over several days (a trip Dec 24-27, a conference March 3-5) is one task: scheduled_for the first day (all day) and ends_on the last; it shows on each of those days. Report these from the read tools when asked what is in progress or what is waiting.
+- Where a task stands is its status on the week sheet: started (in progress), waiting (on someone: waiting_for, optionally a check_back day), or not started. Set it with symphony_update_task status; never with notes. owed_to is someone waiting on US for it; needed_on is the day it is needed (shown that day without a time); due_on is the day it must be done BY (a return window, a deadline), shown on Today from three days before. When the person tells you a standing fact or corrects how something was filed ("Gary is family", "trips go in Travel"), save it with symphony_remember so every later add gets it right. Something that runs over several days (a trip Dec 24-27, a conference March 3-5) is one task: scheduled_for the first day (all day) and ends_on the last; it shows on each of those days. Report these from the read tools when asked what is in progress or what is waiting.
 - The Week list ("sometime this week") and Today's week sheet have a manual order the person sets by dragging. When asked to prioritize or reorder one, say the order you suggest, and when they agree (or asked you to order it), write it with symphony_order_tasks, passing every task on that list, top first. Reordering is a direct write: it changes only the order and the person can drag to undo.
 - When unsure which context or date the user means, ask one short question rather than guessing.
 - Dates are ISO (YYYY-MM-DD). Today's date is provided in the first user message.
@@ -551,6 +552,15 @@ const TOOLS = [
         context: { type: 'string', enum: CONTEXT_ENUM },
       },
       required: ['content'],
+    },
+  },
+  {
+    name: 'symphony_remember',
+    description: 'Save one standing fact about this person\'s life so Symphony files things right from now on: who someone is ("Gary is Mom\'s husband, family"), where something goes ("trips go in Travel"), what is shared ("anything with the kids is Family"). Use it when they say "remember that", "from now on", or correct how something was filed. Kept in their private note "What Symphony knows". Not for to-dos ("remember to buy milk" is a task).',
+    input_schema: {
+      type: 'object',
+      properties: { fact: { type: 'string', description: 'One short fact in plain words' } },
+      required: ['fact'],
     },
   },
   {
@@ -1217,6 +1227,10 @@ async function runTool(
         if (error) throw error
         return JSON.stringify(data, null, 2)
       }
+      case 'symphony_remember': {
+        const done = await remember(db, userId, typeof input.fact === 'string' ? input.fact : '')
+        return done.ok ? `Remembered. What Symphony knows now:\n${done.known}` : `Error: ${done.error}`
+      }
       case 'symphony_search_notes': {
         const query = typeof input.query === 'string' ? input.query.trim() : ''
         if (!query) return 'Error: query is required'
@@ -1473,8 +1487,15 @@ Deno.serve(async (req) => {
     if (wall) return json({ error: 'Not on the wall' }, 403)
     const title = typeof body.title === 'string' ? body.title.trim() : ''
     if (!title) return json({ error: 'title is required' }, 400)
-    const { data: maps } = await db.from('town_maps').select('household_id, choices')
-    const q = placeQuestion(title, (maps ?? []) as unknown as TownMapRow[])
+    // It learns from them: every earlier thing of theirs as they filed it (newest first), and the
+    // standing facts they told Symphony ("What Symphony knows").
+    const [{ data: maps }, { data: past }, known] = await Promise.all([
+      db.from('town_maps').select('household_id, choices'),
+      db.from('tasks').select('title, place, context').eq('user_id', user.id)
+        .or('place.not.is.null,context.not.is.null').order('updated_at', { ascending: false }).limit(3000),
+      readKnown(db, user.id).catch(() => ''),
+    ])
+    const q = placeQuestion(title, (maps ?? []) as unknown as TownMapRow[], { history: (past ?? []) as Past[], known })
     const res = await paidFetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },

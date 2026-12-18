@@ -25,8 +25,16 @@ enum TownAsk {
     /// Nil: a thing to write down. `known` is what's already there: open things and routines, by name.
     static func job(_ words: String, known: () -> [String]) -> Job? {
         if words.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") { return .question }
+        if teaches(words) { return .change }
         if hasDetails(words) { return .details }
         return request(words, known: known)
+    }
+
+    /// A standing fact for Symphony to keep ("remember that Gary is family", "from now on trips go
+    /// in Travel"): the assistant saves it to "What Symphony knows". "Remember to buy milk" is a to-do.
+    static func teaches(_ words: String) -> Bool {
+        let t = words.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ["remember that ", "remember:", "from now on", "fyi ", "note that "].contains { t.hasPrefix($0) }
     }
 
     /// Something pasted or packed with facts: a number, an address, a link, or more than a line. As
