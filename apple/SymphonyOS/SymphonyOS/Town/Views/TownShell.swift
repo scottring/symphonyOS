@@ -64,6 +64,8 @@ struct TownShell: View {
     @State private var showMap = false
     @State private var showControl = false
     @AppStorage(TownWho.key) private var whose = ""
+    /// The phone's list over the town: just what's lit, or pulled up.
+    @State private var sheetUp = false
     @Query private var households: [Household]
     @State private var size: CGSize = .zero
     @State private var pending: Task<Void, Never>?
@@ -362,7 +364,9 @@ struct TownShell: View {
     /// upright one, and over its foot in a short, wide one (the Duo open on its side).
     @ViewBuilder private var townPane: some View {
         let notes = notes
-        if roomy {
+        if !wide && building == nil {
+            phoneTown(notes)
+        } else if roomy {
             HStack(spacing: 0) {
                 picture(notes, bottom: 78).overlay(alignment: .bottom) { foot.frame(maxWidth: 620).padding(12) }
                 Rectangle().fill(Color.cardBorder).frame(width: 1).ignoresSafeArea()
@@ -394,9 +398,9 @@ struct TownShell: View {
     private var top: CGFloat { wide ? (size.height > size.width ? 140 : 112) : 104 }
     private var inTop: CGFloat { wide ? 62 : 52 }
 
-    private func picture(_ notes: TownNotes, bottom: CGFloat) -> some View {
+    private func picture(_ notes: TownNotes, bottom: CGFloat, fill: Bool = false) -> some View {
         TownView(notes: notes, week: week, building: $building, room: $room, clear: (building == nil ? top : inTop, bottom),
-                 onOpen: { opened = $0 }, onDrop: drop, onControl: map.mine.controlRoomURL == nil ? nil : { showControl = true })
+                 onOpen: { opened = $0 }, onDrop: drop, onControl: map.mine.controlRoomURL == nil ? nil : { showControl = true }, fill: fill)
             .overlay(alignment: .topLeading) {
                 Group { if building == nil { headline(notes) } else { wayBack } }
                     .padding(.horizontal, 18).padding(.top, wide ? 62 : 8)
@@ -466,7 +470,7 @@ struct TownShell: View {
         if let building {
             let here = room.map(notes.inside(room:)) ?? notes.inside(building)
             VStack(alignment: .leading, spacing: 0) {
-                Text(TownMap.room(room)?.name ?? TownMap.byId[building]?.name ?? "").font(.displayLarge).foregroundStyle(Color.textPrimary).padding(.trailing, 50)
+                Text(TownMap.room(room)?.name ?? TownMap.byId[building]?.name ?? "").font(.displayLarge).foregroundStyle(Color.textPrimary).padding(.trailing, writer.people.count > 1 ? 100 : 50)
                 ForEach(TownNotes.grouped(here), id: \.name) { name, rows in
                     if !rows.isEmpty {
                         TownHeading(text: name, count: rows.count)
@@ -482,6 +486,35 @@ struct TownShell: View {
                 if !hot.isEmpty { TownSheet { ForEach(hot) { TownRow(task: $0.task, showsDay: week, writer: writer, onOpen: { opened = $0 }) } } }
                 if hot.isEmpty { Text("All the lights are off.").font(.bodyLarge).foregroundStyle(Color.textSecondary) }
             }
+        }
+    }
+
+    /// A phone: the town fills the screen and swipes sideways; what's lit sits in a sheet over the grass,
+    /// pulled up for more (the way Maps does it).
+    private func phoneTown(_ notes: TownNotes) -> some View {
+        let lit = notes.hot(week: week).count
+        let peek: CGFloat = lit == 0 ? 56 : CGFloat(min(3, lit)) * 64 + 22
+        let open = sheetUp ? max(peek, size.height * 0.5) : peek
+        return ZStack(alignment: .bottom) {
+            picture(notes, bottom: peek + 84, fill: true)
+            VStack(spacing: 0) {
+                Button { withAnimation(.smooth(duration: 0.3)) { sheetUp.toggle() } } label: {
+                    Capsule().fill(Color.textTertiary.opacity(0.5)).frame(width: 38, height: 5).frame(maxWidth: .infinity, minHeight: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(sheetUp ? "Show less" : "Show more")
+                ScrollView { side(notes).padding(.horizontal, 14).padding(.bottom, 8) }
+                    .scrollDisabled(!sheetUp)
+                    .scrollDismissesKeyboard(.interactively)
+                    .frame(height: open)
+                foot.frame(maxWidth: 620).padding(.horizontal, 12).padding(.bottom, 8)
+            }
+            .background { UnevenRoundedRectangle(topLeadingRadius: 22, topTrailingRadius: 22).fill(Color.bgBase).ignoresSafeArea(edges: .bottom) }
+            .shadow(color: .black.opacity(0.16), radius: 10, y: -3)
+            .simultaneousGesture(DragGesture(minimumDistance: 16).onEnded { g in
+                let dy = g.translation.height
+                if abs(dy) > 30 { withAnimation(.smooth(duration: 0.3)) { sheetUp = dy < 0 } }
+            })
         }
     }
 
@@ -517,7 +550,7 @@ struct TownShell: View {
             TownDayPage(day: day, date: date, dinner: domain == nil || domain == "family" ? dinners.dinner(on: date) : nil,
                         carried: appState.isToday ? CarriedRoutines.select(routines: routines, instances: instances, today: .now, domain: domain) : [],
                         tasks: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }),
-                        unfinished: appState.isToday ? late(notes) : [], writer: writer, who: who, chooser: !self.wide, corner: page == .town && roomy ? 50 : 0, onStep: { step($0) },
+                        unfinished: appState.isToday ? late(notes) : [], writer: writer, who: who, chooser: !self.wide, corner: page == .town && roomy ? (writer.people.count > 1 ? 100 : 50) : 0, onStep: { step($0) },
                         onOpen: { opened = $0 }, onItem: { openedItem = $0 })
         }
     }

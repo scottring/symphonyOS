@@ -66,16 +66,22 @@
 .kiosk-canvas.is-v1.is-town-home .kc-stage { margin: 0; padding: 0; flex: none; height: var(--th-h); }
 .is-town-home .kw-dock { margin: calc(14 * var(--p)) calc(40 * var(--p)) calc(20 * var(--p)); }
 .is-v1 .th { height: var(--th-h); display: grid; grid-template-columns: var(--th-w) minmax(0, 1fr); color: var(--kq-ink); }
-.th-town { position: relative; overflow: hidden; background: url('/town/wall-off.jpg') 0 0 / calc(1290 * var(--p)) calc(940 * var(--p)) no-repeat; }
+/* Hung 70 lower than the painting's top (TownHome's DROP): the sky goes on up in its own colours. */
+.th-town { position: relative; overflow: hidden; background: url('/town/wall-off.jpg') 0 calc(70 * var(--p)) / calc(1290 * var(--p)) calc(940 * var(--p)) no-repeat, linear-gradient(to right, #aebaf4, #b8b8ea 17%, #c1b4df 33%, #abbaf5 50%, #bac0f4 67%, #c4bfe7 100%); }
 .th-lit { position: absolute; background: url('/town/wall-lit.jpg') no-repeat; background-size: calc(1290 * var(--p)) calc(940 * var(--p)); border-radius: calc(2 * var(--p)); pointer-events: none; }
 /* After dinner the town goes to evening; the lit rooms stay lit. */
 .is-dark .th-town { background-color: #4a5578; background-blend-mode: multiply; }
 .is-v1 .th-building { position: absolute; padding: 0; border: 0; border-radius: calc(16 * var(--p)); background: none; color: inherit; }
 .is-v1 .th-building:active { box-shadow: 0 0 0 calc(4 * var(--p)) rgb(255 255 255 / .6); }
-.th-sign { position: absolute; z-index: 1; transform: translate(-50%, -50%); padding: calc(6 * var(--p)) calc(16 * var(--p)) calc(7 * var(--p)); border-radius: calc(14 * var(--p)); background: rgb(27 42 46 / .86); color: #fff; box-shadow: 0 calc(4 * var(--p)) calc(12 * var(--p)) rgb(0 0 0 / .25); white-space: nowrap; text-align: center; font: 600 calc(24 * var(--p)) / 1.15 var(--kw-sans); }
-.th-sign small { display: block; margin-top: calc(2 * var(--p)); font: 500 calc(21 * var(--p)) / 1.15 var(--kw-sans); color: #e6ebe9; }
+.th-sign { position: absolute; z-index: 1; transform: translate(-50%, -50%); display: grid; place-items: center; width: calc(64 * var(--p)); height: calc(64 * var(--p)); border-radius: 50%; background: rgb(27 42 46 / .82); color: #fff; box-shadow: 0 calc(4 * var(--p)) calc(12 * var(--p)) rgb(0 0 0 / .25); }
+.th-sign > svg { width: calc(30 * var(--p)); height: calc(30 * var(--p)); stroke-width: 2; }
+.th-sign > small { position: absolute; top: calc(-8 * var(--p)); right: calc(-10 * var(--p)); min-width: calc(30 * var(--p)); height: calc(30 * var(--p)); padding: 0 calc(8 * var(--p)); border-radius: calc(15 * var(--p)); border: calc(2 * var(--p)) solid #fff; background: #d9541f; color: #fff; display: grid; place-items: center; font: 700 calc(18 * var(--p)) / 1 var(--kw-sans); }
 .th-sign.is-hot { background: #fffdf8; color: #1b2a2e; }
-.th-sign.is-hot small { color: #a94a18; }
+/* The name, while a finger is on the building (or a pointer over it). */
+.th-name { position: absolute; top: calc(74 * var(--p)); left: 50%; transform: translateX(-50%); padding: calc(6 * var(--p)) calc(14 * var(--p)); border-radius: calc(12 * var(--p)); background: #1b2a2e; color: #fff; white-space: nowrap; text-align: center; font: normal 600 calc(24 * var(--p)) / 1.15 var(--kw-sans); opacity: 0; pointer-events: none; transition: opacity .15s; }
+.th-name span { display: block; margin-top: calc(2 * var(--p)); font: 500 calc(20 * var(--p)) / 1.15 var(--kw-sans); color: #e6ebe9; }
+.th-building:active .th-name, .th-building:hover .th-name, .th-building:focus-visible .th-name { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .th-name { transition: none; } }
 .th-side { min-width: 0; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: calc(18 * var(--p)); padding: calc(20 * var(--p)) calc(36 * var(--p)) 0; }
 .th-side > section + section { padding-top: calc(14 * var(--p)); border-top: calc(2 * var(--p)) solid var(--kq-row-line); }
 .is-v1 .th-head { width: 100%; min-height: calc(52 * var(--p)); display: flex; align-items: baseline; gap: calc(16 * var(--p)); padding: 0; border: 0; background: none; color: inherit; text-align: left; }

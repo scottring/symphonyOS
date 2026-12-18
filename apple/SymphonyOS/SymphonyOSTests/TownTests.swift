@@ -312,6 +312,17 @@ final class TownTests: XCTestCase {
         return m
     }
 
+    /// A phone's town fills the height and swipes sideways, never past either end of the painting.
+    func testThePhoneTownSwipesSidewaysAndStops() {
+        let phone = CGSize(width: 402, height: 700)
+        let mid = TownCamera.aim(in: phone, fill: true)
+        XCTAssertGreaterThan(mid.scale, phone.width / 1200 * 1.5)
+        let far = TownCamera.aim(in: phone, fill: true, pan: 10_000), back = TownCamera.aim(in: phone, fill: true, pan: -10_000)
+        XCTAssertEqual(far.origin.x, 0, accuracy: 0.5)
+        XCTAssertEqual(back.origin.x + 1200 * back.scale, phone.width, accuracy: 0.5)
+        XCTAssertEqual(TownCamera.aim(in: phone, fill: false, pan: 300), TownCamera.aim(in: phone))
+    }
+
     /// The people filter: one person's things only (any of their records), or things nobody has.
     func testShowingOnePersonsThings() {
         let me = person("Pat", auth: user), partner = person("Alex", auth: UUID(), order: 1), older = person("alex ", order: 3), kid = person("Liam", order: 2)

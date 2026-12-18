@@ -108,6 +108,12 @@ struct TownView: View {
     var onDrop: (UUID, String) -> Void = { _, _ in }
     /// Opens the control room, for somebody who has one: its door is the office computer.
     var onControl: (() -> Void)?
+    /// A phone: the town fills the height and swipes sideways.
+    var fill = false
+
+    @State private var pan: CGFloat = 0
+    @State private var dragged: CGFloat = 0
+    @State private var named: String?
 
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.displayScale) private var pixels
@@ -121,8 +127,9 @@ struct TownView: View {
             let e = geo.safeAreaInsets, sides = e.leading + e.trailing
             let under = sides <= (geo.size.width + sides) * 0.1
             let left = under ? e.leading : 0, across = geo.size.width + (under ? sides : 0)
-            let aimed = TownCamera.aim(in: CGSize(width: across, height: geo.size.height), clear: clear, building: here,
-                                       room: here?.rooms.first { $0.id == room }, pixels: pixels)
+            let window = CGSize(width: across, height: geo.size.height)
+            let aimed = TownCamera.aim(in: window, clear: clear, building: here,
+                                       room: here?.rooms.first { $0.id == room }, pixels: pixels, fill: fill, pan: pan + dragged)
             let cam = TownCamera(scale: aimed.scale, origin: CGPoint(x: aimed.origin.x - left, y: aimed.origin.y))
             ZStack(alignment: .topLeading) {
                 TownPicture(camera: TownCamera(scale: cam.scale, origin: CGPoint(x: cam.origin.x + left, y: cam.origin.y + e.top)),
@@ -134,12 +141,16 @@ struct TownView: View {
                     if let r = here.rooms.first(where: { $0.id == room }) { spotlight(cam.rect(r.inside), CGRect(x: -left, y: -e.top, width: across, height: geo.size.height + e.top + e.bottom)).transition(.opacity) }
                     rooms(here, cam)
                     if let onControl, here.id == "home", room == nil || room == "office", let office = here.rooms.first(where: { $0.id == "office" }) { controlDoor(cam.rect(office.inside), onControl) }
-                } else { signs(cam, across: geo.size.width) }
+                } else {
+                    signs(cam, across: geo.size.width)
+                    if fill { edges(cam, across: geo.size.width, window: window) }
+                }
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .coordinateSpace(.named("town"))
             .contentShape(Rectangle())
-            .animation(still ? nil : .smooth(duration: 0.65), value: cam)
+            .simultaneousGesture(fill && here == nil ? swipe(window) : nil)
+            .animation(still || dragged != 0 ? nil : .smooth(duration: 0.65), value: cam)
             .animation(.easeInOut(duration: 0.45), value: building)
             .animation(.easeInOut(duration: 0.35), value: room)
             .animation(.easeInOut(duration: 0.5), value: notes.litRooms(week: week))
@@ -152,43 +163,80 @@ struct TownView: View {
         ForEach(TownMap.buildings) { b in
             let r = cam.rect(b.outline)
             let count = notes.hot(week: week).filter { TownMap.building(of: $0.place)?.id == b.id }.count
-            Button { building = b.id } label: {
-                Color.clear.contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .frame(width: r.width, height: r.height)
-            .overlay(alignment: .top) {
-                sign(b.name, lit: count > 0).fixedSize()
-                    // A long name on a building at the edge slides in to stay whole.
-                    .visualEffect { [across] name, at in
-                        let f = at.frame(in: .named("town"))
-                        return name.offset(x: f.minX < 8 ? 8 - f.minX : min(0, across - 8 - f.maxX))
-                    }
-                    .offset(y: signDrop(b, cam)).allowsHitTesting(false)
-            }
-            .offset(x: r.minX, y: r.minY)
-            .accessibilityLabel(count > 0 ? "\(b.name), \(count) to look at" : b.name)
-            .accessibilityHint("Goes inside")
+            Button { building = b.id } label: { Color.clear.contentShape(Rectangle()) }
+                .buttonStyle(SignPress { pressed in
+                    TownSign(name: b.name, icon: TownMap.icon(b.id), lit: count > 0, named: pressed || named == b.id, across: across)
+                        .offset(y: signDrop(b, cam))
+                })
+                .frame(width: r.width, height: r.height)
+                .onHover { named = $0 ? b.id : (named == b.id ? nil : named) }
+                .offset(x: r.minX, y: r.minY)
+                .accessibilityLabel(count > 0 ? "\(b.name), \(count) to look at" : b.name)
+                .accessibilityHint("Goes inside")
         }
     }
 
     private func signDrop(_ b: TownMap.Building, _ cam: TownCamera) -> CGFloat {
-        // On a phone three long names meet along the back row: the middle one hangs lower, on its own house.
-        if b.id == "friends", cam.scale < 0.45 { return 14 }
         let units: CGFloat = b.id == "home" ? 6 : b.id == "park" ? 18 : -2
         return units * cam.scale - 22
     }
 
-    private func sign(_ name: String, lit: Bool) -> some View {
-        Text(name)
-            .font(.custom("DMSans-SemiBold", size: 13, relativeTo: .footnote))
-            .foregroundStyle(lit ? Color.townNight : .white)
-            .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(lit ? Color.white : Color.townNight.opacity(0.72), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(alignment: .topTrailing) {
-                if lit { Circle().fill(Color.townAlert).frame(width: 11, height: 11).overlay(Circle().stroke(.white, lineWidth: 1.5)).offset(x: 4, y: -4) }
+    /// The phone swipes the town sideways; past either end it stops.
+    private func swipe(_ window: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { dragged = $0.translation.width }
+            .onEnded { g in
+                let total = pan + g.translation.width + (still ? 0 : g.predictedEndTranslation.width - g.translation.width) * 0.35
+                let at = TownCamera.aim(in: window, clear: clear, pixels: pixels, fill: true, pan: total)
+                let middle = TownCamera.aim(in: window, clear: clear, pixels: pixels, fill: true, pan: 0)
+                dragged = 0
+                withAnimation(still ? nil : .smooth(duration: 0.35)) { pan = at.origin.x - middle.origin.x }
             }
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+    }
+
+    /// Lights out of sight past either side of a phone: a mark there, and a tap brings them in.
+    @ViewBuilder private func edges(_ cam: TownCamera, across: CGFloat, window: CGSize) -> some View {
+        let hot = Set(notes.hot(week: week).compactMap { TownMap.building(of: $0.place)?.id })
+        let lit = TownMap.buildings.filter { hot.contains($0.id) }
+        let left = lit.filter { cam.rect($0.outline).midX < 12 }, right = lit.filter { cam.rect($0.outline).midX > across - 12 }
+        VStack {
+            Spacer(minLength: 0)
+            HStack {
+                if let first = left.first { edge(left, chevron: "chevron.left") { go(first, window) } }
+                Spacer(minLength: 0)
+                if let first = right.first { edge(right, chevron: "chevron.right") { go(first, window) } }
+            }
+            .padding(.horizontal, 8)
+            Spacer(minLength: 0)
+        }
+        .padding(.top, clear.top).padding(.bottom, clear.bottom)
+        // The buildings' own buttons can reach past the screen; the marks stay at its edges.
+        .frame(width: across, height: window.height)
+    }
+
+    private func edge(_ bs: [TownMap.Building], chevron: String, go: @escaping () -> Void) -> some View {
+        Button(action: go) {
+            HStack(spacing: 5) {
+                if chevron == "chevron.left" { Image(systemName: chevron) }
+                ForEach(bs) { Image(systemName: TownMap.icon($0.id)) }
+                Circle().fill(Color.townAlert).frame(width: 8, height: 8)
+                if chevron == "chevron.right" { Image(systemName: chevron) }
+            }
+            .font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.townNight)
+            .padding(.horizontal, 10).frame(height: 36)
+            .background(.white.opacity(0.94), in: Capsule())
+            .shadow(color: .black.opacity(0.22), radius: 3, y: 1)
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More lights: \(bs.map(\.name).joined(separator: ", "))")
+    }
+
+    private func go(_ b: TownMap.Building, _ window: CGSize) {
+        let middle = TownCamera.aim(in: window, clear: clear, pixels: pixels, fill: true, pan: 0)
+        let want = window.width / 2 - b.outline.midX * middle.scale
+        let at = TownCamera.aim(in: window, clear: clear, pixels: pixels, fill: true, pan: want - middle.origin.x)
+        withAnimation(still ? nil : .smooth(duration: 0.45)) { pan = at.origin.x - middle.origin.x }
     }
 
     // MARK: Inside a building
@@ -309,4 +357,53 @@ extension Color {
     static let townNote  = Color(hex: 0xFFE58A)
     static let townAlert = Color(hex: 0xEE5A2C)
     static let townGreen = Color(hex: 0x15695A)
+}
+
+/// A building's sign: its mark, a dot when something there needs you, and its name while a pointer
+/// rests on it or a finger presses it.
+struct TownSign: View {
+    let name: String
+    let icon: String
+    let lit: Bool
+    var named = false
+    let across: CGFloat
+
+    var body: some View {
+        Image(systemName: icon)
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(lit ? Color.townNight : .white)
+            .frame(width: 34, height: 34)
+            .background(lit ? Color.white : Color.townNight.opacity(0.75), in: Circle())
+            .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
+            .overlay(alignment: .topTrailing) {
+                if lit { Circle().fill(Color.townAlert).frame(width: 11, height: 11).overlay(Circle().stroke(.white, lineWidth: 1.5)).offset(x: 2, y: -2) }
+            }
+            .overlay(alignment: .top) {
+                if named {
+                    Text(name)
+                        .font(.custom("DMSans-SemiBold", size: 13, relativeTo: .footnote)).foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.townNight, in: RoundedRectangle(cornerRadius: 8))
+                        .fixedSize()
+                        // A long name at the edge slides in to stay whole.
+                        .visualEffect { [across] name, at in
+                            let f = at.frame(in: .named("town"))
+                            return name.offset(x: f.minX < 8 ? 8 - f.minX : min(0, across - 8 - f.maxX))
+                        }
+                        .offset(y: 40)
+                        .transition(.opacity)
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                }
+            }
+            .animation(.easeOut(duration: 0.15), value: named)
+            .allowsHitTesting(false)
+    }
+}
+
+/// A button whose sign knows it is being pressed, so holding a finger on it shows the name.
+struct SignPress<Sign: View>: ButtonStyle {
+    let sign: (Bool) -> Sign
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.overlay(alignment: .top) { sign(configuration.isPressed) }
+    }
 }

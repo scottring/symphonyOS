@@ -118,6 +118,16 @@ enum TownMap {
     }
     static var buildings: [Building] { drawn.buildings }
     static var byId: [String: Building] { drawn.byId }
+
+    /// A building's sign on the picture: its mark, whatever it's called. The name shows on a pointer's
+    /// hover or a press, and is always what VoiceOver reads.
+    static func icon(_ id: String) -> String {
+        switch id {
+        case "station": "tram"; case "friends": "person.2"; case "school": "graduationcap"; case "clinic": "heart"
+        case "bank": "building.columns"; case "park": "tree"; case "home": "house"; case "stacks": "briefcase"; case "shops": "bag"
+        default: "building.2"
+        }
+    }
     private static var buildingOf: [String: Building] { drawn.buildingOf }
     static func isRenamed(_ b: Building) -> Bool { painted.first { $0.id == b.id }?.name != b.name }
 
@@ -156,8 +166,10 @@ struct TownCamera: Equatable {
     /// Frames `building` (or one of its `room`s, or the whole town) in a window, leaving `clear`
     /// for what floats over it. A close-up big enough to fill the window never shows past its edge.
     /// A room comes only as near as the painting stays clear (`pixels` is the screen's, per point).
+    /// `fill`: the whole town fills the height and is swiped sideways (a phone), `pan` points from its middle.
     static func aim(in size: CGSize, clear: (top: CGFloat, bottom: CGFloat) = (0, 0),
-                    building: TownMap.Building? = nil, room: TownMap.Room? = nil, pixels: CGFloat = 2) -> TownCamera {
+                    building: TownMap.Building? = nil, room: TownMap.Room? = nil, pixels: CGFloat = 2,
+                    fill: Bool = false, pan: CGFloat = 0) -> TownCamera {
         guard size.width > 0, size.height > 0 else { return .init(scale: 1, origin: .zero) }
         let h = max(80, size.height - clear.top - clear.bottom)
         let target: CGRect
@@ -165,19 +177,24 @@ struct TownCamera: Equatable {
         else if let building {
             target = CGRect(x: building.closeUp.minX, y: building.outline.minY - 3,
                             width: building.closeUp.width, height: building.outline.height + 8)
+        } else if fill {
+            // A phone: from the roofs to the last house, with only a strip of grass in front.
+            target = CGRect(x: 0, y: 168, width: 1200, height: 478)
         } else { target = CGRect(x: 0, y: 159, width: 1200, height: 492) }
         var s = min(size.width / target.width, h / target.height)
-        if building == nil && room == nil { s = max(s, size.width / 1200) }
+        if building == nil && room == nil { s = fill ? h / target.height : max(s, size.width / 1200) }
         if let building, room != nil {
             let whole = aim(in: size, clear: clear, building: building).scale
             s = min(s, max(whole * 1.25, 2.4 * closeUpPixels / building.closeUp.width / pixels))
         }
         var x = size.width / 2 - target.midX * s, y = clear.top + h / 2 - target.midY * s
+        // The whole town in a tall window: most of the room left over goes to the sky, not the lawn in front.
+        if building == nil && room == nil, h > target.height * s { y = clear.top + (h - target.height * s) * 0.8 - target.minY * s }
         if let edge = building?.closeUp {
             x = keep(x, edge.minX, edge.width, size.width, s)
             y = keep(y, edge.minY, edge.height, size.height, s)
         } else {
-            x = keep(x, 0, 1200, size.width, s)
+            x = keep(x + (building == nil && room == nil ? pan : 0), 0, 1200, size.width, s)
         }
         return .init(scale: s, origin: CGPoint(x: x, y: y))
     }

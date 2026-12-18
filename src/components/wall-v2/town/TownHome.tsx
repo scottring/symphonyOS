@@ -3,10 +3,10 @@
 // Left, the painted town: a lit room has something for the family, and a
 // building opens. Right, three lists, each thing once: School (due or late,
 // and not ticked), the rest of today with dinner at its time, and what's
-// coming up. Nothing is laid over the picture but the buildings' names. Everything else (recipes, cooking, jobs,
+// coming up. Nothing is laid over the picture but the buildings' signs. Everything else (recipes, cooking, jobs,
 // lists, lights, the mic) stays on the bar below. Presentation only.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Check, ChevronRight } from 'lucide-react'
+import { Briefcase, Check, ChevronRight, GraduationCap, HeartPulse, House, Landmark, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -19,13 +19,20 @@ import { TICK_HOLD_MS, dayCards, kidDayLine } from '../activity/WallPicture'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 
-/** The picture: the town's own 1200 × 800 at 1290 wide, 70 down, on 1290 × 940. */
-const PIC = { w: 1290, h: 940, k: 1290 / 1200, top: 70 }
+/** The picture: the town's own 1200 × 800 at 1290 wide, 70 down, on 1290 × 940,
+ *  hung DROP lower so less lawn shows in front (Scott, 2026-12-17); the sky
+ *  above it is painted on (kiosk-house.css, .th-town). */
+const DROP = 70
+const PIC = { w: 1290, h: 940, k: 1290 / 1200, top: 70 + DROP }
 const on = ([x, y, w, h]: Box): Box => [x * PIC.k, y * PIC.k + PIC.top, w * PIC.k, h * PIC.k]
 const px = (n: number) => `calc(${Math.round(n * 10) / 10} * var(--p))`
 const boxCss = ([x, y, w, h]: Box): CSSProperties => ({ left: px(x), top: px(y), width: px(w), height: px(h) })
 
-/** Where each name sits, in the picture's own units: over its roof. */
+/** Each building's mark, the same as the apps': the name shows while a finger
+ *  is on it (Scott, 2026-12-17: icons, with the full names on hover). */
+const ICON: Record<string, LucideIcon> = { station: TramFront, friends: Users, school: GraduationCap, clinic: HeartPulse, bank: Landmark, park: Trees, home: House, stacks: Briefcase, shops: ShoppingBag }
+
+/** Where each sign sits, in the picture's own units: over its roof. */
 const SIGN: Record<string, [number, number]> = { station: [150, 216], friends: [477, 196], school: [717, 168], bank: [1032, 196], clinic: [1010, 360], park: [235, 372], home: [598, 394], stacks: [1050, 498], shops: [182, 500] }
 
 /** The most each list shows. When they don't all fit whole, the days ahead
@@ -35,13 +42,13 @@ const MOST = { school: 6, today: 8, ahead: 6 }
 const LEAST = { school: 2, today: 3, ahead: 2 }
 type Caps = typeof MOST
 
-function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, dinner: string | null): { text: string | null; hot: boolean } {
-  if (b.id === 'school') return due ? { text: `${due} to do`, hot: true } : bad ? { text: 'No digest', hot: true } : { text: 'All done', hot: false }
+function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, dinner: string | null): { text: string | null; hot: boolean; badge: string | null } {
+  if (b.id === 'school') return due ? { text: `${due} to do`, hot: true, badge: String(due) } : bad ? { text: 'No digest', hot: true, badge: '!' } : { text: 'All done', hot: false, badge: null }
   const mine = inBuilding(notes, b.id).filter(isHot)
   const today = mine.filter((n) => n.when === 'today').length
-  if (today) return { text: `${today} today`, hot: true }
-  if (mine.length) return { text: `${mine.length} this week`, hot: true }
-  return { text: b.id === 'home' ? dinner : null, hot: false }
+  if (today) return { text: `${today} today`, hot: true, badge: String(today) }
+  if (mine.length) return { text: `${mine.length} this week`, hot: true, badge: String(mine.length) }
+  return { text: b.id === 'home' ? dinner : null, hot: false, badge: null }
 }
 
 /** The digest's own asks for today, at most; the School page has them all. */
@@ -233,14 +240,19 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
       <section className="th-town" aria-label="The town">
         {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
           const b = on(r.light)
-          return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(-b[1])}` }} />
+          return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(DROP - b[1])}` }} />
         })}
         {town.map((b) => {
           const s = sign(b, inTown, owed, !!digest?.bad, planned ? `Dinner at ${dinner!.time}` : null)
           const [x, y] = SIGN[b.id]
+          const Mark = ICON[b.id] ?? House
           return (
             <button key={b.id} type="button" className="th-building" style={boxCss(on(b.outline))} onClick={() => onOpen(b.id)} aria-label={`${b.name}${s.text ? `, ${s.text}` : ''}`}>
-              <span className={`th-sign${s.hot ? ' is-hot' : ''}`} style={{ left: px((x - b.outline[0]) * PIC.k), top: px((y - b.outline[1]) * PIC.k) }}>{b.name}{s.text && <small>{s.text}</small>}</span>
+              <span className={`th-sign${s.hot ? ' is-hot' : ''}`} style={{ left: px((x - b.outline[0]) * PIC.k), top: px((y - b.outline[1]) * PIC.k) }}>
+                <Mark aria-hidden="true" />
+                {s.badge && <small>{s.badge}</small>}
+                <em className="th-name">{b.name}{s.text && <span>{s.text}</span>}</em>
+              </span>
             </button>
           )
         })}
