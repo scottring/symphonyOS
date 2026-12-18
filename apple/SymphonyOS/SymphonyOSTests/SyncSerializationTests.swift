@@ -373,6 +373,29 @@ struct SyncSerializationTests {
     ]
     private static let goalColumnsNeverSent = ["is_goal", "goal_task_id", "supports_goal_task_id"]
 
+    /// A server echo fills the task this device already holds, keeping the very object an open
+    /// details window edits: a replaced object took a typed location that was never saved or sent.
+    @Test func aServerRowFillsTheSameTaskObject() throws {
+        let context = try makeLinkContext()
+        let id = UUID(), user = UUID()
+        let task = try #require(RowMapper.toModel(SymphonyTask.self, from: [
+            "id": .string(id.uuidString.lowercased()), "user_id": .string(user.uuidString.lowercased()), "title": .string("Lunch"),
+        ]))
+        context.insert(task); try context.save()
+        RowMapper.fill(task, from: [
+            "id": .string(id.uuidString.lowercased()), "user_id": .string(user.uuidString.lowercased()),
+            "title": .string("Lunch with Mom"), "location": .string("Miss Shirley's"),
+        ])
+        try context.save()
+        let held = try #require(try context.fetch(FetchDescriptor<SymphonyTask>()).first)
+        #expect(held === task)
+        #expect(held.title == "Lunch with Mom")
+        #expect(held.location == "Miss Shirley's")
+        #expect(held.syncStatus == .synced)
+        task.location = "Somewhere else"
+        #expect(try context.fetch(FetchDescriptor<SymphonyTask>()).first?.location == "Somewhere else")
+    }
+
     @Test func aTaskPulledWithLinksSendsNoneOfThemBack() throws {
         let context = try makeLinkContext()
         let id = UUID(), user = UUID(), goal = UUID(), source = UUID(), area = UUID(), step = UUID()

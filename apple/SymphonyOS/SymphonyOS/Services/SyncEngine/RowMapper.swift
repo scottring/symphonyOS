@@ -54,6 +54,16 @@ enum RowMapper {
               let title = row.string("title") else { return nil }
 
         let task = SymphonyTask(id: id, userId: userId, title: title, syncStatus: .synced)
+        fill(task, from: row)
+        return task
+    }
+
+    /// Writes a server row's values onto a task this device already holds, keeping the same object, so
+    /// a details window that has it open keeps editing the real thing (a replaced object went on taking
+    /// typing that was never saved or sent: a location typed after an earlier edit's echo was lost).
+    static func fill(_ task: SymphonyTask, from row: [String: AnyJSON]) {
+        if let title = row.string("title") { task.title = title }
+        task.syncStatus = .synced
         task.completed = row.bool("completed") ?? false
         task.completedAt = row.date("completed_at")
         task.isWaiting = row.bool("is_waiting") ?? false
@@ -102,7 +112,6 @@ enum RowMapper {
         task.lastSyncedAt = Date()
         task.createdAt = row.date("created_at") ?? Date()
         task.updatedAt = row.date("updated_at") ?? Date()
-        return task
     }
 
     private static func projectFromRow(_ row: [String: AnyJSON]) -> Project? {

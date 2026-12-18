@@ -426,11 +426,20 @@ actor SyncEngine {
             // a task completed on the web was silently dropped on any device that
             // already had that task locally.
             var deleted = 0
+            // Tasks are the exception: one this device holds takes the server's values in place
+            // (RowMapper.fill), so an open details window never ends up editing a dropped object.
+            var filled = Set<UUID>()
+            let rowById: [UUID: [String: AnyJSON]] = T.self == SymphonyTask.self
+                ? Dictionary(rows.compactMap { r in r["id"]?.stringValue.flatMap(UUID.init(uuidString:)).map { ($0, r) } }, uniquingKeysWith: { a, _ in a })
+                : [:]
             if let locals = try? context.fetch(FetchDescriptor<T>()) {
                 for item in locals {
                     if pendingIds.contains(item.id) { continue }   // local edit wins until pushed
                     let idStr = item.id.uuidString.lowercased()
-                    if serverIds.contains(idStr) {
+                    if let task = item as? SymphonyTask, let row = rowById[task.id] {
+                        RowMapper.fill(task, from: row)
+                        filled.insert(task.id)
+                    } else if serverIds.contains(idStr) {
                         context.delete(item)            // replaced by the fresh row below
                     } else if reconcile {
                         context.delete(item)            // gone from server
@@ -443,7 +452,7 @@ actor SyncEngine {
             // Phase 2: insert the fresh server rows (skipping ones we kept above).
             var inserted = 0
             for model in models {
-                if pendingIds.contains(model.id) { continue }
+                if pendingIds.contains(model.id) || filled.contains(model.id) { continue }
                 context.insert(model)
                 inserted += 1
             }
@@ -993,7 +1002,15 @@ actor SyncEngine {
     private func handleInsertOrUpdate(table: String, record: [String: AnyJSON], context: ModelContext) {
         switch table {
         case "tasks":
-            if let model = RowMapper.toModel(SymphonyTask.self, from: record) { upsert(model, context: context) }
+            // A task this device holds is updated in place, never swapped for a new object: an open
+            // details window holds the old one, and its edits would go nowhere (RowMapper.fill).
+            if let id = record["id"]?.stringValue.flatMap(UUID.init(uuidString:)),
+               let existing = try? context.fetch(FetchDescriptor<SymphonyTask>(predicate: #Predicate { $0.id == id })).first {
+                let pending = ((try? context.fetch(FetchDescriptor<PendingChange>())) ?? []).contains { $0.recordId == id }
+                if !pending { RowMapper.fill(existing, from: record) }
+            } else if let model = RowMapper.toModel(SymphonyTask.self, from: record) {
+                upsert(model, context: context)
+            }
         case "projects":
             if let model = RowMapper.toModel(Project.self, from: record) { upsert(model, context: context) }
         case "routines":
