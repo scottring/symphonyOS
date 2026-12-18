@@ -38,6 +38,7 @@ import type { EnergyLive, EnergyPeriod } from '@/lib/wall/energy/homeEnergy'
 import type { AgendaDay, AgendaRow } from '@/lib/wall/wallAgenda'
 import type { SchoolDigest } from '@/lib/schoolDigest/schoolDigests'
 import type { TownTask } from '@/lib/town/townNotes'
+import type { HomeLights } from '@/hooks/useHomeLights'
 import { schoolAhead } from '@/lib/wall/school/schoolAhead'
 import type { JobPicture, WallJob } from '@/lib/wall/jobs/wallJobs'
 
@@ -291,6 +292,17 @@ const energyPeriodFixture = async (days: number): Promise<EnergyPeriod> => {
   }
 }
 
+// &alerts=1: the Overview's house notices (Away mode, a heater left on), as
+// Home Assistant on the wall Pi would report them. Both at once only here.
+const ALERT_LIGHTS = {
+  status: 'ready', lights: [], scenes: [], room: [],
+  warnings: [
+    { id: 'input_boolean.away_mode', kind: 'away', text: 'Away mode is on', note: 'Heaters stay off until it’s turned off' },
+    { id: 'switch.office_heater', kind: 'heater', text: 'Office heater is on', note: 'Turns off by itself at 8:42' },
+  ],
+  connect: () => {}, toggle: async () => {}, runScene: async () => {}, allOff: async () => {}, callService: async () => {},
+} as HomeLights
+
 export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1Screen, dock }: { scene?: KioskScene; theme?: 'light' | 'dark'; v1Screen?: KioskScreen; dock?: ListenerPreview }) {
   const clock = v1Screen ? V1_CLOCK[v1Screen] : SCENE_CLOCK[scene]
   const now = useMemo(() => { const d = new Date(2026, 9, 13); d.setHours(clock.h, clock.min, 0, 0); return d }, [clock])
@@ -459,6 +471,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         house={HOUSE}
+        lights={new URLSearchParams(window.location.search).get('alerts') === '1' ? ALERT_LIGHTS : undefined}
         schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}
         onSetDone={noop}
         onAddSticky={async () => true}

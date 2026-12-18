@@ -21,6 +21,8 @@ export const HA_REFRESH_KEY = 'symphony.homeAssistant.refresh'
 export interface HaState {
   entity_id: string
   state: string
+  /** When the state last changed (ISO), as Home Assistant reports it. */
+  last_changed?: string
   attributes: { friendly_name?: string; brightness?: number | null; [k: string]: unknown }
 }
 
@@ -104,4 +106,44 @@ export function lightsSummary(lights: WallLight[]): string {
   const on = lights.filter((l) => l.on).length
   if (!lights.length) return 'No lights yet'
   return on === 0 ? 'All off' : on === lights.length && on > 1 ? 'All on' : `${on} on`
+}
+
+// House warnings on the wall (Scott, 2026-12-18): only Away mode and a heater
+// left on, nothing else from the house (never the lock). Heaters are the
+// switches named *_heater in Home Assistant (the house repo names them so);
+// each turns itself off 2 hours after it came on, and at 11 pm.
+
+export interface HouseWarning {
+  id: string
+  kind: 'away' | 'heater'
+  text: string
+  /** "Turns off at 8:42": when Home Assistant's own limit will switch it off. */
+  note: string
+}
+
+const HEATER_LIMIT_MS = 2 * 60 * 60 * 1000
+const clock = (d: Date) => d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')
+
+/** When a heater that came on at `since` will be turned off: 2 hours later,
+ *  or 11 pm, whichever is first. */
+export function heaterOffAt(since: Date): Date {
+  const limit = new Date(since.getTime() + HEATER_LIMIT_MS)
+  const night = new Date(since); night.setHours(23, 0, 0, 0)
+  return since < night && night < limit ? night : limit
+}
+
+export function houseWarnings(states: HaState[]): HouseWarning[] {
+  const out: HouseWarning[] = []
+  if (states.some((s) => s.entity_id === 'input_boolean.away_mode' && s.state === 'on')) {
+    out.push({ id: 'input_boolean.away_mode', kind: 'away', text: 'Away mode is on', note: 'Heaters stay off until it’s turned off' })
+  }
+  for (const s of states) {
+    if (!/^switch\.[a-z0-9_]+_heater$/.test(s.entity_id) || s.state !== 'on') continue
+    const since = s.last_changed ? new Date(s.last_changed) : null
+    out.push({
+      id: s.entity_id, kind: 'heater', text: `${nameOf(s)} is on`,
+      note: since && !Number.isNaN(since.getTime()) ? `Turns off by itself at ${clock(heaterOffAt(since))}` : 'Turns off by itself after 2 hours',
+    })
+  }
+  return out
 }

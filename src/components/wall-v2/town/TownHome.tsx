@@ -6,7 +6,7 @@
 // coming up. Nothing is laid over the picture but the buildings' signs. Everything else (recipes, cooking, jobs,
 // lists, lights, the mic) stays on the bar below. Presentation only.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Briefcase, Check, ChevronRight, GraduationCap, HeartPulse, House, Landmark, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
+import { Briefcase, Check, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -187,6 +187,26 @@ function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string
   )
 }
 
+/** Away mode and heaters left on (Home Assistant). Shown only when there is
+ *  one; a heater can be turned off from here, never on. */
+function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAlerts']> }) {
+  if (!alerts.warnings.length) return null
+  return (
+    <section className="th-house" aria-label="The house" role="status">
+      {alerts.warnings.map((w) => {
+        const Mark = w.kind === 'away' ? Plane : Flame
+        return (
+          <div key={w.id} className="th-row th-alert">
+            <Mark className="th-alert-mark" aria-hidden="true" />
+            <span className="th-words"><b>{w.text}</b><small>{w.note}</small></span>
+            {w.kind === 'heater' && <button type="button" className="th-off" onClick={() => alerts.turnOff(w.id)}>Turn off</button>}
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { notes, digest, onOpen, today, ahead, done } = p.town!
   const town = useTown().buildings
@@ -224,7 +244,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   // Whole rows only: what doesn't fit is counted in its heading.
   const box = useRef<HTMLDivElement>(null)
   const [caps, setCaps] = useState<Caps>(MOST)
-  const sizeKey = [digest?.bad, ...[...schoolTicks.all, ...todayTicks.all, ...aheadTicks.all].map((r) => `${r.key}:${r.note}`), schoolTicks.all.length, todayTicks.all.length].join('|')
+  const sizeKey = [digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), ...[...schoolTicks.all, ...todayTicks.all, ...aheadTicks.all].map((r) => `${r.key}:${r.note}`), schoolTicks.all.length, todayTicks.all.length].join('|')
   const [sized, setSized] = useState(sizeKey)
   if (sized !== sizeKey) { setSized(sizeKey); setCaps(MOST) }
   useLayoutEffect(() => {
@@ -258,6 +278,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
         })}
       </section>
       <div ref={box} className="th-side">
+        {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
         <SchoolList p={p} ticks={schoolTicks} later={school.length - due.length} cap={caps.school} digest={digest} night={night} />
         <DayList title={night ? 'Left from today' : 'Today'} empty="Nothing left today." p={p} ticks={todayTicks} cap={caps.today} />
         <DayList title="Coming up" empty="Nothing in the next week." p={p} ticks={aheadTicks} cap={caps.ahead} />

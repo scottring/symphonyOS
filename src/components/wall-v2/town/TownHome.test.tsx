@@ -89,4 +89,21 @@ describe("the kitchen wall's Overview", () => {
     fireEvent.click(list.getByText('Turkey chili'))
     expect(onOpenDinner).toHaveBeenCalled()
   })
+  it('shows the house only when Away mode or a heater is on, and a heater turns off from here', () => {
+    const turnOff = vi.fn()
+    const { rerender } = render(<TownHome p={props({ homeAlerts: { warnings: [], turnOff } })} night={false} />)
+    expect(screen.queryByRole('region', { name: 'The house' })).toBeNull()
+    rerender(<TownHome p={props({ homeAlerts: { warnings: [
+      { id: 'input_boolean.away_mode', kind: 'away', text: 'Away mode is on', note: 'Heaters stay off until it’s turned off' },
+      { id: 'switch.office_heater', kind: 'heater', text: 'Office heater is on', note: 'Turns off by itself at 8:42' },
+    ], turnOff } })} night={false} />)
+    const house = screen.getByRole('status', { name: 'The house' })
+    expect(house.textContent).toContain('Away mode is on')
+    expect(house.textContent).toContain('Turns off by itself at 8:42')
+    // Only the heater has a button, and it only turns off.
+    const buttons = within(house).getAllByRole('button')
+    expect(buttons.map((b) => b.textContent)).toEqual(['Turn off'])
+    fireEvent.click(buttons[0])
+    expect(turnOff).toHaveBeenCalledWith('switch.office_heater')
+  })
 })

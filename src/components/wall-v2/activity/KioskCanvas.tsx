@@ -498,6 +498,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
             // The school opens its own page: the digest, each child's homework.
             onOpen: (building) => { if (building === 'school' && p.schoolDigests) openSchool(); else dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) },
           } : undefined}
+          homeAlerts={p.lights?.status === 'ready' ? { warnings: p.lights.warnings, turnOff: (id) => { void p.lights!.callService('switch', 'turn_off', { entity_id: id }) } } : undefined}
           onOpenKid={(m) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId: m.id } })}
           onToggleHave={(index) => dispatch({ type: 'TOGGLE_HAVE', index })}
           onScale={(n) => { if (p.dinner) dispatch({ type: 'SET_SERVES', serves: p.dinner.baseServes * n }) }}
