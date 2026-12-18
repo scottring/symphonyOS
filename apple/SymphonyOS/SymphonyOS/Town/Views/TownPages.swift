@@ -11,6 +11,9 @@ struct TownDayPage: View {
     /// The signed-in person's unfinished things from before today.
     let unfinished: [SymphonyTask]
     let writer: TownWriter
+    var who: TownWho = .usual
+    /// The people chooser sits in the heading where there's no bar over the page (a phone).
+    var chooser = false
     var headed = true
     /// Room left for the button that floats over the heading's corner.
     var corner: CGFloat = 0
@@ -21,18 +24,22 @@ struct TownDayPage: View {
     @Environment(\.modelContext) private var context
 
     private var isToday: Bool { PlanCalendar.calendar.isDateInToday(date) }
-    private var clock: [TimelineItem] { day.schedule }
+    /// Narrowed to one person, their own things on the clock and everybody's events.
+    private var clock: [TimelineItem] { who == .usual ? day.schedule : day.schedule.filter { $0.type == .event || isMine($0) } }
+    private var carriedHere: [CarriedRoutines.Carried] {
+        who == .usual ? carried : carried.filter { who.shows($0.routine.assignedToAll?.isEmpty == false ? $0.routine.assignedToAll! : ($0.routine.assignedTo.map { [$0] } ?? []), me: writer.myself) }
+    }
     /// What colours the day sits under the date; only what has an hour is on the clock.
     private var allDay: [TimelineItem] { clock.filter { $0.startTime == nil && $0.type == .event } }
     private var timed: [TimelineItem] { clock.filter { !($0.startTime == nil && $0.type == .event) } }
     private var next: String? { isToday ? timed.first { !$0.completed && !$0.isFree && ($0.startTime ?? .distantPast) > Date() }?.id : nil }
     private var open: [TimelineItem] { day.forToday.filter { !$0.completed && isMine($0) } }
     /// Somebody else is doing these: in sight, but not on your list or in its count.
-    private var others: [TimelineItem] { day.forToday.filter { !$0.completed && !isMine($0) } }
+    private var others: [TimelineItem] { who == .usual ? day.forToday.filter { !$0.completed && !isMine($0) } : [] }
     private var done: Int { (day.schedule.filter { $0.type != .event } + day.forToday).filter { $0.completed && isMine($0) }.count }
     private func isMine(_ item: TimelineItem) -> Bool {
-        guard let me = writer.myself, item.type != .event else { return true }
-        return item.assignedTo.isEmpty || item.assignedTo.contains(me)
+        guard item.type != .event else { return true }
+        return who.shows(item.assignedTo, me: writer.myself)
     }
     private func whose(_ item: TimelineItem) -> String? { isMine(item) ? nil : FamilyMember.firstNames(item.assignedTo, in: writer.members) }
 
@@ -53,10 +60,10 @@ struct TownDayPage: View {
                 .padding(.bottom, 12)
             }
             if !timed.isEmpty { TownSheet { ForEach(timed) { item in onClock(item) } } }
-            if !carried.isEmpty || !open.isEmpty || !unfinished.isEmpty {
-                TownHeading(text: "To do", count: open.count + carried.count + unfinished.count)
+            if !carriedHere.isEmpty || !open.isEmpty || !unfinished.isEmpty {
+                TownHeading(text: "To do", count: open.count + carriedHere.count + unfinished.count)
                 TownSheet {
-                    ForEach(carried) { c in
+                    ForEach(carriedHere) { c in
                         HStack(spacing: 4) {
                             TownTick(on: false, label: c.routine.name) { settle(c, "completed") }
                             VStack(alignment: .leading, spacing: 2) {
@@ -72,7 +79,7 @@ struct TownDayPage: View {
                     ForEach(TownNotes.byTrip(open) { tasks[$0.entityId]?.place }) { item in todo(item) }
                 }
             }
-            if clock.isEmpty && open.isEmpty && carried.isEmpty && unfinished.isEmpty {
+            if clock.isEmpty && open.isEmpty && carriedHere.isEmpty && unfinished.isEmpty {
                 Text(isToday ? "Nothing left to do today." : "Nothing planned.").font(.bodyLarge).foregroundStyle(Color.textSecondary).padding(.vertical, 20)
             }
             if !others.isEmpty {
@@ -95,6 +102,7 @@ struct TownDayPage: View {
             }
             .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
             Spacer()
+            if chooser { TownWhoMenu(people: writer.people).padding(.trailing, 4) }
             StepArrows(name: "day", onStep: onStep)
         }
         .padding(.trailing, corner)
@@ -184,6 +192,8 @@ struct TownWeekPage: View {
     let tasks: [SymphonyTask]
     let me: UUID?
     let domain: String?
+    var who: TownWho = .usual
+    var chooser = false
     let events: (Date) -> [TimelineItem]
     let wide: Bool
     let writer: TownWriter
@@ -195,7 +205,7 @@ struct TownWeekPage: View {
 
     private var now: Date { PlanCalendar.day(Date()) }
     private var isThisWeek: Bool { PlanCalendar.weekStart(now) == start }
-    private var mine: [SymphonyTask] { tasks.filter { TownNotes.isOpen($0) && TownNotes.isMine($0, me: me) && (domain == nil || $0.context == domain) } }
+    private var mine: [SymphonyTask] { tasks.filter { TownNotes.isOpen($0) && who.shows(TownNotes.doers($0), me: me) && (domain == nil || $0.context == domain) } }
     private var anyDay: [SymphonyTask] {
         mine.filter { $0.scheduledFor == nil && $0.bucket == "week" && TownNotes.isOnWeek($0, start, current: isThisWeek) }
             .sorted { PlanSnapshot.inManualOrder($0, $1) }
@@ -213,6 +223,7 @@ struct TownWeekPage: View {
                 }
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 Spacer()
+                if chooser { TownWhoMenu(people: writer.people).padding(.trailing, 4) }
                 StepArrows(name: "week", onStep: onStep)
             }
             if wide {
@@ -275,6 +286,7 @@ struct TownLaterPage: View {
     let tasks: [SymphonyTask]
     let me: UUID?
     let domain: String?
+    var who: TownWho = .usual
     let writer: TownWriter
     let onOpen: (SymphonyTask) -> Void
     @State private var search = ""
@@ -286,7 +298,7 @@ struct TownLaterPage: View {
     private let few = 8
 
     var body: some View {
-        let list = TownLater.build(tasks, me: me, domain: domain, search: search)
+        let list = TownLater.build(tasks, me: me, domain: domain, who: who, search: search)
         LazyVStack(alignment: .leading, spacing: 0) {
             Text("Later").font(.displayLarge).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
@@ -310,7 +322,7 @@ struct TownLaterPage: View {
     /// What other people are doing, dated or not, so nothing you hand over drops out of sight.
     @ViewBuilder private var others: some View {
         let needle = search.trimmingCharacters(in: .whitespaces)
-        let all = TownNotes.withOthers(tasks, me: me, domain: domain, people: writer.people)
+        let all = TownNotes.withOthers(tasks, me: me, domain: domain, who: who, people: writer.people)
             .map { ($0.person, needle.isEmpty ? $0.rows : $0.rows.filter { $0.title.localizedCaseInsensitiveContains(needle) }) }.filter { !$0.1.isEmpty }
         if !all.isEmpty {
             TownHeading(text: "With other people", count: Set(all.flatMap { $0.1.map(\.id) }).count)

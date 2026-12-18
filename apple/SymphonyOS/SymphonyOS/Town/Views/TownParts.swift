@@ -408,3 +408,55 @@ struct TownAddBar: View {
         desk.say("Added “\(t.title)”: \(line)\(whose)") { TaskViewModel(modelContext: writer.context).deleteTask(t) }
     }
 }
+
+/// Whose things to show, the people filter of the old screens: everyone, one person, or things
+/// nobody has. While it's narrowed it says whose, so one person's list never passes for the family's.
+struct TownWhoMenu: View {
+    let people: [FamilyMember]
+    /// Over the town picture, where it needs its own white ground.
+    var onPicture = false
+    @AppStorage(TownWho.key) private var whose = ""
+
+    private var chosen: String? {
+        if whose.isEmpty { return nil }
+        if whose == TownWho.nobodyKey { return "Nobody yet" }
+        return people.first { TownWho.norm($0.name) == whose }?.name
+    }
+
+    var body: some View {
+        if people.count > 1 {
+            Menu {
+                Picker("Show whose things", selection: $whose) {
+                    Text("Everyone").tag("")
+                    ForEach(people) { Text($0.name).tag(TownWho.norm($0.name)) }
+                    Text("Nobody yet").tag(TownWho.nobodyKey)
+                }
+                .pickerStyle(.inline)
+            } label: { label }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel(chosen.map { "Showing \($0)'s things" } ?? "Show whose things")
+            .accessibilityHint("Everyone, one person, or things nobody has")
+        }
+    }
+
+    @ViewBuilder private var label: some View {
+        if let chosen {
+            HStack(spacing: 5) {
+                Image(systemName: "person.fill").font(.system(size: 12, weight: .semibold))
+                Text(chosen).font(.bodySmallBold).lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).frame(height: 34)
+            .background(Color.townGreen, in: Capsule())
+            .frame(minHeight: 44).contentShape(Rectangle())
+        } else {
+            Image(systemName: "person.2").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.townNight)
+                .frame(width: 34, height: 34)
+                .background(onPicture ? Color.white.opacity(0.92) : Color.bgElevated, in: Circle())
+                .overlay { if !onPicture { Circle().strokeBorder(Color.cardBorder, lineWidth: 1) } }
+                .frame(width: 40, height: 44).contentShape(Rectangle())
+        }
+    }
+}

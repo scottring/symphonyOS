@@ -32,7 +32,7 @@ export const PAINTED: readonly TownBuilding[] = [
     { id: 'soff', name: 'Front office', light: [634, 308, 84, 46], inside: [188, 324, 156, 88] },
     { id: 'club', name: 'Clubs', light: [720, 308, 82, 46], inside: [416, 324, 154, 88] },
   ] },
-  { id: 'clinic', name: 'Clinic', outline: [893, 368, 226, 126], rooms: [
+  { id: 'clinic', name: 'Health, exercise & nutrition', outline: [893, 368, 226, 126], rooms: [
     { id: 'appt', name: 'Appointments', light: [927, 396, 100, 47], inside: [128, 155, 260, 122] },
     { id: 'med', name: 'Medicine', light: [1029, 396, 80, 47], inside: [406, 155, 274, 122] },
     { id: 'ex', name: 'Exercise', light: [927, 446, 100, 44], inside: [128, 290, 260, 126] },

@@ -15,10 +15,10 @@ export const TOWN_PLACES: Record<string, string> = {
   school: 'School: Classrooms',
   soff: 'School: Front office',
   club: 'School: Clubs',
-  appt: 'Clinic: Appointments',
-  med: 'Clinic: Medicine',
-  ex: 'Clinic: Exercise',
-  sleep: 'Clinic: Sleep',
+  appt: 'Health, exercise & nutrition: Appointments',
+  med: 'Health, exercise & nutrition: Medicine',
+  ex: 'Health, exercise & nutrition: Exercise',
+  sleep: 'Health, exercise & nutrition: Sleep',
   bills: 'Administrative: Bills',
   tax: 'Administrative: Taxes',
   law: 'Administrative: Legal',
@@ -62,7 +62,7 @@ export interface TownMapRow { household_id: string | null; choices: { buildings?
 
 /** A room's building, by the ids the apps use. */
 const BUILDING_IDS: Record<string, string> = {
-  Travel: 'station', School: 'school', Clinic: 'clinic', Administrative: 'bank', 'Friends and family': 'friends', Outdoors: 'park', Home: 'home', Work: 'stacks', 'Shops and restaurants': 'shops',
+  Travel: 'station', School: 'school', Clinic: 'clinic', 'Health, exercise & nutrition': 'clinic', Health: 'clinic', Administrative: 'bank', 'Friends and family': 'friends', Outdoors: 'park', Home: 'home', Work: 'stacks', 'Shops and restaurants': 'shops',
 }
 export const BUILDING_OF = (line: string) => BUILDING_IDS[line.split(':')[0]]
 

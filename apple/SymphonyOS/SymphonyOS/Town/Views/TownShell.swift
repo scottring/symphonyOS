@@ -63,6 +63,7 @@ struct TownShell: View {
     @State private var welcome = false
     @State private var showMap = false
     @State private var showControl = false
+    @AppStorage(TownWho.key) private var whose = ""
     @Query private var households: [Household]
     @State private var size: CGSize = .zero
     @State private var pending: Task<Void, Never>?
@@ -84,7 +85,8 @@ struct TownShell: View {
     private var domain: String? { appState.domainFilter.contextValue }
     private var writer: TownWriter { TownWriter(context: context, userId: userId, members: members) }
     private var date: Date { appState.selectedDate }
-    private var notes: TownNotes { TownNotes(tasks: tasks, me: me, domain: domain) }
+    private var who: TownWho { TownWho.from(whose, members: members) }
+    private var notes: TownNotes { TownNotes(tasks: tasks, me: me, domain: domain, who: who) }
     private var wide: Bool { size.width >= 600 && size.height >= 520 }
     /// Wide and tall enough for the town and your day side by side (the Mac, a big iPad).
     private var roomy: Bool { size.width >= 1080 }
@@ -290,7 +292,9 @@ struct TownShell: View {
             ScrollView { pageBody(p, wide: false).padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 20) }
                 .scrollDismissesKeyboard(.interactively)
                 .safeAreaInset(edge: .bottom, spacing: 0) { foot.padding(.horizontal, 12).padding(.vertical, 8) }
-                .overlay(alignment: .topTrailing) { if p != .today && p != .week { moreButton.padding(.trailing, 10).padding(.top, 4) } }
+                .overlay(alignment: .topTrailing) {
+                    if p != .today && p != .week { HStack(spacing: 6) { TownWhoMenu(people: writer.people); moreButton }.padding(.trailing, 10).padding(.top, 4) }
+                }
                 .background(Color.bgBase.ignoresSafeArea())
         }
     }
@@ -338,6 +342,7 @@ struct TownShell: View {
             .background(Color.townNight, in: Capsule())
             .fixedSize(horizontal: size.width > 700, vertical: true)
             Spacer(minLength: 0)
+            TownWhoMenu(people: writer.people)
             moreButton
         }
         .padding(.horizontal, 16).padding(.top, 10)
@@ -412,6 +417,7 @@ struct TownShell: View {
                     .padding(.horizontal, 12).frame(minHeight: 34).background(.white.opacity(0.92), in: Capsule()).frame(minHeight: 44)
             }
             .buttonStyle(.plain).accessibilityHint("Lights for today, or for the whole week")
+            if !wide { TownWhoMenu(people: writer.people, onPicture: true) }
             Button { showMap = true } label: {
                 Image(systemName: "pencil").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.townNight)
                     .frame(width: 34, height: 34).background(.white.opacity(0.92), in: Circle()).frame(width: 40, height: 44).contentShape(Rectangle())
@@ -502,16 +508,16 @@ struct TownShell: View {
     @ViewBuilder private func pageBody(_ p: TownPage, wide: Bool) -> some View {
         switch p {
         case .week:
-            TownWeekPage(start: weekStart, tasks: tasks, me: me, domain: domain, events: { (calendar.items(for: $0) ?? []).filter { !$0.isFree } }, wide: wide && size.width > 860,
+            TownWeekPage(start: weekStart, tasks: tasks, me: me, domain: domain, who: who, chooser: !self.wide, events: { (calendar.items(for: $0) ?? []).filter { !$0.isFree } }, wide: wide && size.width > 860,
                          writer: writer, onStep: { weekStart = PlanCalendar.addDays(weekStart, 7 * $0) },
                          onDay: { appState.selectedDate = $0; page = .today; picked = true }, onOpen: { opened = $0 })
         case .later:
-            TownLaterPage(tasks: tasks, me: me, domain: domain, writer: writer, onOpen: { opened = $0 })
+            TownLaterPage(tasks: tasks, me: me, domain: domain, who: who, writer: writer, onOpen: { opened = $0 })
         default:
             TownDayPage(day: day, date: date, dinner: domain == nil || domain == "family" ? dinners.dinner(on: date) : nil,
                         carried: appState.isToday ? CarriedRoutines.select(routines: routines, instances: instances, today: .now, domain: domain) : [],
                         tasks: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }),
-                        unfinished: appState.isToday ? late(notes) : [], writer: writer, corner: page == .town && roomy ? 50 : 0, onStep: { step($0) },
+                        unfinished: appState.isToday ? late(notes) : [], writer: writer, who: who, chooser: !self.wide, corner: page == .town && roomy ? 50 : 0, onStep: { step($0) },
                         onOpen: { opened = $0 }, onItem: { openedItem = $0 })
         }
     }

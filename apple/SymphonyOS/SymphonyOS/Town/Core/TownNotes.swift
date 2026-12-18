@@ -22,11 +22,12 @@ struct TownNotes {
 
     /// `me` is the signed-in person's own family member. A thing given to somebody else is theirs;
     /// one given to nobody is everyone's.
-    init(tasks: [SymphonyTask], me: UUID?, domain: String? = nil, today: Date = Date()) {
+    /// `who` narrows it to one person's things, or to things nobody has been given.
+    init(tasks: [SymphonyTask], me: UUID?, domain: String? = nil, who: TownWho = .usual, today: Date = Date()) {
         let day = PlanCalendar.day(today)
         self.today = day
         notes = tasks
-            .filter { Self.isOpen($0) && Self.isMine($0, me: me) && (domain == nil || $0.context == domain) }
+            .filter { Self.isOpen($0) && who.shows(Self.doers($0), me: me) && (domain == nil || $0.context == domain) }
             .map { task in
                 let when = Self.when(task, today: day)
                 return Note(task: task, when: when, late: task.scheduledFor.map { PlanCalendar.day($0) < day } ?? false)
@@ -50,8 +51,9 @@ struct TownNotes {
     }
 
     /// Open things somebody else is doing, by person, so what you hand over stays in sight.
-    static func withOthers(_ tasks: [SymphonyTask], me: UUID?, domain: String? = nil, people: [FamilyMember]) -> [(person: FamilyMember, rows: [SymphonyTask])] {
-        guard me != nil else { return [] }
+    /// Narrowed to one person, there are no other people's things to show.
+    static func withOthers(_ tasks: [SymphonyTask], me: UUID?, domain: String? = nil, who: TownWho = .usual, people: [FamilyMember]) -> [(person: FamilyMember, rows: [SymphonyTask])] {
+        guard me != nil, who == .usual else { return [] }
         let theirs = tasks.filter { isOpen($0) && !isMine($0, me: me) && (domain == nil || $0.context == domain) }
             .sorted { ($0.scheduledFor ?? .distantFuture, $1.createdAt) < ($1.scheduledFor ?? .distantFuture, $0.createdAt) }
         return people.filter { $0.id != me }.compactMap { p in
@@ -158,11 +160,11 @@ enum TownLater {
     /// Of a thing with no day: was it put in Later, or has nobody said yet?
     static func isDecided(_ t: SymphonyTask) -> Bool { t.bucket == "someday" }
 
-    static func build(_ tasks: [SymphonyTask], me: UUID?, domain: String? = nil, search: String = "",
+    static func build(_ tasks: [SymphonyTask], me: UUID?, domain: String? = nil, who: TownWho = .usual, search: String = "",
                       today: Date = Date()) -> Sections {
         var out = Sections()
         let needle = search.trimmingCharacters(in: .whitespaces)
-        for n in TownNotes(tasks: tasks, me: me, domain: domain, today: today).notes where n.when == .later || n.when == .none {
+        for n in TownNotes(tasks: tasks, me: me, domain: domain, who: who, today: today).notes where n.when == .later || n.when == .none {
             if !needle.isEmpty, !n.task.title.localizedCaseInsensitiveContains(needle) { continue }
             if n.when == .later { out.dated.append(n.task) }
             else if isDecided(n.task) { out.rest.append(n.task) }
@@ -191,5 +193,38 @@ enum TownSharing {
     }
     static func icon(_ context: String?) -> String {
         switch context { case "family": "house"; case "work": "briefcase"; default: "lock" }
+    }
+}
+
+/// Whose things the lists show (the people filter of the old screens). Kept on this device as a
+/// name, since one person can have two old records: "" is the usual, "nobody" is things nobody has.
+enum TownWho: Equatable {
+    /// Your things and everyone's, with what other people are doing set apart.
+    case usual
+    /// Only things given to this person (any of their records).
+    case only(Set<UUID>)
+    /// Only things nobody has been given.
+    case nobody
+
+    static let key = "town.whose"
+    static let nobodyKey = "nobody"
+
+    static func norm(_ name: String) -> String { name.trimmingCharacters(in: .whitespaces).lowercased() }
+
+    static func from(_ kept: String, members: [FamilyMember]) -> TownWho {
+        if kept.isEmpty { return .usual }
+        if kept == nobodyKey { return .nobody }
+        let ids = Set(members.filter { norm($0.name) == kept }.map(\.id))
+        return ids.isEmpty ? .usual : .only(ids)
+    }
+
+    func shows(_ doers: [UUID], me: UUID?) -> Bool {
+        switch self {
+        case .usual:
+            guard let me else { return true }
+            return doers.isEmpty || doers.contains(me)
+        case .only(let ids): return doers.contains { ids.contains($0) }
+        case .nobody: return doers.isEmpty
+        }
     }
 }

@@ -11,7 +11,7 @@ enum TownWords {
     static let ideas: [String: [String]] = [
         "station": ["Travel", "Adventures", "Projects", "What’s next"],
         "school": ["School", "Learning", "Studio", "Writing"],
-        "clinic": ["Clinic", "Health", "Self-care", "Therapy"],
+        "clinic": ["Health, exercise & nutrition", "Health", "Clinic", "Self-care"],
         "bank": ["Administrative", "Money", "Paperwork"],
         "friends": ["Friends and family", "Friends", "People", "Community"],
         "park": ["Outdoors", "Hobbies", "Garden", "Sport"],

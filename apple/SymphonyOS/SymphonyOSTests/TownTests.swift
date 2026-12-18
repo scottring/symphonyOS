@@ -312,6 +312,24 @@ final class TownTests: XCTestCase {
         return m
     }
 
+    /// The people filter: one person's things only (any of their records), or things nobody has.
+    func testShowingOnePersonsThings() {
+        let me = person("Pat", auth: user), partner = person("Alex", auth: UUID(), order: 1), older = person("alex ", order: 3), kid = person("Liam", order: 2)
+        let mine = task("mine", on: 0, for: me.id), theirs = task("theirs", on: 0, for: partner.id), oldRecord = task("old record", on: 0, for: older.id)
+        let anyone = task("anyone", on: 0), kids = task("kids", on: 0, for: kid.id)
+        let both = task("both", on: 0); both.assignedToAll = [me.id, partner.id]
+        let all = [mine, theirs, oldRecord, anyone, kids, both], members = [me, partner, older, kid]
+        func titles(_ kept: String) -> Set<String> { Set(TownNotes(tasks: all, me: me.id, who: TownWho.from(kept, members: members)).notes.map(\.task.title)) }
+        XCTAssertEqual(titles(""), ["mine", "anyone", "both"])
+        XCTAssertEqual(titles("alex"), ["theirs", "old record", "both"])
+        XCTAssertEqual(titles("pat"), ["mine", "both"])
+        XCTAssertEqual(titles(TownWho.nobodyKey), ["anyone"])
+        XCTAssertEqual(titles("somebody gone"), titles(""))
+        XCTAssertTrue(TownNotes.withOthers(all, me: me.id, who: .only([me.id]), people: members).isEmpty)
+        XCTAssertFalse(TownNotes.withOthers(all, me: me.id, people: members).isEmpty)
+        XCTAssertEqual(TownLater.build([task("someday", for: partner.id), task("free")], me: me.id, who: TownWho.from("alex", members: members)).count, 1)
+    }
+
     func testGivingAThingToSomeoneKeepsItInSight() throws {
         let ctx = try store(), mine = person("Pat", auth: user), theirs = person("Alex Lee", auth: UUID(), order: 1), kid = person("Liam", order: 2), old = person("alex lee", order: 3)
         let w = TownWriter(context: ctx, userId: user, members: [mine, old, theirs, kid])
