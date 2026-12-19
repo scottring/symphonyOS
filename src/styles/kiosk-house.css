@@ -145,7 +145,6 @@
 .th-cal-row.is-past .th-words b { font-weight: 500; }
 .th-cal-row.is-dinner .th-words b { font: 600 calc(26 * var(--p)) / 1.22 var(--kw-sans); color: var(--th-family); }
 .th-cal-row.is-done .th-words b { text-decoration: line-through; opacity: .6; }
-.th-cal-row .th-ring, .th-cal-row .th-move { align-self: center; }
 .th-ppl { flex: none; display: flex; gap: calc(4 * var(--p)); padding-top: calc(4 * var(--p)); }
 .th-who { display: inline-grid; place-items: center; width: calc(34 * var(--p)); height: calc(34 * var(--p)); border-radius: 50%; background: var(--th-family); color: #fff; font: 600 calc(17 * var(--p)) / 1 var(--kw-sans); }
 .is-v1 .th-plan { flex: none; align-self: center; min-height: calc(52 * var(--p)); padding: 0 calc(20 * var(--p)); border: 0; border-radius: 999px; background: var(--th-family); color: #fff; font: 600 calc(21 * var(--p)) / 1 var(--kw-sans); white-space: nowrap; }

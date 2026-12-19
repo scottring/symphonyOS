@@ -3,7 +3,7 @@ import type { FamilyMember } from '@/types/family'
 import type { WallDayData } from '@/hooks/useWallData'
 import type { TownTask } from '@/lib/town/townNotes'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
-import { overviewAhead, overviewCalendar, overviewToday } from './overview'
+import { houseTodo, overviewAhead, overviewCalendar, overviewToday } from './overview'
 
 const now = new Date(2026, 11, 17, 18, 0) // a Thursday
 const M = [{ id: 'li', name: 'Liam' }, { id: 'mi', name: 'Mia' }] as FamilyMember[]
@@ -29,6 +29,19 @@ describe("the Overview's today", () => {
     const out = overviewToday({ rows: [row('routine-a', 'routine', '6:45p', 'Puzzles', false, ['li']), row('routine-b', 'routine', '6:45p', 'Puzzles', false, ['mi'])], anytime: [], tasks: [], now })
     expect(out).toHaveLength(1)
     expect(out[0]).toMatchObject({ ids: ['routine-a', 'routine-b'], owners: ['li', 'mi'] })
+  })
+  it('houseTodo: timed chores first in time order (open, then gone by as "Was"), then the untimed; no appointment', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 17, h, m).getTime()
+    const rows = [
+      { ...row('event-x', 'event', '7p', 'Recital', false), startsAt: at(19) },
+      { ...row('task-t', 'task', '7p', 'Call grandma', false), startsAt: at(19) },
+      { ...row('routine-w', 'routine', '7:30a', 'Weekend wake up', true), startsAt: at(7, 30) },
+      { ...row('routine-c', 'routine', '6:30p', 'Tidy together', false), startsAt: at(18, 30) },
+    ] as WallTodayRow[]
+    const out = houseTodo(overviewToday({ rows, anytime: [{ title: 'Sign the form', owners: [], ids: ['task-form'] }, { title: 'Paper mail', owners: [], ids: ['routine-mail'] }], tasks: [], now }))
+    expect(out.map((r) => [r.time, r.note, r.title])).toEqual([
+      [null, 'Was 7:30', 'Weekend wake up'], ['6:30', null, 'Tidy together'], ['7:00', null, 'Call grandma'], [null, null, 'Sign the form'], [null, null, 'Paper mail'],
+    ])
   })
   it('never names health, money or work things, late or not', () => {
     const t = [task('h', 'Call the doctor', { place: 'appt', scheduledFor: new Date(2026, 11, 16) })]
@@ -63,20 +76,23 @@ describe("the Overview's calendar (2026-12-19)", () => {
     day(17, [item('event-b', 'event', 'Winter break starts', { allDay: true }), item('event-s', 'event', 'Specials — Liam: Library', { allDay: true }), item('task-a', 'task', 'All-day errand', { allDay: true }), item('event-t', 'event', 'Recital', { startTime: new Date(at(19)) })]),
     day(18, [item('event-g', 'event', 'Grandma visiting', { allDay: true })]),
   ]
-  it('has every timed thing in time order, what is over kept, and one row for one thing on two lists', () => {
+  it('has appointments only, in time order, what is over kept, and one row for one thing on two lists; no routine or task', () => {
     const out = overviewCalendar({
       rows: [
         timed('event-t', 'event', '7p', 'Recital', at(19), { end: '8:30p', sub: 'School hall', owners: ['mi'] }),
-        timed('routine-w', 'routine', '7a', 'Wake up', at(7), { past: true, owners: ['li'] }),
-        timed('routine-w2', 'routine', '7a', 'Wake up', at(7), { past: true, owners: ['mi'] }),
-        timed('task-p', 'task', '5:15p', 'Pick up the cake', at(17, 15), { now: true }),
+        timed('event-w', 'event', '7a', 'Dentist', at(7), { past: true, owners: ['li'] }),
+        timed('event-w2', 'event', '7a', 'Dentist', at(7), { past: true, owners: ['mi'] }),
+        timed('routine-w', 'routine', '7:30a', 'Weekend wake up', at(7, 30), { past: true }),
+        timed('task-c', 'task', '8a', 'Clothes downstairs', at(8)),
+        timed('routine-p', 'routine', '5:15p', 'Tidy together', at(17, 15), { now: true }),
       ],
       days, kids, tasks: [], members: M, now, day: 'today',
     })
-    expect(out.timed.map((r) => [r.time, r.title, r.past])).toEqual([['7:00', 'Wake up', true], ['5:15', 'Pick up the cake', false], ['7:00', 'Recital', false]])
-    expect(out.timed[0]).toMatchObject({ ids: ['routine-w', 'routine-w2'], owners: ['li', 'mi'], kind: 'routine' })
-    expect(out.timed[1]).toMatchObject({ ids: ['task-p'], now: true, end: null })
-    expect(out.timed[2]).toMatchObject({ ids: [], end: '8:30', sub: 'School hall', owners: ['mi'], open: 'event-t' })
+    expect(out.timed.map((r) => [r.time, r.title, r.past])).toEqual([['7:00', 'Dentist', true], ['7:00', 'Recital', false]])
+    expect(out.timed[0].owners).toEqual(['li', 'mi'])
+    expect(out.timed[1]).toMatchObject({ end: '8:30', sub: 'School hall', owners: ['mi'], open: 'event-t' })
+    const tomorrow = overviewCalendar({ rows: [timed('routine-w', 'routine', '7a', 'Weekend wake up', at(7, 0, 18)), timed('task-c', 'task', '8a', 'Clothes downstairs', at(8, 0, 18))], days, kids, tasks: [], members: M, now, day: 'tomorrow' })
+    expect(tomorrow.timed).toEqual([])
   })
   it('has the day’s all-day events and each child’s special day, not a specials event or an all-day task', () => {
     const out = overviewCalendar({ rows: [], days, kids, tasks: [], members: M, now, day: 'today' })

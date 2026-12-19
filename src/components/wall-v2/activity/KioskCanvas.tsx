@@ -63,7 +63,7 @@ import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
 import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
-import { overviewCalendar, overviewToday } from '@/lib/wall/activity/overview'
+import { houseTodo, overviewCalendar, overviewToday } from '@/lib/wall/activity/overview'
 import { schoolOwns, schoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { WallDayData } from '@/hooks/useWallData'
 import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
@@ -265,7 +265,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const chips = heldChips(state, nowMs, hold)
   const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now).filter(onKitchenWall) : null), [p.house, p.v1?.at, p.now])
   // The Overview: today's family calendar (tomorrow's at night), and the
-  // to-dos with no time, which the House's sign counts and the House lists.
+  // to-dos (timed ones first), which the House's sign counts and the House lists.
   const overview = useMemo(() => {
     const now = p.v1?.at ?? p.now, tasks = p.house ?? []
     const cal = (rows: WallTodayRow[], day: 'today' | 'tomorrow') => overviewCalendar({ rows, days: p.days ?? [], kids: p.v1?.kids ?? [], tasks, members: p.members, now, day })
@@ -274,7 +274,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     return {
       calendar: cal(p.v1?.weekend.rows ?? [], 'today'),
       tomorrowCalendar: cal(p.v1?.weekend.tomorrow ?? [], 'tomorrow'),
-      todo: today.filter((r) => !r.time && !school(r)),
+      todo: houseTodo(today.filter((r) => !school(r))),
       done: (p.days ?? []).filter((d) => d.isToday).flatMap((d) => Object.values(d.items).flat()).filter((it) => it.type === 'task' && it.completed).map((it) => it.title),
     }
   }, [p.v1, p.now, p.house, p.days, p.members, houseNotes])

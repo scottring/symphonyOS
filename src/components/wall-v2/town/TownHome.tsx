@@ -2,23 +2,23 @@
 // should be called Overview"; Home is the house in the middle of the town).
 // Left, the painted town: a lit room has something for the family, and a
 // building opens. Right, today's family calendar (Scott, 2026-12-19): all-day
-// things on top, then everything on the clock in time order, what's over
+// things on top, then appointments in time order, what's over
 // faded, a line at now and dinner at its time; tomorrow's at night. To-dos
-// with no time are counted on the House's sign and listed inside it; school
+// (timed ones too) are counted on the House's sign and listed inside it; school
 // work is on the School's. Nothing is laid over the picture but the
 // buildings' signs. Everything else (recipes, cooking, jobs, lists, lights,
 // the mic) stays on the bar below. Presentation only.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Briefcase, CalendarClock, Check, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
 import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
-import { schoolOwns, schoolTodo, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
+import { schoolTodo, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
 import { sameSchoolThing } from '@/lib/wall/school/schoolAhead'
-import { taskIds, type CalendarAllDay, type CalendarRow } from '@/lib/wall/activity/overview'
-import { TICK_HOLD_MS, dayCards } from '../activity/WallPicture'
+import { type CalendarAllDay, type CalendarRow } from '@/lib/wall/activity/overview'
+import { dayCards } from '../activity/WallPicture'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 
@@ -69,40 +69,8 @@ export function schoolDue(rows: SchoolTodo[], p: Pick<KioskHomeV1Props, 'kids' |
   })
 }
 
-/** Ticked here: it stays, marked, long enough to be taken back, even after the
- *  wall has re-read its list without it. `row` names the row a tick is on: a
- *  second child's tick holds the first's. */
-function useTicks<T extends { key: string }>(rows: T[]) {
-  const [ticked, setTicked] = useState<ReadonlyMap<string, { row: T; index: number }>>(new Map())
-  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
-  useEffect(() => () => { for (const t of timers.current.values()) clearTimeout(t) }, [])
-  const drop = (k: string) => { clearTimeout(timers.current.get(k)); timers.current.delete(k); setTicked((m) => { const n = new Map(m); n.delete(k); return n }) }
-  const flip = (k: string, row: T, index: number, write: (done: boolean) => void) => {
-    if (ticked.has(k)) { drop(k); write(false); return }
-    for (const [other, v] of ticked) if (v.row.key === row.key) { clearTimeout(timers.current.get(other)); timers.current.set(other, setTimeout(() => drop(other), TICK_HOLD_MS)) }
-    const held = [...ticked.values()].find((v) => v.row.key === row.key)
-    setTicked((m) => new Map(m).set(k, held ?? { row, index }))
-    timers.current.set(k, setTimeout(() => drop(k), TICK_HOLD_MS))
-    write(true)
-  }
-  const all = [...rows]
-  for (const { row, index } of ticked.values()) {
-    const at = all.findIndex((r) => r.key === row.key)
-    // As it was when first ticked: a child who's done keeps their letter till it leaves.
-    if (at !== -1) all[at] = row
-    else all.splice(Math.min(index, all.length), 0, row)
-  }
-  return { all, ticked, flip }
-}
-
-function Ring({ done, label, onClick }: { done: boolean; label: string; onClick: () => void }) {
-  return <button type="button" className={`th-ring${done ? ' is-on' : ''}`} aria-pressed={done} aria-label={label} onClick={onClick}>{done && <Check aria-hidden="true" strokeWidth={3.2} />}</button>
-}
-
 /** A row of the calendar; dinner and out the door bring their own tap. */
 type CalRow = CalendarRow & { onTap?: () => void; dinner?: boolean; plan?: boolean }
-
-type Ticks<T extends { key: string }> = ReturnType<typeof useTicks<T>>
 
 const HOUR = 3_600_000
 /** "6:42" from the clock, as the wall says it. */
@@ -136,8 +104,7 @@ const edge = (owners: string[], members: FamilyMember[]): CSSProperties | undefi
   return c ? ({ '--c': c } as CSSProperties) : undefined
 }
 
-function DayCalendar({ p, night, allDay, ticks, fit }: { p: KioskHomeV1Props; night: boolean; allDay: CalendarAllDay[]; ticks: Ticks<CalRow>; fit: { earlier: number; cut: number } }) {
-  const { all, ticked, flip } = ticks
+function DayCalendar({ p, night, allDay, all, fit }: { p: KioskHomeV1Props; night: boolean; allDay: CalendarAllDay[]; all: CalRow[]; fit: { earlier: number; cut: number } }) {
   const { shown, earlier, cut } = fitRows(all, fit)
   const title = night ? 'Tomorrow' : 'Today'
   const weekday = new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() + (night ? 1 : 0)).toLocaleDateString('en-US', { weekday: 'long' })
@@ -159,15 +126,13 @@ function DayCalendar({ p, night, allDay, ticks, fit }: { p: KioskHomeV1Props; ni
       )}
       <div className="th-day">
         {shown.map((r, i) => {
-          const done = ticked.has(r.key)
           const words = <><b>{r.title}</b>{r.sub && <small>{r.sub}</small>}</>
           const open = r.open
           const onOpen = r.onTap ? r.onTap : !open ? undefined : open.startsWith('task-') && p.onOpenWork ? () => p.onOpenWork!(open.slice(5)) : () => p.onTapRow(open)
-          const tasks = taskIds(r)
           return (
             <div key={r.key} className="th-cal-slot">
               {i === nowAt && <div className="th-now" role="separator" aria-label={`Now ${hm(p.now)}`}>Now {hm(p.now)}</div>}
-              <div className={`th-cal-row${done ? ' is-done' : ''}${r.past ? ' is-past' : ''}${r.dinner ? ' is-dinner' : ''}`}>
+              <div className={`th-cal-row${r.past ? ' is-past' : ''}${r.dinner ? ' is-dinner' : ''}`}>
                 <span className="th-time">{r.time}{r.end && <small>to {r.end}</small>}</span>
                 {onOpen
                   ? <button type="button" className="th-words th-edge" style={edge(r.owners, p.members)} onClick={onOpen}>{words}</button>
@@ -175,15 +140,6 @@ function DayCalendar({ p, night, allDay, ticks, fit }: { p: KioskHomeV1Props; ni
                 {r.plan && r.onTap
                   ? <button type="button" className="th-plan" onClick={r.onTap}>Plan dinner</button>
                   : <Dots ids={r.owners} members={p.members} />}
-                {!done && tasks.length > 0 && p.onOpenWork && (
-                  <button type="button" className="th-move" aria-label={`Move ${r.title} to another day`} onClick={() => p.onOpenWork!(tasks[0].slice(5))}>
-                    <CalendarClock aria-hidden="true" />
-                  </button>
-                )}
-                {r.ids.length > 0 && p.onCompleteRow && (
-                  <Ring done={done} label={done ? `${r.title}, done. Tap to undo` : `Mark ${r.title} done`}
-                    onClick={() => flip(r.key, r, all.indexOf(r), (d) => r.ids.forEach((id, n) => (d ? p.onCompleteRow! : p.onUndoRow ?? (() => {}))(id, n ? undefined : r.title)))} />
-                )}
               </div>
             </div>
           )
@@ -230,7 +186,6 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   const due = schoolDue(school, p, done)
   const owed = due.filter((r) => r.kids.length || r.ids.length).length
   // Each thing once: School's own are School's.
-  const schools = schoolOwns(school)
   const ids = new Set(school.flatMap((s) => [...s.ids, ...s.kids.map((k) => k.taskId)]).map((id) => `task-${id}`))
   const inTown = notes.filter((n) => !ids.has(`task-${n.id}`))
   // The day on the clock: what's on the calendar, out the door in the
@@ -238,35 +193,34 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   const cal = night ? tomorrowCalendar : calendar
   const t0 = p.now.getTime()
   const dayStart = new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() + (night ? 1 : 0)).getTime()
-  let day: CalRow[] = cal.timed.filter((r) => r.kind === 'event' || !schools(r))
+  let day: CalRow[] = cal.timed
   const put = (r: CalRow) => { const at = day.findIndex((x) => x.at > r.at); day.splice(at === -1 ? day.length : at, 0, r) }
   const door = lead?.id === 'door' ? lead : null
   if (door) {
     const at = dayStart + (p.anchors.morning?.end ?? hmMin(door.time)) * 60_000
-    put({ key: 'door', title: door.title, time: door.time, end: null, sub: door.line ?? null, owners: door.owners, ids: [], open: null, past: !night && at + 10 * 60_000 <= t0, now: false, kind: 'event', at, onTap: door.onTap })
+    put({ key: 'door', title: door.title, time: door.time, end: null, sub: door.line ?? null, owners: door.owners, open: null, past: !night && at + 10 * 60_000 <= t0, now: false, at, onTap: door.onTap })
   }
   if (dinner && !night) {
     const at = dinner.at ?? dayStart + p.anchors.dinner * 60_000
     // The calendar's own dinner is this same dinner: say it once.
-    day = day.filter((r) => r.key !== dinner.id && !(planned && r.kind === 'event' && Math.abs(r.at - at) <= HOUR && (/\b(dinner|supper)\b/i.test(r.title) || r.title.trim().toLowerCase() === dinner.title.trim().toLowerCase())))
+    day = day.filter((r) => r.key !== dinner.id && !(planned && Math.abs(r.at - at) <= HOUR && (/\b(dinner|supper)\b/i.test(r.title) || r.title.trim().toLowerCase() === dinner.title.trim().toLowerCase())))
     put({
       key: 'dinner', title: planned ? dinner.title : 'Dinner', time: planned ? dinner.time : hm(new Date(at)), end: null,
-      sub: planned ? (dinner.line && dinner.line !== dinner.title ? dinner.line : null) : 'Nothing planned yet', owners: [], ids: [], open: null,
-      past: at + HOUR <= t0, now: false, kind: 'event', at, onTap: dinner.onTap, dinner: true, plan: !planned,
+      sub: planned ? (dinner.line && dinner.line !== dinner.title ? dinner.line : null) : 'Nothing planned yet', owners: [], open: null,
+      past: at + HOUR <= t0, now: false, at, onTap: dinner.onTap, dinner: true, plan: !planned,
     })
   }
-  const ticks = useTicks(day)
   // Whole rows only: what's over gives way first, then the day's end; the
   // footer counts both.
   const box = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ earlier: 0, cut: 0 })
-  const sizeKey = [night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), ...ticks.all.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
+  const sizeKey = [night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
   const [sized, setSized] = useState(sizeKey)
   if (sized !== sizeKey) { setSized(sizeKey); setFit({ earlier: 0, cut: 0 }) }
   useLayoutEffect(() => {
     const b = box.current
     if (!b || b.scrollHeight <= b.clientHeight + 2) return
-    const f = fitRows(ticks.all, fit)
+    const f = fitRows(day, fit)
     if (f.earlier < f.past) setFit({ ...fit, earlier: fit.earlier + 1 })
     else if (f.cut.length < f.cuttable) setFit({ ...fit, cut: fit.cut + 1 })
   })
@@ -295,7 +249,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
       <div ref={box} className="th-side">
         {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
         {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
-        <DayCalendar p={p} night={night} allDay={cal.allDay} ticks={ticks} fit={fit} />
+        <DayCalendar p={p} night={night} allDay={cal.allDay} all={day} fit={fit} />
       </div>
     </div>
   )

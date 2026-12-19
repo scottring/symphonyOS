@@ -12,8 +12,8 @@ const M = [{ id: 'li', name: 'Liam', color: 'green' }, { id: 'mi', name: 'Mia', 
 const none = { allDay: [], timed: [] }
 /** A calendar row at h:m on the test's Wednesday (or `day` days on). */
 const cr = (key: string, title: string, h: number, m = 0, o: Partial<CalendarRow> = {}, day = 0): CalendarRow => ({
-  key, title, time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, end: null, sub: null, owners: [], ids: [], open: key,
-  past: false, now: false, kind: 'event', at: new Date(2026, 11, 16 + day, h, m).getTime(), ...o,
+  key, title, time: `${h % 12 || 12}:${String(m).padStart(2, '0')}`, end: null, sub: null, owners: [], open: key,
+  past: false, now: false, at: new Date(2026, 11, 16 + day, h, m).getTime(), ...o,
 })
 const hw = { id: 'hw', title: 'Fluency homework', due: 'Tomorrow', late: false, notes: null, dueOn: new Date(2026, 11, 17) }
 function props(over: Partial<KioskHomeV1Props> = {}): KioskHomeV1Props {
@@ -50,37 +50,34 @@ describe("the kitchen wall's Overview", () => {
     expect(screen.getByRole('status').textContent).toContain('No digest since Monday')
     expect(screen.queryByText(/All done/)).toBeNull()
   })
-  it('a routine is ticked where it stands, for everyone on it, and can be taken back', () => {
-    const onCompleteRow = vi.fn(), onUndoRow = vi.fn(), base = props()
-    const r = cr('routine-a', 'Puzzles', 18, 45, { kind: 'routine', owners: ['li', 'mi'], ids: ['routine-a', 'routine-b'] })
-    render(<TownHome p={{ ...base, onCompleteRow, onUndoRow, town: { ...base.town!, calendar: { allDay: [], timed: [r] } } }} night={false} />)
-    expect(screen.getByRole('img', { name: 'Liam and Mia' })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Puzzles done' }))
-    expect(onCompleteRow.mock.calls.map((c) => c[0])).toEqual(['routine-a', 'routine-b'])
-    fireEvent.click(screen.getByRole('button', { name: 'Puzzles, done. Tap to undo' }))
-    expect(onUndoRow).toHaveBeenCalledTimes(2)
+  it('counts the timed chores on the House sign, and the calendar never ticks (Scott, 2026-12-19)', () => {
+    const base = props()
+    const todo = [1, 2, 3].map((n) => ({ key: `task-${n}`, title: `Chore ${n}`, time: n === 1 ? '7:30' : null, note: null, late: false, owners: [], ids: [`task-${n}`], open: null }))
+    render(<TownHome p={{ ...base, town: { ...base.town!, notes: [], todo, calendar: { allDay: [], timed: [cr('event-a', 'Skating lesson', 17, 15)] } } }} night={false} />)
+    expect(screen.getByRole('button', { name: /^Home, 3 to do/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^Mark .* done$/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /to another day$/ })).toBeNull()
   })
   it('is today’s calendar: by the clock, what is over faded, a line at now, dinner at its time (Scott, 2026-12-19)', () => {
     const onOpenDinner = vi.fn(), base = props({ dinner: { title: 'Turkey chili' } as never, onOpenDinner, onCompleteRow: vi.fn() })
     const timed = [
       cr('event-wake', 'Wake up', 7, 0, { past: true, owners: ['li'] }),
       cr('event-skate', 'Skating lesson', 17, 15, { end: '6:00', sub: 'Ice rink', owners: ['li'] }),
-      cr('routine-p', 'Puzzles', 18, 45, { kind: 'routine', ids: ['routine-p'], owners: ['li', 'mi'] }),
+      cr('event-p', 'Piano', 18, 45, { owners: ['li', 'mi'] }),
     ]
     const { container } = render(<TownHome p={{ ...base, town: { ...base.town!, calendar: { allDay: [], timed } } }} night={false} />)
     const cal = screen.getByRole('region', { name: 'Today' })
     expect(cal.textContent).toContain('Wednesday')
     const order = [...cal.querySelectorAll('.th-cal-row b, .th-now')].map((e) => e.textContent)
-    expect(order).toEqual(['Wake up', 'Now 5:10', 'Skating lesson', 'Turkey chili', 'Puzzles'])
+    expect(order).toEqual(['Wake up', 'Now 5:10', 'Skating lesson', 'Turkey chili', 'Piano'])
     expect(container.querySelector('.th-cal-row.is-past')?.textContent).toContain('Wake up')
     expect(within(cal).getByText('to 6:00')).toBeTruthy()
     expect(within(cal).getByText('Ice rink')).toBeTruthy()
     // One person: their colour on the edge; two or none: the family's.
     expect((within(cal).getByText('Skating lesson').closest('.th-edge') as HTMLElement).style.getPropertyValue('--c')).toBe('green')
-    expect((within(cal).getByText('Puzzles').closest('.th-edge') as HTMLElement).style.getPropertyValue('--c')).toBe('')
-    // An appointment has nothing to tick; a routine does.
+    expect((within(cal).getByText('Piano').closest('.th-edge') as HTMLElement).style.getPropertyValue('--c')).toBe('')
+    // An appointment has nothing to tick.
     expect(screen.queryByRole('button', { name: 'Mark Skating lesson done' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'Mark Puzzles done' })).toBeTruthy()
     expect(within(screen.getByRole('region', { name: 'The town' })).queryByText(/Turkey chili/)).toBeNull()
     fireEvent.click(within(cal).getByText('Turkey chili'))
     expect(onOpenDinner).toHaveBeenCalled()
@@ -109,14 +106,6 @@ describe("the kitchen wall's Overview", () => {
     expect(cal.textContent).not.toContain('Today’s thing')
     expect(cal.querySelector('.th-now')).toBeNull()
     expect(screen.queryByRole('region', { name: 'Today' })).toBeNull()
-  })
-  it('a timed task can be moved to another day; a routine can’t', () => {
-    const onOpenWork = vi.fn(), base = props()
-    const timed = [cr('task-prius', 'Get the Prius washed', 18, 0, { kind: 'task', ids: ['task-prius'] }), cr('routine-r', 'Puzzles', 18, 45, { kind: 'routine', ids: ['routine-r'] })]
-    render(<TownHome p={{ ...base, onOpenWork, town: { ...base.town!, calendar: { allDay: [], timed } } }} night={false} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Move Get the Prius washed to another day' }))
-    expect(onOpenWork).toHaveBeenCalledWith('prius')
-    expect(screen.queryByRole('button', { name: 'Move Puzzles to another day' })).toBeNull()
   })
   it('whole rows only: what is over goes first, then the end of the day, and the footer opens the day', () => {
     // 100 a row, room for three.

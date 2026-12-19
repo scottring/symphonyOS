@@ -23,7 +23,7 @@ export interface HouseStageProps {
   /** Opens the move sheet for a task (Tomorrow, a week, Later): what isn't
    *  getting done today goes somewhere, from the wall too (Scott, 2026-12-18). */
   onMove?: (id: string) => void
-  /** Today's to-dos with no time (the Overview's, school's own left out),
+  /** Today's to-dos, timed ones first (the Overview's, school's own left out),
    *  ticked and moved here; at night, put off to tomorrow in one go. */
   todo?: {
     rows: OverviewRow[]
@@ -120,7 +120,7 @@ export function HouseStage({ start = 'home', notes, members, onDone, onUndo, onM
               <h3>To do</h3>
               <ul>{todoRows.map((r) => {
                 const done = tickedTodo.has(r.key)
-                const note = done ? 'Done, tap to undo' : [r.note, whoOf(r.owners, r.title)].filter(Boolean).join(', ')
+                const note = done ? 'Done, tap to undo' : [r.time, r.note, whoOf(r.owners, r.title)].filter(Boolean).join(', ')
                 const tasks = taskIds(r)
                 return (
                   <li key={r.key}>

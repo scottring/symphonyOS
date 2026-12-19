@@ -53,7 +53,7 @@ describe('the house on the kitchen wall', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Shops/ }))
     expect(screen.getByText('Winter boots')).toBeTruthy()
   })
-  describe('today’s to-dos with no time (they left the Overview’s strip, 2026-12-19)', () => {
+  describe('today’s to-dos, timed ones first (they left the Overview’s strip, 2026-12-19)', () => {
     const t = (key: string, title: string, o: Partial<OverviewRow> = {}): OverviewRow => ({ key, title, time: null, note: null, late: false, owners: [], ids: [key], open: null, ...o })
     const rows = [t('task-prius', 'Get the Prius washed', { note: 'Was due Tuesday', late: true, owners: ['sk'] }), t('task-gift', 'Wrap the gift'), t('routine-r', 'Puzzles', { ids: ['routine-r', 'routine-s'] }), t('task-1', 'Defrost the freezer')]
     const todo = (o = {}) => ({ rows, night: false, onDone: vi.fn(), onUndo: vi.fn(), onPush: vi.fn(), ...o })
@@ -72,6 +72,18 @@ describe('the house on the kitchen wall', () => {
       expect(screen.queryByRole('button', { name: 'Move Puzzles to another day' })).toBeNull()
       // By day, nothing is put off.
       expect(screen.queryByText(/Not tonight/)).toBeNull()
+    })
+    it('shows a timed routine and a timed task at their time, and ticking works (Scott, 2026-12-19)', () => {
+      const td = todo({ rows: [t('routine-w', 'Weekend wake up', { time: null, note: 'Was 7:30' }), t('task-call', 'Call grandma', { time: '6:30' }), t('routine-t', 'Tidy together', { time: '7:15', ids: ['routine-t', 'routine-u'] })] }), onMove = vi.fn()
+      render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} onMove={onMove} todo={td} />)
+      expect(screen.getByText('Was 7:30')).toBeTruthy()
+      expect(screen.getByText('6:30')).toBeTruthy()
+      expect(screen.getByText('7:15')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Tidy together done' }))
+      expect(td.onDone.mock.calls).toEqual([['routine-t', 'Tidy together'], ['routine-u', undefined]])
+      fireEvent.click(screen.getByRole('button', { name: 'Move Call grandma to another day' }))
+      expect(onMove).toHaveBeenCalledWith('call')
+      expect(screen.queryByRole('button', { name: 'Move Tidy together to another day' })).toBeNull()
     })
     it('keeps them to the whole house: a room shows its own', () => {
       render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} todo={todo()} />)

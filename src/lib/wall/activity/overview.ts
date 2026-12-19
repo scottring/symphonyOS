@@ -26,6 +26,8 @@ export interface OverviewRow {
   ids: string[]
   /** What a tap opens. */
   open: string | null
+  /** Epoch ms of its time today, on rows that have one (open or gone by). */
+  at?: number
 }
 
 /** A row that is only tasks: those can move to another day; routines and
@@ -63,7 +65,8 @@ export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow
     twin.ids.push(...ids.filter((id) => !twin.ids.includes(id)))
     twin.owners = [...new Set([...twin.owners, ...r.owners])]
   }
-  const timed = (r: WallTodayRow): OverviewRow => ({ key: r.id, title: r.title, time: clock(r.time), note: null, late: false, owners: r.owners, ids: r.kind === 'event' ? [] : [r.id], open: r.id })
+  const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+  const timed = (r: WallTodayRow): OverviewRow => ({ key: r.id, title: r.title, time: clock(r.time), note: null, late: false, owners: r.owners, ids: r.kind === 'event' ? [] : [r.id], open: r.id, at: r.startsAt ?? dayStart + minutesOf(r.time) * 60_000 })
   for (const r of o.rows) if (!r.past) add(timed(r))
   const late = o.tasks
     .map((t) => ({ t, on: t.scheduledFor ?? t.dueOn ?? null }))
@@ -79,6 +82,15 @@ export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow
 
 /** The six days after today: appointments, and tasks with a day on them, then
  *  what's on this week's list with no day. Routines wait for their own day. */
+/** The House's To do: today's chores with a time first, in time order (open
+ *  at "7:30", gone by as "Was 7:30"), then the untimed. Appointments aren't
+ *  chores: they stay on the calendar. */
+export function houseTodo(rows: OverviewRow[]): OverviewRow[] {
+  const chores = rows.filter((r) => r.ids.length > 0 || (!r.time && r.at == null))
+  const when = (r: OverviewRow) => r.at ?? Infinity
+  return [...chores.filter((r) => r.at != null).sort((a, b) => when(a) - when(b)), ...chores.filter((r) => r.at == null)]
+}
+
 export function overviewAhead(o: { days: WallDayData[]; tasks: TownTask[]; members: FamilyMember[]; now: Date }): OverviewRow[] {
   const { now } = o
   const hidden = offWallIds(o.tasks)
@@ -127,14 +139,11 @@ export interface CalendarRow {
   /** Where, or "3 steps". */
   sub: string | null
   owners: string[]
-  /** The routines and tasks a tick finishes; none for an appointment. */
-  ids: string[]
   open: string | null
   /** Over (faded); never on tomorrow's. */
   past: boolean
   /** Under way or starting soon; never on tomorrow's. */
   now: boolean
-  kind: WallTodayRow['kind']
   /** Epoch ms it starts, for the now line and "more tonight". */
   at: number
 }
@@ -154,10 +163,11 @@ const minutesOf = (t: string) => {
   return h * 60 + Number(m[2] ?? 0)
 }
 
-/** A day of the family calendar, everything on the clock in time order,
- *  what's over included: the day's timed rows (family calendars and events
- *  marked Family, timed routines and tasks), its all-day events, and each
- *  child's special day. Health, money and work things never show. */
+/** A day of the family calendar, appointments only (Scott, 2026-12-19:
+ *  routines and tasks are chores and never go on the strip; they're the
+ *  House's To do): the day's timed events in time order, what's over included,
+ *  its all-day events, and each child's special day. Health, money and work
+ *  things never show. */
 export function overviewCalendar(o: {
   rows: WallTodayRow[]
   days: WallDayData[]
@@ -172,19 +182,14 @@ export function overviewCalendar(o: {
   const hidden = offWallIds(o.tasks)
   const timed: CalendarRow[] = []
   for (const r of o.rows) {
-    if (hidden.has(r.id)) continue
+    if (r.kind !== 'event' || hidden.has(r.id)) continue
     const time = clock(r.time)
-    const ids = r.kind === 'event' ? [] : [r.id]
-    // The same thing on two people's lists is one row, and one tick.
+    // The same thing on two people's calendars is one row.
     const twin = timed.find((x) => same(x.title, r.title) && x.time === time)
-    if (twin) {
-      twin.ids.push(...ids.filter((id) => !twin.ids.includes(id)))
-      twin.owners = [...new Set([...twin.owners, ...r.owners])]
-      continue
-    }
+    if (twin) { twin.owners = [...new Set([...twin.owners, ...r.owners])]; continue }
     timed.push({
-      key: r.id, title: r.title, time, end: r.end ? clock(r.end) : null, sub: r.sub, owners: [...r.owners], ids, open: r.id,
-      past: !tomorrow && r.past, now: !tomorrow && r.now, kind: r.kind, at: r.startsAt ?? start + minutesOf(r.time) * 60_000,
+      key: r.id, title: r.title, time, end: r.end ? clock(r.end) : null, sub: r.sub, owners: [...r.owners], open: r.id,
+      past: !tomorrow && r.past, now: !tomorrow && r.now, at: r.startsAt ?? start + minutesOf(r.time) * 60_000,
     })
   }
   timed.sort((a, b) => a.at - b.at)
