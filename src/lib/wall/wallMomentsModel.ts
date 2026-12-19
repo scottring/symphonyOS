@@ -22,6 +22,8 @@ export function wallClock(d: Date): string {
 export interface WallTodayRow {
   id: string
   kind: TimelineItem['type']
+  /** A task's category: an 'activity' or 'event' task is on the calendar, not a chore. */
+  category?: string | null
   time: string
   end: string | null
   title: string
@@ -80,6 +82,7 @@ export function wallTodayRows(items: Record<string, TimelineItem[]>, members: Fa
       at: start.getTime(),
       id: it.id,
       kind: it.type,
+      category: it.category ?? null,
       time: wallClock(start),
       end: end && end.getTime() - start.getTime() >= 45 * 60_000 ? wallClock(end) : null,
       title: it.title,

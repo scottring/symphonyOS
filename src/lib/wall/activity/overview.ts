@@ -34,6 +34,10 @@ export interface OverviewRow {
  *  events can't. */
 export const taskIds = (r: { ids: string[] }) => (r.ids.length > 0 && r.ids.every((id) => id.startsWith('task-')) ? r.ids : [])
 
+/** On the family calendar, not a chore: appointments, and tasks marked as an
+ *  activity or an event (Scott, 2026-12-19: the kids' ice skating is a task). */
+export const onCalendar = (r: Pick<WallTodayRow, 'kind' | 'category'>) => r.kind === 'event' || (r.kind === 'task' && (r.category === 'activity' || r.category === 'event'))
+
 const DAY = 86_400_000
 const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY
 /** "5:15p" → "5:15", "4p" → "4:00". */
@@ -66,14 +70,14 @@ export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow
     twin.owners = [...new Set([...twin.owners, ...r.owners])]
   }
   const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
-  const timed = (r: WallTodayRow): OverviewRow => ({ key: r.id, title: r.title, time: clock(r.time), note: null, late: false, owners: r.owners, ids: r.kind === 'event' ? [] : [r.id], open: r.id, at: r.startsAt ?? dayStart + minutesOf(r.time) * 60_000 })
+  const timed = (r: WallTodayRow): OverviewRow => ({ key: r.id, title: r.title, time: clock(r.time), note: null, late: false, owners: r.owners, ids: onCalendar(r) ? [] : [r.id], open: r.id, at: r.startsAt ?? dayStart + minutesOf(r.time) * 60_000 })
   for (const r of o.rows) if (!r.past) add(timed(r))
   const late = o.tasks
     .map((t) => ({ t, on: t.scheduledFor ?? t.dueOn ?? null }))
     .filter((x): x is { t: TownTask; on: Date } => !!x.on && dayNo(x.on) < dayNo(now))
     .sort((a, b) => b.on.getTime() - a.on.getTime())
   for (const { t, on } of late) add({ key: `task-${t.id}`, title: t.title, time: null, note: wasDue(on, now), late: true, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
-  for (const r of o.rows) if (r.past && r.kind !== 'event') add({ ...timed(r), time: null, note: `Was ${clock(r.time)}`, late: true })
+  for (const r of o.rows) if (r.past && !onCalendar(r)) add({ ...timed(r), time: null, note: `Was ${clock(r.time)}`, late: true })
   for (const t of o.tasks) if (t.dueOn && dayNo(t.dueOn) === dayNo(now)) add({ key: `task-${t.id}`, title: t.title, time: null, note: 'Due today', late: false, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
   const untimed = [...o.anytime].sort((a, b) => Number(b.ids[0]?.startsWith('task-')) - Number(a.ids[0]?.startsWith('task-')))
   for (const a of untimed) add({ key: `any-${a.title}`, title: a.title, time: null, note: null, late: false, owners: a.owners, ids: a.ids, open: null })
@@ -182,7 +186,7 @@ export function overviewCalendar(o: {
   const hidden = offWallIds(o.tasks)
   const timed: CalendarRow[] = []
   for (const r of o.rows) {
-    if (r.kind !== 'event' || hidden.has(r.id)) continue
+    if (!onCalendar(r) || hidden.has(r.id)) continue
     const time = clock(r.time)
     // The same thing on two people's calendars is one row.
     const twin = timed.find((x) => same(x.title, r.title) && x.time === time)

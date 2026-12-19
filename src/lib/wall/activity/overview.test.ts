@@ -94,6 +94,16 @@ describe("the Overview's calendar (2026-12-19)", () => {
     const tomorrow = overviewCalendar({ rows: [timed('routine-w', 'routine', '7a', 'Weekend wake up', at(7, 0, 18)), timed('task-c', 'task', '8a', 'Clothes downstairs', at(8, 0, 18))], days, kids, tasks: [], members: M, now, day: 'tomorrow' })
     expect(tomorrow.timed).toEqual([])
   })
+  it('has a task marked as an activity, like the kids\' skating, and keeps it off the House to-dos (Scott, 2026-12-19)', () => {
+    const rows = [
+      timed('task-s', 'task', '5p', 'Ice skating', at(17), { category: 'activity', end: '6p' }),
+      timed('task-d', 'task', '6p', 'Empty the dishwasher', at(18), { category: 'chore' }),
+    ]
+    const out = overviewCalendar({ rows, days, kids, tasks: [], members: M, now, day: 'today' })
+    expect(out.timed.map((r) => r.title)).toEqual(['Ice skating'])
+    const todo = houseTodo(overviewToday({ rows, anytime: [], tasks: [], now }))
+    expect(todo.map((r) => r.title)).toEqual(['Empty the dishwasher'])
+  })
   it('has the day’s all-day events and each child’s special day, not a specials event or an all-day task', () => {
     const out = overviewCalendar({ rows: [], days, kids, tasks: [], members: M, now, day: 'today' })
     expect(out.allDay.map((a) => [a.title, a.owners])).toEqual([['Winter break starts', []], ['Liam: Library', ['li']]])
