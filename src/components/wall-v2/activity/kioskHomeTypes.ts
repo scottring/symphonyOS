@@ -11,7 +11,7 @@ import type { WallTodayRow, KidSchoolWork } from '@/lib/wall/wallMomentsModel'
 import type { KidHomeworkRow } from '@/lib/wall/kidDayModel'
 import type { TownNote } from '@/lib/town/townNotes'
 import type { HouseWarning } from '@/lib/wall/lights/homeAssistant'
-import type { OverviewCalendar, OverviewRow } from '@/lib/wall/activity/overview'
+import type { ComingDay, OverviewCalendar, OverviewRow } from '@/lib/wall/activity/overview'
 import type { DigestLine } from '@/lib/wall/school/schoolTodo'
 import type { BedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import type { DayAnchors, KioskScreenPick } from '@/lib/wall/activity/kioskScreen'
@@ -92,6 +92,8 @@ export interface KioskHomeV1Props {
     notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void
     /** Today's family calendar (the strip beside the town), and tomorrow's for the night. */
     calendar: OverviewCalendar; tomorrowCalendar: OverviewCalendar
+    /** "Coming up" under the calendar: the next seven days, days with nothing left out. */
+    coming?: ComingDay[]
     /** Today's to-dos with no time, school's own left out: counted on the
      *  House's sign, listed inside it (HouseStage). */
     todo: OverviewRow[]

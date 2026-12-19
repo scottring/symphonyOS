@@ -17,7 +17,7 @@ import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
 import { schoolTodo, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
 import { sameSchoolThing } from '@/lib/wall/school/schoolAhead'
-import { type CalendarAllDay, type CalendarRow } from '@/lib/wall/activity/overview'
+import { type CalendarAllDay, type CalendarRow, type ComingDay } from '@/lib/wall/activity/overview'
 import { dayCards } from '../activity/WallPicture'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
@@ -86,6 +86,39 @@ function fitRows(all: CalRow[], fit: { earlier: number; cut: number }) {
   const cut: CalRow[] = []
   for (let i = rest.length - 1; i >= 0 && cut.length < fit.cut; i--) if (!rest[i].dinner) cut.push(rest[i])
   return { shown: rest.filter((r) => !cut.includes(r)), earlier: early.size, cut, past: all.filter((r) => r.past).length, cuttable: rest.filter((r) => !r.dinner).length }
+}
+
+/** "Coming up": the next days' things, compact, trimmed from the end. */
+function Coming({ p, days }: { p: KioskHomeV1Props; days: ComingDay[] }) {
+  if (!days.length) return null
+  return (
+    <section className="th-coming" aria-label="Coming up">
+      <h2>Coming up</h2>
+      {days.map((d) => (
+        <div key={d.date} className="th-cday">
+          {p.onOpenDay ? <button type="button" className="th-cday-head" onClick={p.onOpenDay} aria-label={`${d.label}. Open the day`}>{d.label}</button> : <h3 className="th-cday-head">{d.label}</h3>}
+          {d.items.map((r) => {
+            const open = r.open
+            const onOpen = !open ? undefined : open.startsWith('task-') && p.onOpenWork ? () => p.onOpenWork!(open.slice(5)) : () => p.onTapRow(open)
+            const words = <b>{r.title}</b>
+            return (
+              <div key={r.key} className="th-crow">
+                <span className="th-time">{r.time}</span>
+                {onOpen ? <button type="button" className="th-words" onClick={onOpen}>{words}</button> : <span className="th-words">{words}</span>}
+                <Dots ids={r.owners} members={p.members} />
+              </div>
+            )
+          })}
+        </div>
+      ))}
+    </section>
+  )
+}
+
+/** The first `n` rows of the days, whole rows, empty days dropped. */
+const firstRows = (days: ComingDay[], n: number): ComingDay[] => {
+  let left = n
+  return days.map((d) => { const items = d.items.slice(0, Math.max(0, left)); left -= items.length; return { ...d, items } }).filter((d) => d.items.length)
 }
 
 function Dots({ ids, members }: { ids: string[]; members: FamilyMember[] }) {
@@ -176,6 +209,8 @@ function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAle
 
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
   const { notes, digest, onOpen, calendar, tomorrowCalendar, todo, done } = p.town!
+  const coming = p.town!.coming ?? []
+  const comingTotal = coming.reduce((n, d) => n + d.items.length, 0)
   const town = useTown().buildings
   const { lead, dinner } = dayCards(p, night)
   const school = schoolTodo({ kids: p.kids, notes, ahead: p.board?.school ?? [], loose: p.schoolLoose, now: p.now })
@@ -213,13 +248,15 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   // Whole rows only: what's over gives way first, then the day's end; the
   // footer counts both.
   const box = useRef<HTMLDivElement>(null)
-  const [fit, setFit] = useState({ earlier: 0, cut: 0 })
-  const sizeKey = [night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
+  const [fit, setFit] = useState({ earlier: 0, cut: 0, coming: 0 })
+  const sizeKey = [night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), comingTotal, coming.map((d) => d.date).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
   const [sized, setSized] = useState(sizeKey)
-  if (sized !== sizeKey) { setSized(sizeKey); setFit({ earlier: 0, cut: 0 }) }
+  if (sized !== sizeKey) { setSized(sizeKey); setFit({ earlier: 0, cut: 0, coming: 0 }) }
   useLayoutEffect(() => {
     const b = box.current
     if (!b || b.scrollHeight <= b.clientHeight + 2) return
+    // Coming up gives rows up first, from its end; then today's calendar.
+    if (fit.coming < comingTotal) { setFit({ ...fit, coming: fit.coming + 1 }); return }
     const f = fitRows(day, fit)
     if (f.earlier < f.past) setFit({ ...fit, earlier: fit.earlier + 1 })
     else if (f.cut.length < f.cuttable) setFit({ ...fit, cut: fit.cut + 1 })
@@ -250,6 +287,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
         {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
         {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
         <DayCalendar p={p} night={night} allDay={cal.allDay} all={day} fit={fit} />
+        <Coming p={p} days={firstRows(coming, comingTotal - fit.coming)} />
       </div>
     </div>
   )

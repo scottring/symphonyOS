@@ -3,7 +3,7 @@ import type { FamilyMember } from '@/types/family'
 import type { WallDayData } from '@/hooks/useWallData'
 import type { TownTask } from '@/lib/town/townNotes'
 import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
-import { houseTodo, overviewAhead, overviewCalendar, overviewToday } from './overview'
+import { houseTodo, overviewCalendar, overviewComing, overviewToday } from './overview'
 
 const now = new Date(2026, 11, 17, 18, 0) // a Thursday
 const M = [{ id: 'li', name: 'Liam' }, { id: 'mi', name: 'Mia' }] as FamilyMember[]
@@ -49,20 +49,34 @@ describe("the Overview's today", () => {
   })
 })
 
-describe("the Overview's days ahead", () => {
+describe('Coming up (2026-12-19)', () => {
   const item = (id: string, type: string, title: string, start: Date | null, o = {}) => ({ id, type, title, startTime: start, completed: false, ...o })
   const day = (d: number, items: object[]) => ({ date: new Date(2026, 11, d), isToday: d === 17, items: { all: items } }) as unknown as WallDayData
-  it('has appointments and dated tasks by day, not routines, specials or today', () => {
-    const out = overviewAhead({
-      days: [
-        day(17, [item('event-t', 'event', 'Today’s', new Date(2026, 11, 17, 19))]),
-        day(18, [item('routine-r', 'routine', 'Laundry', null), item('event-s', 'event', 'Specials — Liam: Art', null, { allDay: true }), item('event-b', 'event', 'Winter break', null, { allDay: true }), item('event-g', 'event', 'Grandpa', new Date(2026, 11, 18, 16))]),
-        day(19, [item('event-b2', 'event', 'Winter break', null, { allDay: true }), item('task-c', 'task', 'Clinic visit', new Date(2026, 11, 19, 9))]),
-      ],
-      tasks: [task('due', 'Order skates', { dueOn: new Date(2026, 11, 18) }), task('c', 'Clinic visit', { place: 'appt', scheduledFor: new Date(2026, 11, 19, 9) }), task('far', 'Far off', { dueOn: new Date(2027, 0, 11) })],
-      members: M, now,
-    })
-    expect(out.map((r) => [r.time, r.title])).toEqual([['Fri', 'Winter break'], ['Fri 4:00', 'Grandpa'], ['Fri', 'Order skates']])
+  const days = [
+    day(17, [item('event-t', 'event', 'Today’s', new Date(2026, 11, 17, 19))]),
+    day(18, [
+      item('routine-r', 'routine', 'Laundry', null), item('task-chore', 'task', 'Sweep', null, { category: 'chore' }),
+      item('task-skate', 'task', 'Ice skating', new Date(2026, 11, 18, 16), { category: 'activity' }),
+      item('event-g', 'event', 'Grandpa', new Date(2026, 11, 18, 9)),
+      item('event-s', 'event', 'Specials — Liam: Art · Mia: Music', null, { allDay: true }),
+      item('event-b', 'event', 'Winter break', null, { allDay: true }),
+      item('task-c', 'task', 'Clinic visit', new Date(2026, 11, 18, 11), { category: 'event' }),
+    ]),
+    day(19, []),
+    day(20, [item('event-a', 'event', 'Grandpa', new Date(2026, 11, 20, 9)), item('event-a2', 'event', 'Grandpa', new Date(2026, 11, 20, 9))]),
+    day(30, [item('event-far', 'event', 'Too far', null, { allDay: true })]),
+  ]
+  const tasks = [task('c', 'Clinic visit', { place: 'appt' })]
+  it('has events, activity tasks and kids’ special days; no chores or routines; off-wall dropped; all-day first, then by the clock; empty days skipped', () => {
+    const out = overviewComing({ days, tasks, members: M, now, from: 1 })
+    expect(out.map((d) => d.label)).toEqual(['Fri 18', 'Sun 20'])
+    expect(out[0].items.map((i) => [i.time, i.title])).toEqual([[null, 'Liam: Art'], [null, 'Mia: Music'], [null, 'Winter break'], ['9:00', 'Grandpa'], ['4:00', 'Ice skating']])
+    expect(out[0].items.find((i) => i.title === 'Liam: Art')).toMatchObject({ owners: ['li'], open: null })
+    expect(out[0].items.find((i) => i.title === 'Ice skating')?.open).toBe('task-skate')
+  })
+  it('merges the same thing on two lists, and starts later at night', () => {
+    expect(overviewComing({ days, tasks, members: M, now, from: 1 })[1].items).toHaveLength(1)
+    expect(overviewComing({ days, tasks, members: M, now, from: 2 }).map((d) => d.label)).toEqual(['Sun 20'])
   })
 })
 

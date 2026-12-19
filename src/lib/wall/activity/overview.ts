@@ -10,7 +10,8 @@ import type { WallDayData } from '@/hooks/useWallData'
 import { boardOwnersOf } from '@/components/wall-v2/wallLanes'
 import { HOUSEHOLD_ID } from '@/components/wall-v2/wallEventAttribution'
 import { currentTown, whereIs } from '@/lib/town/places'
-import { townWhen, type TownTask } from '@/lib/town/townNotes'
+import type { TownTask } from '@/lib/town/townNotes'
+import { parseSpecials } from '@/lib/today/specials'
 import { wallClock, type WallAnytimeRow, type WallTodayRow } from '@/lib/wall/wallMomentsModel'
 
 export interface OverviewRow {
@@ -84,8 +85,6 @@ export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow
   return out
 }
 
-/** The six days after today: appointments, and tasks with a day on them, then
- *  what's on this week's list with no day. Routines wait for their own day. */
 /** The House's To do: today's chores with a time first, in time order (open
  *  at "7:30", gone by as "Was 7:30"), then the untimed. Appointments aren't
  *  chores: they stay on the calendar. */
@@ -95,40 +94,68 @@ export function houseTodo(rows: OverviewRow[]): OverviewRow[] {
   return [...chores.filter((r) => r.at != null).sort((a, b) => when(a) - when(b)), ...chores.filter((r) => r.at == null)]
 }
 
-export function overviewAhead(o: { days: WallDayData[]; tasks: TownTask[]; members: FamilyMember[]; now: Date }): OverviewRow[] {
-  const { now } = o
+/** One thing in "Coming up" (Scott, 2026-12-19: fill the strip with what is
+ *  ahead and the kids' special days). */
+export interface ComingItem {
+  key: string
+  title: string
+  /** "4:00", or null for the whole day. */
+  time: string | null
+  owners: string[]
+  /** What a tap opens; null for a special day. */
+  open: string | null
+}
+
+export interface ComingDay { date: string; label: string; items: ComingItem[] }
+
+/** The next seven days from `from` days away (1 = tomorrow; 2 at night, when
+ *  the strip already shows tomorrow): appointments, tasks marked activity or
+ *  event, and each child's special day. All-day first, then by the clock.
+ *  Routines and chores never; off-wall things never. Days with nothing are
+ *  left out. */
+export function overviewComing(o: { days: WallDayData[]; tasks: TownTask[]; members: FamilyMember[]; now: Date; from: number }): ComingDay[] {
   const hidden = offWallIds(o.tasks)
-  const out: (OverviewRow & { at: number })[] = []
-  const put = (r: OverviewRow & { at: number }) => { if (!out.some((x) => x.key === r.key || (same(x.title, r.title) && x.time === r.time))) out.push(r) }
-  const name = (d: Date) => d.toLocaleDateString('en-US', { weekday: 'short' })
-  for (const d of o.days) {
-    const inDays = dayNo(d.date) - dayNo(now)
-    if (inDays < 1 || inDays > 6) continue
-    const all: TimelineItem[] = Object.values(d.items).flat()
-    const ids = new Set(all.map((it) => it.id))
-    for (const it of all) {
-      if (it.type === 'routine' || it.completed || hidden.has(it.id) || /^specials\b/i.test(it.title)) continue
-      if (it.isSubtask && it.parentTaskId && ids.has(`task-${it.parentTaskId}`)) continue
+  const out: ComingDay[] = []
+  const days = [...o.days].sort((a, b) => a.date.getTime() - b.date.getTime())
+  for (const d of days) {
+    const ahead = dayNo(d.date) - dayNo(o.now)
+    if (ahead < o.from || ahead >= o.from + 7) continue
+    const items: (ComingItem & { at: number })[] = []
+    const seen = new Set<string>()
+    for (const it of Object.values(d.items).flat() as TimelineItem[]) {
+      if (seen.has(it.id)) continue
+      seen.add(it.id)
+      if (it.completed || hidden.has(it.id)) continue
+      const isTask = it.type === 'task' && (it.category === 'activity' || it.category === 'event')
+      if (it.type !== 'event' && !isTask) continue
+      if (isTask && it.isSubtask) continue
+      const specials = it.type === 'event' ? parseSpecials(it.title) : null
+      if (specials) {
+        for (const sp of specials) {
+          const kid = o.members.find((m) => same(m.name.split(' ')[0], sp.who.split(' ')[0]))
+          const title = `${(kid?.name ?? sp.who).split(' ')[0]}: ${sp.special}`
+          if (!items.some((x) => same(x.title, title))) items.push({ key: `special-${it.id}-${sp.who}`, title, time: null, owners: kid ? [kid.id] : [], open: null, at: -1 })
+        }
+        continue
+      }
       const start = it.startTime && !it.allDay ? new Date(it.startTime) : null
-      // Several days long, it is said once, on its first.
-      if (!start && out.some((x) => same(x.title, it.title))) continue
-      put({
-        key: it.id, title: it.title, time: start ? `${name(d.date)} ${clock(wallClock(start))}` : name(d.date), note: null, late: false,
-        owners: boardOwnersOf(it, o.members).filter((id) => id !== HOUSEHOLD_ID), ids: [], open: it.type === 'task' ? it.id : null,
-        at: start ? start.getTime() : new Date(d.date).setHours(0, 0, 0, 0),
-      })
+      const time = start ? clock(wallClock(start)) : null
+      const owners = boardOwnersOf(it, o.members).filter((id) => id !== HOUSEHOLD_ID)
+      // The same thing on two people's lists is one row.
+      const twin = items.find((x) => same(x.title, it.title) && x.time === time)
+      if (twin) { twin.owners = [...new Set([...twin.owners, ...owners])]; continue }
+      items.push({ key: it.id, title: it.title, time, owners, open: it.id, at: start ? start.getTime() : -1 })
     }
-  }
-  for (const t of o.tasks) {
-    if (hidden.has(`task-${t.id}`) || t.scheduledFor) continue
-    const inDays = t.dueOn ? dayNo(t.dueOn) - dayNo(now) : null
-    if (inDays != null ? inDays < 1 || inDays > 6 : townWhen(t, now) !== 'week' || !t.weekStart) continue
-    put({
-      key: `task-${t.id}`, title: t.title, time: t.dueOn ? name(t.dueOn) : null, note: t.dueOn ? 'Due' : 'This week', late: false,
-      owners: ownersOf(t), ids: [], open: `task-${t.id}`, at: t.dueOn ? new Date(t.dueOn).setHours(23, 59) : Infinity,
+    if (!items.length) continue
+    // All-day first (specials ahead of other all-day), then the clock.
+    items.sort((a, b) => (a.at === b.at ? Number(b.key.startsWith('special-')) - Number(a.key.startsWith('special-')) : a.at - b.at))
+    out.push({
+      date: `${d.date.getFullYear()}-${String(d.date.getMonth() + 1).padStart(2, '0')}-${String(d.date.getDate()).padStart(2, '0')}`,
+      label: d.date.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + d.date.getDate(),
+      items: items.map(({ at: _at, ...r }) => r),
     })
   }
-  return out.sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ at: _at, ...r }) => r)
+  return out
 }
 
 /** One of the day's timed things on the Overview's calendar (Scott,

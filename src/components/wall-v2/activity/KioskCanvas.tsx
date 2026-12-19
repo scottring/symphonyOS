@@ -63,7 +63,7 @@ import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
 import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
-import { houseTodo, overviewCalendar, overviewToday } from '@/lib/wall/activity/overview'
+import { houseTodo, overviewCalendar, overviewComing, overviewToday } from '@/lib/wall/activity/overview'
 import { schoolOwns, schoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { WallDayData } from '@/hooks/useWallData'
 import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
@@ -274,6 +274,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
     return {
       calendar: cal(p.v1?.weekend.rows ?? [], 'today'),
       tomorrowCalendar: cal(p.v1?.weekend.tomorrow ?? [], 'tomorrow'),
+      // At night the strip already shows tomorrow, so what's ahead starts a day later.
+      coming: overviewComing({ days: p.days ?? [], tasks, members: p.members, now, from: p.v1 && wallHome(p.v1.pick, now) === 'night' ? 2 : 1 }),
       todo: houseTodo(today.filter((r) => !school(r))),
       done: (p.days ?? []).filter((d) => d.isToday).flatMap((d) => Object.values(d.items).flat()).filter((it) => it.type === 'task' && it.completed).map((it) => it.title),
     }

@@ -63,6 +63,15 @@ const DIGESTS: SchoolDigest[] = [
 /** Math of the day with fixed problems: Liam's long division (with a story,
  *  six days in a row behind it), Mia's fractions in plain words. */
 const PREVIEW_DAY = '2026-10-13'
+/** Two days ahead, for the strip's Coming up. */
+const COMING_DAYS = (now: Date) => [1, 3].map((n) => {
+  const at = (h: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, h)
+  const items = n === 1
+    ? [{ id: 'event-specials', type: 'event', title: 'Specials — Liam: Art · Mia: Music', startTime: null, completed: false, allDay: true }, { id: 'task-skate', type: 'task', category: 'activity', title: 'Ice skating', startTime: at(16), completed: false }]
+    : [{ id: 'event-concert', type: 'event', title: 'Winter concert', startTime: at(18), completed: false }]
+  return { date: at(0), isToday: false, birthdays: [], milestones: [], items: { all: items } }
+})
+
 const previewStreak = (memberId: string, days: number): MathRow[] =>
   Array.from({ length: days }, (_, i) => {
     const d = new Date(2026, 9, 12 - i)
@@ -472,7 +481,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         house={HOUSE}
-        days={[{ date: new Date(now), isToday: true, birthdays: [], milestones: [], items: { all: [{ id: 'event-grandma', type: 'event', title: 'Grandma and Grandpa visiting', startTime: null, endTime: null, completed: false, allDay: true }] } } as unknown as WallDayData]}
+        days={[{ date: new Date(now), isToday: true, birthdays: [], milestones: [], items: { all: [{ id: 'event-grandma', type: 'event', title: 'Grandma and Grandpa visiting', startTime: null, endTime: null, completed: false, allDay: true }] } }, ...COMING_DAYS(now)] as unknown as WallDayData[]}
         lights={new URLSearchParams(window.location.search).get('alerts') === '1' ? ALERT_LIGHTS : undefined}
         schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}
         onSetDone={noop}

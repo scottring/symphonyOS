@@ -95,6 +95,24 @@ describe("the kitchen wall's Overview", () => {
     const chips = [...document.querySelectorAll('.th-chip')]
     expect(chips.map((c) => c.textContent)).toEqual(['LMWinter break starts', 'LLiam: Library'])
   })
+  it('has Coming up under the calendar: day headings, a kid’s special day, and a tap opens the thing', () => {
+    const base = props({ onTapRow: vi.fn() })
+    const coming = [
+      { date: '2026-12-18', label: 'Fri 18', items: [{ key: 'special-s-Liam', title: 'Liam: Art', time: null, owners: ['li'], open: null }, { key: 'event-g', title: 'Grandpa visits', time: '4:00', owners: ['mi'], open: 'event-g' }] },
+      { date: '2026-12-20', label: 'Sun 20', items: [{ key: 'event-p', title: 'Pageant', time: null, owners: [], open: 'event-p' }] },
+    ]
+    render(<TownHome p={{ ...base, town: { ...base.town!, coming } }} night={false} />)
+    const sec = screen.getByRole('region', { name: 'Coming up' })
+    expect([...sec.querySelectorAll('h2, .th-cday-head, .th-crow b')].map((e) => e.textContent)).toEqual(['Coming up', 'Fri 18', 'Liam: Art', 'Grandpa visits', 'Sun 20', 'Pageant'])
+    expect(sec.textContent).toContain('4:00')
+    fireEvent.click(within(sec).getByText('Grandpa visits'))
+    expect(base.onTapRow).toHaveBeenCalledWith('event-g')
+  })
+  it('leaves Coming up out when there is nothing', () => {
+    const base = props()
+    render(<TownHome p={{ ...base, town: { ...base.town!, coming: [] } }} night={false} />)
+    expect(screen.queryByRole('region', { name: 'Coming up' })).toBeNull()
+  })
   it('at night is tomorrow’s calendar, with no line at now', () => {
     const base = props()
     const tomorrow = { allDay: [{ key: 'special-mi', title: 'Mia: Art', owners: ['mi'] }], timed: [cr('event-soccer', 'Soccer', 16, 0, { owners: ['mi'] }, 1)] }
