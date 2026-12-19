@@ -11,11 +11,11 @@ import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
 import { inBuilding, isHot, type TownNote } from '@/lib/town/townNotes'
-import { schoolTodo, type DigestLine, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
+import { schoolTodo, type SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
 import { sameSchoolThing } from '@/lib/wall/school/schoolAhead'
 import type { OverviewRow } from '@/lib/wall/activity/overview'
-import { TICK_HOLD_MS, dayCards, kidDayLine } from '../activity/WallPicture'
+import { TICK_HOLD_MS, dayCards } from '../activity/WallPicture'
 
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 
@@ -38,8 +38,8 @@ const SIGN: Record<string, [number, number]> = { station: [150, 216], friends: [
 /** The most each list shows. When they don't all fit whole, the days ahead
  *  give way first, then school's extra rows, then today; the heading counts
  *  the rest. */
-const MOST = { school: 6, today: 8, ahead: 6 }
-const LEAST = { school: 2, today: 3, ahead: 2 }
+const MOST = { today: 8, ahead: 6 }
+const LEAST = { today: 3, ahead: 2 }
 type Caps = typeof MOST
 
 function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, dinner: string | null): { text: string | null; hot: boolean; badge: string | null } {
@@ -115,46 +115,6 @@ type DayRow = OverviewRow & { onTap?: () => void; dinner?: boolean }
 const mins = (t: string, from: number) => { const [h, m] = t.split(':').map(Number); const v = (h % 12) * 60 + (m || 0); return v >= from ? v : v + 720 }
 
 type Ticks<T extends { key: string }> = ReturnType<typeof useTicks<T>>
-
-function SchoolList({ p, ticks, later, cap, digest, night }: { p: KioskHomeV1Props; ticks: Ticks<SchoolTodo>; later: number; cap: number; digest: DigestLine | null; night: boolean }) {
-  const bags = kidDayLine(p, night)
-  const { all, ticked, flip } = ticks
-  return (
-    <section aria-label="School">
-      <Head title="School" more={Math.max(0, all.length - cap) + later} onOpen={p.onOpenSchool}>
-        {bags && <span className="th-aside">{bags.when === 'Today' ? bags.text : `${bags.when}: ${bags.text}`}</span>}
-      </Head>
-      {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
-      {all.slice(0, cap).map((r, i) => {
-        const single = `${r.key}:all`
-        const done = r.kids.length ? r.kids.every((k) => ticked.has(`${r.key}:${k.member.id}`)) : ticked.has(single)
-        const late = r.group === 'Still open'
-        const note = r.group === 'Also in the digest' ? 'Today, from the digest' : r.note ?? r.group
-        const work = r.kids[0]?.taskId ?? r.ids[0]
-        const words = <><b>{r.title}</b><small className={late ? 'is-late' : ''}>{note}</small></>
-        const onOpen = work && p.onOpenWork ? () => p.onOpenWork!(work) : p.onOpenSchool
-        return (
-          <div key={r.key} className={`th-row${done ? ' is-done' : ''}`}>
-            {onOpen ? <button type="button" className="th-words" onClick={onOpen}>{words}</button> : <span className="th-words">{words}</span>}
-            {r.kids.length > 0 && p.onKidDone ? r.kids.map(({ member, taskId }) => {
-              const k = `${r.key}:${member.id}`, yes = ticked.has(k)
-              return (
-                <button key={member.id} type="button" className={`th-kid${yes ? ' is-on' : ''}`} style={{ '--c': member.color || '#2463b8' } as CSSProperties} aria-pressed={yes}
-                  aria-label={yes ? `${first(member)}: ${r.title}, done. Tap to undo` : `${first(member)}: mark ${r.title} done`} onClick={() => flip(k, r, i, (d) => p.onKidDone!(taskId, member.id, d))}>
-                  {yes ? <Check aria-hidden="true" strokeWidth={3.2} /> : first(member)[0]}
-                </button>
-              )
-            }) : (r.ids.length || r.kids.length) && p.onCompleteRow ? (
-              <Ring done={done} label={done ? `${r.title}, done. Tap to undo` : `Mark ${r.title} done`}
-                onClick={() => flip(single, r, i, (d) => [...new Set([...r.ids, ...r.kids.map((k) => k.taskId)])].forEach((id, n) => (d ? p.onCompleteRow! : p.onUndoRow ?? (() => {}))(`task-${id}`, n ? undefined : r.title)))} />
-            ) : null}
-          </div>
-        )
-      })}
-      {!all.length && <p className="th-quiet">{digest?.bad ? 'Nothing from before is still open.' : 'All done. Nothing is due.'}</p>}
-    </section>
-  )
-}
 
 /** A row that is only tasks: those can move to another day; routines and
  *  events can't. */
@@ -265,20 +225,19 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   }
   const coming: DayRow[] = ahead.filter((r) => !schools(r))
   if (door && night) coming.unshift(own(door, `${(p.weekend.tomorrowLabel || 'Tomorrow').slice(0, 3)} ${door.time}`))
-  const schoolTicks = useTicks(due)
   const todayTicks = useTicks(day)
   const aheadTicks = useTicks(coming)
   // Whole rows only: what doesn't fit is counted in its heading.
   const box = useRef<HTMLDivElement>(null)
   const [caps, setCaps] = useState<Caps>(MOST)
-  const sizeKey = [digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), ...[...schoolTicks.all, ...todayTicks.all, ...aheadTicks.all].map((r) => `${r.key}:${r.note}`), schoolTicks.all.length, todayTicks.all.length].join('|')
+  const sizeKey = [digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), ...[...todayTicks.all, ...aheadTicks.all].map((r) => `${r.key}:${r.note}`), todayTicks.all.length].join('|')
   const [sized, setSized] = useState(sizeKey)
   if (sized !== sizeKey) { setSized(sizeKey); setCaps(MOST) }
   useLayoutEffect(() => {
     const b = box.current
     if (!b || b.scrollHeight <= b.clientHeight + 2) return
-    const shown = { school: Math.min(caps.school, schoolTicks.all.length), today: Math.min(caps.today, todayTicks.all.length), ahead: Math.min(caps.ahead, aheadTicks.all.length) }
-    const order = ['ahead', 'school', 'today'] as const
+    const shown = { today: Math.min(caps.today, todayTicks.all.length), ahead: Math.min(caps.ahead, aheadTicks.all.length) }
+    const order = ['ahead', 'today'] as const
     const give = order.find((k) => shown[k] > LEAST[k]) ?? order.find((k) => shown[k] > 1)
     if (give) setCaps({ ...caps, [give]: shown[give] - 1 })
   })
@@ -306,7 +265,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
       </section>
       <div ref={box} className="th-side">
         {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
-        <SchoolList p={p} ticks={schoolTicks} later={school.length - due.length} cap={caps.school} digest={digest} night={night} />
+        {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
         <DayList title={night ? 'Left from today' : 'Today'} empty="Nothing left today." p={p} ticks={todayTicks} cap={caps.today} night={night} />
         <DayList title="Coming up" empty="Nothing in the next week." p={p} ticks={aheadTicks} cap={caps.ahead} />
       </div>
