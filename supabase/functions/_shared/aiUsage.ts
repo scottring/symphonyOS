@@ -11,6 +11,8 @@ export const GUARDED_AI_ROUTES = [
   'question-ideas',
   // The walk's suggestions: the one route a light household may use (ai_light_routes).
   'walk-suggest',
+  // Helpers: ideas for a trip, held as suggestions until kept.
+  'plan-helper',
 ] as const
 export type GuardedAiRoute = typeof GUARDED_AI_ROUTES[number]
 type UsageDb = Parameters<typeof serviceBudgetControl>[0] & { rpc: (name: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> }

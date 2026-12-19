@@ -311,6 +311,11 @@ verify_jwt = true
 [functions.delete-account]
 verify_jwt = true
 
+# Helpers: called from the app by a signed-in person. The handler reads and
+# writes only through the caller's RLS client; JWT verification stays on.
+[functions.plan-helper]
+verify_jwt = true
+
 # GitHub webhook (scottring/scotts-world) calls this with an x-hub-signature-256
 # HMAC, not a Supabase JWT. JWT verification must stay off or the webhook 401s
 # at the platform gateway before the function's own signature check runs.

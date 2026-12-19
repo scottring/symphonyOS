@@ -67,19 +67,21 @@ struct TownWriter {
 
     private var plan: PlanWriter { PlanWriter(context: context, userId: userId) }
 
+    /// `parse: false` takes the words as they are: no date or time is read out of them (for words
+    /// Symphony wrote, such as a kept idea's "Museum · Sun 10:30").
     @discardableResult
-    func add(_ words: String, when fallback: TownWhen, place: String?, sharing: String, doer: UUID? = nil, now: Date = Date()) -> SymphonyTask? {
+    func add(_ words: String, when fallback: TownWhen, place: String?, sharing: String, doer: UUID? = nil, parse: Bool = true, now: Date = Date()) -> SymphonyTask? {
         let text = words.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return nil }
-        let said = CaptureParser.parse(text)
-        let t = SymphonyTask(userId: userId, title: said.title, context: sharing)
+        let said = parse ? CaptureParser.parse(text) : nil
+        let t = SymphonyTask(userId: userId, title: said?.title ?? text, context: sharing)
         t.bucket = "inbox"
         t.scope = ScopeRule.scopeForDomain(context: sharing, assignees: [doer], selfMemberId: myself)
         if let doer { t.assignedTo = doer; t.assignedToAll = [doer] }
         if let place { t.place = place; t.placeDirty = true }
         context.insert(t)
         context.queueSync(table: "tasks", recordId: t.id, type: "insert")
-        if let date = said.date { plan.move(t, to: .day(date, allDay: !said.hasTime)); t.endsOn = said.endDate; t.endsOnDirty = said.endDate != nil }
+        if let said, let date = said.date { plan.move(t, to: .day(date, allDay: !said.hasTime)); t.endsOn = said.endDate; t.endsOnDirty = said.endDate != nil }
         else { put(t, fallback, now: now, fresh: place != nil) }
         try? context.save()
         return t

@@ -111,6 +111,12 @@ struct TownShell: View {
         .background(Color.bgBase.ignoresSafeArea())
         #if DEBUG
         .frame(width: Self.pinned?.width, height: Self.pinned?.height)
+        // `-SymphonyDemo -TripHelperDemo …`: a trip unfolded over the town, at `-TownSize` when given.
+        .overlay {
+            if DemoMode.isOn, TownPage.argument("-TripHelperDemo") != nil, let trip = Trips.build(tasks).first {
+                TripHelperDemo(trip: trip, all: tasks, writer: writer)
+            }
+        }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         #endif
         .onGeometryChange(for: CGSize.self) { Self.pinned ?? $0.size } action: { now in

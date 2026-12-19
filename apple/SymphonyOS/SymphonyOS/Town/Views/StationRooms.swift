@@ -221,6 +221,8 @@ struct TripUnfold: View {
     @State private var open: Set<Trips.Part> = []
     @State private var typed: [Trips.Part: String] = [:]
     @State private var moved: Set<UUID> = []
+    /// What Symphony found when it looked into this trip, and the talk about it.
+    @State private var helper = TripHelper()
 
     private var away: [SymphonyTask] { Trips.whileAway(trip, among: all).filter { !moved.contains($0.id) } }
 
@@ -235,11 +237,24 @@ struct TripUnfold: View {
             }
             .buttonStyle(.plain)
             .padding(.bottom, 10)
+            TripNeedsYou(helper: helper, trip: trip, writer: writer).padding(.bottom, 12)
+            // Right under what needs you, so it's there without scrolling past every part.
+            TripTalkBar(helper: helper, trip: trip, userId: writer.userId).padding(.bottom, 12).id("helper-talk")
             TownSheet {
                 ForEach(Trips.Part.allCases) { part in partRow(part) }
             }
+            TripMemory(lines: helper.memory).padding(.top, 12).id("helper-memory")
         }
         .onAppear { if !away.isEmpty { open.insert(.away) } }
+        // Keyed on Retry too: a retried look belongs to this view and ends with it.
+        .task(id: [trip.id.uuidString, String(helper.attempt)]) {
+            #if DEBUG
+            if DemoMode.isOn { helper.useFixtures(trip: trip, all: all) }
+            #endif
+            await helper.start(trip: trip, userId: writer.userId)
+            // Open the parts Symphony filled in, where the person has nothing yet.
+            for part in [Trips.Part.todo, .packing] where helper.openCount(part) > 0 { open.insert(part) }
+        }
     }
 
     private var when: String {
@@ -254,11 +269,12 @@ struct TripUnfold: View {
         let steps = Trips.steps(part, trip)
         let state = Trips.state(part, trip, steps: steps, away: away)
         let isOpen = open.contains(part)
+        let helped = state == .empty && (helper.openCount(part) > 0 || helper.keptList(part))
         VStack(alignment: .leading, spacing: 0) {
             Button { withAnimation(.easeInOut(duration: 0.2)) { if isOpen { open.remove(part) } else { open.insert(part) } } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: part.icon).font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(state == .needsYou ? Color.amberStrong : state == .empty ? Color.textTertiary : Color.townGreen)
+                        .foregroundStyle(state == .needsYou ? Color.amberStrong : state == .empty && !helped ? Color.textTertiary : Color.townGreen)
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(part.title).font(.bodyLargeBold).foregroundStyle(Color.textPrimary)
@@ -276,11 +292,12 @@ struct TripUnfold: View {
             .accessibilityHint(isOpen ? "Folds it away" : "Opens it")
             if isOpen {
                 VStack(alignment: .leading, spacing: 0) {
-                    if part == .away { awayRows } else {
+                    if part == .away { awayRows; TripHelperCards(helper: helper, part: part, trip: trip, writer: writer) } else {
                         if part == .stay, let at = trip.task.location, !at.isEmpty {
                             Label(at, systemImage: "mappin.and.ellipse").font(.bodyMedium).foregroundStyle(Color.textPrimary).padding(.vertical, 8)
                         }
                         ForEach(steps) { s in TownRow(task: s, showsPlace: false, pictured: false, writer: writer, onOpen: onOpen) }
+                        TripHelperCards(helper: helper, part: part, trip: trip, writer: writer)
                         addLine(part)
                     }
                 }
@@ -306,7 +323,15 @@ struct TripUnfold: View {
             return away.count == 1 ? "\(away[0].title) is on a day you're away" : "\(away.count) things are on days you're away"
         default:
             let left = steps.filter { !$0.completed }
-            if steps.isEmpty { return "Nothing yet" }
+            if steps.isEmpty {
+                // Nothing of theirs here yet: say what Symphony has ready.
+                let suggested = helper.shown(in: part).filter { $0.status == "open" }
+                if !suggested.isEmpty {
+                    return suggested.allSatisfy { $0.kind == "checklist" } ? "A list from Symphony, ready to add" : "\(suggested.count) from Symphony"
+                }
+                if helper.keptList(part) { return "A list from Symphony, on the trip" }
+                return "Nothing yet"
+            }
             if left.isEmpty { return steps.count == 1 ? "Done: \(steps[0].title)" : "All \(steps.count) done" }
             return left.prefix(2).map(\.title).joined(separator: ", ") + (left.count > 2 ? ", and \(left.count - 2) more" : "")
         }
