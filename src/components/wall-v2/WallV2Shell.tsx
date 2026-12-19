@@ -1346,6 +1346,7 @@ export function WallV2Shell() {
           onOpenWork={handleOpenWork}
           onCompleteRow={handleCompleteRow}
           onUndoRow={handleUndoRow}
+          onPushTask={handleWallPushTask}
           onKidDone={isDisplayUser(user) ? undefined : handleKidDone}
           agenda={agenda}
           onSetDone={handleSetDone}

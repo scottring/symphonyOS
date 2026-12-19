@@ -464,7 +464,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
           selectedId: scene === 'call' ? 'g' : undefined,
         }}
         personPage={null} recipePage={null} recipeTitle={null}
-        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
+        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onPushTask={noop} onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
         v1={v1}
         math={math}
         energy={energyFixture(now)}

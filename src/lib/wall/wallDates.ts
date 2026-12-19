@@ -60,7 +60,14 @@ export function pushTargets(now: Date, weekStartsOn: WeekStart): Record<PushPres
     updates: { scheduledFor: sat, isAllDay: true, bucket: 'timed', isSomeday: false, weekDeferredAt: undefined },
     flash: `Moved to ${said} · ${shortDate(sat)}`,
   })
+  // Before 4am it is still "tonight": tomorrow is the day that has just begun.
+  const tomorrow = now.getHours() < 4 ? midnight(now) : plusDays(midnight(now), 1)
   return {
+    tomorrow: {
+      sub: shortDate(tomorrow),
+      updates: { scheduledFor: tomorrow, isAllDay: true, bucket: 'timed', isSomeday: false, weekDeferredAt: undefined },
+      flash: `Moved to tomorrow · ${shortDate(tomorrow)}`,
+    },
     'this-week': week(thisWeek, 'this week'),
     'next-week': week(nextWeek, 'next week'),
     'this-weekend': weekend(saturday(now, false), 'this weekend'),

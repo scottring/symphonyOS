@@ -34,6 +34,14 @@ describe('the house on the kitchen wall', () => {
     fireEvent.click(screen.getByRole('button', { name: /Defrost the freezer, done/ }))
     expect(onUndo).toHaveBeenCalledWith('1', 'Defrost the freezer')
   })
+  it('moves a thing to another day, and a ticked one has no move (Scott, 2026-12-18)', () => {
+    const onMove = vi.fn(), onDone = vi.fn()
+    render(<HouseStage notes={notes} members={members} onDone={onDone} onUndo={vi.fn()} onMove={onMove} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move Rake the leaves to another day' }))
+    expect(onMove).toHaveBeenCalledWith('2')
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Rake the leaves done' }))
+    expect(screen.queryByRole('button', { name: 'Move Rake the leaves to another day' })).toBeNull()
+  })
   it('says where private things are when that building is opened from the town', () => {
     render(<HouseStage start="bank" notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} />)
     expect(screen.getByText(/stay on phones and computers/)).toBeTruthy()

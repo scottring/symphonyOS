@@ -106,4 +106,22 @@ describe("the kitchen wall's Overview", () => {
     fireEvent.click(buttons[0])
     expect(turnOff).toHaveBeenCalledWith('switch.office_heater')
   })
+  it('a task can be moved to another day, and at night what is left goes to tomorrow in two taps (Scott, 2026-12-18)', () => {
+    const onOpenWork = vi.fn(), onPushTask = vi.fn(), base = props()
+    const t = (key: string, title: string) => ({ key, title, time: null, note: null, late: false, owners: [], ids: [key], open: key })
+    const routine = { key: 'routine-r', title: 'Puzzles', time: null, note: null, late: false, owners: [], ids: ['routine-r'], open: 'routine-r' }
+    const today = [t('task-prius', 'Get the Prius washed'), t('task-gift', 'Wrap the gift'), routine]
+    const { rerender } = render(<TownHome p={{ ...base, onOpenWork, onPushTask, town: { ...base.town!, today } }} night={false} />)
+    // Each task has its move button (a routine doesn't); by day, no put-off.
+    fireEvent.click(screen.getByRole('button', { name: 'Move Get the Prius washed to another day' }))
+    expect(onOpenWork).toHaveBeenCalledWith('prius')
+    expect(screen.queryByRole('button', { name: 'Move Puzzles to another day' })).toBeNull()
+    expect(screen.queryByText(/Not tonight/)).toBeNull()
+    rerender(<TownHome p={{ ...base, onOpenWork, onPushTask, town: { ...base.town!, today } }} night />)
+    const off = screen.getByRole('button', { name: /Not tonight: move all 2 to tomorrow/ })
+    fireEvent.click(off)
+    expect(onPushTask).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: /Tap again to move all 2 to tomorrow/ }))
+    expect(onPushTask.mock.calls).toEqual([['task-prius', 'tomorrow'], ['task-gift', 'tomorrow']])
+  })
 })

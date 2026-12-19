@@ -18,6 +18,7 @@ import type { DayAnchors, KioskScreenPick } from '@/lib/wall/activity/kioskScree
 import type { KioskDinner } from './KioskStages'
 import type { KidMath } from '@/hooks/useKidMath'
 import type { WallBoardData } from '@/lib/wall/activity/wallBoard'
+import type { PushPreset } from '../WallV2ItemActionSheet'
 
 export interface V1Kid {
   member: FamilyMember
@@ -76,6 +77,9 @@ export interface KioskHomeV1Props {
   /** Ticks a task or routine on the day's lists off (Scott, 2026-10-17).
    *  `title` names it in the flash when it isn't one of today's rows. */
   onCompleteRow?: (id: string, title?: string) => void
+  /** Moves a task (by its `task-` id) to another day, the way the move sheet
+   *  does: what "Left from today" puts off to tomorrow at night. */
+  onPushTask?: (id: string, preset: PushPreset) => void
   /** Puts a tick back (the Home's To do: tap again to undo). */
   onUndoRow?: (id: string, title?: string) => void
   /** One child's part of a school task, done or not: the last one finishes it. */

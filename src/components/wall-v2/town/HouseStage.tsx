@@ -3,7 +3,7 @@
 // The other buildings show beside it when the family has something there.
 // Presentation only: the Shell owns the notes and the writes.
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Check } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Check } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { CLOSE_UP, PAINTED, boxStyle, placeLabel, whereIs } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -16,6 +16,9 @@ export interface HouseStageProps {
   members: FamilyMember[]
   onDone: (id: string, title: string) => void
   onUndo: (id: string, title: string) => void
+  /** Opens the move sheet for a task (Tomorrow, a week, Later): what isn't
+   *  getting done today goes somewhere, from the wall too (Scott, 2026-12-18). */
+  onMove?: (id: string) => void
 }
 
 const PICTURE = [0, 0, CLOSE_UP.w, CLOSE_UP.h] as const
@@ -31,7 +34,7 @@ const when = (n: TownNote) =>
     ? `${n.late ? 'from ' : ''}${n.scheduledFor.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })}`
     : null
 
-export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: HouseStageProps) {
+export function HouseStage({ start = 'home', notes, members, onDone, onUndo, onMove }: HouseStageProps) {
   const town = useTown()
   const [buildingId, setBuilding] = useState(start)
   const [roomId, setRoom] = useState<string | null>(null)
@@ -100,6 +103,11 @@ export function HouseStage({ start = 'home', notes, members, onDone, onUndo }: H
                         <span className="kt-check" aria-hidden="true">{done && <Check strokeWidth={3} />}</span>
                         <span><b>{n.title}</b>{note && <small>{note}</small>}</span>
                       </button>
+                      {onMove && !done && (
+                        <button type="button" className="kt-move" aria-label={`Move ${n.title} to another day`} onClick={() => onMove(n.id)}>
+                          <CalendarClock aria-hidden="true" /><span>Move</span>
+                        </button>
+                      )}
                     </li>
                   )
                 })}</ul>

@@ -26,7 +26,7 @@ describe('WallV2ItemActionSheet', () => {
     expect(onSkip).toHaveBeenCalledWith('event-9', 'event')
   })
 
-  it('task: renders Mark complete + 5 push presets + Cancel; no Skip today', () => {
+  it('task: renders Mark complete + 6 push presets + Cancel; no Skip today', () => {
     const task: WallV2TimelineEvent = {
       id: 'task-od-1', icon: Calendar, tint: 'honey',
       title: 'Pay water bill', subtitle: 'Was due 3 days ago',
@@ -45,6 +45,7 @@ describe('WallV2ItemActionSheet', () => {
 
     // Visible affordances
     expect(screen.getByText('Mark complete')).toBeInTheDocument()
+    expect(screen.getByText('Tomorrow')).toBeInTheDocument()
     expect(screen.getByText('This week')).toBeInTheDocument()
     expect(screen.getByText('This weekend')).toBeInTheDocument()
     expect(screen.getByText('Next week')).toBeInTheDocument()
@@ -76,6 +77,7 @@ describe('WallV2ItemActionSheet', () => {
   })
 
   it.each([
+    ['Tomorrow',     'tomorrow'],
     ['This week',    'this-week'],
     ['This weekend', 'this-weekend'],
     ['Next week',    'next-week'],
@@ -161,7 +163,7 @@ describe('WallV2ItemActionSheet', () => {
     // Wed Oct 21 2026, weeks starting Saturday.
     const targets = pushTargets(new Date(2026, 9, 21, 15), 6)
     render(<WallV2ItemActionSheet event={task} onSkip={vi.fn()} onMarkDone={vi.fn()} onPushTask={vi.fn()} pushTargets={targets} onClose={vi.fn()} />)
-    for (const sub of ['Sat, Oct 17 – Fri, Oct 23', 'Sat, Oct 24 – Fri, Oct 30', 'Sat, Oct 24', 'Sat, Oct 31', 'No date']) {
+    for (const sub of ['Thu, Oct 22', 'Sat, Oct 17 – Fri, Oct 23', 'Sat, Oct 24 – Fri, Oct 30', 'Sat, Oct 24', 'Sat, Oct 31', 'No date']) {
       expect(screen.getByText(sub)).toBeInTheDocument()
     }
   })

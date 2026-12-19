@@ -46,6 +46,7 @@ import { doneAnnouncement, finishedLive } from '@/lib/wall/activity/kioskAlarm'
 import { speechFor } from '@/lib/wall/voice/wallVoiceActions'
 import { isIngredientLine, scaledLine, cookingSteps } from '@/lib/wall/activity/cookingModel'
 import type { KioskCommand } from '@/lib/wall/activity/kioskCommands'
+import type { PushPreset } from '../WallV2ItemActionSheet'
 import type { KioskActivity } from './useKioskActivity'
 import { useCookingRecipe } from './useCookingRecipe'
 import { TellSymphonyPill, type WallVoice } from './KioskTellSymphony'
@@ -147,6 +148,8 @@ export interface KioskCanvasProps {
   /** Ticks a task or routine on the day's lists off. */
   onCompleteRow?: (id: string, title?: string) => void
   onUndoRow?: (id: string, title?: string) => void
+  /** Moves a task to another day (the move sheet's presets). */
+  onPushTask?: (id: string, preset: PushPreset) => void
   /** All of today · This weekend (the dock's Today), and its checks both ways. */
   agenda?: Record<AgendaView, AgendaDay[]> & { sometime?: AgendaRow[]; week?: AgendaDay[] }
   onSetDone?: (row: AgendaRow, done: boolean) => void
@@ -492,7 +495,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
         <KioskWallHome
           {...p.v1} now={p.v1.at ?? p.now} members={p.members} dinner={p.dinner} bedtime={p.bedtime}
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
-          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onKidDone={p.onKidDone}
+          onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onPushTask={p.onPushTask} onKidDone={p.onKidDone}
           town={townOn ? {
             notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), ...overview,
             // The school opens its own page: the digest, each child's homework.
@@ -596,7 +599,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'house':
       content = houseNotes && p.onCompleteRow && p.onUndoRow
-        ? <HouseStage key={stage.building ?? 'home'} start={stage.building} notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} />
+        ? <HouseStage key={stage.building ?? 'home'} start={stage.building} notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} onMove={p.onOpenWork} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
     case 'howto':

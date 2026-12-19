@@ -6,7 +6,7 @@
 // coming up. Nothing is laid over the picture but the buildings' signs. Everything else (recipes, cooking, jobs,
 // lists, lights, the mic) stays on the bar below. Presentation only.
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Briefcase, Check, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
+import { Briefcase, CalendarClock, Check, ChevronRight, Moon, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -156,7 +156,28 @@ function SchoolList({ p, ticks, later, cap, digest, night }: { p: KioskHomeV1Pro
   )
 }
 
-function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string; p: KioskHomeV1Props; ticks: Ticks<DayRow>; cap: number }) {
+/** A row that is only tasks: those can move to another day; routines and
+ *  events can't. */
+const taskIds = (r: DayRow) => (r.ids.length > 0 && r.ids.every((id) => id.startsWith('task-')) ? r.ids : [])
+
+/** At night, what's left can be put off in one go so the lights really go
+ *  out (Scott, 2026-12-18: "I'm obviously not going to get that done
+ *  tonight"). The first tap asks, the second moves them. */
+function PutOff({ rows, onPush }: { rows: DayRow[]; onPush: (id: string) => void }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 5000); return () => clearTimeout(t) }, [sure])
+  if (!rows.length) return null
+  const n = rows.length
+  const words = n === 1 ? 'it' : `all ${n}`
+  return (
+    <button type="button" className={`th-putoff${sure ? ' is-sure' : ''}`}
+      onClick={() => { if (!sure) { setSure(true); return } setSure(false); rows.forEach((r) => taskIds(r).forEach(onPush)) }}>
+      <Moon aria-hidden="true" />{sure ? `Tap again to move ${words} to tomorrow` : `Not tonight: move ${words} to tomorrow`}
+    </button>
+  )
+}
+
+function DayList({ title, empty, p, ticks, cap, night = false }: { title: string; empty: string; p: KioskHomeV1Props; ticks: Ticks<DayRow>; cap: number; night?: boolean }) {
   const { all, ticked, flip } = ticks
   // Dinner is never the one left out.
   const shown = all.slice(0, cap), dinner = all.find((r) => r.dinner)
@@ -175,6 +196,11 @@ function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string
           <div key={r.key} className={`th-row${done ? ' is-done' : ''}${r.dinner ? ' is-dinner' : ''}`}>
             {r.time && <span className="th-time">{r.time}</span>}
             {onOpen ? <button type="button" className="th-words" onClick={onOpen}>{words}</button> : <span className="th-words">{words}</span>}
+            {!done && taskIds(r).length > 0 && p.onOpenWork && (
+              <button type="button" className="th-move" aria-label={`Move ${r.title} to another day`} onClick={() => p.onOpenWork!(taskIds(r)[0].slice(5))}>
+                <CalendarClock aria-hidden="true" />
+              </button>
+            )}
             {r.ids.length > 0 && p.onCompleteRow && (
               <Ring done={done} label={done ? `${r.title}, done. Tap to undo` : `Mark ${r.title} done`}
                 onClick={() => flip(r.key, r, i, (d) => r.ids.forEach((id, n) => (d ? p.onCompleteRow! : p.onUndoRow ?? (() => {}))(id, n ? undefined : r.title)))} />
@@ -183,6 +209,7 @@ function DayList({ title, empty, p, ticks, cap }: { title: string; empty: string
         )
       })}
       {!all.length && <p className="th-quiet">{empty}</p>}
+      {night && p.onPushTask && <PutOff rows={all.filter((r) => !ticked.has(r.key) && taskIds(r).length > 0)} onPush={(id) => p.onPushTask!(id, 'tomorrow')} />}
     </section>
   )
 }
@@ -280,7 +307,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
       <div ref={box} className="th-side">
         {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
         <SchoolList p={p} ticks={schoolTicks} later={school.length - due.length} cap={caps.school} digest={digest} night={night} />
-        <DayList title={night ? 'Left from today' : 'Today'} empty="Nothing left today." p={p} ticks={todayTicks} cap={caps.today} />
+        <DayList title={night ? 'Left from today' : 'Today'} empty="Nothing left today." p={p} ticks={todayTicks} cap={caps.today} night={night} />
         <DayList title="Coming up" empty="Nothing in the next week." p={p} ticks={aheadTicks} cap={caps.ahead} />
       </div>
     </div>

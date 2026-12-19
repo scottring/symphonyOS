@@ -56,6 +56,19 @@ describe('pushTargets', () => {
     expect(t.someday.flash).toBe('Moved to Later')
   })
 
+  it('puts a task on tomorrow, all day, and says so (Scott, 2026-12-18)', () => {
+    expect(localYmd(t.tomorrow.updates.scheduledFor!)).toBe('2026-10-22')
+    expect(t.tomorrow.updates.isAllDay).toBe(true)
+    expect(t.tomorrow.updates.bucket).toBe('timed')
+    expect(t.tomorrow.sub).toBe('Thu, Oct 22')
+    expect(t.tomorrow.flash).toBe('Moved to tomorrow · Thu, Oct 22')
+  })
+
+  it('after midnight, tomorrow is the day that has just begun', () => {
+    const late = pushTargets(new Date(2026, 9, 22, 1, 30), SAT)
+    expect(localYmd(late.tomorrow.updates.scheduledFor!)).toBe('2026-10-22')
+  })
+
   it('follows the week start it is given', () => {
     const sun = pushTargets(WED, 0)
     expect(sun['this-week'].sub).toBe('Sun, Oct 18 – Sat, Oct 24')
