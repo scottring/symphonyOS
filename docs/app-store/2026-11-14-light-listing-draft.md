@@ -1,4 +1,44 @@
-# Symphony light edition: App Store listing draft
+# Symphony: App Store listing draft — "Your life as a map"
+
+2026-11-14, retitled 2026-12-19. A draft for the owner to edit. Nothing here has been submitted.
+
+## 0. Town rewrite (2026-12-19) — use this, not sections 1–5
+
+Sections 1–5 below describe the retired year-planner version (the guided walk, goals as flags on a mountain, Year/Season/Month). Symphony is now the town, so those sections are kept only for reference. Sections 6–10 (privacy, permissions, review notes, URLs, open questions) were written for that build too and must be rechecked against the town build before submitting. Wording follows the public portfolio page (scottkaufman.org/portfolio).
+
+**App name:** Symphony  (8 of 30)
+
+**Subtitle:** `Your life as a map`  (18 of 30)
+
+**Promotional text**
+`Symphony draws your life as a small painted town. Each thing to do hangs in the building it belongs to, and a lit building needs you today.`  (139 of 170)
+
+**Keywords**
+`to-do,tasks,map,town,life,family,household,daily planner,reminders,foldable,dual screen`  (87 of 100)
+
+**Description**
+
+```
+Symphony draws your life as a small painted town. Home, work, school, the station, health, friends and family: each building is a part of your life, and each thing to do hangs in the one it belongs to.
+
+A lit building needs you today. Tap it and you're inside, with each note hanging in its room. Finish the last thing there and the lights go out.
+
+Add something by typing a line or saying it, and Symphony puts it in the right building. You can also say "Hey Siri, add to Symphony."
+
+The picture has to be useful, or it's only decoration. So every page also works as a plain, readable list, and nothing important lives only in the painting.
+
+Your day stays on one page: what's next, what's left, what's for dinner. On a folding iPhone, the outside screen is your day in order. Open the phone and your whole life is there.
+
+Your day on one page. Your life on one map.
+```
+
+Count: 867 characters.
+
+Claims to check against the build before submitting: the room guess for typed and spoken tasks (`symphony-agent` `mode:"place"`), the Siri phrase, the plain-list view on every page, and the folding-phone screens. Symphony is not taking new households, so whether this listing is ever submitted is the owner's call.
+
+---
+
+# Original draft (2026-11-14): retired year-planner version
 
 2026-11-14. A draft for the owner to edit. Nothing here has been submitted. Sources: the light-version spec (`docs/superpowers/specs/2026-11-13-iphone-light-version-design.md`), the foundations plan (`docs/superpowers/plans/2026-11-13-iphone-light-foundations.md`), `apple/SymphonyOS/project.yml`, `apple/SymphonyOS/SymphonyOS/App/Info.plist`, and the Swift sources under `apple/SymphonyOS/SymphonyOS/`. Character counts are shown next to each limited field.
 
