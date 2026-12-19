@@ -28,6 +28,10 @@ export interface OverviewRow {
   open: string | null
 }
 
+/** A row that is only tasks: those can move to another day; routines and
+ *  events can't. */
+export const taskIds = (r: { ids: string[] }) => (r.ids.length > 0 && r.ids.every((id) => id.startsWith('task-')) ? r.ids : [])
+
 const DAY = 86_400_000
 const dayNo = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY
 /** "5:15p" → "5:15", "4p" → "4:00". */
@@ -109,4 +113,91 @@ export function overviewAhead(o: { days: WallDayData[]; tasks: TownTask[]; membe
     })
   }
   return out.sort((a, b) => (a.at === b.at ? 0 : a.at - b.at)).map(({ at: _at, ...r }) => r)
+}
+
+/** One of the day's timed things on the Overview's calendar (Scott,
+ *  2026-12-19: the wall's right side as today's family calendar). */
+export interface CalendarRow {
+  key: string
+  title: string
+  /** "11:00". */
+  time: string
+  /** "12:00", or null for a short one. */
+  end: string | null
+  /** Where, or "3 steps". */
+  sub: string | null
+  owners: string[]
+  /** The routines and tasks a tick finishes; none for an appointment. */
+  ids: string[]
+  open: string | null
+  /** Over (faded); never on tomorrow's. */
+  past: boolean
+  /** Under way or starting soon; never on tomorrow's. */
+  now: boolean
+  kind: WallTodayRow['kind']
+  /** Epoch ms it starts, for the now line and "more tonight". */
+  at: number
+}
+
+export interface CalendarAllDay { key: string; title: string; owners: string[] }
+
+export interface OverviewCalendar { allDay: CalendarAllDay[]; timed: CalendarRow[] }
+
+/** "5:15p" → 17:15 as minutes after midnight; "7:20" is read as written. */
+const minutesOf = (t: string) => {
+  const m = t.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])?/i)
+  if (!m) return 0
+  const ap = m[3]?.toLowerCase()
+  let h = Number(m[1])
+  if (ap === 'p' && h < 12) h += 12
+  if (ap === 'a' && h === 12) h = 0
+  return h * 60 + Number(m[2] ?? 0)
+}
+
+/** A day of the family calendar, everything on the clock in time order,
+ *  what's over included: the day's timed rows (family calendars and events
+ *  marked Family, timed routines and tasks), its all-day events, and each
+ *  child's special day. Health, money and work things never show. */
+export function overviewCalendar(o: {
+  rows: WallTodayRow[]
+  days: WallDayData[]
+  kids: { member: Pick<FamilyMember, 'id' | 'name'>; special: string | null; tomorrowSpecial: string | null }[]
+  tasks: TownTask[]
+  members: FamilyMember[]
+  now: Date
+  day: 'today' | 'tomorrow'
+}): OverviewCalendar {
+  const tomorrow = o.day === 'tomorrow'
+  const start = new Date(o.now.getFullYear(), o.now.getMonth(), o.now.getDate() + (tomorrow ? 1 : 0)).getTime()
+  const hidden = offWallIds(o.tasks)
+  const timed: CalendarRow[] = []
+  for (const r of o.rows) {
+    if (hidden.has(r.id)) continue
+    const time = clock(r.time)
+    const ids = r.kind === 'event' ? [] : [r.id]
+    // The same thing on two people's lists is one row, and one tick.
+    const twin = timed.find((x) => same(x.title, r.title) && x.time === time)
+    if (twin) {
+      twin.ids.push(...ids.filter((id) => !twin.ids.includes(id)))
+      twin.owners = [...new Set([...twin.owners, ...r.owners])]
+      continue
+    }
+    timed.push({
+      key: r.id, title: r.title, time, end: r.end ? clock(r.end) : null, sub: r.sub, owners: [...r.owners], ids, open: r.id,
+      past: !tomorrow && r.past, now: !tomorrow && r.now, kind: r.kind, at: r.startsAt ?? start + minutesOf(r.time) * 60_000,
+    })
+  }
+  timed.sort((a, b) => a.at - b.at)
+  const allDay: CalendarAllDay[] = []
+  const day = o.days.find((d) => dayNo(d.date) === dayNo(new Date(start)))
+  for (const it of day ? Object.values(day.items).flat() : []) {
+    if (it.type !== 'event' || !it.allDay || hidden.has(it.id) || /^specials\b/i.test(it.title)) continue
+    if (allDay.some((a) => a.key === it.id || same(a.title, it.title))) continue
+    allDay.push({ key: it.id, title: it.title, owners: boardOwnersOf(it, o.members).filter((id) => id !== HOUSEHOLD_ID) })
+  }
+  for (const k of o.kids) {
+    const special = tomorrow ? k.tomorrowSpecial : k.special
+    if (special) allDay.push({ key: `special-${k.member.id}`, title: `${k.member.name.split(' ')[0]}: ${special}`, owners: [k.member.id] })
+  }
+  return { allDay, timed }
 }

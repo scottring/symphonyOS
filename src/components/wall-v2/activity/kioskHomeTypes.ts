@@ -11,7 +11,7 @@ import type { WallTodayRow, KidSchoolWork } from '@/lib/wall/wallMomentsModel'
 import type { KidHomeworkRow } from '@/lib/wall/kidDayModel'
 import type { TownNote } from '@/lib/town/townNotes'
 import type { HouseWarning } from '@/lib/wall/lights/homeAssistant'
-import type { OverviewRow } from '@/lib/wall/activity/overview'
+import type { OverviewCalendar, OverviewRow } from '@/lib/wall/activity/overview'
 import type { DigestLine } from '@/lib/wall/school/schoolTodo'
 import type { BedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import type { DayAnchors, KioskScreenPick } from '@/lib/wall/activity/kioskScreen'
@@ -88,7 +88,15 @@ export interface KioskHomeV1Props {
    *  own line, and the way into a building. Absent, Home is the paper sheet. */
   /** School work nobody has put a child on: it must not go missing. */
   schoolLoose?: KidHomeworkRow[]
-  town?: { notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void; today: OverviewRow[]; ahead: OverviewRow[]; /** Tasks ticked off today, by name. */ done: string[] }
+  town?: {
+    notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void
+    /** Today's family calendar (the strip beside the town), and tomorrow's for the night. */
+    calendar: OverviewCalendar; tomorrowCalendar: OverviewCalendar
+    /** Today's to-dos with no time, school's own left out: counted on the
+     *  House's sign, listed inside it (HouseStage). */
+    todo: OverviewRow[]
+    /** Tasks ticked off today, by name. */ done: string[]
+  }
   /** Away mode and heaters left on, from Home Assistant on the wall Pi
    *  (Scott, 2026-12-18). Absent off the Pi. A heater can be turned off here. */
   homeAlerts?: { warnings: HouseWarning[]; turnOff: (id: string) => void }

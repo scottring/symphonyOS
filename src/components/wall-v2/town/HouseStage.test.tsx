@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import type { FamilyMember } from '@/types/family'
 import { townNotes } from '@/lib/town/townNotes'
+import type { OverviewRow } from '@/lib/wall/activity/overview'
 import { HouseChip } from './HouseChip'
 import { HouseStage } from './HouseStage'
 
@@ -51,5 +52,41 @@ describe('the house on the kitchen wall', () => {
     expect(screen.queryByRole('button', { name: /^Administrative/ })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: /^Shops/ }))
     expect(screen.getByText('Winter boots')).toBeTruthy()
+  })
+  describe('today’s to-dos with no time (they left the Overview’s strip, 2026-12-19)', () => {
+    const t = (key: string, title: string, o: Partial<OverviewRow> = {}): OverviewRow => ({ key, title, time: null, note: null, late: false, owners: [], ids: [key], open: null, ...o })
+    const rows = [t('task-prius', 'Get the Prius washed', { note: 'Was due Tuesday', late: true, owners: ['sk'] }), t('task-gift', 'Wrap the gift'), t('routine-r', 'Puzzles', { ids: ['routine-r', 'routine-s'] }), t('task-1', 'Defrost the freezer')]
+    const todo = (o = {}) => ({ rows, night: false, onDone: vi.fn(), onUndo: vi.fn(), onPush: vi.fn(), ...o })
+    it('lists them on the whole house, each ticked where it stands and moved, and a placed one only once', () => {
+      const td = todo(), onMove = vi.fn()
+      render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} onMove={onMove} todo={td} />)
+      expect(screen.getByRole('heading', { name: 'To do' })).toBeTruthy()
+      expect(screen.getByText('Was due Tuesday, Scott')).toBeTruthy()
+      expect(screen.getAllByText('Defrost the freezer')).toHaveLength(1)
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Puzzles done' }))
+      expect(td.onDone.mock.calls).toEqual([['routine-r', 'Puzzles'], ['routine-s', undefined]])
+      fireEvent.click(screen.getByRole('button', { name: 'Puzzles, done. Tap to undo' }))
+      expect(td.onUndo).toHaveBeenCalledTimes(2)
+      fireEvent.click(screen.getByRole('button', { name: 'Move Get the Prius washed to another day' }))
+      expect(onMove).toHaveBeenCalledWith('prius')
+      expect(screen.queryByRole('button', { name: 'Move Puzzles to another day' })).toBeNull()
+      // By day, nothing is put off.
+      expect(screen.queryByText(/Not tonight/)).toBeNull()
+    })
+    it('keeps them to the whole house: a room shows its own', () => {
+      render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} todo={todo()} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Kitchen, 1 to do' }))
+      expect(screen.queryByRole('heading', { name: 'To do' })).toBeNull()
+      expect(screen.getByText('Defrost the freezer')).toBeTruthy()
+    })
+    it('at night, what is left goes to tomorrow in two taps (Scott, 2026-12-18)', () => {
+      const td = todo({ night: true })
+      render(<HouseStage notes={notes} members={members} onDone={vi.fn()} onUndo={vi.fn()} todo={td} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Wrap the gift done' }))
+      fireEvent.click(screen.getByRole('button', { name: /Not tonight: move all 2 to tomorrow/ }))
+      expect(td.onPush).not.toHaveBeenCalled()
+      fireEvent.click(screen.getByRole('button', { name: /Tap again to move all 2 to tomorrow/ }))
+      expect(td.onPush.mock.calls).toEqual([['task-prius'], ['task-1']])
+    })
   })
 })

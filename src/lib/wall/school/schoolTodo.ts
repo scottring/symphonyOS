@@ -101,3 +101,11 @@ export function digestLine(digests: SchoolDigest[] | undefined, now: Date): Dige
   const day = new Date(y, m - 1, d).toLocaleDateString('en-US', ago < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric' })
   return { text: `No digest since ${day}. Check ClassDojo. These are still open:`, bad: true }
 }
+
+/** Each thing once: what School lists is School's, so the Overview's other
+ *  lists leave it out (by its tasks, or by its name). */
+export function schoolOwns(school: SchoolTodo[]): (r: { key: string; title: string; ids: string[] }) => boolean {
+  const ids = new Set(school.flatMap((s) => [...s.ids, ...s.kids.map((k) => k.taskId)]).map((id) => `task-${id}`))
+  const names = new Set(school.map((s) => s.title.trim().toLowerCase()))
+  return (r) => ids.has(r.key) || (r.ids.length > 0 && r.ids.every((id) => ids.has(id))) || names.has(r.title.trim().toLowerCase())
+}

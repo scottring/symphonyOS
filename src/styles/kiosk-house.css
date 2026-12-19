@@ -102,7 +102,6 @@
 .is-dinner .th-words b { font: 500 calc(33 * var(--p)) / 1.12 var(--kw-serif); }
 .is-done .th-words b { text-decoration: line-through; opacity: .6; }
 .th-time { flex: none; min-width: calc(62 * var(--p)); font: 600 calc(25 * var(--p)) / 1.2 var(--kw-sans); color: var(--kq-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
-section[aria-label="Coming up"] .th-time { min-width: calc(118 * var(--p)); }
 .is-v1 .th-kid, .is-v1 .th-ring { flex: none; box-sizing: border-box; width: calc(54 * var(--p)); height: calc(54 * var(--p)); padding: 0; display: grid; place-items: center; border-radius: 999px; border: calc(4 * var(--p)) solid var(--c, var(--kq-done)); background: var(--kq-paper); color: var(--kq-ink); font: 700 calc(25 * var(--p)) / 1 var(--kw-sans); }
 .is-v1 .th-kid.is-on, .is-v1 .th-ring.is-on { background: var(--c, var(--kq-done)); color: #fff; }
 .th-kid svg, .th-ring svg { width: calc(32 * var(--p)); height: calc(32 * var(--p)); }
@@ -120,3 +119,40 @@ section[aria-label="Coming up"] .th-time { min-width: calc(118 * var(--p)); }
 .th-alert-mark { flex: none; width: calc(30 * var(--p)); height: calc(30 * var(--p)); color: var(--kq-lead); }
 .th-off { flex: none; min-height: calc(56 * var(--p)); padding: 0 calc(22 * var(--p)); border: 0; border-radius: 999px; background: var(--kq-lead); color: #fff; font: 600 calc(23 * var(--p)) / 1 var(--kw-sans); cursor: pointer; }
 .dark .th-off, .th[data-home='night'] .th-off { color: #22180f; }
+
+/* Today's family calendar beside the town (Scott, 2026-12-19; mockup
+   .superpowers/wall-calendar-mockup.html): all-day chips on top, then the day
+   by the clock, each row edged in its person's colour (the family's green
+   for several or none), what's over faded, a line at now. */
+.th { --th-family: #15695a; --th-now: #b45309; --th-chip: #efe9df; }
+.is-dark .th, .th[data-home='night'] { --th-family: #5fb39f; --th-now: #f0a066; --th-chip: #2a3436; }
+.th-cal { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.is-v1 .th-cal-head { flex: none; width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: calc(16 * var(--p)); margin: 0 0 calc(10 * var(--p)); padding: 0; border: 0; background: none; color: inherit; text-align: left; }
+.th-cal-head h2 { margin: 0; font: 600 calc(46 * var(--p)) / 1 var(--kw-serif); color: var(--kq-ink); }
+.th-cal-head span { font: 400 calc(23 * var(--p)) / 1.2 var(--kw-sans); color: var(--kq-muted); }
+.th-allday { flex: none; display: flex; flex-wrap: wrap; gap: calc(8 * var(--p)); margin-bottom: calc(14 * var(--p)); }
+.th-chip { display: inline-flex; align-items: center; gap: calc(8 * var(--p)); max-width: 100%; padding: calc(6 * var(--p)) calc(16 * var(--p)) calc(6 * var(--p)) calc(7 * var(--p)); border-radius: 999px; background: var(--th-chip); color: var(--kq-ink); font: 500 calc(21 * var(--p)) / 1.2 var(--kw-sans); }
+.th-chip:not(:has(.th-ppl)) { padding-left: calc(16 * var(--p)); }
+.th-day { flex: none; border-top: 1px solid var(--kq-row-line); }
+.th-cal-row { display: flex; align-items: flex-start; gap: calc(14 * var(--p)); padding: calc(9 * var(--p)) 0; border-bottom: 1px solid var(--kq-row-line); }
+.th-cal-row .th-time { min-width: calc(76 * var(--p)); padding-top: calc(4 * var(--p)); }
+.th-time small { display: block; font: 400 calc(18 * var(--p)) / 1.2 var(--kw-sans); color: var(--kq-muted); }
+.is-v1 .th-cal-row .th-words { min-height: calc(50 * var(--p)); padding: 0 0 0 calc(12 * var(--p)); }
+.is-v1 .th-cal-row .th-edge { border-left: calc(6 * var(--p)) solid var(--c, var(--th-family)); }
+.th-cal-row .th-words b { font: 600 calc(26 * var(--p)) / 1.22 var(--kw-sans); }
+.th-cal-row .th-words small { font-size: calc(20 * var(--p)); }
+.th-cal-row.is-past { opacity: .42; }
+.th-cal-row.is-past .th-words b { font-weight: 500; }
+.th-cal-row.is-dinner .th-words b { font: 600 calc(26 * var(--p)) / 1.22 var(--kw-sans); color: var(--th-family); }
+.th-cal-row.is-done .th-words b { text-decoration: line-through; opacity: .6; }
+.th-cal-row .th-ring, .th-cal-row .th-move { align-self: center; }
+.th-ppl { flex: none; display: flex; gap: calc(4 * var(--p)); padding-top: calc(4 * var(--p)); }
+.th-who { display: inline-grid; place-items: center; width: calc(34 * var(--p)); height: calc(34 * var(--p)); border-radius: 50%; background: var(--th-family); color: #fff; font: 600 calc(17 * var(--p)) / 1 var(--kw-sans); }
+.is-v1 .th-plan { flex: none; align-self: center; min-height: calc(52 * var(--p)); padding: 0 calc(20 * var(--p)); border: 0; border-radius: 999px; background: var(--th-family); color: #fff; font: 600 calc(21 * var(--p)) / 1 var(--kw-sans); white-space: nowrap; }
+.th-now { display: flex; align-items: center; gap: calc(10 * var(--p)); margin: calc(-2 * var(--p)) 0; padding: calc(2 * var(--p)) 0; color: var(--th-now); font: 600 calc(19 * var(--p)) / 1.2 var(--kw-sans); }
+.th-now::after { content: ''; flex: 1; height: calc(3 * var(--p)); border-radius: 2px; background: var(--th-now); }
+.is-v1 .th-foot { flex: none; display: inline-flex; align-items: center; gap: calc(4 * var(--p)); align-self: flex-start; min-height: calc(48 * var(--p)); margin: calc(4 * var(--p)) 0 0; padding: 0; border: 0; background: none; color: var(--kq-muted); font: 500 calc(21 * var(--p)) / 1.2 var(--kw-sans); }
+.th-foot svg { width: calc(24 * var(--p)); height: calc(24 * var(--p)); }
+/* The night's put-off under the House's To do. */
+.is-v1 .kt-lists .th-putoff { width: 100%; margin-top: calc(14 * var(--p)); min-height: calc(64 * var(--p)); padding: 0 calc(20 * var(--p)); display: flex; align-items: center; justify-content: center; gap: calc(12 * var(--p)); border-radius: 999px; border: calc(2 * var(--p)) solid var(--kw-line); background: none; color: var(--kw-ink); font: 500 calc(24 * var(--p)) / 1.2 var(--kw-sans); }
+.is-v1 .kt-lists .th-putoff.is-sure { background: var(--kw-ink); border-color: var(--kw-ink); color: var(--kw-bg, #fff); }

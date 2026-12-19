@@ -63,7 +63,8 @@ import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
 import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
-import { overviewAhead, overviewToday } from '@/lib/wall/activity/overview'
+import { overviewCalendar, overviewToday } from '@/lib/wall/activity/overview'
+import { schoolOwns, schoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { WallDayData } from '@/hooks/useWallData'
 import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
 import { useDragScroll } from './useDragScroll'
@@ -215,7 +216,7 @@ function useWallFonts(on: boolean) {
 }
 
 /** What the Shell hands the v1 Home; the canvas adds the handlers. */
-export type KioskV1Data = Pick<KioskHomeV1Props, 'pick' | 'anchors' | 'kids' | 'restLine' | 'restSub' | 'notes' | 'talks' | 'question' | 'tomorrow' | 'weekend' | 'onAnotherQuestion' | 'board' | 'jobs'> & {
+export type KioskV1Data = Pick<KioskHomeV1Props, 'pick' | 'anchors' | 'kids' | 'restLine' | 'restSub' | 'notes' | 'talks' | 'question' | 'tomorrow' | 'weekend' | 'onAnotherQuestion' | 'board' | 'jobs' | 'schoolLoose'> & {
   onNotes: () => void
   /** The day's scenes, for picking one by hand (Scott, 2026-10-20). `clock`
    *  is the scene the clock would show; `held` when a pick is leading. */
@@ -263,15 +264,20 @@ export function KioskCanvas(p: KioskCanvasProps) {
   })
   const chips = heldChips(state, nowMs, hold)
   const houseNotes = useMemo(() => (p.house ? townNotes(p.house, p.v1?.at ?? p.now).filter(onKitchenWall) : null), [p.house, p.v1?.at, p.now])
-  // The Overview's two lists: the rest of today, and the days ahead.
+  // The Overview: today's family calendar (tomorrow's at night), and the
+  // to-dos with no time, which the House's sign counts and the House lists.
   const overview = useMemo(() => {
     const now = p.v1?.at ?? p.now, tasks = p.house ?? []
+    const cal = (rows: WallTodayRow[], day: 'today' | 'tomorrow') => overviewCalendar({ rows, days: p.days ?? [], kids: p.v1?.kids ?? [], tasks, members: p.members, now, day })
+    const today = p.v1 ? overviewToday({ rows: p.v1.weekend.rows, anytime: p.v1.weekend.anytime.map((a) => ({ ...a, ids: a.ids ?? [] })), tasks, now }) : []
+    const school = p.v1 ? schoolOwns(schoolTodo({ kids: p.v1.kids, notes: houseNotes ?? [], ahead: p.v1.board?.school ?? [], loose: p.v1.schoolLoose, now })) : () => false
     return {
-      today: p.v1 ? overviewToday({ rows: p.v1.weekend.rows, anytime: p.v1.weekend.anytime.map((a) => ({ ...a, ids: a.ids ?? [] })), tasks, now }) : [],
+      calendar: cal(p.v1?.weekend.rows ?? [], 'today'),
+      tomorrowCalendar: cal(p.v1?.weekend.tomorrow ?? [], 'tomorrow'),
+      todo: today.filter((r) => !r.time && !school(r)),
       done: (p.days ?? []).filter((d) => d.isToday).flatMap((d) => Object.values(d.items).flat()).filter((it) => it.type === 'task' && it.completed).map((it) => it.title),
-      ahead: overviewAhead({ days: p.days ?? [], tasks, members: p.members, now }),
     }
-  }, [p.v1, p.now, p.house, p.days, p.members])
+  }, [p.v1, p.now, p.house, p.days, p.members, houseNotes])
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
   // Home is the town, unless a pot on the stove has the side column.
@@ -599,7 +605,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'house':
       content = houseNotes && p.onCompleteRow && p.onUndoRow
-        ? <HouseStage key={stage.building ?? 'home'} start={stage.building} notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} onMove={p.onOpenWork} />
+        ? <HouseStage key={stage.building ?? 'home'} start={stage.building} notes={houseNotes} members={p.members} onDone={(id, title) => p.onCompleteRow!(`task-${id}`, title)} onUndo={(id, title) => p.onUndoRow!(`task-${id}`, title)} onMove={p.onOpenWork}
+            todo={p.v1 ? {
+              rows: overview.todo, night: wallHome(p.v1.pick, p.v1.at ?? p.now) === 'night',
+              onDone: p.onCompleteRow, onUndo: p.onUndoRow, onPush: p.onPushTask ? (id) => p.onPushTask!(id, 'tomorrow') : undefined,
+            } : undefined} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing to show.</p></div>
       break
     case 'howto':

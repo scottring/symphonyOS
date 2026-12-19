@@ -18,7 +18,8 @@ import { useMemo, useState } from 'react'
 import { Sun, Plus, ClipboardList, StickyNote, Moon, Settings, Users } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import type { WallMoment } from '@/lib/wall/wallMoment'
-import type { WallTodayRow } from '@/lib/wall/wallMomentsModel'
+import { wallClock, type WallTodayRow } from '@/lib/wall/wallMomentsModel'
+import type { WallDayData } from '@/hooks/useWallData'
 import type { KidRow } from '@/lib/wall/kidDayModel'
 import { buildBedtimeGrid } from '@/lib/wall/activity/kioskRoutines'
 import { normalizeGroceryText, proposeGroceries, type GroceryLine } from '@/lib/wall/activity/groceryProposal'
@@ -314,7 +315,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   const row = (id: string, h: number, min: number, title: string, owners: string[], sub: string | null = null, endH?: number, endMin = 0, kind: WallTodayRow['kind'] = 'event'): WallTodayRow => {
     const end = at(endH ?? h + 1, endH != null ? endMin : min)
     return {
-      id, kind, time: `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''}${h < 12 ? 'a' : 'p'}`, end: null, title, sub, owners,
+      id, kind, time: `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''}${h < 12 ? 'a' : 'p'}`, end: end - at(h, min) >= 45 * 60_000 ? wallClock(new Date(end)) : null, title, sub, owners,
       past: end <= now.getTime(), now: at(h, min) <= now.getTime() + 45 * 60_000 && end > now.getTime(), startsAt: at(h, min), endsAt: end,
     }
   }
@@ -471,6 +472,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         house={HOUSE}
+        days={[{ date: new Date(now), isToday: true, birthdays: [], milestones: [], items: { all: [{ id: 'event-grandma', type: 'event', title: 'Grandma and Grandpa visiting', startTime: null, endTime: null, completed: false, allDay: true }] } } as unknown as WallDayData]}
         lights={new URLSearchParams(window.location.search).get('alerts') === '1' ? ALERT_LIGHTS : undefined}
         schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}
         onSetDone={noop}
