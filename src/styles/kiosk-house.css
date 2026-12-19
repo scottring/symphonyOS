@@ -149,7 +149,7 @@
 .th-coming { flex: none; }
 .th-coming h2 { margin: 0 0 calc(4 * var(--p)); font: 600 calc(32 * var(--p)) / 1.1 var(--kw-serif); color: var(--kq-ink); }
 .th-cday { border-top: 1px solid var(--kq-row-line); padding-top: calc(4 * var(--p)); }
-.is-v1 .th-cday-head { display: block; margin: 0; padding: 0; border: 0; background: none; text-align: left; font: 600 calc(19 * var(--p)) / 1.3 var(--kw-sans); letter-spacing: .04em; text-transform: uppercase; color: var(--kq-muted); }
+.is-v1 .th-cday-head { display: block; margin: 0; padding: 0; border: 0; background: none; text-align: left; font: 600 calc(19 * var(--p)) / 1.3 var(--kw-sans); color: var(--kq-muted); }
 .th-crow { display: flex; align-items: center; gap: calc(12 * var(--p)); padding: calc(3 * var(--p)) 0; }
 .th-crow .th-time { min-width: calc(62 * var(--p)); font: 600 calc(20 * var(--p)) / 1.2 var(--kw-sans); }
 .is-v1 .th-crow .th-words { min-height: 0; padding: 0; }
