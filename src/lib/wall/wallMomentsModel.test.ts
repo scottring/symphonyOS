@@ -222,3 +222,14 @@ describe('wallAnytimeRows', () => {
     expect(rows[0].ids).toEqual(['task-1', 'task-2'])
   })
 })
+
+describe('placeName (Scott, 2026-12-19: the skating row printed a whole street address)', () => {
+  it('keeps the name and drops the address after it', async () => {
+    const { placeName } = await import('./wallMomentsModel')
+    expect(placeName('The Avenue at White Marsh 8125 Honeygo Blvd Baltimore MD 21236 United States')).toBe('The Avenue at White Marsh')
+    expect(placeName('Hampden Elementary, 3608 Chestnut Ave')).toBe('Hampden Elementary')
+    expect(placeName('8125 Honeygo Blvd, Baltimore')).toBe('8125 Honeygo Blvd')
+    expect(placeName('Ice rink')).toBe('Ice rink')
+    expect(placeName(null)).toBeNull()
+  })
+})

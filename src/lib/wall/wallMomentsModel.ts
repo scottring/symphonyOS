@@ -19,6 +19,17 @@ export function wallClock(d: Date): string {
   return `${h12}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'a' : 'p'}`
 }
 
+/** A place as the wall says it: its name, never the street address that
+ *  follows ("The Avenue at White Marsh 8125 Honeygo Blvd Baltimore MD" →
+ *  "The Avenue at White Marsh"; "Hampden Elementary, 3608 Chestnut" →
+ *  "Hampden Elementary"). An address with no name stays as its first part. */
+export function placeName(location: string | null | undefined): string | null {
+  const first = location?.split(',')[0]?.trim()
+  if (!first) return null
+  const named = first.match(/^(.*?[A-Za-z].*?)\s+\d+\s+\S/)
+  return named ? named[1].trim() : first
+}
+
 export interface WallTodayRow {
   id: string
   kind: TimelineItem['type']
@@ -86,7 +97,7 @@ export function wallTodayRows(items: Record<string, TimelineItem[]>, members: Fa
       time: wallClock(start),
       end: end && end.getTime() - start.getTime() >= 45 * 60_000 ? wallClock(end) : null,
       title: it.title,
-      sub: (it as TimelineItem & { location?: string | null }).location?.split(',')[0]
+      sub: placeName((it as TimelineItem & { location?: string | null }).location)
         ?? (stepCount ? `${stepCount} ${stepCount === 1 ? 'step' : 'steps'}` : null),
       owners,
       past: endsAt <= now.getTime(),
