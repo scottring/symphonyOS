@@ -85,6 +85,8 @@ describe("the kitchen wall's Overview", () => {
     const { rerender } = render(show(todo))
     expect(screen.queryByRole('button', { name: 'Mark Both done' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Mark Fluency homework done' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Mail for today' }))
+    expect(screen.getByText('Undo')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Mark Tidy done' }))
     expect(base.onCompleteRow).toHaveBeenCalledWith('routine-1', 'Tidy')
     expect(screen.queryByText('Undo')).toBeNull()
@@ -99,6 +101,70 @@ describe("the kitchen wall's Overview", () => {
     render(<TownHome p={props({ kids: [], schoolLoose })} night={false} />)
     expect(screen.getByRole('button', { name: 'Tomorrow Sign permission slip Mia' })).toBeTruthy()
     expect(screen.queryByText('Unassigned', { selector: '.fb-owner' })).toBeNull()
+  })
+
+  it('learns only after repeat hides, restores across refreshes and respects assignment and account changes', () => {
+    const base = props({ kids: [], onCompleteRow: vi.fn(), onUndoRow: vi.fn() })
+    const title = 'A private test label'
+    const view = (date: number, assignee = 'mi', displayScope = 'test-board') => {
+      const todo = [{ ...task(title, [assignee]), ids: ['routine-123'] }]
+      const p = { ...base, now: new Date(2026, 11, date, 7), town: { ...base.town!, displayScope, todo } }
+      return <TownHome p={p} night={false} />
+    }
+    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    const hide = () => tap('Hide ' + title + ' for today')
+    const { unmount } = render(view(21))
+    hide()
+    expect(screen.queryByText(title)).toBeNull()
+    expect(screen.getByText('Hidden for today')).toBeTruthy()
+    expect(screen.queryByText('Keep hidden')).toBeNull()
+    expect(localStorage.getItem('symphony.kitchen.visibility.v1.test-board')).not.toContain(title)
+    unmount()
+    const { rerender } = render(view(21))
+    expect(screen.queryByText(title)).toBeNull()
+    rerender(view(22))
+    expect(screen.getByText(title)).toBeTruthy()
+    hide()
+    expect(screen.getByText('Hidden again. Keep it hidden?')).toBeTruthy()
+    tap('Keep hidden')
+    expect(screen.getByText(/Until restored/)).toBeTruthy()
+    tap('Back to to-dos')
+    rerender(view(23))
+    expect(screen.queryByText(title)).toBeNull()
+    rerender(view(23, 'li'))
+    expect(screen.getByText(title)).toBeTruthy()
+    rerender(view(23, 'mi', 'another-board'))
+    expect(screen.getByText(title)).toBeTruthy()
+    rerender(view(23))
+    tap('1 hidden')
+    tap('Show ' + title)
+    expect(screen.getByText(title)).toBeTruthy()
+    hide()
+    expect(screen.getByText('Hidden for today')).toBeTruthy()
+    tap('Undo')
+    expect(screen.getByText(title)).toBeTruthy()
+    expect(base.onCompleteRow).not.toHaveBeenCalled()
+    expect(base.onUndoRow).not.toHaveBeenCalled()
+    localStorage.removeItem('symphony.kitchen.visibility.v1.test-board')
+  })
+
+  it('leaves appointments in place, adjusts the unassigned count and limits school hides to today', () => {
+    const base = props()
+    const calendar = { allDay: [], timed: [cr('event-a', 'Dentist', 17, 15)] }
+    const p = { ...base, town: { ...base.town!, displayScope: 'school-test', calendar, todo: [task('Mail')] } }
+    render(<TownHome p={p} night={false} />)
+    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    tap('Hide Mail for today')
+    expect(screen.queryByText('1 unassigned')).toBeNull()
+    tap('Hide Fluency homework for today')
+    expect(screen.getByText('Dentist')).toBeTruthy()
+    expect(screen.queryByText('Keep hidden')).toBeNull()
+    tap('2 hidden')
+    expect(screen.queryByRole('button', { name: 'Keep Fluency homework hidden' })).toBeNull()
+    tap('Show Mail')
+    tap('Show Fluency homework')
+    expect(screen.getByText('1 unassigned')).toBeTruthy()
+    localStorage.removeItem('symphony.kitchen.visibility.v1.school-test')
   })
 
   it('has every building, and a tap goes in', () => {

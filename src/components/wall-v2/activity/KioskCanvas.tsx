@@ -107,6 +107,7 @@ export interface KioskTools {
 }
 
 export interface KioskCanvasProps {
+  displayScope?: string
   isDark: boolean
   activity: KioskActivity
   now: Date
@@ -505,6 +506,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
           onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onPushTask={p.onPushTask} onKidDone={p.onKidDone}
           town={townOn ? {
+            displayScope: p.displayScope,
             notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), ...overview,
             // The school opens its own page: the digest, each child's homework.
             onOpen: (building) => { if (building === 'school' && p.schoolDigests) openSchool(); else dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) },

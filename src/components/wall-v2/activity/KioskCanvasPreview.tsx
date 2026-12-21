@@ -468,6 +468,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     <div className={`${(v1 ? v1.pick.dark : isDark) ? 'dark ' : ''}h-screen w-screen overflow-hidden`} data-kiosk-scene={scene}>
       {v1 && <span style={{ position: 'fixed', zIndex: 20, top: 3, left: '46%', pointerEvents: 'none', fontSize: 'max(12px, 1vw)', background: '#243457', color: 'white', padding: '2px 12px', borderRadius: 14 }}>Preview · Sample data</span>}
       <KioskCanvas
+        displayScope="sample-kitchen"
         isDark={isDark} activity={activity} now={now} moment={clock.moment}
         dateLabel={now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
         clock={now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '')}

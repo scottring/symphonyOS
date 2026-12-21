@@ -1298,6 +1298,7 @@ export function WallV2Shell() {
       {/* Edge to edge, the top too unless the stale banner sits above it. */}
       <div className="flex-1 min-h-0 -m-4 mt-0 first:-mt-4">
         <KioskCanvas
+          displayScope={user?.id}
           isDark={isDark}
           activity={kiosk}
           now={now}

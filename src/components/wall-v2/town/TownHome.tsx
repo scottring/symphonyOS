@@ -263,7 +263,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   return (
     <div className="th" data-home={night ? 'night' : 'day'}>
       <div className={mapOpen ? 'th-town' : 'th-town th-overview'}>
-        {!mapOpen ? <FamilyBoard key={p.now.toDateString()} p={p} school={due} night={night} showTown={() => setMapOpen(true)} /> : (
+        {!mapOpen ? <FamilyBoard key={JSON.stringify([p.town?.displayScope, p.now.toDateString()])} p={p} school={due} night={night} showTown={() => setMapOpen(true)} /> : (
           <section aria-label="The town">
             <button type="button" className="fb-return" onClick={() => setMapOpen(false)}>‹ Responsibilities</button>
             {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {

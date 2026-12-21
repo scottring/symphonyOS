@@ -89,6 +89,7 @@ export interface KioskHomeV1Props {
   /** School work nobody has put a child on: it must not go missing. */
   schoolLoose?: (KidHomeworkRow & { owners?: string[] })[]
   town?: {
+    displayScope?: string
     notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void
     /** Today's family calendar (the strip beside the town), and tomorrow's for the night. */
     calendar: OverviewCalendar; tomorrowCalendar: OverviewCalendar

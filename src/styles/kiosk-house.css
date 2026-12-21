@@ -224,13 +224,32 @@
 .fb-undo span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .is-v1 .fb .fb-row {
   display: grid; min-width: 0; flex: 1; height: calc(88 * var(--p) + var(--th-extra) * .075); color: var(--kq-muted);
-  grid-template-columns: calc(186 * var(--p)) minmax(0, 1fr) calc(246 * var(--p)) calc(32 * var(--p));
+  grid-template-columns: calc(176 * var(--p)) minmax(0, 1fr) minmax(0, max-content);
 }
 .fb-row > span, .fb-row > b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .fb-row > b { font: 600 calc(32 * var(--p))/1.15 var(--kw-sans); color: var(--kq-ink); }
-.fb-owner { justify-self: end; text-align: right; max-width: 100%; }
+.fb-owner { justify-self: end; text-align: right; max-width: calc(244 * var(--p)); }
 .fb footer { margin-top: auto; border-top: 1px solid var(--kq-row-line); gap: calc(40 * var(--p)); padding-top: calc(10 * var(--p)); }
 .fb-pages { margin-left: auto; }
 .is-v1 .fb-pages button { width: calc(66 * var(--p)); justify-content: center; background: var(--th-chip); border-radius: 50%; }
 .fb-pages button:disabled { opacity: .35; }
 .fb-empty { margin: auto; color: var(--kq-muted); }
+
+/* A visibility action never shares a hit target with the completion circle. */
+.is-v1 .fb .fb-hide {
+  justify-content: center; margin-left: calc(22 * var(--p)); gap: calc(9 * var(--p));
+  width: calc(121 * var(--p)); color: var(--kq-muted); font-size: calc(23 * var(--p));
+}
+.is-v1 .fb .fb-hide:hover { background: var(--th-chip); border-radius: calc(22 * var(--p)); }
+.is-v1 .fb .fb-hidden { margin-left: auto; gap: calc(10 * var(--p)); }
+.is-v1 .fb .fb-hidden + .fb-town { margin-left: calc(12 * var(--p)); }
+.fb-notice, .fb-restore { display: flex; align-items: center; gap: calc(26 * var(--p)); }
+.fb-restore { height: calc(88 * var(--p) + var(--th-extra) * .075); }
+.fb-restore > div { flex: 1; min-width: 0; }
+.fb-restore b, .fb-restore small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.fb-restore small, .fb-info { color: var(--kq-muted); font-size: calc(23 * var(--p)); }
+.fb-notice, .fb-info { min-height: calc(60 * var(--p)); display: flex; align-items: center; }
+.is-v1 .fb .fb-restore button:last-child, .is-v1 .fb-notice button {
+  background: var(--th-chip); padding: 0 calc(20 * var(--p)); border-radius: calc(28 * var(--p));
+}
+.fb-pages { flex: none; }
