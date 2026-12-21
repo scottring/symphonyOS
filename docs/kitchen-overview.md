@@ -16,3 +16,13 @@ Hermes is not connected. A future assistant could use the same repeat signal to 
 ## Preview check
 
 On the sample morning board, hide a chore, refresh, open the hidden count and choose Show. Verify the owner and calendar stayed the same. The TownHome tests simulate separate days, changed assignees and separate accounts. Look for fewer repeated hides without overlooked responsibilities before expanding this behavior.
+
+## Today on personal devices (preview)
+
+The illustrated web Today and the iPhone Today screens put timed and flexible responsibilities together, name the owners, and keep calendar events visible when narrowing the list. The iPhone Town screen uses its existing people menu. Older classic layouts can still differ. Background routines and calendar permissions retain their existing rules.
+
+The web browser and the iOS app each keep a separate per-account preference on the device. The kitchen has its own storage. Repeated hides on different days within 30 days can prompt a suggestion. Show clears the preference. No sync or assistant calls are involved. A hide leaves completion, assignment and scheduling untouched.
+
+In development, open `/today-preview` for a sample household. Filter to one person and check the calendar still shows both events. Hide a chore, reload and restore it. Check it off, expand the finished section and undo. On iPhone, also verify at large text sizes and check that a reassigned chore reappears.
+
+On Today, the unassigned shortcut counts visible open tasks and chores without owners, excluding personal and work items. It filters the list, leaving appointments in place. Show all returns to the full list. The most recent confirmed checkmark offers a brief Undo before folding into finished work. The web list tracks skipped items separately. iPhone Town task rows retain their existing completion and undo controls.

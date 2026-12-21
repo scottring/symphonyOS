@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -49,6 +50,77 @@ function setup(over: Partial<TodayPictureProps> = {}) {
 }
 
 describe('TodayPicture', () => {
+  it('filters only responsibilities and keeps the next calendar stop within reach', async () => {
+    setup({ members: [iris, ella], meId: iris.id, sentence: null })
+    await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), iris.id)
+    expect(screen.queryByText(breakfast.title)).toBeNull()
+    expect(screen.getByRole('link', { name: /4:00 PM · Grampappa/ })).toHaveAttribute('href', '#tp-day')
+    expect(screen.getByText('Grampappa')).toBeVisible()
+    await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), ella.id)
+    expect(screen.getByText(breakfast.title)).toBeVisible()
+  })
+
+  it('hides and restores locally without completing, skipping or changing the kitchen', async () => {
+    const kitchen = 'symphony.kitchen.visibility.v1.test-web'
+    const saved = localStorage.getItem(kitchen)
+    const props = setup({ userId: 'test-web', onSkipRoutine: vi.fn() })
+    const hide = () => userEvent.click(screen.getByRole('button', { name: 'Hide Jax’s breakfast for today' }))
+    await hide()
+    expect(screen.queryByText(breakfast.title)).toBeNull()
+    await userEvent.click(screen.getByText('Undo'))
+    await hide()
+    await userEvent.click(screen.getByText('1 hidden'))
+    await userEvent.click(screen.getByRole('button', { name: 'Show Jax’s breakfast' }))
+    expect(screen.getByRole('button', { name: 'Mark Jax’s breakfast done' })).toBeVisible()
+    expect(props.onToggleDone).not.toHaveBeenCalled()
+    expect(props.onSkipRoutine).not.toHaveBeenCalled()
+    expect(localStorage.getItem(kitchen)).toBe(saved)
+  })
+
+  it('keeps finished chores available for undo without offering to hide them', async () => {
+    const done = { ...homework, completed: true }
+    const props = setup({ todo: [done] })
+    await userEvent.click(screen.getByText('1 finished'))
+    expect(screen.queryByRole('button', { name: /Hide Fundations/ })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /Mark Fundations.*not done/ }))
+    expect(props.onToggleDone).toHaveBeenCalledWith(done)
+  })
+
+  it('counts only unclaimed open family work and can return to everyone', async () => {
+    const loose = item({ type: 'task', id: 'loose', title: 'Return the books', context: 'family' })
+    setup({ members: [iris, ella], meId: iris.id, todo: [loose, homework,
+      { ...loose, id: 'private', title: 'Private notes', context: 'personal' },
+      { ...loose, id: 'skipped', title: 'Water plants', skipped: true },
+      { ...loose, id: 'finished', title: 'Feed cat', completed: true },
+    ] })
+    expect(screen.getByText('1 skipped')).toBeVisible()
+    expect(screen.getByText('1 finished')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: '1 unassigned' }))
+    expect(screen.getByText(loose.title)).toBeVisible()
+    expect(screen.getByText('Grampappa')).toBeVisible()
+    expect(screen.queryByText('Private notes')).toBeNull()
+    expect(screen.queryByText(breakfast.title)).toBeNull()
+    await userEvent.click(screen.getByText('Show all'))
+    expect(screen.getByText(breakfast.title)).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Hide Return the books for today' }))
+    expect(screen.queryByText('1 unassigned')).toBeNull()
+  })
+
+  it('offers quick undo only on a confirmed completion in this view', async () => {
+    function Sample() {
+      const [completed, setCompleted] = useState(false)
+      return <TodayPicture viewedDate={day(0)} isToday now={day(6)} sentence={null} dinner={null}
+        specials={[]} otherAllDay={[]} dayItems={[]} todo={[{ ...homework, completed }]} comingUp={[]}
+        peopleOf={() => [ella]} onSelect={vi.fn()} onOpenTask={vi.fn()} onDateChange={vi.fn()}
+        onToggleDone={row => setCompleted(!row.completed)} />
+    }
+    render(<MemoryRouter><Sample /></MemoryRouter>)
+    await userEvent.click(screen.getByRole('button', { name: /Mark Fundations.*study done/ }))
+    await userEvent.click(screen.getByRole('button', { name: /Undo completing Fundations/ }))
+    expect(screen.getByRole('button', { name: /Mark Fundations.*study done/ })).toBeVisible()
+    expect(screen.queryByText('Undo')).toBeNull()
+  })
+
   it('says what a routine clashes with, and skips it for that day only when asked', async () => {
     const pickup = item({ id: 'routine-ffg', type: 'routine', title: 'Pick up from FFG', startTime: day(17, 15), originalRoutine: { id: 'ffg' } as TimelineItem['originalRoutine'] })
     const skating = item({ id: 'task-sk', type: 'task', title: 'Ice skating', startTime: day(16, 30), endTime: day(17, 30) })
@@ -61,13 +133,13 @@ describe('TodayPicture', () => {
 
   it('draws the day as stops in time order, each with its context', () => {
     setup()
-    const stops = within(screen.getByRole('region', { name: 'The day' })).getAllByRole('listitem')
+    const stops = within(screen.getByRole('region', { name: 'On the calendar' })).getAllByRole('listitem')
     expect(stops.map((s) => s.textContent)).toEqual([
-      expect.stringContaining('Jax’s breakfast'),
       expect.stringContaining('Grampappa'),
       expect.stringContaining('Flight to Boston'),
     ])
-    const flightCard = stops[2]
+    expect(within(screen.getByRole('region', { name: 'To do' })).getByText('Jax’s breakfast')).toBeVisible()
+    const flightCard = stops[1]
     expect(flightCard).toHaveTextContent('18 min drive')
     expect(flightCard).toHaveTextContent('Overlaps Grampappa by 95 min')
     // Whose it is, by name.
@@ -90,10 +162,11 @@ describe('TodayPicture', () => {
     const props = setup()
     await userEvent.click(screen.getByRole('button', { name: 'Mark Fundations Unit 4 retest — study done' }))
     expect(props.onToggleDone).toHaveBeenCalledWith(homework)
+    expect(screen.queryByText('Undo')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Grampappa, 4:00 PM/ }))
     expect(props.onSelect).toHaveBeenCalledWith('event-g')
     expect(screen.queryByRole('button', { name: /add/i })).not.toBeInTheDocument()
-    expect(screen.getByText('To change anything, tell Claude.')).toBeInTheDocument()
+    expect(screen.queryByText(/tell Claude/)).toBeNull()
   })
 
   it('leaves events without a tick: only tasks and routines are done from here', () => {

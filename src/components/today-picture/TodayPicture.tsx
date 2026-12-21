@@ -1,3 +1,4 @@
+import { KindIcon } from '@/components/schedule/KindIcon'
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Palette, Dumbbell, Music, BookOpen, Utensils, Star } from 'lucide-react'
@@ -8,40 +9,29 @@ import type { ForwardItem } from '@/lib/today/forwardLook'
 import { agendaEntries } from '@/lib/today/agenda'
 import { routineClashes, type RoutineClash } from '@/lib/today/routineClash'
 import { displayTitle } from '@/lib/today/displayTitle'
-import { sayClock } from '@/lib/today/daySentence'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { useTravelTime } from '@/hooks/useTravelTime'
 import { travelKey, useTravelChoice } from '@/lib/travelChoice'
-import { KindIcon } from '@/components/schedule/KindIcon'
-import { TaskCheckbox } from '@/components/schedule/TaskCheckbox'
 import { WeatherChip } from '@/components/schedule/WeatherChip'
 import { TodayListsLine } from '@/components/schedule/TodayListsLine'
 import { comingUpWhen } from '@/components/schedule/TodayComingUp'
 import { overlapsOf } from '@/components/schedule/TodayAgenda'
-import { arcPath, dayFraction, placeStops, pointAt } from './sunPath'
 import { PictureSky } from './PictureSky'
-import { TodoList } from './TodoList'
+import { TodayWork } from './TodayWork'
 import '@/styles/today-picture.css'
-
-/**
- * Today as a picture (Scott approved 2026-12-04, mockup
- * BgVT67cSgVj5yNyr8A9RPc). Symphony's screens are for seeing; changes go
- * through Claude. The sky and the chosen print fill the top, the day's timed
- * things sit as stops along the sun's path, and each stop carries what you
- * need to do it: who, how long, how far, what it overlaps. Below: what's to
- * do (tick only), the kids' specials and dinner, what's coming.
- *
- * Input kept on purpose: tick a task or routine done, tap a row for its
- * details. Nothing else edits from here.
- */
 
 export interface PictureSpecial { eventId: string; who: string; special: string }
 
 export interface TodayPictureProps {
+  sample?: boolean
+  userId?: string | null
+  members?: FamilyMember[]
+  meId?: string | null
   viewedDate: Date
   isToday: boolean
   now: Date
   /** The day in one sentence (daySentence.ts). */
+  email?: ReactNode
   sentence: ReactNode
   specials: PictureSpecial[]
   /** All-day things that aren't the kids' specials. */
@@ -89,21 +79,17 @@ function specialIcon(special: string) {
   return Star
 }
 
-const KIND_TINT: Record<string, string> = { event: 'is-event', task: 'is-task', routine: 'is-routine', 'routine-collection': 'is-routine' }
-
-function StopCard({ item, start, end, hasEnd, people, overlap, clash, past, onSelect, onToggleDone, onSkip }: {
+function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect }: {
   item: TimelineItem; start: Date; end: Date; hasEnd: boolean; people: FamilyMember[]
-  overlap?: { minutes: number; with: string }; clash?: RoutineClash; past: boolean
-  onSelect: (id: string) => void; onToggleDone: (item: TimelineItem) => void; onSkip?: (item: TimelineItem) => void
+  overlap?: { minutes: number; with: string }; past: boolean
+  onSelect: (id: string) => void
 }) {
-  const isEvent = item.type === 'event'
   const [travelChoice] = useTravelChoice(travelKey(item))
-  const travel = useTravelTime(item, { enabled: isEvent && !item.completed && !past, mode: travelChoice })
+  const travel = useTravelTime(item, { enabled: !item.completed && !past, mode: travelChoice })
   const title = displayTitle(item.title)
   const done = item.completed || !!item.skipped
-  const canTick = item.type === 'task' || item.type === 'routine'
   return (
-    <li className={`tp-stop ${KIND_TINT[item.type] ?? 'is-task'}${overlap || clash ? ' has-overlap' : ''}${done ? ' is-done' : ''}${past ? ' is-past' : ''}`}>
+    <li className={`tp-stop is-event${overlap ? ' has-overlap' : ''}${done ? ' is-done' : ''}${past ? ' is-past' : ''}`}>
       <button type="button" className="tp-stop-open" onClick={() => onSelect(item.id)}
         aria-label={`${title}, ${formatTimeLong(start)}${hasEnd ? ` to ${formatTimeLong(end)}` : ''}${done ? ', done' : ''}`}>
         <span className="tp-stop-time">{formatTimeLong(start)}{hasEnd ? ` – ${formatTimeLong(end)}` : ''}</span>
@@ -111,94 +97,59 @@ function StopCard({ item, start, end, hasEnd, people, overlap, clash, past, onSe
         {item.subtitle && <span className="tp-stop-line">{item.subtitle}</span>}
         {item.location && <span className="tp-stop-line">{item.location}</span>}
         {travel && <span className="tp-stop-line">{travel}</span>}
-        {hasEnd && !item.location && !travel && <span className="tp-stop-line">Until {sayClock(end)}</span>}
         {overlap && <span className="tp-stop-warn">Overlaps {overlap.with} by {overlap.minutes} min</span>}
-        {clash && <span className="tp-stop-warn">Clashes with {clash.with}, {sayClock(clash.start)} to {sayClock(clash.end)}</span>}
+        {people.length > 0 && <span className="tp-stop-foot">{people.map((m) => <Person key={m.id} member={m} />)}</span>}
       </button>
-      <span className="tp-stop-foot">
-        {people.map((m) => <Person key={m.id} member={m} />)}
-        {clash && onSkip && <button type="button" className="tp-stop-skip" onClick={() => onSkip(item)} aria-label={`Skip ${title} this time`}>Skip this time</button>}
-        {canTick && (
-          <span className="tp-stop-check">
-            <TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
-              label={item.completed ? `Mark ${title} not done` : `Mark ${title} done`} />
-          </span>
-        )}
-      </span>
     </li>
   )
 }
 
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, todo, comingUp, loading, peopleOf, whoOf, onSkipRoutine, onSelect, onToggleDone, canMoveTodo, onMoveTodo, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, peopleOf, whoOf, onSelect, onOpenTask, onDateChange, inboxCount = 0 } = props
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
   const clashes = useMemo(() => (whoOf ? routineClashes(entries, whoOf) : new Map<string, RoutineClash>()), [entries, whoOf])
-  const stops = useMemo(() => placeStops(entries.map((e) => ({ item: e, at: e.start }))), [entries])
-  const nowPoint = isToday ? pointAt(dayFraction(now)) : null
+  const events = entries.filter(e => e.item.type === 'event')
+  const timed = entries.filter(e => e.item.type !== 'event')
 
+  const next = events.find(e => !isToday || e.end > now)
+  const lead = sentence ?? (next && <a className="tp-appointment" href="#tp-day">
+    {isToday && next.start <= now ? 'Now' : formatTimeLong(next.start)} · {displayTitle(next.item.title)} ↓
+  </a>)
   const weekday = viewedDate.toLocaleDateString('en-US', { weekday: 'long' })
   const dateWords = viewedDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
   const hasHomeRow = specials.length > 0 || otherAllDay.length > 0 || !!dinner
 
   return (
-    <div className="tp-page" data-testid="today-picture">
+    <div className="tp-page tp-today" data-testid="today-picture">
       <PictureSky page="today" label={`${weekday} ${dateWords}`} inboxCount={inboxCount}
-        eyebrow={<>{isToday ? 'Today' : weekday}{isToday && <> · <WeatherChip now={now} /></>}</>}
+        eyebrow={<>{isToday ? 'Today' : weekday}{isToday && !props.sample && <> · <WeatherChip now={now} /></>}</>}
         title={<>{weekday}, {dateWords}</>}
-        sentence={sentence}
+        sentence={props.email ? <>{lead} {props.email}</> : lead}
         step={{
           prevLabel: 'Previous day', nextLabel: 'Next day',
           onPrev: () => onDateChange(shiftDay(viewedDate, -1)), onNext: () => onDateChange(shiftDay(viewedDate, 1)),
           back: isToday ? undefined : { label: 'Today', onBack: () => onDateChange(new Date()) },
-        }}>
-        {stops.length > 0 && (
-          <div className="tp-path" aria-hidden="true">
-            <svg viewBox="0 0 1000 300" preserveAspectRatio="none" className="tp-path-svg">
-              <path d={arcPath(1000, 300)} className="tp-path-line" vectorEffect="non-scaling-stroke" />
-            </svg>
-            {nowPoint && <span className="tp-now" style={{ left: `${nowPoint.x * 100}%`, top: `${nowPoint.y * 100}%` }}><span>now</span></span>}
-            {stops.map(({ item: e, x, y, labelAbove }) => (
-              <span key={e.item.id} className={`tp-node ${KIND_TINT[e.item.type] ?? ''}${overlaps.has(e.item.id) || clashes.has(e.item.id) ? ' has-overlap' : ''}${e.item.completed ? ' is-done' : ''}`}
-                style={{ left: `${x * 100}%`, top: `${y * 100}%` }}>
-                <span className="tp-node-disc"><KindIcon title={e.item.title} size={20} /></span>
-                <span className={`tp-node-label${labelAbove ? ' is-above' : ''}`}>{e.start.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/, '')}</span>
-              </span>
-            ))}
-          </div>
-        )}
-      </PictureSky>
+        }} />
 
       <div className="tp-sheet">
-        <section aria-labelledby="tp-day">
-          <h2 id="tp-day" className="tp-h2">The day</h2>
-          {loading && entries.length === 0
-            ? <p className="tp-quiet">Loading your day…</p>
-            : entries.length === 0
-              ? <p className="tp-quiet">Nothing with a time {isToday ? 'today' : 'on this day'}.</p>
-              : (
-                <ol className="tp-stops">
-                  {entries.map((e) => (
-                    <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
-                      people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)} clash={clashes.get(e.item.id)} onSkip={onSkipRoutine}
-                      past={isToday && e.end.getTime() < now.getTime()}
-                      onSelect={onSelect} onToggleDone={onToggleDone} />
-                  ))}
-                </ol>
-              )}
-        </section>
-
-        <div className="tp-lower">
-          <section aria-labelledby="tp-todo">
-            <h2 id="tp-todo" className="tp-h2">To do</h2>
-            {todo.length === 0
-              ? <p className="tp-quiet">{loading ? 'Loading your list…' : 'Nothing on the list.'}</p>
-              : (
-                <TodoList items={todo} peopleOf={peopleOf} onSelect={onSelect} onToggleDone={onToggleDone} canMove={canMoveTodo} onMove={onMoveTodo} />
-              )}
+        <div className="tp-daily">
+          <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
+          <section aria-labelledby="tp-day" className="tp-calendar">
+            <h2 id="tp-day" tabIndex={-1} className="tp-h2">On the calendar</h2>
+            {events.length === 0
+              ? <p className="tp-quiet">{loading ? 'Loading your day…' : 'No timed appointments.'}</p>
+              : <ol className="tp-stops">
+                {events.map((e) => (
+                  <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
+                    people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
+                    past={isToday && e.end.getTime() < now.getTime()} onSelect={onSelect} />
+                ))}
+              </ol>}
           </section>
-
+        </div>
+        <div className="tp-lower">
           {hasHomeRow && (
             <section aria-labelledby="tp-home">
               <h2 id="tp-home" className="tp-h2">At school and home</h2>
@@ -254,7 +205,6 @@ export function TodayPicture(props: TodayPictureProps) {
           </section>
         </div>
 
-        <p className="tp-foot">To change anything, tell Claude.</p>
       </div>
     </div>
   )

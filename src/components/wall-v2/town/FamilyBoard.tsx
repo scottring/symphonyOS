@@ -4,7 +4,7 @@ import type { SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
 import { HOUSEHOLD_ID } from '../wallEventAttribution'
 import { boardIdentity } from '@/lib/wall/activity/boardVisibility'
-import { useBoardVisibility } from './useBoardVisibility'
+import { useBoardVisibility } from '@/hooks/useBoardVisibility'
 
 const PAGE = 6
 

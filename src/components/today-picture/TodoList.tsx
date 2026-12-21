@@ -5,7 +5,8 @@
 import { DndContext, KeyboardSensor, MouseSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { EyeOff, GripVertical } from 'lucide-react'
 import { TaskCheckbox } from '@/components/schedule/TaskCheckbox'
 import { displayTitle } from '@/lib/today/displayTitle'
 import type { FamilyMember } from '@/types/family'
@@ -13,6 +14,10 @@ import type { TimelineItem } from '@/types/timeline'
 
 interface TodoListProps {
   items: TimelineItem[]
+  onHide?: (item: TimelineItem) => void
+  ownerLabel?: (item: TimelineItem) => string
+  details?: (item: TimelineItem) => ReactNode
+  extraAction?: (item: TimelineItem) => ReactNode
   peopleOf: (item: TimelineItem) => FamilyMember[]
   onSelect: (id: string) => void
   onToggleDone: (item: TimelineItem) => void
@@ -22,26 +27,30 @@ interface TodoListProps {
   onMove?: (activeId: string, overId: string) => void
 }
 
-function Row({ item, movable, peopleOf, onSelect, onToggleDone }: Omit<TodoListProps, 'items' | 'canMove' | 'onMove'> & { item: TimelineItem; movable: boolean }) {
+function Row({ item, movable, peopleOf, onHide, ownerLabel, details, extraAction, onSelect, onToggleDone }: Omit<TodoListProps, 'items' | 'canMove' | 'onMove'> & { item: TimelineItem; movable: boolean }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable })
   const title = displayTitle(item.title)
-  const people = peopleOf(item)
+  const label = ownerLabel?.(item) ?? peopleOf(item).map((m) => m.name.split(' ')[0]).join(' and ')
   const { onKeyDown, ...pointer } = listeners ?? {}
   return (
     <li ref={setNodeRef} {...pointer} style={{ transform: CSS.Translate.toString(transform), transition }}
       className={[item.completed && 'is-done', movable && 'is-movable', isDragging && 'is-dragging'].filter(Boolean).join(' ')}>
-      <TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
-        label={item.completed ? `Mark ${title} not done` : `Mark ${title} done`} />
+      {item.type !== 'routine-collection' && <TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
+        label={item.completed ? `Mark ${title} not done` : `Mark ${title} done`} />}
       <button type="button" className="tp-todo-open" onClick={() => onSelect(item.id)}>
         <span className="tp-todo-title">{title}</span>
-        {(people.length > 0 || item.goalLabel) && (
-          <span className="tp-todo-sub">
-            {people.map((m) => m.name.split(' ')[0]).join(' and ')}
-            {people.length > 0 && item.goalLabel ? ' · ' : ''}
-            {item.goalLabel}
-          </span>
-        )}
+        {details?.(item)}
+        {label && <span className={'tp-owner' + (label === 'Unassigned' ? ' is-open' : '')}>{label}</span>}
+        {item.goalLabel && <span className="tp-todo-sub">{item.goalLabel}</span>}
       </button>
+      {extraAction?.(item)}
+      {onHide && !item.completed && !item.skipped && (
+        <button className="tp-hide" type="button" aria-label={'Hide ' + title + ' for today'} title="Hide for today on this device"
+          onPointerDown={(e) => e.stopPropagation()} onTouchStart={(e) => e.stopPropagation()} onMouseDown={(e) => e.stopPropagation()}
+          onClick={() => onHide(item)}>
+          <EyeOff size={17} aria-hidden /><span>Hide</span>
+        </button>
+      )}
       {movable && (
         <button type="button" ref={setActivatorNodeRef} className="tp-todo-grip" {...attributes} onKeyDown={onKeyDown as React.KeyboardEventHandler}
           aria-label={`Move ${title}`} title="Drag to reorder">

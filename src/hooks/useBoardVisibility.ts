@@ -4,9 +4,9 @@ import { loadBoardMemory, rememberVisibility, visibilityFor, type BoardChoice } 
 
 // FamilyBoard is keyed by account and date. The sample day is frozen for the
 // calendar, so use the actual device date for learning between preview visits.
-export function useBoardVisibility(scope: string | undefined, now: Date) {
-  const today = localYmd(scope === 'sample-kitchen' ? new Date() : now)
-  const key = scope ? 'symphony.kitchen.visibility.v1.' + scope : null
+export function useBoardVisibility(scope: string | undefined, now: Date, surface: 'kitchen' | 'today' = 'kitchen') {
+  const today = localYmd(surface === 'kitchen' && scope === 'sample-kitchen' ? new Date() : now)
+  const key = scope ? 'symphony.' + surface + '.visibility.v1.' + scope : null
   const [memory, setMemory] = useState(() => loadBoardMemory(key))
   const [temporary, setTemporary] = useState(false)
   const [recent, setRecent] = useState<string | null>(null)

@@ -1402,22 +1402,27 @@ export function TodayView({
     // The kids' specials as badges; other all-day things by name.
     const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
     const otherAllDay = journal.allDayEvents.filter((ev) => !parseSpecials(ev.title)).map((ev) => ({ id: ev.id, title: ev.title }))
-    const pictureTodo = orderTodo((['allday', 'unscheduled'] as DaySection[]).flatMap((k) => focusActive[k] ?? []))
+    const sections: DaySection[] = ['allday', 'unscheduled']
+    const pictureTodo = orderTodo(sections.flatMap(k => focusActive[k] ?? []))
+    // Keep completed items available for undo without putting them in the drag order.
+    const finished = sections.flatMap(k => focusWork.completed[k] ?? []).filter(i => !i.isSubtask && notHidden(i))
     return (
       <TodayPicture
+        userId={userId} members={familyMembers} meId={meId}
         viewedDate={viewedDate}
         isToday={data.isToday}
         now={nowForDisplay}
-        sentence={headerSentence}
+        sentence={statusLine}
+        email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         specials={specials}
         otherAllDay={otherAllDay}
         dinner={dinner}
         // Background routines (the quiet bands) are the day's texture, not stops.
         dayItems={agendaItems.filter((i) => !i.originalRoutine?.background)}
-        todo={pictureTodo}
+        todo={[...pictureTodo, ...finished]}
         comingUp={comingUpItems}
         loading={loading}
-        peopleOf={peopleOf}
+        peopleOf={item => peopleIdsOf(item).flatMap(id => familyMembers.find(m => m.id === id) ?? [])}
         whoOf={whoOf}
         onSkipRoutine={(item) => { if (item.originalRoutine) void hideForToday(item.originalRoutine.id, item.title, viewedDate) }}
         onSelect={handleSelectItem}
