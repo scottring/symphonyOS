@@ -43,6 +43,11 @@ describe("the Overview's today", () => {
       [null, 'Was 7:30', 'Weekend wake up'], ['6:30', null, 'Tidy together'], ['7:00', null, 'Call grandma'], [null, null, 'Sign the form'], [null, null, 'Paper mail'],
     ])
   })
+  it('keeps gifts out of the kitchen list and count, even when overdue or timed', () => {
+    const tasks = [task('g', 'Surprise', { place: 'gifts', dueOn: new Date(2026, 11, 14) })]
+    const rows = [row('task-g', 'task', '7p', 'Surprise', false)]
+    expect(overviewToday({ rows, anytime: [{ title: 'Surprise', owners: [], ids: ['task-g'] }], tasks, now })).toEqual([])
+  })
   it('never names health, money or work things, late or not', () => {
     const t = [task('h', 'Call the doctor', { place: 'appt', scheduledFor: new Date(2026, 11, 16) })]
     expect(overviewToday({ rows: [row('task-h', 'task', '7p', 'Call the doctor', false)], anytime: [], tasks: t, now })).toEqual([])

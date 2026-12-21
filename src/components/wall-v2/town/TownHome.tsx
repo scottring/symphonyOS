@@ -1,14 +1,7 @@
-// The kitchen wall's Overview, its resting screen (Scott, 2026-12-17: "Home
-// should be called Overview"; Home is the house in the middle of the town).
-// Left, the painted town: a lit room has something for the family, and a
-// building opens. Right, today's family calendar (Scott, 2026-12-19): all-day
-// things on top, then appointments in time order, what's over
-// faded, a line at now and dinner at its time; tomorrow's at night. To-dos
-// (timed ones too) are counted on the House's sign and listed inside it; school
-// work is on the School's. Nothing is laid over the picture but the
-// buildings' signs. Everything else (recipes, cooking, jobs, lists, lights,
-// the mic) stays on the bar below. Presentation only.
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+// Family responsibilities beside the calendar. Town opens the full map.
+// Household completion and undo stay in the existing task controls.
+import { FamilyBoard } from './FamilyBoard'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
@@ -208,6 +201,12 @@ function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAle
 }
 
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
+  const [mapOpen, setMapOpen] = useState(false)
+  useEffect(() => {
+    if (!mapOpen) return
+    const timer = window.setTimeout(() => setMapOpen(false), 90_000)
+    return () => window.clearTimeout(timer)
+  }, [mapOpen])
   const { notes, digest, onOpen, calendar, tomorrowCalendar, todo, done } = p.town!
   const coming = p.town!.coming ?? []
   const comingTotal = coming.reduce((n, d) => n + d.items.length, 0)
@@ -228,7 +227,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   const cal = night ? tomorrowCalendar : calendar
   const t0 = p.now.getTime()
   const dayStart = new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() + (night ? 1 : 0)).getTime()
-  let day: CalRow[] = cal.timed
+  let day: CalRow[] = [...cal.timed]
   const put = (r: CalRow) => { const at = day.findIndex((x) => x.at > r.at); day.splice(at === -1 ? day.length : at, 0, r) }
   const door = lead?.id === 'door' ? lead : null
   if (door) {
@@ -249,7 +248,7 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   // footer counts both.
   const box = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ earlier: 0, cut: 0, coming: 0 })
-  const sizeKey = [night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), comingTotal, coming.map((d) => d.date).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
+  const sizeKey = [mapOpen, night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), comingTotal, coming.map((d) => d.date).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
   const [sized, setSized] = useState(sizeKey)
   if (sized !== sizeKey) { setSized(sizeKey); setFit({ earlier: 0, cut: 0, coming: 0 }) }
   useLayoutEffect(() => {
@@ -263,26 +262,31 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   })
   return (
     <div className="th" data-home={night ? 'night' : 'day'}>
-      <section className="th-town" aria-label="The town">
-        {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
-          const b = on(r.light)
-          return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(DROP - b[1])}` }} />
-        })}
-        {town.map((b) => {
-          const s = sign(b, inTown, owed, !!digest?.bad, planned ? `Dinner at ${dinner!.time}` : null, todo.length)
-          const [x, y] = SIGN[b.id]
-          const Mark = ICON[b.id] ?? House
-          return (
-            <button key={b.id} type="button" className="th-building" style={boxCss(on(b.outline))} onClick={() => onOpen(b.id)} aria-label={`${b.name}${s.text ? `, ${s.text}` : ''}`}>
-              <span className={`th-sign${s.hot ? ' is-hot' : ''}`} style={{ left: px((x - b.outline[0]) * PIC.k), top: px((y - b.outline[1]) * PIC.k) }}>
-                <Mark aria-hidden="true" />
-                {s.badge && <small>{s.badge}</small>}
-                <em className="th-name">{b.name}{s.text && <span>{s.text}</span>}</em>
-              </span>
-            </button>
-          )
-        })}
-      </section>
+      <div className={mapOpen ? 'th-town' : 'th-town th-overview'}>
+        {!mapOpen ? <FamilyBoard key={p.now.toDateString()} p={p} school={due} night={night} showTown={() => setMapOpen(true)} /> : (
+          <section aria-label="The town">
+            <button type="button" className="fb-return" onClick={() => setMapOpen(false)}>‹ Responsibilities</button>
+            {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
+              const b = on(r.light)
+              return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(DROP - b[1])}` }} />
+            })}
+            {town.map((b) => {
+              const s = sign(b, inTown, owed, !!digest?.bad, planned ? `Dinner at ${dinner!.time}` : null, todo.length)
+              const [x, y] = SIGN[b.id]
+              const Mark = ICON[b.id] ?? House
+              return (
+                <button key={b.id} type="button" className="th-building" style={boxCss(on(b.outline))} onClick={() => onOpen(b.id)} aria-label={`${b.name}${s.text ? `, ${s.text}` : ''}`}>
+                  <span className={`th-sign${s.hot ? ' is-hot' : ''}`} style={{ left: px((x - b.outline[0]) * PIC.k), top: px((y - b.outline[1]) * PIC.k) }}>
+                    <Mark aria-hidden="true" />
+                    {s.badge && <small>{s.badge}</small>}
+                    <em className="th-name">{b.name}{s.text && <span>{s.text}</span>}</em>
+                  </span>
+                </button>
+              )
+            })}
+          </section>
+        )}
+      </div>
       <div ref={box} className="th-side">
         {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
         {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}

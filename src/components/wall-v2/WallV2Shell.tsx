@@ -943,11 +943,19 @@ export function WallV2Shell() {
     const tomorrowStart = tomorrowData ? new Date(tomorrowData.date) : null;
     tomorrowStart?.setHours(0, 0, 0, 0);
     const weekdayName = tomorrowDay.toLocaleDateString('en-US', { weekday: 'long' });
-    const anytime = wallAnytimeRows(todayItems, wallData.familyMembers).slice(0, 8);
+    // Overview pages after filtering by person. A global cut here can hide
+    // someone's entire list and make the open count incorrect.
+    const anytime = wallAnytimeRows(todayItems, wallData.familyMembers);
     const kidIds = new Set(kidModels.map(({ member }) => member.id));
     const schoolLoose = [...wallData.homeworkTasks, ...wallData.paperTasks]
       .filter((h) => !h.completed && !homeworkOwners(h, kidIds).length)
-      .map((h) => { const due = homeworkDue(h.neededOn, now); return { id: h.id, title: h.title, due: due.label, late: due.late, notes: null, dueOn: h.neededOn ?? null }; });
+      .map((h) => {
+        const due = homeworkDue(h.neededOn, now);
+        return {
+          id: h.id, title: h.title, due: due.label, late: due.late, notes: null, dueOn: h.neededOn ?? null,
+          owners: h.assignedToAll?.length ? h.assignedToAll : h.assignedTo ? [h.assignedTo] : [],
+        };
+      });
     return {
       pick, scenes, anchors, kids, restLine, restSub, next, schoolLoose,
       notes: scratchRows.filter((r) => r.kind === 'note').map((r) => ({ id: r.key, text: r.text, by: r.authorMemberId ? memberName(r.authorMemberId) ?? null : null })),

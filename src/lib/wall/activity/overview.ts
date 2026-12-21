@@ -51,7 +51,7 @@ const wasDue = (d: Date, now: Date) => `Was due ${d.toLocaleDateString('en-US', 
  *  work): their names never show here either, whatever day they're on. */
 export function offWallIds(tasks: TownTask[]): Set<string> {
   const off = currentTown().offWall
-  return new Set(tasks.filter((t) => off.has(whereIs(t.place)?.building.id ?? '')).map((t) => `task-${t.id}`))
+  return new Set(tasks.filter((t) => t.place === 'gifts' || off.has(whereIs(t.place)?.building.id ?? '')).map((t) => `task-${t.id}`))
 }
 
 /** The rest of today, once each: what's still ahead by the clock, what's late,

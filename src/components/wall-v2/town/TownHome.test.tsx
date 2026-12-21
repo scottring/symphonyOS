@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { FamilyMember } from '@/types/family'
 import { PAINTED } from '@/lib/town/places'
@@ -28,9 +28,83 @@ function props(over: Partial<KioskHomeV1Props> = {}): KioskHomeV1Props {
 afterEach(() => vi.useRealTimers())
 
 describe("the kitchen wall's Overview", () => {
+  const task = (title: string, owners: string[] = []): OverviewRow => ({
+    key: title, title, time: null, note: null, late: false, owners, ids: ['task-' + title], open: null,
+  })
+
+  it('shows named and shared responsibilities and keeps the full calendar when filtering', () => {
+    vi.useFakeTimers()
+    const onOpenWork = vi.fn()
+    const base = props({ onOpenWork })
+    const todo = [task('Laundry', ['li', 'mi']), task('Sort mail'), task('Recycling', ['mi'])]
+    const calendar = { allDay: [], timed: [cr('event-a', 'Skating lesson', 17, 15)] }
+    render(<TownHome p={{ ...base, town: { ...base.town!, todo, calendar } }} night={false} />)
+    const board = within(screen.getByRole('region', { name: 'Family responsibilities' }))
+    expect(board.queryByText('Skating lesson')).toBeNull()
+    expect(board.getByRole('button', { name: /Tomorrow Fluency homework Liam & Mia/ })).toBeTruthy()
+    fireEvent.click(board.getByRole('button', { name: /Laundry Liam & Mia/ }))
+    expect(onOpenWork).toHaveBeenCalledWith('Laundry')
+    fireEvent.click(board.getByRole('button', { name: '1 unassigned' }))
+    expect(board.getAllByRole('listitem')).toHaveLength(1)
+    expect(board.getByText('Sort mail')).toBeTruthy()
+    fireEvent.change(board.getByRole('combobox'), { target: { value: 'li' } })
+    expect(board.getAllByRole('listitem')).toHaveLength(2)
+    expect(board.queryByText('Recycling')).toBeNull()
+    expect(board.getByText('Laundry')).toBeTruthy()
+    expect(screen.getByText('Skating lesson')).toBeTruthy()
+    fireEvent.click(board.getByText('Fluency homework'))
+    expect(base.town!.onOpen).toHaveBeenCalledWith('school')
+    act(() => vi.advanceTimersByTime(90_000))
+    expect(board.getAllByRole('listitem')).toHaveLength(4)
+  })
+
+  it('pages without losing a chore and comes back to the family after visiting Town', () => {
+    vi.useFakeTimers()
+    const base = props({ kids: [], dinner: { title: 'Soup' } as never })
+    const todo = Array.from({ length: 7 }, (_, i) => task('Chore ' + i))
+    const p = { ...base, town: { ...base.town!, todo, calendar: { timed: [], allDay: [] } } }
+    const { rerender } = render(<TownHome p={p} night={false} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(6)
+    fireEvent.click(screen.getByRole('button', { name: 'Next responsibilities' }))
+    fireEvent.click(screen.getByText('Chore 6'))
+    expect(p.town.onOpen).toHaveBeenCalledWith('home')
+    rerender(<TownHome p={{ ...p, town: { ...p.town, todo: todo.slice(0, 6) } }} night={false} />)
+    expect(screen.getByText('Chore 0')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
+    expect(screen.getByRole('region', { name: 'The town' })).toBeTruthy()
+    act(() => vi.advanceTimersByTime(90_000))
+    expect(screen.getByText('Chore 0')).toBeTruthy()
+    expect(screen.getAllByText('Soup')).toHaveLength(1)
+    expect(p.town.calendar.timed).toHaveLength(0)
+  })
+
+  it('checks only the chosen household item, and offers undo after the list updates', () => {
+    const base = props({ onCompleteRow: vi.fn(), onUndoRow: vi.fn() })
+    const todo = [task('Mail'), { ...task('Tidy'), ids: ['routine-1'] }, { ...task('Both'), ids: ['task-a', 'task-b'] }]
+    const show = (rows: OverviewRow[]) => <TownHome p={{ ...base, town: { ...base.town!, todo: rows } }} night={false} />
+    const { rerender } = render(show(todo))
+    expect(screen.queryByRole('button', { name: 'Mark Both done' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Mark Fluency homework done' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Tidy done' }))
+    expect(base.onCompleteRow).toHaveBeenCalledWith('routine-1', 'Tidy')
+    expect(screen.queryByText('Undo')).toBeNull()
+    rerender(show([todo[0], todo[2]]))
+    fireEvent.click(screen.getByRole('button', { name: 'Undo Tidy' }))
+    expect(base.onUndoRow).toHaveBeenCalledWith('routine-1', 'Tidy')
+    expect(base.onCompleteRow).toHaveBeenCalledTimes(1)
+  })
+
+  it('retains a parent on a school errand even without a town room', () => {
+    const schoolLoose = [{ ...hw, id: 'slip', title: 'Sign permission slip', owners: ['mi'] }]
+    render(<TownHome p={props({ kids: [], schoolLoose })} night={false} />)
+    expect(screen.getByRole('button', { name: 'Tomorrow Sign permission slip Mia' })).toBeTruthy()
+    expect(screen.queryByText('Unassigned', { selector: '.fb-owner' })).toBeNull()
+  })
+
   it('has every building, and a tap goes in', () => {
     const p = props()
     const { container } = render(<TownHome p={p} night={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
     for (const b of PAINTED) expect(screen.getByRole('button', { name: new RegExp(`^${b.name}`) })).toBeTruthy()
     expect(container.querySelector('[data-lit="kitchen"]')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /^Shops/ }))
@@ -39,6 +113,7 @@ describe("the kitchen wall's Overview", () => {
   it('has no School list beside the town (Scott, 2026-12-19): the School sign counts its work, which opens it', () => {
     const p = props()
     render(<TownHome p={p} night={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
     expect(screen.queryByRole('region', { name: 'School' })).toBeNull()
     expect(screen.queryByText('Fluency homework')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'School, 1 to do' }))
@@ -54,6 +129,7 @@ describe("the kitchen wall's Overview", () => {
     const base = props()
     const todo = [1, 2, 3].map((n) => ({ key: `task-${n}`, title: `Chore ${n}`, time: n === 1 ? '7:30' : null, note: null, late: false, owners: [], ids: [`task-${n}`], open: null }))
     render(<TownHome p={{ ...base, town: { ...base.town!, notes: [], todo, calendar: { allDay: [], timed: [cr('event-a', 'Skating lesson', 17, 15)] } } }} night={false} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
     expect(screen.getByRole('button', { name: /^Home, 3 to do/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Mark .* done$/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /to another day$/ })).toBeNull()
@@ -78,6 +154,7 @@ describe("the kitchen wall's Overview", () => {
     expect((within(cal).getByText('Piano').closest('.th-edge') as HTMLElement).style.getPropertyValue('--c')).toBe('')
     // An appointment has nothing to tick.
     expect(screen.queryByRole('button', { name: 'Mark Skating lesson done' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
     expect(within(screen.getByRole('region', { name: 'The town' })).queryByText(/Turkey chili/)).toBeNull()
     fireEvent.click(within(cal).getByText('Turkey chili'))
     expect(onOpenDinner).toHaveBeenCalled()
@@ -148,7 +225,9 @@ describe("the kitchen wall's Overview", () => {
     const base = props()
     render(<TownHome p={{ ...base, town: { ...base.town!, notes: [], todo: [t('task-a', 'Paper mail'), t('task-b', 'Laundry'), t('task-c', 'Wrap the gift'), t('routine-d', 'Water plants')] } }} night={false} />)
     // The strip is the calendar: the to-dos aren't on it.
-    expect(screen.queryByText('Paper mail')).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Today' })).queryByText('Paper mail')).toBeNull()
+    expect(screen.getByText('Paper mail')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Town' }))
     fireEvent.click(screen.getByRole('button', { name: 'Home, 4 to do' }))
     expect(base.town!.onOpen).toHaveBeenCalledWith('home')
   })

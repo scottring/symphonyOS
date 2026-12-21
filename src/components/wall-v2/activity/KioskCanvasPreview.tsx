@@ -317,6 +317,8 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   const clock = v1Screen ? V1_CLOCK[v1Screen] : SCENE_CLOCK[scene]
   const now = useMemo(() => { const d = new Date(2026, 9, 13); d.setHours(clock.h, clock.min, 0, 0); return d }, [clock])
   const dateKey = `fixture-${scene}`
+  // The preview never writes to the household. Reload to start over.
+  const [completed, setCompleted] = useState<string[]>([])
   const [isDark, setIsDark] = useState(theme === 'dark')
   const activity = useKioskActivity(dateKey, { initial: sceneState(scene, dateKey, now.getTime()), fixedNow: now.getTime(), persist: false })
   const math = usePreviewMath()
@@ -324,10 +326,14 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   const row = (id: string, h: number, min: number, title: string, owners: string[], sub: string | null = null, endH?: number, endMin = 0, kind: WallTodayRow['kind'] = 'event'): WallTodayRow => {
     const end = at(endH ?? h + 1, endH != null ? endMin : min)
     return {
-      id, kind, time: `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''}${h < 12 ? 'a' : 'p'}`, end: end - at(h, min) >= 45 * 60_000 ? wallClock(new Date(end)) : null, title, sub, owners,
+      id: kind === 'task' ? 'task-' + id : id, kind, time: `${h % 12 || 12}${min ? `:${String(min).padStart(2, '0')}` : ''}${h < 12 ? 'a' : 'p'}`, end: end - at(h, min) >= 45 * 60_000 ? wallClock(new Date(end)) : null, title, sub, owners,
       past: end <= now.getTime(), now: at(h, min) <= now.getTime() + 45 * 60_000 && end > now.getTime(), startsAt: at(h, min), endsAt: end,
     }
   }
+  // Keep tomorrow's sample times on the same date as the morning departure.
+  const tomorrowRow = (id: string, hour: number, minute: number, title: string, owners: string[]) => ({
+    ...row(id, hour, minute, title, owners), startsAt: at(hour + 24, minute), endsAt: at(hour + 25, minute), past: false, now: false,
+  })
   const weekendRows = [
     row('outing', 9, 0, 'Family outing', ['sk', 'ir', 'li', 'mi'], 'Walk, bike ride or hike, with breakfast along the way', 12, 0),
     row('lunch', 12, 30, 'Lunch', [], null, 13, 15),
@@ -349,10 +355,10 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     row('school', 7, 55, 'School', ['li', 'mi'], 'Hampden Elementary', 14, 30),
     row('dentist', 15, 30, 'Dentist', ['li'], 'Iris drives', 16, 30),
     row('swim', 16, 0, 'Swim', ['mi'], 'Scott picks up 5:00', 17),
-    row('rice', 18, 0, 'Start the rice', [], null, 18, 15, 'task'),
+    row('rice', 18, 0, 'Start the rice', ['sk'], null, 18, 15, 'task'),
     row('dinner', 18, 30, 'Dinner', [], 'Turkey chili', 19, 15),
-    row('dishes', 19, 0, 'Empty the dishwasher', [], null, 19, 20, 'task'),
-    row('lunches', 19, 30, 'Lunches for tomorrow', [], null, 19, 45, 'task'),
+    row('dishes', 19, 0, 'Empty the dishwasher', ['li', 'mi'], null, 19, 20, 'task'),
+    row('lunches', 19, 30, 'Lunches for tomorrow', ['ir'], null, 19, 45, 'task'),
   ]
   const morning = clock.moment === 'morning'
   const evening = clock.moment === 'evening' || clock.moment === 'dinner'
@@ -416,8 +422,18 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
     restLine: 'Home from school at 5:45 · Turkey chili at 6:30', restSub: null,
     notes: [{ id: 'n1', text: 'Plumber Thursday between 10 and 12', by: 'Iris' }, { id: 'n2', text: 'Library books back by Friday', by: 'Scott' }], talks: [{ id: 't1', text: 'Summer camp', by: null }, { id: 't2', text: 'Grandma’s visit', by: null }],
     question: 'If our family had a flag, what would be on it?',
-    tomorrow: { label: 'Thursday', outTheDoor: v1Screen === 'night' ? '7:20' : null, specials: KIDS.map((k, i) => ({ member: k, text: i ? 'Library' : 'Music' })) },
-    weekend: { rows, anytime: [{ title: 'Kids’ laundry', owners: ['sk', 'ir'], ids: ['task-laundry'] }, { title: 'Food planning', owners: ['ir'], ids: ['task-food'] }, { title: 'Paper mail', owners: [], ids: ['task-mail'] }].slice(party ? 1 : 0), yesterday: party ? [{ id: 'task-tj', title: 'Trader Joe’s + unpack', owners: [] }] : [], tomorrow: [row('soccer', 16, 0, 'Soccer', ['mi']), row('math', 18, 30, 'Math night', ['li'])], tomorrowLabel: 'Thursday' },
+    tomorrow: { label: 'Wednesday', outTheDoor: v1Screen === 'night' ? '7:20' : null, specials: KIDS.map((k, i) => ({ member: k, text: i ? 'Library' : 'Music' })) },
+    weekend: {
+      rows: rows.filter((r) => !completed.includes(r.id)),
+      anytime: [
+        { title: 'Kids’ laundry', owners: ['sk', 'ir'], ids: ['task-laundry'] },
+        { title: 'Food planning', owners: ['ir'], ids: ['task-food'] },
+        { title: 'Paper mail', owners: [], ids: ['task-mail'] },
+      ].slice(party ? 1 : 0).filter((r) => !completed.includes(r.ids[0])),
+      yesterday: party ? [{ id: 'task-tj', title: 'Trader Joe’s + unpack', owners: [] }] : [],
+      tomorrow: [tomorrowRow('soccer', 16, 0, 'Soccer', ['mi']), tomorrowRow('math', 18, 30, 'Math night', ['li'])],
+      tomorrowLabel: 'Wednesday',
+    },
     // The kids' jobs (spec 2026-12-02): Liam feeds Jax in the morning, Mia at
     // dinner, a school morning's bed and the evening's jobs; a Saturday tidy.
     jobs: {
@@ -450,6 +466,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   }
   return (
     <div className={`${(v1 ? v1.pick.dark : isDark) ? 'dark ' : ''}h-screen w-screen overflow-hidden`} data-kiosk-scene={scene}>
+      {v1 && <span style={{ position: 'fixed', zIndex: 20, top: 3, left: '46%', pointerEvents: 'none', fontSize: 'max(12px, 1vw)', background: '#243457', color: 'white', padding: '2px 12px', borderRadius: 14 }}>Preview · Sample data</span>}
       <KioskCanvas
         isDark={isDark} activity={activity} now={now} moment={clock.moment}
         dateLabel={now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
@@ -474,13 +491,15 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
           selectedId: scene === 'call' ? 'g' : undefined,
         }}
         personPage={null} recipePage={null} recipeTitle={null}
-        onOpenRecipe={noop} onTapRow={noop} onOpenWork={noop} onCompleteRow={noop} onUndoRow={noop} onPushTask={noop} onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
+        onOpenRecipe={noop} onTapRow={noop} onCompleteRow={(id) => setCompleted((old) => [...old, id])}
+        onUndoRow={(id) => setCompleted((old) => old.filter((v) => v !== id))}
+        onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
         v1={v1}
         math={math}
         energy={energyFixture(now)}
         loadEnergyPeriod={energyPeriodFixture}
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
-        house={HOUSE}
+        house={HOUSE.filter((t) => !completed.includes('task-' + t.id))}
         days={[{ date: new Date(now), isToday: true, birthdays: [], milestones: [], items: { all: [{ id: 'event-grandma', type: 'event', title: 'Grandma and Grandpa visiting', startTime: null, endTime: null, completed: false, allDay: true }] } }, ...COMING_DAYS(now)] as unknown as WallDayData[]}
         lights={new URLSearchParams(window.location.search).get('alerts') === '1' ? ALERT_LIGHTS : undefined}
         schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}

@@ -87,7 +87,7 @@ export interface KioskHomeV1Props {
   /** The town (2026-12-16): the family's things by place, the school digest's
    *  own line, and the way into a building. Absent, Home is the paper sheet. */
   /** School work nobody has put a child on: it must not go missing. */
-  schoolLoose?: KidHomeworkRow[]
+  schoolLoose?: (KidHomeworkRow & { owners?: string[] })[]
   town?: {
     notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void
     /** Today's family calendar (the strip beside the town), and tomorrow's for the night. */
