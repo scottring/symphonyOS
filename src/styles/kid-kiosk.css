@@ -54,6 +54,9 @@
 /* The head: the kid's own badge, Lights, and a clock you can read from bed. */
 .kk-head { display: flex; align-items: center; gap: calc(18 * var(--p)); }
 .kk-face { width: calc(78 * var(--p)); height: calc(78 * var(--p)); flex: none; border-radius: 999px; background: var(--kid-bright); color: #fff; display: flex; align-items: center; justify-content: center; font: 700 calc(42 * var(--p)) var(--kk-round); box-shadow: 0 calc(5 * var(--p)) 0 var(--kid-shadow); border: calc(4 * var(--p)) solid #fff; }
+.kid-kiosk button.kk-face { position: relative; padding: 0; color: #fff; font: 700 calc(42 * var(--p)) var(--kk-round); -webkit-touch-callout: none; }
+.kk-face-mark { position: absolute; right: calc(-10 * var(--p)); bottom: calc(-10 * var(--p)); width: calc(36 * var(--p)); height: calc(36 * var(--p)); border-radius: 999px; background: #fff; color: var(--kk-ink); display: flex; align-items: center; justify-content: center; }
+.kk-face-mark svg { width: 66%; height: 66%; }
 .kk-head-words { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: calc(2 * var(--p)); }
 .kk-head h1 { font: 700 calc(42 * var(--p)) / 1.05 var(--kk-round); }
 .kk-head p { font-size: calc(21 * var(--p)); color: var(--kk-muted); }
@@ -68,6 +71,14 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kid-kiosk .kk-lights-btn { min-height: calc(80 * var(--p)); display: inline-flex; align-items: center; gap: calc(10 * var(--p)); padding: 0 calc(26 * var(--p)) 0 calc(18 * var(--p)); border-radius: 999px; border: calc(4 * var(--p)) solid #fff; background: #ffd35a; color: #5c3b00; font: 700 calc(28 * var(--p)) var(--kk-round); box-shadow: 0 calc(6 * var(--p)) 0 #c99a1c, 0 0 calc(30 * var(--p)) rgba(255, 211, 90, .55); }
 .kk-lights-btn svg { width: calc(40 * var(--p)); height: calc(40 * var(--p)); stroke-width: 2.4; }
 .kid-kiosk .kk-lights-btn:active { transform: translateY(calc(4 * var(--p))); box-shadow: 0 calc(2 * var(--p)) 0 #c99a1c; }
+.kid-kiosk .kk-lights-btn span { white-space: nowrap; }
+.kid-kiosk .kk-all-lights.is-off { background: #3d47b8; color: #fff6c9; box-shadow: 0 calc(6 * var(--p)) 0 #262d7a; }
+.kid-kiosk .kk-all-lights:disabled { opacity: .45; }
+/* Upright there's room for one worded button: the lights one by one is its bulb alone. */
+@media (orientation: portrait) {
+  .kid-kiosk .kk-each-light { width: calc(80 * var(--p)); flex: none; justify-content: center; padding: 0; }
+  .kid-kiosk .kk-each-light span { display: none; }
+}
 
 /* Only the steps scroll: the routine's name and how far along stay put. */
 .kk-main { min-height: 0; display: flex; flex-direction: column; }
@@ -93,6 +104,7 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-progress-fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: repeating-linear-gradient(-45deg, var(--kid-bright) 0 calc(18 * var(--p)), var(--kid) calc(18 * var(--p)) calc(36 * var(--p))); transition: width .5s cubic-bezier(.3, 1.4, .5, 1); min-width: calc(28 * var(--p)); }
 .kk-progress-star { position: absolute; right: calc(-24 * var(--p)); top: 50%; width: calc(52 * var(--p)); height: calc(52 * var(--p)); transform: translateY(-50%); color: #e3ddd2; display: flex; }
 .kk-progress-star svg { width: 100%; height: 100%; filter: drop-shadow(0 calc(3 * var(--p)) 0 rgba(29, 36, 51, .12)); }
+.kk-progress-critter { position: absolute; top: 50%; font-size: calc(44 * var(--p)); line-height: 1; transform: translate(-50%, -54%); transition: left .5s cubic-bezier(.3, 1.4, .5, 1); }
 .kk-progress.is-full .kk-progress-star { color: var(--kk-gold); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 
 /* The steps: a picture tile in its own colour, the words, a big circle.
@@ -179,6 +191,8 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 
 .kk-routine-done { display: flex; align-items: center; justify-content: center; gap: calc(16 * var(--p)); min-height: calc(96 * var(--p)); padding: calc(10 * var(--p)) calc(24 * var(--p)); border-radius: calc(28 * var(--p)); background: var(--kk-done); color: #fff; font: 700 calc(40 * var(--p)) var(--kk-round); box-shadow: 0 calc(8 * var(--p)) 0 var(--kk-done-deep); animation: kk-pop .6s cubic-bezier(.3, 1.6, .5, 1) both; }
 .kk-routine-done svg { width: calc(56 * var(--p)); height: calc(56 * var(--p)); color: var(--kk-gold); }
+.kid-kiosk .kk-joke { min-height: calc(84 * var(--p)); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(4 * var(--p)); padding: calc(10 * var(--p)) calc(24 * var(--p)); border-radius: calc(24 * var(--p)); border: calc(4 * var(--p)) dashed var(--kid-bright); background: #fff; color: var(--kid); font: 700 calc(27 * var(--p)) / 1.15 var(--kk-round); text-align: center; }
+.kk-joke small { font: 700 calc(18 * var(--p)) var(--kk-sans); color: var(--kk-muted); }
 
 /* A checklist's two parts: "During the day", then "At night". Fillers only
    matter on a tablet on its side, where they hold "At night" at the top of
@@ -300,13 +314,14 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 /* The cheer: confetti from the middle of the screen and one big word. Takes
    no taps, gone in under two seconds. */
 .kk-cheer { position: fixed; inset: 0; z-index: 20; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-.kk-cheer-word { font: 700 calc(110 * var(--p)) / 1 var(--kk-round); color: #fff; -webkit-text-stroke: calc(4 * var(--p)) var(--kid-shadow); paint-order: stroke fill; text-shadow: 0 calc(8 * var(--p)) 0 var(--kid-shadow); animation: kk-cheer 1.7s cubic-bezier(.3, 1.4, .5, 1) both; }
+.kk-cheer-word { text-align: center; font: 700 calc(110 * var(--p)) / 1 var(--kk-round); color: #fff; -webkit-text-stroke: calc(4 * var(--p)) var(--kid-shadow); paint-order: stroke fill; text-shadow: 0 calc(8 * var(--p)) 0 var(--kid-shadow); animation: kk-cheer 1.7s cubic-bezier(.3, 1.4, .5, 1) both; }
 .kk-cheer i { position: absolute; left: 50%; top: 50%; width: calc(26 * var(--p)); height: calc(16 * var(--p)); border-radius: calc(4 * var(--p)); background: var(--kid-bright);
   --a: calc(var(--i) * 25.7deg);
   animation: kk-confetti 1.5s cubic-bezier(.15, .7, .4, 1) both; }
 .kk-cheer i:nth-child(3n) { background: var(--kk-gold); }
 .kk-cheer i:nth-child(3n+1) { background: var(--kk-done); border-radius: 999px; width: calc(20 * var(--p)); height: calc(20 * var(--p)); }
 .kk-cheer i:nth-child(4n) { background: #4aa8ff; }
+.kk-cheer i.is-bit { background: none; border-radius: 0; width: auto; height: auto; font-size: calc(54 * var(--p)); font-style: normal; line-height: 1; }
 
 @keyframes kk-confetti {
   0% { transform: rotate(var(--a)) translateY(0) rotate(0); opacity: 1; }

@@ -69,7 +69,11 @@ export function useKidRoomLights(memberId: string, viaDisplay: boolean, open: bo
     const at = Date.now()
     setHeld((h) => ({ ...h, [id]: { ...to, until: at + HOLD_MS } }))
     setNow(at)
-    void askLightChange(id, to).then(() => setTimeout(() => void read(), 1_500))
+    void askLightChange(id, to).then((ok) => {
+      // Not taken (offline, or too many taps): show the light as it really is.
+      if (!ok) setHeld((h) => (h[id]?.until === at + HOLD_MS ? Object.fromEntries(Object.entries(h).filter(([k]) => k !== id)) : h))
+      setTimeout(() => void read(), 1_500)
+    })
   }, [read])
 
   if (!ids || ids.length === 0) return null

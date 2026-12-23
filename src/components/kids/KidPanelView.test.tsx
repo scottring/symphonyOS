@@ -1,7 +1,9 @@
+import { useState } from 'react'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KidPanelView, gateQuestion, stepKind } from './KidPanelView'
 import { buildKidRoutines, type NightMark } from '@/lib/kids/kidPanelModel'
+import { jokeFor, themeFor } from '@/lib/kids/kidSurprise'
 import { withTicks } from './KidKioskRoute'
 import type { KidRow, MemberDayModel } from '@/lib/wall/kidDayModel'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
@@ -48,7 +50,7 @@ describe('KidPanelView', () => {
       const { container } = render(view({ onToggle }))
       fireEvent.click(screen.getByRole('button', { name: 'Mark Pajamas on done' }))
       expect(onToggle).toHaveBeenCalledWith(expect.objectContaining({ key: 'routine:pjs' }), true)
-      expect(container.querySelector('.kk-cheer')).toHaveTextContent('Nice!')
+      expect(container.querySelector('.kk-cheer')).toHaveTextContent(themeFor('kaleb', NIGHT).cheers[0])
       act(() => { vi.advanceTimersByTime(2000) })
       expect(container.querySelector('.kk-cheer')).toBeNull()
       fireEvent.click(screen.getByRole('button', { name: 'Mark Upstairs not done' }))
@@ -96,6 +98,60 @@ describe('KidPanelView', () => {
     render(view({ lights: { room } }))
     fireEvent.click(screen.getByRole('button', { name: 'Lights' }))
     expect(screen.getByRole('dialog', { name: 'My lights' })).toHaveTextContent('Kaleb 1')
+  })
+
+  it('finishing the list opens the day’s joke, and a tap tells the answer', () => {
+    const { unmount } = render(view())
+    const joke = jokeFor('kaleb', NIGHT, 'sleep')
+    expect(screen.queryByText(joke.ask)).toBeNull()
+    unmount()
+    const all = withTicks(model, new Map(['pjs', 'pee', 'read', 'alarm', 'out'].map((id) => [`routine:${id}`, true])))
+    render(<KidPanelView member={member} routines={buildKidRoutines(all, 'kaleb', NIGHT)} now={NIGHT} onToggle={vi.fn()} />)
+    fireEvent.click(screen.getByText(joke.ask))
+    expect(screen.getByText(joke.answer)).toBeInTheDocument()
+  })
+
+  it('a tap on the badge hides private steps; only a two-second hold shows them again', () => {
+    vi.useFakeTimers()
+    try {
+      const Host = () => {
+        const [guests, setGuests] = useState(false)
+        return view({ privacy: { guests, choose: setGuests } })
+      }
+      render(<Host />)
+      const badge = screen.getByRole('button', { name: /Friends are here/ })
+      const press = (ms: number) => { fireEvent.pointerDown(badge); act(() => { vi.advanceTimersByTime(ms) }); fireEvent.pointerUp(badge); fireEvent.click(badge) }
+      press(50)
+      expect(badge).toHaveAttribute('aria-pressed', 'true')
+      press(500)
+      expect(badge).toHaveAttribute('aria-pressed', 'true')
+      press(2000)
+      expect(badge).toHaveAttribute('aria-pressed', 'false')
+    } finally { vi.useRealTimers() }
+  })
+
+  describe('one button for all the lights', () => {
+    const bulb = (id: string, on: boolean, unavailable = false) => ({ id, name: id, on, unavailable, brightness: null, rgb: null, dims: true, colors: false, whites: false, reportedAt: new Date() })
+    const roomOf = (lights: KidRoomLights['lights'], quiet = false): KidRoomLights => ({ quiet, change: vi.fn(), lights })
+
+    it('turns every reachable light off when any is on, and ignores a double tap', () => {
+      const room = roomOf([bulb('light.a', true), bulb('light.b', false), bulb('light.c', true, true)])
+      render(view({ lights: { room } }))
+      const all = screen.getByRole('button', { name: 'Turn all lights off' })
+      fireEvent.click(all)
+      fireEvent.click(all)
+      expect(vi.mocked(room.change).mock.calls).toEqual([['light.a', { on: false }], ['light.b', { on: false }]])
+    })
+    it('turns them all on when all are off', () => {
+      const room = roomOf([bulb('light.a', false), bulb('light.b', false)])
+      render(view({ lights: { room } }))
+      fireEvent.click(screen.getByRole('button', { name: 'Turn all lights on' }))
+      expect(vi.mocked(room.change).mock.calls).toEqual([['light.a', { on: true }], ['light.b', { on: true }]])
+    })
+    it('takes no taps when the lights aren’t answering', () => {
+      render(view({ lights: { room: roomOf([bulb('light.a', true)], true) } }))
+      expect(screen.getByRole('button', { name: 'Turn all lights off' })).toBeDisabled()
+    })
   })
 
   it('the picture comes from the words a kid reads', () => {

@@ -15,7 +15,12 @@
 //   * A "Dry or wet?" step (Kaleb's checklist, 2026-12-11) has two buttons
 //     in place of the circle: Dry and Wet, the same colour and the same
 //     "Got it!" either way. Tap the answer again to take it back.
-//   * Lights opens this tablet's own room lights.
+//   * Lights opens this tablet's own room lights. All off / All on beside it
+//     switches every one of them in one tap (Scott, 2026-12-23).
+//   * Something new each day (2026-12-23): a critter rides the progress bar,
+//     with its own confetti and cheers, and finishing the list opens a joke.
+//   * A kid with private steps can tap their badge to hide them when friends
+//     are here; holding it brings them back. The route hides them.
 //   * The way out for grown-ups is hidden in the clock: hold it, then answer a
 //     sum.
 //
@@ -24,12 +29,13 @@
 
 import { createElement, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
-  Lightbulb, ListChecks, Moon, Sun, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
+  ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, EyeOff, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
+  Lightbulb, ListChecks, Power, Moon, Sun, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
   Trash2, Utensils, Wind, type LucideIcon,
 } from 'lucide-react'
 import { clockLabel, type KidCheckSection, type KidRoutine, type KidRoutineKind, type KidRoutines, type KidStep, type NightMark } from '@/lib/kids/kidPanelModel'
 import { stepIcon, type StepIcon } from '@/lib/kids/stepIcon'
+import { jokeFor, themeFor, type KidJoke, type KidTheme } from '@/lib/kids/kidSurprise'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
 import { KidLightsSheet } from './KidLightsSheet'
 
@@ -54,6 +60,9 @@ export interface KidPanelViewProps {
    *  to this tablet). `onOpenChange` lets the route read the lights more often
    *  while the sheet is up. */
   lights?: { room: KidRoomLights; onOpenChange?: (open: boolean) => void } | null
+  /** Only for a kid with private steps: whether they're hidden for guests,
+   *  and the badge's tap (hide) and hold (show again). */
+  privacy?: { guests: boolean; choose: (hide: boolean) => void } | null
 }
 
 /** Each kid's colour, worked out here rather than with color-mix(), which
@@ -127,12 +136,48 @@ function Tile({ step, className }: { step: KidStep; className: string }) {
 
 /** A burst of confetti and a cheer when something is ticked off. Shown for a
  *  moment, never in the way: it takes no taps. */
-function Cheer({ word }: { word: string }) {
+function Cheer({ word, bits }: { word: string; bits: string[] }) {
   return (
     <div className="kk-cheer" aria-hidden="true">
-      {Array.from({ length: CONFETTI }, (_, i) => <i key={i} style={{ ['--i' as string]: i }} />)}
+      {Array.from({ length: CONFETTI }, (_, i) => (i % 2
+        ? <i key={i} className="is-bit" style={{ ['--i' as string]: i }}>{bits[((i - 1) / 2) % bits.length]}</i>
+        : <i key={i} style={{ ['--i' as string]: i }} />))}
       <span className="kk-cheer-word">{word}</span>
     </div>
+  )
+}
+
+/** The kid's badge. With private steps, a tap hides them for guests and a
+ *  two-second hold shows them again: a friend's tap can't bring them back.
+ *  Its label doesn't say what is hidden. */
+function Badge({ name, privacy }: { name: string; privacy: KidPanelViewProps['privacy'] }) {
+  const hold = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Letting go after a hold is a click too; it mustn't hide them again.
+  const held = useRef(false)
+  const end = () => { if (hold.current) clearTimeout(hold.current); hold.current = null }
+  useEffect(() => end, [])
+  const letter = name.slice(0, 1).toUpperCase()
+  if (!privacy) return <span className="kk-face" aria-hidden="true">{letter}</span>
+  return (
+    <button type="button" className="kk-face" aria-pressed={privacy.guests}
+      aria-label={privacy.guests ? 'Friends are here. Press and hold when they’ve gone' : 'Friends are here'}
+      onClick={() => { if (!held.current && !privacy.guests) privacy.choose(true) }}
+      onPointerDown={() => { end(); held.current = false; if (privacy.guests) hold.current = setTimeout(() => { held.current = true; privacy.choose(false) }, HOLD_MS) }}
+      onPointerUp={end} onPointerLeave={end} onPointerCancel={end} onContextMenu={(e) => e.preventDefault()}>
+      {letter}
+      {privacy.guests && <span className="kk-face-mark"><EyeOff aria-hidden="true" /></span>}
+    </button>
+  )
+}
+
+/** The day's joke, opened by finishing the list. */
+function Joke({ joke }: { joke: KidJoke }) {
+  const [told, setTold] = useState(false)
+  return (
+    <button type="button" className="kk-joke" onClick={() => setTold((t) => !t)}>
+      <span>{told ? joke.answer : joke.ask}</span>
+      <small>{told ? 'Ha! Again?' : 'Tap for the answer'}</small>
+    </button>
   )
 }
 
@@ -164,7 +209,37 @@ function NightChoice({ step, onNight, big = false }: { step: KidStep; onNight: (
   )
 }
 
-export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, exit, lights = null }: KidPanelViewProps) {
+/** Ignore more taps this long, so a double tap doesn't undo itself. */
+const ALL_LIGHTS_REST_MS = 1500
+
+/** Every light in the room, one tap: off if any is on, else on (each comes
+ *  back as it was). Every reachable light is asked, not only those that look
+ *  different, so the room ends up as the button said even if a light was
+ *  switched elsewhere since the last look. */
+function AllLightsButton({ room }: { room: KidRoomLights }) {
+  const [resting, setResting] = useState(false)
+  useEffect(() => {
+    if (!resting) return
+    const t = setTimeout(() => setResting(false), ALL_LIGHTS_REST_MS)
+    return () => clearTimeout(t)
+  }, [resting])
+  const reachable = room.lights.filter((l) => !l.unavailable)
+  const anyOn = reachable.some((l) => l.on)
+  return (
+    <button type="button" className={`kk-lights-btn kk-all-lights${anyOn ? '' : ' is-off'}`} aria-label={anyOn ? 'Turn all lights off' : 'Turn all lights on'}
+      disabled={room.quiet || reachable.length === 0}
+      onClick={() => {
+        if (resting) return
+        setResting(true)
+        for (const l of reachable) room.change(l.id, { on: !anyOn })
+      }}>
+      <Power aria-hidden="true" />
+      <span>{anyOn ? 'All off' : 'All on'}</span>
+    </button>
+  )
+}
+
+export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, exit, lights = null, privacy = null }: KidPanelViewProps) {
   const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
   const palette = {
     ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
@@ -182,6 +257,9 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
   }, [routines.showing])
   const kind = picked && routines[picked] ? picked : routines.showing
   const routine = kind ? routines[kind] : null
+
+  const theme = themeFor(member.id, now)
+  const cheerWords = [...theme.cheers, ...CHEERS]
 
   const [sheet, setSheet] = useState<'grownups' | 'lights' | null>(initialSheet)
   const onLightsOpen = lights?.onOpenChange
@@ -207,7 +285,7 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
     if (step.done) { onToggle(step, false); return }
     onToggle(step, true)
     const n = cheers.current++
-    setCheer({ n, word: CHEERS[n % CHEERS.length] })
+    setCheer({ n, word: cheerWords[n % cheerWords.length] })
   }
 
   // Either answer gets the same cheer: telling is the step, not being dry.
@@ -226,13 +304,14 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
   return (
     <div className={`kid-kiosk${tabbed ? ' has-tabs' : ''}`} style={palette}>
       <header className="kk-head">
-        <span className="kk-face" aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
+        <Badge name={member.name} privacy={privacy} />
         <div className="kk-head-words">
           <h1>{member.name}</h1>
           <p>{partOfDay(now)}</p>
         </div>
+        {lights && <AllLightsButton room={lights.room} />}
         {lights && (
-          <button type="button" className="kk-lights-btn" onClick={() => setSheet('lights')}>
+          <button type="button" className="kk-lights-btn kk-each-light" aria-label="Lights" onClick={() => setSheet('lights')}>
             <Lightbulb aria-hidden="true" />
             <span>Lights</span>
           </button>
@@ -255,7 +334,7 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
 
       <main className="kk-main">
         {routine ? (
-          <RoutineList routine={routine} onTick={tick} onNight={night} onOpen={(s) => setCloseUp(s.key)} />
+          <RoutineList routine={routine} theme={theme} joke={jokeFor(member.id, now, routine.kind)} onTick={tick} onNight={night} onOpen={(s) => setCloseUp(s.key)} />
         ) : (
           <section className="kk-none">
             <span className="kk-none-icon"><Moon aria-hidden="true" /></span>
@@ -307,7 +386,7 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
         />
       )}
 
-      {cheer && <Cheer key={cheer.n} word={cheer.word} />}
+      {cheer && <Cheer key={cheer.n} word={cheer.word} bits={theme.bits} />}
 
       {sheet === 'lights' && lights && <KidLightsSheet room={lights.room} onClose={() => setSheet(null)} />}
       {sheet === 'grownups' && exit && <GrownUpExit note={exit.note} onExit={exit.onExit} onClose={() => setSheet(null)} />}
@@ -321,8 +400,10 @@ const LONG_LIST = 7
 /** The routine: its name and how far along, then every step in order. A
  *  checklist with things for both day and night shows them under two
  *  headings (side by side on a tablet on its side). */
-function RoutineList({ routine, onTick, onNight, onOpen }: {
+function RoutineList({ routine, theme, joke, onTick, onNight, onOpen }: {
   routine: KidRoutine
+  theme: KidTheme
+  joke: KidJoke
   onTick: (s: KidStep) => void
   onNight: (s: KidStep, mark: NightMark | null) => void
   onOpen: (s: KidStep) => void
@@ -401,10 +482,11 @@ function RoutineList({ routine, onTick, onNight, onOpen }: {
           </div>
           <span className="kk-count"><Star />{routine.doneCount} of {total}</span>
         </div>
-        <Progress done={routine.doneCount} total={total} />
+        <Progress done={routine.doneCount} total={total} critter={theme.critter} />
         {allDone && (
           <p className="kk-routine-done" role="status"><Star />{ALL_DONE[routine.kind]}</p>
         )}
+        {allDone && <Joke key={joke.ask} joke={joke} />}
       </div>
       <ol ref={list} className={`${listClass}${sections ? ' has-sections' : ''}`} style={{ ['--rows' as string]: rows }}>
         {sections ? [
@@ -476,11 +558,12 @@ function CloseUp({ routine, step, onTick, onNight, onGo, onClose }: {
 }
 
 /** How far along: a fat bar that fills in the kid's colour, a star at the end. */
-function Progress({ done, total }: { done: number; total: number }) {
+function Progress({ done, total, critter }: { done: number; total: number; critter: string }) {
   const pct = total ? Math.round((done / total) * 100) : 0
   return (
     <div className={`kk-progress${done === total && total > 0 ? ' is-full' : ''}`} aria-hidden="true">
       <span className="kk-progress-fill" style={{ width: `${pct}%` }} />
+      <span className="kk-progress-critter" style={{ left: `${Math.min(86, Math.max(3, pct))}%` }}>{critter}</span>
       <span className="kk-progress-star"><Star /></span>
     </div>
   )

@@ -27,6 +27,8 @@ import { localYmd, useKidNight } from '@/lib/kids/kidNights'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
 import { useKidRoomLights } from '@/hooks/useKidRoomLights'
+import { useGuestHiding } from '@/hooks/useGuestHiding'
+import { hasPrivateSteps, isPrivateTime, withoutPrivateSteps } from '@/lib/kids/kidPrivacy'
 import { KidPanelView } from './KidPanelView'
 
 const FONTS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300..600&family=Instrument+Sans:wght@400;500;600;700&display=swap'
@@ -142,7 +144,15 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
   // This morning's "Dry or wet?" answer, kept day by day in kid_nights.
   const today = localYmd(new Date(minute * 60_000))
   const night = useKidNight(memberId, today)
-  const routines = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000), { nightMark: night.mark }) : null), [model, member, ticks, minute, night.mark])
+  const everything = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000), { nightMark: night.mark }) : null), [model, member, ticks, minute, night.mark])
+
+  // Private steps (pee, pull-ups, the pee alarm) stay out of sight during the
+  // day and when guests may be here.
+  const todayItems = useMemo(() => Object.values((wall.days.find((d) => d.isToday) ?? wall.days[0])?.items ?? {}).flat(), [wall.days])
+  const { guests, choose } = useGuestHiding(memberId, todayItems, now)
+  const hidden = guests || !isPrivateTime(now)
+  const routines = useMemo(() => (everything && hidden ? withoutPrivateSteps(everything) : everything), [everything, hidden])
+  const privacy = useMemo(() => (everything && hasPrivateSteps(everything) ? { guests, choose } : null), [everything, guests, choose])
 
   // A step and its twins (a checklist step and the same step in go-to-sleep)
   // are ticked together, so the two lists always agree.
@@ -205,6 +215,7 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
       onNight={onNight}
       exit={exit}
       lights={lights}
+      privacy={privacy}
     />
   )
 }
