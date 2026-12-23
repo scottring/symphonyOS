@@ -68,7 +68,17 @@
   background: var(--tp-ink); color: #fff; font-size: 12px; font-weight: 600;
 }
 @container (max-width: 760px) { .tp-inbox > span:not(.tp-count) { display: none; } }
+/* Give the open menu its own hit area over both the date and the paper.
+   Anchor to the bar at compact sizes to avoid clipping near the left edge. */
+.tp-sky:has(.tp-menu[open]) { overflow: visible; z-index: 4; }
+.tp-sky-bar:has(.tp-menu[open]) { z-index: 5; }
 .tp-menu { position: relative; }
+.tp-menu[open] .tp-menu-list { max-height: calc(100dvh - 130px); overflow-y: auto; }
+@media (max-width: 767px) {
+  .tp-menu { position: static; }
+  .tp-menu[open] .tp-menu-list { right: 14px; max-width: calc(100vw - 28px); }
+  .tp-menu-list > :is(button, a) { min-height: 44px; }
+}
 .tp-menu summary { list-style: none; }
 .tp-menu summary::-webkit-details-marker { display: none; }
 .tp-menu-list {

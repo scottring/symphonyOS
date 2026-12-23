@@ -215,3 +215,18 @@ describe('TodayPicture', () => {
     expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
   })
 })
+
+it('exposes Campus, Travel and chat and lets the menu close without leaving Today', async () => {
+  setup()
+  const trigger = screen.getByLabelText('More pages')
+  await userEvent.click(trigger)
+  expect(screen.getByRole('link', {name:'Campus'})).toHaveAttribute('href','/campus')
+  expect(screen.getByRole('link', {name:'Travel'})).toHaveAttribute('href','/travel')
+  expect(screen.getByRole('button', {name:'Chat with Symphony'})).toBeVisible()
+  await userEvent.keyboard('{Escape}')
+  expect(trigger.closest('details')).not.toHaveAttribute('open')
+  expect(trigger).toHaveFocus()
+  await userEvent.click(trigger)
+  await userEvent.click(screen.getByRole('button', {name:'Chat with Symphony'}))
+  expect(trigger.closest('details')).not.toHaveAttribute('open')
+})

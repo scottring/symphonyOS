@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useRef, useEffect, type ReactNode } from 'react'
 import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Inbox, Menu } from 'lucide-react'
@@ -35,6 +35,28 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
   /** The page's own drawing in the sky. */
   children?: ReactNode
 }) {
+  const menu = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const outside = (e: Event) => {
+      const box = menu.current
+      if (box?.open && e.target instanceof Node && !box.contains(e.target)) box.open = false
+    }
+    const escape = (e: KeyboardEvent) => {
+      const box = menu.current
+      if (e.key === 'Escape' && box?.open) {
+        box.open = false
+        box.querySelector('summary')?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('focusin', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('focusin', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [])
   const { showScenery, sceneryBackground } = useSceneryPreferences()
   const { openAssistant } = useAssistantLauncher()
   const art = backgroundArt(sceneryBackground)
@@ -54,7 +76,7 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
             <Inbox size={18} aria-hidden="true" /><span>Inbox</span>
             {inboxCount > 0 && <span className="tp-count">{inboxCount}</span>}
           </Link>
-          <details className="tp-menu">
+          <details ref={menu} className="tp-menu">
             <summary className="tp-round" aria-label="More pages"><Menu size={18} aria-hidden="true" /></summary>
             <div className="tp-menu-list">
               <button type="button" onClick={(e) => {
