@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { supabase } from '@/lib/supabase'
 import { useDomain } from '@/hooks/useDomain'
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks'
 import { readTown } from '@/hooks/useTown'
@@ -32,7 +33,28 @@ export default function Campus({ userId }: { userId: string }) {
     }
   }, [])
   const status = error ? 'Tasks unavailable' : loading || owner !== userId ? 'Checking your places…' : ''
-  const places = campusPlaces(map.buildings, status ? [] : tasks, userId, layers, now)
+  const [moved, setMoved] = useState<Record<string, { from: string | null; to: string | null }>>({})
+  const places = campusPlaces(
+    map.buildings,
+    status
+      ? []
+      : tasks.map((task) => {
+          const change = moved[task.id]
+          return change && change.from === task.place ? { ...task, place: change.to } : task
+        }),
+    userId,
+    layers,
+    now,
+  )
+  async function move(id: string, from: string | null, to: string | null) {
+    if (owner !== userId || status) throw Error('Unavailable')
+    // No title, dates, assignments or permissions in this patch. A stale
+    // sheet (including Undo) cannot overwrite another device's correction.
+    const q = supabase.from('tasks').update({ place: to }).eq('id', id).eq('user_id', userId)
+    const result = await (from === null ? q.is('place', null) : q.eq('place', from)).select('id,place').single()
+    if (result.error || result.data?.id !== id || result.data.place !== to) throw Error('Changed')
+    setMoved((old) => ({ ...old, [id]: { from: tasks.find((task) => task.id === id)?.place ?? null, to } }))
+  }
   const station = places.find((p) => p.id === 'station')
   if (pathname.replace(/\/$/, '') === '/travel') {
     return (
@@ -40,15 +62,15 @@ export default function Campus({ userId }: { userId: string }) {
         userId={userId}
         tasks={
           status ||
-          (station && station.rows.length > 0 ? (
+          (station && (station.rows.length > 0 || Object.keys(moved).length > 0) ? (
             <details className="sc-card">
               <summary>Travel tasks · {station.rows.length}</summary>
-              <PlaceList place={station} />
+              <PlaceList place={station} places={places} move={move} />
             </details>
           ) : null)
         }
       />
     )
   }
-  return <CampusMap now={now} places={places} status={status} />
+  return <CampusMap move={move} now={now} places={places} status={status} />
 }

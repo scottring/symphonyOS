@@ -351,6 +351,29 @@ describe('computeTodayData — a no-school day', () => {
   const routines = [routine('walk', 'Out the door, walk to school', '07:20:00'), routine('pick', 'School pickup', '15:00:00'), routine('meds', 'Meds', '08:00:00')]
   const titles = (d: ReturnType<typeof computeTodayData>) => Object.values(d.grouped).flat().map((i) => i.title)
 
+  it('handles the Dec 23 FFG pickup and specials, preserving the break, other pickups and first day back', () => {
+    const ffg = 'Pick up from FFG and walk home'
+    const special = 'Specials — Ella: Music · Kaleb: Library'
+    const run = (day: string, showSchoolRoutines = false) => computeTodayData(baseInput({
+      viewedDate: new Date(day + 'T09:00:00'),
+      routines: [routine('ffg', ffg, '17:15:00'), routine('bread', 'Motzi pickup', '18:50:00')],
+      events: [
+        { id: 'break', title: 'School Winter Break', all_day: true, start_time: '2026-12-23T12:00:00Z', end_time: '2027-01-04T12:00:00Z' },
+        { id: 'sp', title: special, all_day: true, start_time: day + 'T12:00:00Z' },
+      ],
+      showSchoolRoutines,
+    }))
+    for (const day of ['2026-12-23', '2026-12-24', '2027-01-03']) {
+      const d = run(day)
+      expect(titles(d)).toEqual(expect.arrayContaining(['School Winter Break', 'Motzi pickup']))
+      expect(titles(d)).not.toContain(ffg)
+      expect(titles(d)).not.toContain(special)
+      expect(d.counts.actionableCount).toBe(1)
+      expect(titles(run(day, true))).toEqual(expect.arrayContaining([ffg, special, 'School Winter Break']))
+    }
+    expect(titles(run('2027-01-04'))).toEqual(expect.arrayContaining([ffg, special]))
+  })
+
   it('leaves the school routines off the day and its counts, and says which', () => {
     const d = computeTodayData(baseInput({ viewedDate: NOW, routines, events: [noSchool] as never }))
     expect(titles(d)).toContain('Meds')

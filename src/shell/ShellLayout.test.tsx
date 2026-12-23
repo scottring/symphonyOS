@@ -10,6 +10,7 @@ import { useEffect, useMemo } from 'react'
 import { useGuidedSessionRegistration, type GuidedSessionRegistration } from '@/contexts/GuidedSessionContext'
 import { useConversationWalk } from '@/components/canvas/conversationWalk'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
+import { PictureSky } from '@/components/today-picture/PictureSky'
 import { AssistantLaunchProvider, useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 
 // The picture Today (2026-12-04) is the device default; these tests describe
@@ -736,6 +737,36 @@ describe('The picture Today (2026-12-04)', () => {
     expect(screen.queryByRole('region', { name: /Chat with/ })).not.toBeInTheDocument()
     expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'true')
     expect(screen.getByTestId('app-content')).toBeInTheDocument()
+  })
+
+  it.each(['/today','/week','/later'])('opens Chat from Details on %s, keeps the draft, sends and returns to Details', (path) => {
+    aiState.hidden = true
+    selectionState.selection = { kind: 'routine', id: 'ffg' }
+    assistantState.sendMessage.mockClear()
+    renderAt(path)
+    const tab = (name: string) => screen.getByRole('tab', {name})
+    fireEvent.click(tab('Chat'))
+    expect(tab('Chat')).toHaveAttribute('aria-selected', 'true')
+    const input = () => screen.getByLabelText('Message Symphony')
+    fireEvent.change(input(), {target: {value: 'Is school open?'}})
+    fireEvent.click(tab('Details'))
+    fireEvent.click(tab('Chat'))
+    expect(input()).toHaveValue('Is school open?')
+    fireEvent.submit(input().closest('form')!)
+    expect(assistantState.sendMessage).toHaveBeenCalledWith('Is school open?', undefined)
+    fireEvent.click(screen.getByRole('button', {name:'Close Chat'}))
+    expect(tab('Details')).toHaveAttribute('aria-selected','true')
+  })
+
+  it('opens an empty conversation from the picture menu without selecting a task or sending', () => {
+    assistantState.sendMessage.mockClear()
+    render(<MemoryRouter initialEntries={['/today']}><DomainProvider><DomainGateProvider><AssistantLaunchProvider>
+      <ShellLayout><PictureSky page="today" title="Today" label="Today" /></ShellLayout>
+    </AssistantLaunchProvider></DomainGateProvider></DomainProvider></MemoryRouter>)
+    fireEvent.click(screen.getByLabelText('More pages'))
+    fireEvent.click(screen.getByRole('button', {name: 'Chat with Symphony'}))
+    expect(screen.getByLabelText('Message Symphony')).toBeVisible()
+    expect(assistantState.sendMessage).not.toHaveBeenCalled()
   })
 
   it('keeps the phone dock and its + on /today', () => {

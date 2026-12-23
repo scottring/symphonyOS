@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useMissedOnBoard } from '@/hooks/useMissedOnBoard'
+import { localYmd } from '@/lib/cadence/config'
+import { useEffect, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Circle, EyeOff, GraduationCap, Map, Undo2, Users } from 'lucide-react'
 import type { SchoolTodo } from '@/lib/wall/school/schoolTodo'
 import type { KioskHomeV1Props } from '../activity/kioskHomeTypes'
@@ -16,7 +18,16 @@ export function FamilyBoard({ p, school, night, showTown }: {
   night: boolean
   showTown: () => void
 }) {
-  const { stateFor, choose, recent, clearRecent, temporary } = useBoardVisibility(p.town?.displayScope, p.now)
+  const { patternCount, stateFor, choose, recent, clearRecent, temporary } = useBoardVisibility(p.town?.displayScope, p.now)
+  const missed = useMissedOnBoard(p.town?.displayScope)
+  const [reviewKey, review] = useState<string | null>(null)
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    if (!reviewKey) return
+    dialog.current?.showModal()
+    const timer = window.setTimeout(() => review(null), 90_000)
+    return () => window.clearTimeout(timer)
+  }, [reviewKey])
   const [page, setPage] = useState(0)
   const [filter, setFilter] = useState('')
   const select = (value: string) => { clearRecent(); setFilter(value); setPage(0) }
@@ -29,7 +40,8 @@ export function FamilyBoard({ p, school, night, showTown }: {
   const { todo, notes, onOpen } = p.town!
   // Only offer undo after the wall has actually dropped the item.
   const [last, setLast] = useState<{ id: string; title: string } | null>(null)
-  const canUndo = last && !todo.some((r) => r.ids.includes(last.id))
+  const canUndo = last && !todo.some((r) => r.ids.includes(last.id)) &&
+    !school.some(r => [...r.ids, ...r.kids.map(k => k.taskId)].some(id => 'task-' + id === last.id))
   useEffect(() => {
     if (!last) return
     const timer = window.setTimeout(() => setLast(null), canUndo ? 15_000 : 30_000)
@@ -41,6 +53,7 @@ export function FamilyBoard({ p, school, night, showTown }: {
       ? (r.late ? 'Was ' : '') + new Date(r.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
       : r.time || r.note || 'Anytime',
     late: r.late, owners: r.owners, at: r.at,
+    occurrence: r.dueDay ?? r.at ?? localYmd(p.now),
     checkId: r.ids.length === 1 && /^(task|routine)-/.test(r.ids[0]) ? r.ids[0] : null,
     open: () => {
       // The title opens detail. Only a separate, explicit check can complete work.
@@ -50,9 +63,12 @@ export function FamilyBoard({ p, school, night, showTown }: {
   }))
   const homework = school.filter((r) => r.kids.length || r.ids.length).map((r) => ({
     sourceIds: [...r.ids, ...r.kids.map((kid) => kid.taskId)], kind: 'school' as const,
-    key: 'school-' + r.key, title: r.title, checkId: null,
+    key: 'school-' + r.key, title: r.title, checkId: null, schoolRow: r,
+    occurrence: r.dueOn ? localYmd(r.dueOn) : localYmd(p.now),
     ahead: r.group === 'Tomorrow' || r.group === 'Coming up',
-    when: r.note || (r.group === 'Still open' ? 'Overdue' : r.group),
+    when: r.dueOn && !['Tomorrow', 'Today'].includes(r.group)
+      ? r.dueOn.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+      : r.note || (r.group === 'Coming up' ? 'No date' : r.group),
     late: r.group === 'Still open',
     owners: r.kids.length ? r.kids.map((k) => k.member.id)
       : r.ids.flatMap((id) => p.schoolLoose?.find((t) => t.id === id)?.owners
@@ -75,19 +91,36 @@ export function FamilyBoard({ p, school, night, showTown }: {
       const ids = [...new Set(row.owners)].filter((id) => id !== HOUSEHOLD_ID)
       const names = ids.map((id) => owner(id) || 'Unknown')
       const identity = boardIdentity(row.kind, row.sourceIds, ids)
-      return { ...row, ids, identity, visibility: stateFor(identity), who: names.join(' & ') || 'Unassigned', needsOwner: !ids.length }
+      const occurrence = identity && row.late ? JSON.stringify([identity, row.occurrence]) : null
+      const passed = !!occurrence && missed.entries.includes(occurrence)
+      return { ...row, ids, identity, occurrence, passed, visibility: stateFor(identity), who: names.join(' & ') || 'Unassigned', needsOwner: !ids.length }
     })
   const check = (id: string, title: string) => {
     clearRecent()
     setLast({ id, title })
     p.onCompleteRow?.(id, title)
   }
-  const hidden = rows.filter((r) => r.visibility !== 'visible')
-  const open = rows.filter((r) => r.visibility === 'visible')
+  const active = rows.find(r => r.identity && JSON.stringify([r.identity, r.occurrence]) === reviewKey && !r.passed && r.visibility === 'visible')
+  const schoolItem = active && 'schoolRow' in active ? active.schoolRow : null
+  const taskIds = [...new Set(active?.sourceIds ?? [])]
+  const sources = new Set<string>()
+  if (schoolItem) {
+    for (const k of p.kids) for (const t of [...(k.homework ?? []), ...(k.papers ?? [])]) {
+      if (taskIds.includes(t.id) && t.notes) sources.add(t.notes)
+    }
+    for (const t of p.schoolLoose ?? []) if (taskIds.includes(t.id) && t.notes) sources.add(t.notes)
+  }
+  const passed = rows.filter(r => r.passed)
+  const hidden = rows.filter((r) => !r.passed && r.visibility !== 'visible')
+  const open = rows.filter((r) => !r.passed && r.visibility === 'visible')
+  const history = filter === 'missed'
   const reviewing = filter === 'hidden'
   const unassigned = open.filter((r) => r.needsOwner).length
-  const visible = reviewing ? hidden : !filter ? open
+  const visible = history ? passed : reviewing ? hidden : !filter ? open
     : open.filter((r) => filter === 'unassigned' ? r.needsOwner : r.ids.includes(filter))
+  const routineCount = reviewing && !temporary ? patternCount(rows
+    .filter(r => r.checkId?.startsWith('routine-') && !r.late && r.at == null && !r.needsOwner && !r.passed)
+    .map(r => r.identity)) : 0
   const notice = recent && hidden.find((r) => r.identity === recent)
   const restore = (id: string) => {
     choose(id, 'restore')
@@ -98,7 +131,7 @@ export function FamilyBoard({ p, school, night, showTown }: {
   return (
     <section className="fb" aria-label="Family responsibilities">
       <header>
-        {reviewing ? (
+        {history ? <><h2>Missed here</h2><button type="button" className="fb-town" onClick={() => select('')}>Back to to-dos</button></> : reviewing ? (
           <>
             <h2>Hidden here</h2>
             <span className="fb-count">{hidden.length}</span>
@@ -117,6 +150,7 @@ export function FamilyBoard({ p, school, night, showTown }: {
               <button type="button" className="fb-gap" onClick={() => select('unassigned')}>{unassigned} unassigned</button>
             )}
             {filter && <button type="button" onClick={() => select('')}>Show all</button>}
+            {passed.length > 0 && <button type="button" onClick={() => select('missed')}>{passed.length} missed</button>}
             {hidden.length > 0 && <button type="button" className="fb-hidden" onClick={() => select('hidden')}>
               <EyeOff aria-hidden />{hidden.length} hidden
             </button>}
@@ -127,7 +161,15 @@ export function FamilyBoard({ p, school, night, showTown }: {
       {!visible.length && <p className="fb-empty">{hidden.length ? 'No other items to show.' : filter ? 'No open items for this selection.' : 'No open tasks or chores on this board.'}</p>}
       <ul>
         {visible.slice(current * PAGE, (current + 1) * PAGE).map((r) => (
-          reviewing && r.identity ? (
+          history && r.occurrence ? (
+            <li key={r.key} className="fb-restore">
+              <div><b>{r.title}</b><small>{r.who} · {r.when}</small></div>
+              <button type="button" onClick={() => {
+                missed.record(r.occurrence!, false)
+                if (passed.length === 1) select('')
+              }}>Reopen</button>
+            </li>
+          ) : reviewing && r.identity ? (
             <li key={r.key} className="fb-restore">
               <div><b>{r.title}</b><small>{r.who} · {temporary ? 'This view only' : r.visibility === 'kept' ? 'Until restored' : 'Hidden today'}</small></div>
               {!temporary && r.checkId && r.visibility !== 'kept' && (
@@ -147,17 +189,54 @@ export function FamilyBoard({ p, school, night, showTown }: {
               <b>{r.title}</b>
               <span className={r.needsOwner ? 'fb-owner fb-gap' : 'fb-owner'}>{r.who}</span>
             </button>
-            {r.identity && <button className="fb-hide" type="button"
+            {r.identity && (r.late || r.kind === 'school') && <button type="button" className="fb-review"
+              aria-label={'Review ' + r.title} onClick={() => review(JSON.stringify([r.identity, r.occurrence]))}>Review</button>}
+            {r.identity && <button className="fb-hide"  type="button"
               aria-label={'Hide ' + r.title + ' for today'} title="Hide for today on this screen"
               onClick={() => { setLast(null); choose(r.identity!, 'today') }}>
-              <EyeOff aria-hidden />Hide
+              <EyeOff aria-hidden />{!r.late && r.kind !== 'school' && 'Hide'}
             </button>}
           </li>
         ))}
       </ul>
+      {active && <dialog ref={dialog} className="fb-decision" aria-labelledby="decision-title" onCancel={() => review(null)}>
+        <div className="fb-decision-top">
+          <span>{schoolItem ? 'School' : 'Family'} · {active.who}</span>
+          <button type="button" onClick={() => review(null)}>Close</button>
+        </div>
+        <h2 id="decision-title">{active.title}</h2>
+        <p>{schoolItem?.dueOn ? 'Date on file · ' + schoolItem.dueOn.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) : active.when}</p>
+        {schoolItem && <section>
+          <strong>Where this came from</strong>
+          {[...sources].map(text => <p className="fb-source" key={text}>{text}</p>)}
+          {!sources.size && <p>No source text was saved with this task.</p>}
+          {schoolItem.dueOn && ![...sources].some(text => text.includes('Digest date · ' + localYmd(schoolItem.dueOn!))) &&
+            <p>The date may have been assigned by Symphony. Check the school message before treating it as a deadline.</p>}
+        </section>}
+        <div className="fb-choices">
+          {taskIds.length === 1 && p.onCompleteRow && p.onUndoRow && (schoolItem || active.checkId) &&
+            <button type="button" onClick={() => {
+              check(schoolItem ? 'task-' + taskIds[0] : active.checkId!, active.title)
+              review(null)
+            }}>{active.ids.length > 1 ? 'Done for everyone' : 'Done'}</button>}
+          {schoolItem && (taskIds.length > 1 || schoolItem.kids.length > 1) && p.onKidDone && schoolItem.kids.map(k =>
+            <button type="button" key={k.member.id} onClick={() => {
+              p.onKidDone!(k.taskId, k.member.id, true)
+              review(null)
+            }}>Done for {owner(k.member.id)}</button>)}
+          {active.occurrence && <button type="button" onClick={() => {
+            missed.record(active.occurrence!, true)
+            clearRecent()
+            setLast(null)
+            review(null)
+          }}>We missed it</button>}
+          <button type="button" onClick={() => { review(null); active.open() }}>{schoolItem ? 'Open school item' : 'Open details'}</button>
+        </div>
+        {active.occurrence && <small>“We missed it” moves this occurrence to Missed on this screen only. It stays incomplete and won’t affect future reminders.</small>}
+      </dialog>}
       <footer>
-        {reviewing ? (
-          <span className="fb-info">{temporary ? 'Changes last only while this board is open.' : 'Only this screen changes. The work stays on the household lists.'}</span>
+        {history ? <span className="fb-info">{missed.temporary ? 'This view only.' : 'Only on this screen.'} Reopen to put it back on the board.</span> : reviewing ? (
+          <span className="fb-info">{temporary ? 'Changes last only while this board is open.' : routineCount ? 'You’ve hidden ' + routineCount + ' routines on different days. Only “Keep hidden” lasts beyond today.' : 'Only this screen changes. The work stays on the household lists.'}</span>
         ) : notice && recent ? (
           <div className="fb-notice" role="status">
             <span>{temporary ? 'Hidden for this view' : notice.checkId && notice.visibility === 'suggest'

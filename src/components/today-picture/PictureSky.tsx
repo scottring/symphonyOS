@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Inbox, Menu } from 'lucide-react'
 import { writeTodayLook } from '@/lib/today/todayLook'
@@ -35,6 +36,7 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
   children?: ReactNode
 }) {
   const { showScenery, sceneryBackground } = useSceneryPreferences()
+  const { openAssistant } = useAssistantLauncher()
   const art = backgroundArt(sceneryBackground)
   return (
     <section className="tp-sky" aria-label={label}>
@@ -55,6 +57,12 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
           <details className="tp-menu">
             <summary className="tp-round" aria-label="More pages"><Menu size={18} aria-hidden="true" /></summary>
             <div className="tp-menu-list">
+              <button type="button" onClick={(e) => {
+                e.currentTarget.closest('details')?.removeAttribute('open')
+                openAssistant()
+              }}>Chat with Symphony</button>
+              <Link to="/campus">Campus</Link>
+              <Link to="/travel">Travel</Link>
               <Link to="/routines">Routines</Link>
               <Link to="/settings">Settings</Link>
               <button type="button" onClick={() => { writeTodayLook('classic'); window.location.reload() }}>Classic pages</button>

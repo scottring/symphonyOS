@@ -47,7 +47,7 @@ const DIGEST_ROWS = 2
 /** The school runs to eighth grade, and the digest passes on its notes too. */
 const OLDER_KIDS = /\bmiddle school only\b/i
 
-/** What School still wants today: due by the next school day, or late and not
+/** What School still wants today: dated within a week, undated, or late and not
  *  ticked. What the digest asks for today comes last: it has no task to tick. */
 export function schoolDue(rows: SchoolTodo[], p: Pick<KioskHomeV1Props, 'kids' | 'now'>, done: string[] = []): SchoolTodo[] {
   // On a Friday, Monday's is next.
@@ -56,7 +56,11 @@ export function schoolDue(rows: SchoolTodo[], p: Pick<KioskHomeV1Props, 'kids' |
   const handedIn = [...done, ...p.kids.flatMap((k) => (k.papers ?? []).filter((x) => x.done).map((x) => x.title))]
   let asked = 0
   return rows.filter((r) => {
-    if (r.group === 'Coming up') return reach > 1 && r.note === monday
+    if (r.group === 'Coming up') {
+      if (!r.dueOn) return !r.note || (reach > 1 && r.note === monday)
+      const horizon = new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() + 8)
+      return r.dueOn < horizon
+    }
     if (r.group === 'Also in the digest') return r.note === 'Today' && !OLDER_KIDS.test(r.title) && !handedIn.some((t) => sameSchoolThing(t, r.title)) && ++asked <= DIGEST_ROWS
     return true
   })

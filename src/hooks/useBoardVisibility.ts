@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { localYmd } from '@/lib/cadence/config'
-import { loadBoardMemory, rememberVisibility, visibilityFor, type BoardChoice } from '@/lib/wall/activity/boardVisibility'
+import { repeatedRoutineHides, loadBoardMemory, rememberVisibility, visibilityFor, type BoardChoice } from '@/lib/wall/activity/boardVisibility'
 
 // FamilyBoard is keyed by account and date. The sample day is frozen for the
 // calendar, so use the actual device date for learning between preview visits.
@@ -26,5 +26,5 @@ export function useBoardVisibility(scope: string | undefined, now: Date, surface
       setTemporary(!key)
     } catch { setTemporary(true) }
   }
-  return { stateFor: (id: string | null) => visibilityFor(memory, id, today), choose, recent, clearRecent: () => setRecent(null), temporary }
+  return { patternCount: (ids: (string | null)[]) => repeatedRoutineHides(memory, ids, today), stateFor: (id: string | null) => visibilityFor(memory, id, today), choose, recent, clearRecent: () => setRecent(null), temporary }
 }

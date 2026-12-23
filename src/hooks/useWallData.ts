@@ -5,7 +5,7 @@ import { supabase } from '@/lib/supabase'
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { useAuth } from '@/hooks/useAuth'
 import { resolveRoutine, effectiveTimeOfDay, isOwnTabletOnly, type LastCompletionMap } from '@/lib/routineUtils'
-import { noSchoolReason, schoolRoutinesOff } from '@/lib/today/noSchool'
+import { noSchoolReason, schoolAwareDayEvents, schoolRoutinesOff } from '@/lib/today/noSchool'
 import type { Layer } from '@/lib/domains'
 import {
   taskToTimelineItem,
@@ -562,7 +562,8 @@ export function useWallData(options: UseWallDataOptions = {}): UseWallDataReturn
         //  kiosk means off the wall and the kids' tablets.
         // No school on the calendar: the school routines are off that day,
         // on the wall as on Today (lib/today/noSchool.ts).
-        const offIds = noSchoolReason(events, date) ? new Set(schoolRoutinesOff(routines).map((r) => r.id)) : null
+        const closure = noSchoolReason(events, date)
+        const offIds = closure ? new Set(schoolRoutinesOff(routines).map((r) => r.id)) : null
         // Background routines (and their Steps) stay off the wall and the tablets.
         const backgroundIds = new Set(routines.filter((r) => r.background).map((r) => r.id))
         const dayRoutines = routines.filter(
@@ -584,12 +585,7 @@ export function useWallData(options: UseWallDataOptions = {}): UseWallDataReturn
         )
 
         // Filter events for this day
-        const dayEvents = events.filter(event => {
-          const startStr = event.start_time || event.startTime
-          if (!startStr) return false
-          const eventDate = new Date(startStr)
-          return toDateString(eventDate) === dateStr
-        })
+        const dayEvents = schoolAwareDayEvents(events, date, closure)
 
         // Convert to timeline items
         const taskItems = dayTasks.map((t) => taskToTimelineItem(t))

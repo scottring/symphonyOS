@@ -20,6 +20,15 @@ describe('noSchoolReason', () => {
     expect(noSchoolReason([ev], new Date(2026, 10, 28))).toBeNull()
   })
 
+  it('requires an explicit full-day school break', () => {
+    for (const title of ['School Winter Break', 'School spring break', 'School vacation']) {
+      expect(noSchoolReason([allDay(title, '2026-11-03')], tue)).toBe(title)
+    }
+    for (const title of ['Winter Break', 'School Winter Break Camp', 'School early dismissal', 'End of School Winter Break']) {
+      expect(noSchoolReason([allDay(title, '2026-11-03')], tue)).toBeNull()
+    }
+  })
+
   it('a holiday by name alone, another day, or a timed entry is not enough', () => {
     expect(noSchoolReason([allDay('Election Day', '2026-11-03')], tue)).toBeNull()
     expect(noSchoolReason([allDay('No school', '2026-11-04')], tue)).toBeNull()
@@ -33,7 +42,11 @@ describe('school routines', () => {
     expect(isSchoolRoutine({ name: 'School pickup' })).toBe(true)
     expect(isSchoolRoutine({ name: 'Home from school' })).toBe(true)
     expect(isSchoolRoutine({ name: 'After-school snack' })).toBe(false)
-    expect(isSchoolRoutine({ name: 'Pick up from FFG and walk home' })).toBe(false)
+    expect(isSchoolRoutine({ name: 'Pick up from FFG and walk home' })).toBe(true)
+    expect(isSchoolRoutine({ name: 'FFG pickup' })).toBe(true)
+    expect(isSchoolRoutine({ name: 'Pay FFG tuition' })).toBe(false)
+    expect(isSchoolRoutine({ name: 'Walk home' })).toBe(false)
+    expect(isSchoolRoutine({ name: 'Pick up at Motzi' })).toBe(false)
   })
 
   it('a school checklist goes with all its steps', () => {

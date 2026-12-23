@@ -27,6 +27,7 @@ export function campusPlaces(
           ) === 'today' || !!t.focus?.some((f) => f.userId === userId && localYmd(f.date) === localYmd(now))
         return {
           id: t.id,
+          from: t.place!,
           title: t.title,
           today,
           date: scheduledFor,

@@ -253,3 +253,24 @@
   background: var(--th-chip); padding: 0 calc(20 * var(--p)); border-radius: calc(28 * var(--p));
 }
 .fb-pages { flex: none; }
+
+/* Review keeps decisions about the work separate from display preferences. */
+.is-v1 .fb .fb-review { margin-left: calc(20 * var(--p)); font-size: calc(24 * var(--p)); }
+.is-v1 .fb .fb-review + .fb-hide { width: calc(60 * var(--p)); margin-left: calc(8 * var(--p)); }
+.fb-decision {
+  margin: auto; width: min(90vw, 38em); max-height: 86vh; overflow: auto;
+  border: 1px solid var(--kq-row-line); border-radius: 1.2em; padding: 1.35em;
+  font: 500 clamp(17px, 1.35vw, 25px)/1.42 var(--kw-sans);
+  background: var(--kq-paper); color: var(--kq-ink); overflow-wrap: anywhere;
+}
+.fb-decision::backdrop { background: #0a1929a6; }
+.fb-decision-top, .fb-choices { display: flex; flex-wrap: wrap; gap: .6em; align-items: center; }
+.fb-decision-top { justify-content: space-between; color: var(--kq-muted); }
+.fb-decision h2 { font: 600 1.55em/1.1 var(--kw-serif); margin-top: .4em; }
+.fb-decision section { background: var(--th-chip); padding: 1em; border-radius: .65em; }
+.fb-decision section p { margin: .55em 0 0; }
+.fb-source { white-space: pre-line; }
+.fb-choices { margin: 1em 0; }
+.is-v1 .fb .fb-choices button { min-height: 46px; padding: .5em .9em; border-radius: 2em; background: var(--th-chip); font-size: .94em; }
+.is-v1 .fb .fb-choices button:first-child { color: var(--kq-paper); background: var(--th-family); }
+.fb-decision small { color: var(--kq-muted); }

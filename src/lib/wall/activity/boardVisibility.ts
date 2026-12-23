@@ -48,3 +48,20 @@ export function loadBoardMemory(key: string | null): BoardMemory {
     return memory
   } catch { return {} }
 }
+
+// Explain a pattern only among the eligible routines on this screen. Never
+// turn a pattern into a new preference or upload names and task labels.
+export function repeatedRoutineHides(memory: BoardMemory, eligible: (string | null)[], today: string) {
+  const now = Date.parse(today)
+  const days = new Set<string>()
+  const routines = new Set<string>()
+  for (const id of eligible) {
+    const entry = id && memory[id]
+    if (!entry || entry.keep || !id) continue
+    const age = now - Date.parse(entry.day)
+    if (!(age >= 0 && age <= 30 * 86_400_000)) continue
+    days.add(entry.day)
+    routines.add(id)
+  }
+  return days.size >= 2 && routines.size >= 2 ? routines.size : 0
+}

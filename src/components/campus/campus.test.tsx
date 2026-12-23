@@ -1,10 +1,10 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PAINTED } from '@/lib/town/places'
 import type { Task } from '@/types/task'
 import { campusPlaces } from './places'
-import { CampusMap } from './CampusMap'
+import { CampusMap, PlaceList } from './CampusMap'
 import { Travel } from './Travel'
 import { tripKey, parseTrip, writeTrip, dayLabel, keepChecks, minutes, type Trip } from './itinerary'
 
@@ -106,4 +106,35 @@ it('counts places once, respects layers and filters other users, completed tasks
   )
   expect(screen.getByText('One place needs you today')).toBeTruthy()
   expect(screen.getAllByRole('button', { name: /needs attention today/ })).toHaveLength(1)
+})
+
+it('moves only the selected task, allows undo, and reports unverified changes', async () => {
+  const task = { id: '1', context: 'personal', userId: 'a', place: 'club', title: 'Ice hockey' } as Task
+  const places = campusPlaces(
+    PAINTED,
+    [task, { ...task, id: '2', title: 'School pickup' }],
+    'a',
+    new Set(['personal']),
+    new Date(),
+  )
+  const move = vi.fn().mockResolvedValue(undefined)
+  render(
+    <MemoryRouter>
+      <PlaceList move={move} place={places.find((p) => p.id === 'school')!} places={places} />
+    </MemoryRouter>,
+  )
+  const open = () => fireEvent.click(screen.getByRole('button', { name: 'Wrong place? Ice hockey' }))
+  open()
+  fireEvent.click(screen.getByText('Move to Ice rink'))
+  fireEvent.click(await screen.findByText('Undo'))
+  await screen.findByText(/School pickup/, { selector: 'strong' })
+  expect(move.mock.calls).toEqual([
+    ['1', 'club', 'rink'],
+    ['1', 'rink', 'club'],
+  ])
+  move.mockRejectedValueOnce(new Error('conflict'))
+  open()
+  fireEvent.click(screen.getByText('Move to Ice rink'))
+  expect((await screen.findByRole('alert')).textContent).toMatch(/verify/)
+  expect(screen.queryByText('Undo')).toBeNull()
 })

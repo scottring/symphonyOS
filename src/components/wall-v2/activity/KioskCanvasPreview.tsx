@@ -319,6 +319,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
   const dateKey = `fixture-${scene}`
   // The preview never writes to the household. Reload to start over.
   const [completed, setCompleted] = useState<string[]>([])
+  const [kidChecks, setKidChecks] = useState<string[]>([])
   const [isDark, setIsDark] = useState(theme === 'dark')
   const activity = useKioskActivity(dateKey, { initial: sceneState(scene, dateKey, now.getTime()), fixedNow: now.getTime(), persist: false })
   const math = usePreviewMath()
@@ -408,12 +409,13 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         week: [{ id: 'u4', title: 'Study for Unit 4 math test (multiplying by 0, 1, 2, 5, 10)', due: 'Thu' }],
       },
       homework: [
+        { id: 'note', title: 'Write a thank-you note for the teachers', due: 'Late', late: true, dueOn: new Date(2026, 9, 12), notes: 'From the school digest · Example\n\nDigest date · 2026-10-12\n\n“Please bring your thank-you note on Monday.”' },
         { id: 'u3', title: 'Unit 3 math retest', due: 'Tomorrow', late: false, notes: null, dueOn: new Date(2026, 9, 14) },
         ...(i ? [{ id: 'u2', title: 'Reading log', due: 'Late', late: true, notes: null, dueOn: new Date(2026, 9, 12) }] : []),
         { id: 'u4', title: 'Study for Unit 4 math test', due: 'Thu', late: false, notes: null, dueOn: new Date(2026, 9, 15) },
-      ],
-      papers: i ? [{ id: 'pp-k', title: 'Pink health form', due: 'Thu', late: false, heldByName: null, done: false }]
-        : [{ id: 'pp-e', title: 'Field trip slip + $12', due: 'Today', late: false, heldByName: 'Iris', done: false }],
+      ].filter(t => !completed.includes('task-' + t.id) && !kidChecks.includes(t.id + '/' + k.id)),
+      papers: (i ? [{ id: 'pp-k', title: 'Pink health form', due: 'Thu', late: false, heldByName: null, done: false }]
+        : [{ id: 'pp-e', title: 'Field trip slip + $12', due: 'Today', late: false, heldByName: 'Iris', done: false }]).filter(t => !completed.includes('task-' + t.id) && !kidChecks.includes(t.id + '/' + k.id)),
       morning: v1Screen === 'out-the-door' ? otdMorning(i, k.id) : [
         { entityType: 'routine' as const, id: `wake-${i}`, title: 'Wake the kids', done: false, timeOfDay: '06:45', target: null, by: [MEMBERS[0].id] },
         { entityType: 'routine' as const, id: `out-${i}`, title: 'Out the door', done: false, timeOfDay: '07:20', target: null },
@@ -494,7 +496,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         personPage={null} recipePage={null} recipeTitle={null}
         onOpenRecipe={noop} onTapRow={noop} onCompleteRow={(id) => setCompleted((old) => [...old, id])}
         onUndoRow={(id) => setCompleted((old) => old.filter((v) => v !== id))}
-        onKidDone={noop} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
+        onKidDone={(task, child, done) => setKidChecks(old => done ? [...old, task + '/' + child] : old.filter(id => id !== task + '/' + child))} onTick={noop} onClaim={noop} onTapQuestion={noop} flash={noop}
         v1={v1}
         math={math}
         energy={energyFixture(now)}

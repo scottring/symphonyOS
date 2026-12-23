@@ -60,30 +60,20 @@ export function NoteModal({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
 
+  const [saveFailed, setSaveFailed] = useState(false)
+  const editVersion = useRef(0)
+
   // Initialize content when note changes
   useEffect(() => {
     if (note) {
+      editVersion.current++
+      setSaveFailed(false)
       setEditContent(note.content)
       setHasUnsavedChanges(false)
     }
     setShowDeleteConfirm(false)
     setShowEntityPicker(false)
   }, [note?.id])
-
-  // Handle escape key
-  useEffect(() => {
-    if (!isOpen) return
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        handleClose()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [isOpen, hasUnsavedChanges])
 
   // Prevent body scroll when modal is open
   useEffect(() => {
@@ -98,6 +88,7 @@ export function NoteModal({
   }, [isOpen])
 
   const handleContentChange = useCallback((newContent: string) => {
+    editVersion.current++
     setEditContent(newContent)
     setHasUnsavedChanges(true)
   }, [])
@@ -107,13 +98,22 @@ export function NoteModal({
     // Nothing savable (an emptied note is never written) — as before, closing is fine.
     if (!note || !editContent.trim()) return true
     if (isSaving) return false
+    const version = editVersion.current
+    setSaveFailed(false)
     setIsSaving(true)
     try {
       const ok = (await onUpdate(note.id, { content: editContent.trim() })) !== false
       // A failed save keeps the edit marked unsaved, so it isn't mistaken
       // for stored and the modal doesn't close over it.
+      // A successful write covers only the submitted version. Typing during
+      // a save must keep the newer draft open and actionable.
+      if (version !== editVersion.current) return false
+      setSaveFailed(!ok)
       if (ok) setHasUnsavedChanges(false)
       return ok
+    } catch {
+      if (version === editVersion.current) setSaveFailed(true)
+      return false
     } finally {
       setIsSaving(false)
     }
@@ -127,6 +127,21 @@ export function NoteModal({
       onClose()
     }
   }, [hasUnsavedChanges, handleSave, onClose])
+
+  // Handle escape key
+  useEffect(() => {
+    if (!isOpen) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        handleClose()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, handleClose])
 
   const handleDelete = useCallback(async () => {
     if (!note || isDeleting) return
@@ -228,7 +243,7 @@ export function NoteModal({
               {hasUnsavedChanges && (
                 <>
                   <span>•</span>
-                  <span className="text-amber-600">Unsaved changes</span>
+                  <span role="status" className="text-amber-600">{saveFailed ? 'Couldn’t save. Your edits are still here.' : 'Unsaved changes'}</span>
                 </>
               )}
             </div>
@@ -242,7 +257,7 @@ export function NoteModal({
               className="px-4 py-2 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700
                          disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {isSaving ? 'Saving...' : 'Save'}
+              {isSaving ? 'Saving…' : saveFailed ? 'Retry save' : hasUnsavedChanges ? 'Save' : 'Saved'}
             </button>
             <button
               onClick={() => setShowDeleteConfirm(true)}

@@ -16,6 +16,7 @@ export interface SchoolTodo {
   title: string
   /** "Thu", "Was due Monday": only what the group's name doesn't say. */
   note: string | null
+  dueOn?: Date | null
   group: SchoolGroup
   /** Each child who still owes it, and the task their letter ticks. */
   kids: { member: FamilyMember; taskId: string }[]
@@ -42,22 +43,22 @@ export function schoolTodo(input: { kids: V1Kid[]; notes: TownNote[]; ahead: Sch
   }
   for (const k of kids) {
     const mine = [
-      ...(k.homework ?? []).map((h) => ({ id: h.id, title: h.title, ...place(h.due, h.dueOn, h.late) })),
-      ...(k.papers ?? []).filter((x) => !x.done).map((x) => ({ id: x.id, title: x.title, ...place(x.due, null, x.late) })),
+      ...(k.homework ?? []).map((h) => ({ id: h.id, title: h.title, dueOn: h.dueOn, ...place(h.due, h.dueOn, h.late) })),
+      ...(k.papers ?? []).filter((x) => !x.done).map((x) => ({ id: x.id, title: x.title, dueOn: x.dueOn, ...place(x.due, x.dueOn, x.late) })),
     ]
     for (const { id, title, ...at } of mine) {
-      const row = out.find((r) => same(r.title, title) && r.group === at.group)
+      const row = out.find((r) => same(r.title, title) && r.group === at.group && r.note === at.note && r.dueOn?.getTime() === at.dueOn?.getTime())
       if (row) { if (!row.kids.some((x) => x.member.id === k.member.id)) row.kids.push({ member: k.member, taskId: id }) }
       else out.push({ key: id, title, ...at, kids: [{ member: k.member, taskId: id }], ids: [] })
     }
   }
-  for (const h of input.loose ?? []) out.push({ key: h.id, title: h.title, ...place(h.due, h.dueOn, h.late), kids: [], ids: [h.id] })
+  for (const h of input.loose ?? []) out.push({ key: h.id, title: h.title, dueOn: h.dueOn, ...place(h.due, h.dueOn, h.late), kids: [], ids: [h.id] })
   // An errand for later waits in the building until the day before.
   for (const n of notes) {
     if (!n.place || !ROOMS.has(n.place) || !isHot(n)) continue
     if (n.scheduledFor && dayNo(n.scheduledFor) - dayNo(now) > 1) continue
     if (out.some((r) => same(r.title, n.title) || r.kids.some((k) => k.taskId === n.id))) continue
-    out.push({ key: n.id, title: n.title, ...(n.scheduledFor ? place(null, n.scheduledFor, n.late) : { group: 'Coming up' as const, note: 'This week', order: 5 }), kids: [], ids: [n.id] })
+    out.push({ key: n.id, title: n.title, dueOn: n.scheduledFor, ...(n.scheduledFor ? place(null, n.scheduledFor, n.late) : { group: 'Coming up' as const, note: 'This week', order: 5 }), kids: [], ids: [n.id] })
   }
   for (const a of ahead) {
     if (a.optional || out.some((r) => sameSchoolThing(r.title, a.title))) continue

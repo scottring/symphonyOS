@@ -11,12 +11,12 @@ describe('the town', () => {
     const swift = readFileSync('apple/SymphonyOS/SymphonyOS/Town/Core/TownPlaces.swift', 'utf8')
     const theirs = [...swift.matchAll(/\("(\w+)", "([^"]+)", (\[[^\]]+\]), (\[[^\]]+\])\)/g)].map((m) => [m[1], m[2], JSON.parse(m[3]), JSON.parse(m[4])])
     expect(PAINTED.flatMap((b) => b.rooms.map((r) => [r.id, r.name, [...r.light], [...r.inside]]))).toEqual(theirs)
-    expect(theirs).toHaveLength(46)
+    expect(theirs).toHaveLength(47)
   })
-  it('has 46 rooms, each named once and in the shape the database takes', () => {
+  it('has 47 rooms, each named once and in the shape the database takes', () => {
     const ids = PAINTED.flatMap((b) => b.rooms.map((r) => r.id))
-    expect(new Set(ids).size).toBe(46)
-    expect(ids).toHaveLength(46)
+    expect(new Set(ids).size).toBe(47)
+    expect(ids).toHaveLength(47)
     expect(ids.filter((id) => !/^[a-z]{2,12}$/.test(id))).toEqual([])
   })
   it('lights a room for today and this week, not for later or an old slip today', () => {

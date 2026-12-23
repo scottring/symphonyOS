@@ -81,27 +81,130 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
   )
 }
 
-export function PlaceList({ place }: { place: Place }) {
+type Move = (id: string, from: string | null, to: string | null) => Promise<void>
+export function PlaceList({ place, places, move }: { place: Place; places: Place[]; move?: Move }) {
+  const [selected, setSelected] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [warning, warn] = useState('')
+  const [undo, remember] = useState<{ id: string; from: string; to: string | null; label: string } | null>(null)
+  const rooms = places.flatMap((p) => p.rooms.map((r) => ({ ...r, building: p.name })))
+  async function change(id: string, from: string | null, to: string | null, restore = false) {
+    if (!move || busy) return
+    setBusy(true)
+    warn('')
+    try {
+      await move(id, from, to)
+      setSelected('')
+      const room = rooms.find((r) => r.id === to)
+      remember(
+        restore
+          ? null
+          : {
+              id,
+              from: from!,
+              to,
+              label: room
+                ? 'Moved to ' + room.building + ' → ' + room.name
+                : 'Unfiled. The task is still on your list.',
+            },
+      )
+    } catch {
+      warn('Couldn’t verify this move. Refresh to check the current place.')
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
-    <div className="sc-list">
-      {place.rows.map((row) => (
-        <Link key={row.id} to={'/task/' + encodeURIComponent(row.id)}>
-          <span>
-            <strong>{row.title}</strong>
-            <small>
-              {[row.room, row.date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]
-                .filter(Boolean)
-                .join(' · ')}
-            </small>
-          </span>
-          <ChevronRight size={18} />
-        </Link>
-      ))}
-    </div>
+    <>
+      {undo && (
+        <div className="sc-moved" role="status">
+          {undo.label}
+          <button disabled={busy} onClick={() => change(undo.id, undo.to, undo.from, true)}>
+            Undo
+          </button>
+        </div>
+      )}
+      {warning && <p role="alert">{warning}</p>}
+      {!place.rows.length && !undo && <p>No open tasks here in your current view.</p>}
+      <div className="sc-list">
+        {place.rows.map((row) => {
+          const rink = rooms.find((r) => r.id === 'rink' && r.id !== row.from && /\bhockey\b/i.test(row.title))
+          return (
+            <div key={row.id} className="sc-place-item">
+              <Link to={'/task/' + encodeURIComponent(row.id)}>
+                <span>
+                  <strong>{row.title}</strong>
+                  <small>
+                    {[row.room, row.date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </small>
+                </span>
+                <ChevronRight size={18} />
+              </Link>
+              {move && (
+                <button
+                  className="sc-correct"
+                  disabled={busy}
+                  aria-label={'Wrong place? ' + row.title}
+                  aria-expanded={selected === row.id}
+                  onClick={() => {
+                    warn('')
+                    setSelected(selected === row.id ? '' : row.id)
+                  }}
+                >
+                  {selected === row.id ? 'Cancel' : 'Wrong place?'}
+                </button>
+              )}
+              {selected === row.id && (
+                <div className="sc-choice">
+                  {rink && (
+                    <button className="sc-cta" disabled={busy} onClick={() => change(row.id, row.from, rink.id)}>
+                      Move to {rink.name}
+                    </button>
+                  )}
+                  <select
+                    aria-label="Move to another room"
+                    disabled={busy}
+                    value=""
+                    onChange={(e) => {
+                      if (e.target.value) void change(row.id, row.from, e.target.value)
+                    }}
+                  >
+                    <option value="">Choose a room…</option>
+                    {places.map((p) => (
+                      <optgroup key={p.id} label={p.name}>
+                        {p.rooms.map((r) => (
+                          <option key={r.id} disabled={row.from === r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <button disabled={busy} onClick={() => change(row.id, row.from, null)}>
+                    Leave unfiled
+                  </button>
+                </div>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </>
   )
 }
-
-export function CampusMap({ places, now, status }: { places: Place[]; now: Date; status: string }) {
+export function CampusMap({
+  places,
+  now,
+  status,
+  move,
+}: {
+  move?: Move
+  places: Place[]
+  now: Date
+  status: string
+}) {
   const [selection, select] = useState('')
   const [query, search] = useState('')
   const navigate = useNavigate()
@@ -225,8 +328,7 @@ export function CampusMap({ places, now, status }: { places: Place[]; now: Date;
               </p>
             </details>
           )}
-          {status ||
-            (place.rows.length ? <PlaceList place={place} /> : <p>No open tasks here in your current view.</p>)}
+          {status || <PlaceList place={place} places={places} move={move} />}
           {resources[place.id] && (
             <Link className="sc-cta" to={resources[place.id][1]}>
               {resources[place.id][0]} <ChevronRight size={18} />

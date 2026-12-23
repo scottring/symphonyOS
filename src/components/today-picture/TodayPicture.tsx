@@ -33,6 +33,8 @@ export interface TodayPictureProps {
   /** The day in one sentence (daySentence.ts). */
   email?: ReactNode
   sentence: ReactNode
+  schoolOff?: import('@/lib/today/types').TodayData['schoolOff']
+  onShowSchool?: (show: boolean) => void
   specials: PictureSpecial[]
   /** All-day things that aren't the kids' specials. */
   otherAllDay: { id: string; title: string }[]
@@ -119,7 +121,7 @@ export function TodayPicture(props: TodayPictureProps) {
   </a>)
   const weekday = viewedDate.toLocaleDateString('en-US', { weekday: 'long' })
   const dateWords = viewedDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
-  const hasHomeRow = specials.length > 0 || otherAllDay.length > 0 || !!dinner
+  const hasHomeRow = !!props.schoolOff || specials.length > 0 || otherAllDay.length > 0 || !!dinner
 
   return (
     <div className="tp-page tp-today" data-testid="today-picture">
@@ -182,6 +184,15 @@ export function TodayPicture(props: TodayPictureProps) {
                   </li>
                 )}
               </ul>
+              {props.schoolOff && props.onShowSchool && (
+                <div className="tp-school-exception">
+                  <span>{!otherAllDay.some(e => e.title === props.schoolOff?.reason) && props.schoolOff.reason + ' · '}
+                    {props.schoolOff.shown ? 'Showing the usual school day.' : 'School routines and specials are off.'}</span>
+                  <button type="button" onClick={() => props.onShowSchool?.(!props.schoolOff?.shown)}>
+                    {props.schoolOff.shown ? 'Use break schedule' : 'Show for this day'}
+                  </button>
+                </div>
+              )}
             </section>
           )}
 

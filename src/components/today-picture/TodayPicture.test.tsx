@@ -152,6 +152,15 @@ describe('TodayPicture', () => {
     expect(screen.getByText('Grampappa at 4, then the rest of the day is open.')).toBeInTheDocument()
   })
 
+  it('explains a school break once and restores only the viewed day', async () => {
+    const onShowSchool = vi.fn()
+    const reason = 'School Winter Break'
+    setup({ specials: [], otherAllDay: [{ id: 'break', title: reason }], schoolOff: { reason, names: ['FFG pickup'], shown: false }, onShowSchool })
+    expect(screen.getAllByText(reason)).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Show for this day' }))
+    expect(onShowSchool).toHaveBeenCalledWith(true)
+  })
+
   it('shows the kids’ specials and dinner as badges', () => {
     setup()
     expect(screen.getByRole('button', { name: /Ella has Art/ })).toBeInTheDocument()

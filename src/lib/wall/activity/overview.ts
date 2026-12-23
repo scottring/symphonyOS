@@ -28,6 +28,7 @@ export interface OverviewRow {
   /** What a tap opens. */
   open: string | null
   /** Epoch ms of its time today, on rows that have one (open or gone by). */
+  dueDay?: number
   at?: number
 }
 
@@ -77,7 +78,7 @@ export function overviewToday(o: { rows: WallTodayRow[]; anytime: WallAnytimeRow
     .map((t) => ({ t, on: t.scheduledFor ?? t.dueOn ?? null }))
     .filter((x): x is { t: TownTask; on: Date } => !!x.on && dayNo(x.on) < dayNo(now))
     .sort((a, b) => b.on.getTime() - a.on.getTime())
-  for (const { t, on } of late) add({ key: `task-${t.id}`, title: t.title, time: null, note: wasDue(on, now), late: true, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
+  for (const { t, on } of late) add({ key: `task-${t.id}`, title: t.title, time: null, dueDay: on.getTime(), note: wasDue(on, now), late: true, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
   for (const r of o.rows) if (r.past && !onCalendar(r)) add({ ...timed(r), time: null, note: `Was ${clock(r.time)}`, late: true })
   for (const t of o.tasks) if (t.dueOn && dayNo(t.dueOn) === dayNo(now)) add({ key: `task-${t.id}`, title: t.title, time: null, note: 'Due today', late: false, owners: ownersOf(t), ids: [`task-${t.id}`], open: null })
   const untimed = [...o.anytime].sort((a, b) => Number(b.ids[0]?.startsWith('task-')) - Number(a.ids[0]?.startsWith('task-')))

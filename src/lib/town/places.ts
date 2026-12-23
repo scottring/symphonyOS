@@ -46,7 +46,8 @@ export const PAINTED: readonly TownBuilding[] = [
   ] },
   { id: 'park', name: 'Outdoors', outline: [48, 376, 291, 122], rooms: [
     { id: 'music', name: 'Music', light: [52, 378, 80, 102], inside: [61, 171, 167, 209] },
-    { id: 'out', name: 'Outings', light: [138, 397, 201, 100], inside: [260, 203, 477, 199] },
+    { id: 'out', name: 'Outings', light: [138, 397, 89, 100], inside: [260, 203, 211, 199] },
+    { id: 'rink', name: 'Ice rink', light: [227, 397, 112, 100], inside: [471, 203, 266, 199] },
   ] },
   { id: 'home', name: 'Home', outline: [340, 404, 564, 236], rooms: [
     { id: 'bed', name: 'Bedroom', light: [425, 446, 76, 54], inside: [137, 132, 114, 76] },

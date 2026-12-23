@@ -39,7 +39,7 @@ export interface V1Kid {
   tomorrowBag?: string[]
 }
 
-export interface V1Paper { id: string; title: string; due: string | null; late: boolean; heldByName: string | null; done: boolean }
+export interface V1Paper { dueOn?: Date | null; notes?: string; id: string; title: string; due: string | null; late: boolean; heldByName: string | null; done: boolean }
 
 export interface V1Note { id: string; text: string; by: string | null }
 

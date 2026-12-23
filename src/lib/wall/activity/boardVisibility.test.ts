@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardIdentity, loadBoardMemory, rememberVisibility, visibilityFor } from './boardVisibility'
+import { repeatedRoutineHides, boardIdentity, loadBoardMemory, rememberVisibility, visibilityFor } from './boardVisibility'
 
 describe('kitchen display memory', () => {
   const id = boardIdentity('home', ['routine-1'], ['one', 'two'])!
@@ -38,4 +38,16 @@ describe('kitchen display memory', () => {
     expect(loadBoardMemory('bad-memory')).toEqual({})
     localStorage.removeItem('bad-memory')
   })
+})
+
+it('describes patterns across current routines without creating a preference', () => {
+  const a = rememberVisibility({}, 'one', 'today', '2026-12-21')
+  const b = rememberVisibility(a, 'two', 'today', '2026-12-21')
+  expect(repeatedRoutineHides(b, ['one','two'], '2026-12-21')).toBe(0)
+  const c = rememberVisibility(b, 'two', 'today', '2026-12-22')
+  expect(repeatedRoutineHides(c, ['one','two','one'], '2026-12-22')).toBe(2)
+  expect(repeatedRoutineHides(c, ['two',null], '2026-12-22')).toBe(0)
+  expect(repeatedRoutineHides(c, ['one','two'], '2027-01-31')).toBe(0)
+  expect(visibilityFor(c, 'one', '2026-12-22')).toBe('visible')
+  expect(repeatedRoutineHides(rememberVisibility(c, 'two', 'restore', '2026-12-22'), ['one','two'], '2026-12-22')).toBe(0)
 })

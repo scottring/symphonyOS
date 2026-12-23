@@ -25,10 +25,11 @@ vi.mock('@/hooks/useAuth', () => ({
 }))
 
 vi.mock('@/hooks/useGoogleCalendar', () => ({
-  useGoogleCalendar: () => ({ isConnected: false, fetchEvents: vi.fn() }),
+  useGoogleCalendar: () => ({ isConnected: EVENTS.length > 0, fetchEvents: async () => EVENTS }),
 }))
 
 let ROUTINES: Routine[] = []
+let EVENTS: import('./useGoogleCalendar').CalendarEvent[] = []
 
 function thenable(getData: () => unknown[]) {
   // Every Supabase query-builder method returns the SAME object, and that
@@ -82,6 +83,7 @@ function routineNamesOnWall(days: Awaited<ReturnType<typeof fetchDays>>): string
 
 beforeEach(() => {
   ROUTINES = []
+  EVENTS = []
 })
 
 describe('useWallData — resolveRoutine adoption (Task 8b)', () => {
@@ -314,4 +316,24 @@ describe('useWallData — "Only on their own tablet"', () => {
     await waitFor(() => expect(tablet.result.current.loading).toBe(false))
     expect(tablet.result.current.routines.map((r) => r.name).sort()).toEqual(['Kitchen Control', 'Night checklist', 'Night step', 'Own Tablet Routine'])
   })
+})
+
+it('leaves only the school-dependent items off the kitchen wall during winter break', async () => {
+  const pickup = 'Pick up from FFG and walk home'
+  const special = 'Specials — Ella: Music · Kaleb: Library'
+  const today = new Date()
+  today.setHours(12, 0, 0, 0)
+  const start_time = today.toISOString()
+  EVENTS = [
+    { id: 'break', title: 'School Winter Break', all_day: true, start_time },
+    { id: 'sp', title: special, all_day: true, start_time },
+  ]
+  ROUTINES = [pickup, 'Motzi pickup'].map(name => createMockRoutine({ name, context: 'family' }))
+  const days = await fetchDays()
+  const titles = Object.values(days[0].items).flat().map(i => i.title)
+  expect(titles).toContain('School Winter Break')
+  expect(titles).toContain('Motzi pickup')
+  expect(titles).not.toContain(pickup)
+  expect(titles).not.toContain(special)
+  expect(routineNamesOnWall(days.slice(1))).toContain(pickup)
 })

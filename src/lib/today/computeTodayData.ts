@@ -10,7 +10,7 @@ import { selectDayPlan, routineResolveCtx, routinesForMain } from './dayPlan'
 import { localYmd } from '@/lib/cadence/config'
 import { dedupeCalendarEvents } from '@/lib/calendar/dedupeEvents'
 import { isFocused } from '@/lib/placement/model'
-import { noSchoolReason, schoolRoutinesOff } from './noSchool'
+import { noSchoolReason, schoolAwareDayEvents, schoolRoutinesOff } from './noSchool'
 import type { Task } from '@/types/task'
 import type { TimelineItem } from '@/types/timeline'
 import { isDueSoon } from './dueSoon'
@@ -102,15 +102,7 @@ export function computeTodayData(given: TodayDataInput): TodayData {
   )
 
   // filteredEvents: viewed-date filter + dedupe (ports TodaySchedule ~752-777)
-  const vY = input.viewedDate.getFullYear()
-  const vM = input.viewedDate.getMonth()
-  const vD = input.viewedDate.getDate()
-  const eventsForDay = input.events.filter((event) => {
-    const s = event.start_time || event.startTime
-    if (!s) return false
-    const es = new Date(s)
-    return es.getFullYear() === vY && es.getMonth() === vM && es.getDate() === vD
-  })
+  const eventsForDay = schoolAwareDayEvents(input.events, input.viewedDate, noSchool, input.showSchoolRoutines)
   // Kept even though HomeView now dedupes at the source: Today is reached by
   // callers other than HomeView (tests, the mobile shell), and this function
   // promising its own output is deduped costs one pass over a day's events.

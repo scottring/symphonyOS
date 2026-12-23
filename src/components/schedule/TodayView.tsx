@@ -1414,6 +1414,8 @@ export function TodayView({
         now={nowForDisplay}
         sentence={statusLine}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
+        schoolOff={data.schoolOff}
+        onShowSchool={setShowSchoolRoutines}
         specials={specials}
         otherAllDay={otherAllDay}
         dinner={dinner}

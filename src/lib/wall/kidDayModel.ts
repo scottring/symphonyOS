@@ -74,6 +74,7 @@ export interface KidPaperRow {
   due: string | null
   late: boolean
   notes?: string
+  dueOn?: Date | null
   /** The parent who has it (family_members.id), or null: not found yet. */
   heldBy: string | null
   done: boolean
@@ -408,7 +409,7 @@ export function buildMemberDayModel(input: {
     ...sortHomework(myPapers.filter((t) => t.completed), now),
   ].map((t) => {
     const due = homeworkDue(t.neededOn, now)
-    return { id: t.id, title: t.title, due: due.label, late: !t.completed && due.late, notes: t.notes?.trim() || undefined, heldBy: t.heldBy ?? null, done: !!t.completed }
+    return { id: t.id, title: t.title, due: due.label, dueOn: t.neededOn ?? null, late: !t.completed && due.late, notes: t.notes?.trim() || undefined, heldBy: t.heldBy ?? null, done: !!t.completed }
   })
 
   // Notices: addressed to this member or to everyone. Newest first. They are

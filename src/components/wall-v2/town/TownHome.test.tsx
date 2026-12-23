@@ -315,3 +315,63 @@ describe("the kitchen wall's Overview", () => {
     expect(turnOff).toHaveBeenCalledWith('switch.office_heater')
   })
 })
+
+describe('Review on the kitchen board', () => {
+  const title = 'Thank-you note'
+  const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+  const setup = () => {
+    const base = props({ onCompleteRow: vi.fn(), onUndoRow: vi.fn(), onKidDone: vi.fn() })
+    const view = (day: number) => <TownHome night={false} p={{ ...base,
+      town: { ...base.town!, displayScope: 'review-test' },
+      kids: base.kids.map(k => ({ ...k, homework: [{
+        ...hw, title, dueOn: new Date(2026, 11, day), late: day < 16,
+        due: day < 16 ? 'Late' : 'Tue', notes: 'From the school digest'
+      }] })),
+    }} />
+    return { base, view }
+  }
+  it('keeps a missed occurrence separate from family completion and hide preferences', () => {
+    const { base, view } = setup()
+    const key = 'symphony.kitchen.missed.v1.review-test'
+    localStorage.removeItem(key)
+    const { rerender, unmount } = render(view(14))
+    tap('Review ' + title)
+    expect(screen.getByText('From the school digest')).toBeTruthy()
+    expect(screen.getByText(/date may have been assigned/)).toBeTruthy()
+    tap('We missed it')
+    expect(screen.queryByText(title)).toBeNull()
+    expect(base.onCompleteRow).not.toHaveBeenCalled()
+    expect(base.onKidDone).not.toHaveBeenCalled()
+    expect(localStorage.getItem('symphony.kitchen.visibility.v1.review-test')).toBeNull()
+    expect(localStorage.getItem(key)).not.toContain(title)
+    rerender(view(15))
+    expect(screen.getByText(title)).toBeTruthy()
+    unmount()
+    render(view(14))
+    tap('1 missed')
+    tap('Reopen')
+    expect(screen.getByText(title)).toBeTruthy()
+    localStorage.removeItem(key)
+  })
+  it('shows next week’s date before it arrives and completes only the named child', () => {
+    const { base, view } = setup()
+    render(view(22))
+    expect(screen.getByText('Tue, Dec 22')).toBeTruthy()
+    tap('Review ' + title)
+    expect(screen.queryByText('We missed it')).toBeNull()
+    tap('Done for Liam')
+    expect(base.onKidDone).toHaveBeenCalledWith('hw', 'li', true)
+    expect(base.onCompleteRow).not.toHaveBeenCalled()
+  })
+  it('completes a shared task once and only offers undo after it leaves', () => {
+    const { base, view } = setup()
+    const { rerender } = render(view(14))
+    tap('Review ' + title)
+    tap('Done for everyone')
+    expect(base.onCompleteRow).toHaveBeenCalledWith('task-hw', title)
+    expect(screen.queryByText('Undo')).toBeNull()
+    rerender(<TownHome night={false} p={{ ...base, town: { ...base.town!, displayScope: 'review-test' }, kids: [] }} />)
+    tap('Undo ' + title)
+    expect(base.onUndoRow).toHaveBeenCalledWith('task-hw', title)
+  })
+})

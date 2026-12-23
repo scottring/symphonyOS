@@ -185,8 +185,6 @@ function ShellLayoutInner({ children }: Props) {
   // Today, Week, Plan and Routines on desktop have one conversation: the bar
   // docked at the window's foot (approved boards, 2026-10-10). The side pane
   // is for Details there.
-  // The picture Today is a display (2026-12-04): no bar, no chat, no + —
-  // changes go through Claude.
   // Any picture page (Today, Week, Month, Season, Year) draws its own sky and
   // pages line; the shell's navigation, chat and add buttons step back.
   const pictureToday = isPicturePage(location.pathname);
@@ -393,14 +391,21 @@ function ShellLayoutInner({ children }: Props) {
   const phoneChatRef = useRef<HTMLDivElement>(null);
   useDialogFocus(phoneChatOpen && isMobile, phoneChatRef, () => setPhoneChatOpen(false));
   const [activeNoteId, setActiveNoteId] = useState<string | null>(null);
-  const aiOpen = !isMobile && !aiHidden && !pictureToday;
+  // Illustration pages start quiet, even if Chat was pinned elsewhere.
+  // An explicit request opens it for this page without changing that preference.
+  const [pictureChat, setPictureChat] = useState(false);
+  useEffect(() => { setPictureChat(false); }, [location.pathname]);
+  const aiOpen = !isMobile && (pictureToday ? pictureChat : !aiHidden);
   // A new selection brings Details to the front.
   const selectionKey = selection ? `${selection.kind}:${selection.id}` : null;
   useEffect(() => { if (selectionKey) setPane('details'); }, [selectionKey]);
   const showPane = useCallback((next: SidePane) => {
-    if (next === 'ai') setAiHidden(false);
+    if (next === 'ai') {
+      if (pictureToday) setPictureChat(true);
+      else setAiHidden(false);
+    }
     setPane(next);
-  }, [setAiHidden]);
+  }, [pictureToday, setAiHidden]);
 
   // A guided session never opens the conversation by itself (planning as
   // tooltips, Scott 2026-11-04: the band, the card and the guide panel all
@@ -653,7 +658,7 @@ function ShellLayoutInner({ children }: Props) {
                 pane={pane}
                 onPaneChange={showPane}
                 onCloseDetails={clearSelection}
-                onCloseAi={() => setAiHidden(true)}
+                onCloseAi={() => pictureToday ? setPictureChat(false) : setAiHidden(true)}
                 ai={chatPane()}
               >
                 <div className={`scenery-page scenery-page-contents`}>
