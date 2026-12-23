@@ -372,9 +372,12 @@ describe('Place scenery', () => {
 describe('Grouped More menu and desktop capture', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; sessionStorage.clear(); localStorage.removeItem('symphony-plan-period') })
 
-  it('groups More into Home and Reference, with no empty group and Plan from paper on its own line', () => {
+  it('groups More into Places, Home and Reference, with no empty group and Plan from paper on its own line', () => {
     renderAt('/today')
     fireEvent.click(screen.getByRole('button', { name: /^More/ }))
+    const places = screen.getByRole('group', { name: 'Places' })
+    expect(places).toContainElement(screen.getByRole('button', { name: 'Campus' }))
+    expect(places).toContainElement(screen.getByRole('button', { name: 'Travel' }))
     // Routines has its own place on the bar, so Organize would be empty here.
     expect(screen.queryByRole('group', { name: 'Organize' })).not.toBeInTheDocument()
     const home = screen.getByRole('group', { name: 'Home' })

@@ -8,6 +8,10 @@ export interface MoreDestination {
 }
 
 export const MORE_GROUPS: [string, MoreDestination[]][] = [
+  ['Places', [
+    { label: 'Campus', route: '/campus' },
+    { label: 'Travel', route: '/travel' },
+  ]],
   ['Organize', [{ label: 'Routines', route: '/routines' }]],
   ['Home', [
     { label: 'Meals', route: '/meals/plan' },

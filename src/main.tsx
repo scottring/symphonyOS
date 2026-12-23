@@ -117,6 +117,7 @@ import { lazyWithRetry, prefetchLazyParts } from './lib/lazyWithRetry'
 import { ErrorBoundary } from './components/ErrorBoundary'
 
 // Seen once, or only on their own address.
+const Campus = lazyWithRetry(() => import('./components/campus/Campus'))
 const OnboardingFlow = lazyWithRetry(() => import('./components/setup/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow })))
 const CalendarCallback = lazyWithRetry(() => import('./pages/CalendarCallback').then((m) => ({ default: m.CalendarCallback })))
 const JoinHousehold = lazyWithRetry(() => import('./components/JoinHousehold').then((m) => ({ default: m.JoinHousehold })))
@@ -154,6 +155,17 @@ if (isDesktopShell()) {
 startRealtimeKeepAlive()
 
 // A brand-new account sees the one-screen household setup before the Shell.
+const campusScreen = <AuthGate>{({ user, signOut }) =>
+  user.is_anonymous ? <Navigate to="/today" replace /> :
+    <EditionGate key={user.id} user={user} signOut={signOut}>
+      <FirstRunGate user={user}>
+        <Suspense fallback={<p role="status">Opening Symphony…</p>}>
+          <Campus key={user.id} userId={user.id} />
+        </Suspense>
+      </FirstRunGate>
+    </EditionGate>
+}</AuthGate>
+
 const cutoverShell = <AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><FirstRunGate user={user}><Shell /></FirstRunGate></EditionGate>}</AuthGate>
 
 createRoot(document.getElementById('root')!).render(
@@ -165,6 +177,8 @@ createRoot(document.getElementById('root')!).render(
         <BrowserRouter>
           <GoogleCalendarProvider>
             <Routes>
+              <Route path="/campus" element={campusScreen} />
+              <Route path="/travel" element={campusScreen} />
               <Route path="/getting-started" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><OnboardingFlow key={user.id} user={user} /></Suspense></EditionGate>}</AuthGate>} />
               {/* /, /today, /inbox, /task/:id are served by the Shell via the
                   /* catch-all below (explicit routes here win by specificity). */}

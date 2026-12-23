@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 // desktop More menu (moreDestinations.ts), plus Settings, which desktop keeps
 // in its account menu.
 import {
-  Archive, BookOpen, Compass, GraduationCap, FileText, History, Home, Inbox, ListChecks, MessageCircle, Printer,
+  Archive, BookOpen, Compass, Plane, GraduationCap, FileText, History, Home, Inbox, ListChecks, MessageCircle, Printer,
   Repeat, Settings, Sparkles, StickyNote, UtensilsCrossed, Users,
 } from 'lucide-react'
 import { MORE_GROUPS, isDestinationActive } from './moreDestinations'
@@ -22,6 +22,7 @@ interface MoreSheetProps {
 }
 
 const ICONS: Record<string, ComponentType<{ className?: string }>> = {
+  Campus: Compass, Travel: Plane,
   Someday: Archive,
   Meals: UtensilsCrossed,
   'Meal shelf': BookOpen,

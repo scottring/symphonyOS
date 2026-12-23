@@ -14,17 +14,21 @@ const VENDOR_CHUNKS: [name: string, packages: RegExp][] = [
   ['vendor-sentry', /\/node_modules\/(@sentry|@sentry-internal)\//],
 ]
 
+// Keep source maps out of ordinary builds. Only an explicitly configured
+// release may send build artifacts to an external error tracker.
+const uploadMaps = process.env.NODE_ENV === 'production'
+  && process.env.SENTRY_UPLOAD_SOURCEMAPS === 'true' && !!process.env.SENTRY_AUTH_TOKEN
+
 export default defineConfig({
   plugins: [
     react(),
     vaultApplicationsPlugin(),
     // Add Sentry plugin for production builds
-    sentryVitePlugin({
+    uploadMaps && sentryVitePlugin({
       org: process.env.SENTRY_ORG,
       project: process.env.SENTRY_PROJECT,
       authToken: process.env.SENTRY_AUTH_TOKEN,
-      // Only upload source maps in production
-      disable: process.env.NODE_ENV !== 'production',
+      telemetry: false,
     }),
   ],
   server: {
@@ -54,7 +58,7 @@ export default defineConfig({
     // The scenery veils are small enough to be inlined, which put all eighteen
     // (as text that does not compress) in every page's code to show one.
     assetsInlineLimit: (file) => (file.includes('/assets/scenery/') ? false : undefined),
-    sourcemap: true, // Required for Sentry
+    sourcemap: uploadMaps ? 'hidden' : false,
     rollupOptions: {
       output: {
         // Libraries that change rarely get files of their own. Matched by path
