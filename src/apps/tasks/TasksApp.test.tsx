@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react'
-import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useNavigate } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,9 +28,18 @@ describe('TasksApp horizon navigation', () => {
     expect(screen.getByText('today: current day')).toBeInTheDocument()
   })
 
-  it('the app root lands on Today', () => {
-    render(<MemoryRouter initialEntries={['/']}><TasksApp /></MemoryRouter>)
-    expect(screen.getByText('today: current day')).toBeInTheDocument()
+  it.each([[390, 'today: current day'], [1150, 'Campus map']] as const)('opens the appropriate view at %dpx', (width, label) => {
+    vi.stubGlobal('innerWidth', width)
+    vi.stubGlobal('innerHeight', 825)
+    try {
+      render(<MemoryRouter initialEntries={['/']}><Routes>
+        <Route path="/campus" element={<div>Campus map</div>} />
+        <Route path="/*" element={<TasksApp />} />
+      </Routes></MemoryRouter>)
+      expect(screen.getByText(label)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it.each(['/later', '/someday', '/month', '/season', '/year', '/goals', '/goals/abc'])('%s opens Later, so old links still land somewhere', (path) => {
