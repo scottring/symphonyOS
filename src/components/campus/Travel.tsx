@@ -1,4 +1,6 @@
 import { useState, type ReactNode, type FormEvent } from 'react'
+import { TripConnection } from './TripConnection'
+import { marker, markerKey, type AccountTrips } from './tripSync'
 import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
@@ -26,10 +28,20 @@ type Editor =
   | 'Trip idea'
   | 'Remove trip'
   | 'Copy itinerary'
-const privacy = 'Saved for your account in this browser only. Use a personal device.'
-export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode }) {
+
+export function Travel({ userId, tasks, store }: { userId: string; tasks?: ReactNode; store?: AccountTrips }) {
   const [saved, setSaved] = useState(() => read(userId))
   const { trip: t } = saved
+  let linked = false
+  try {
+    linked = !!store && !!marker(userId)
+  } catch {
+    /* preserve bad metadata for recovery */
+  }
+  const scope = linked ? 'on all your synced devices' : 'in this browser'
+  const privacy = linked
+    ? 'Changes sync privately to your Symphony account.'
+    : 'Saved in this browser until you choose to sync. Use a personal device.'
   const [day, pick] = useState(() => startDay(t))
   const [edit, setEdit] = useState<{ kind: Editor; index?: number } | null>(null)
   const [message, warn] = useState('')
@@ -56,6 +68,10 @@ export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode })
       .sort((a, b) => minutes(a.time) - minutes(b.time)) ?? []
   function save(next: Trip | null, reset = false) {
     try {
+      const base = store && marker(userId)
+      if (base && localStorage.getItem(tripKey(userId)) === saved.raw && (next === null || base.removing)) {
+        localStorage.setItem(markerKey(userId), JSON.stringify({ ...base, removing: next === null }))
+      }
       const raw = writeTrip(localStorage, userId, saved.raw, next)
       setSaved({ trip: raw ? parseTrip(raw) : null, raw, failed: false })
       if (reset) pick(startDay(next))
@@ -192,6 +208,20 @@ export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode })
             </p>
           )}
         </div>
+        {store && !saved.failed && (
+          <TripConnection
+            user={userId}
+            raw={saved.raw}
+            trip={t}
+            store={store}
+            paused={!!edit}
+            accept={(trip, raw) => {
+              setSaved({ trip, raw, failed: false })
+              if (!t || !trip || trip.first !== t.first || trip.last !== t.last) pick(startDay(trip))
+              warn('')
+            }}
+          />
+        )}
         {!edit && notice}
         {!t ? (
           <section className="sc-card">
@@ -202,7 +232,7 @@ export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode })
                 <h2>Plan your next trip</h2>
                 <p>Keep your packing list, daily plans and ideas together.</p>
                 {tools}
-                <small>{privacy}</small>
+                {!store && <small>{privacy}</small>}
               </>
             )}
           </section>
@@ -305,7 +335,7 @@ export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode })
                 <details className="sc-card">
                   <summary>Manage trip</summary>
                   {tools}
-                  <small>{privacy}</small>
+                  {!store && <small>{privacy}</small>}
                 </details>
               </aside>
             </div>
@@ -345,13 +375,15 @@ export function Travel({ userId, tasks }: { userId: string; tasks?: ReactNode })
                     <p>{privacy}</p>
                     {t && (
                       <label>
-                        <input type="checkbox" required /> Replace {t.title} in this browser, including my edits.
+                        <input type="checkbox" required /> Replace {t.title} {scope}, including my edits.
                       </label>
                     )}
                   </>
                 )}
                 {kind === 'Remove trip' ? (
-                  <p>Remove {t?.title} and all its plans from this browser? This cannot be undone.</p>
+                  <p>
+                    Remove {t?.title} and all its plans {scope}? This cannot be undone.
+                  </p>
                 ) : kind === 'Paste itinerary' ? (
                   <>
                     <p>On your Mac, open Travel → Tickets &amp; hotel → Copy itinerary for iPhone.</p>

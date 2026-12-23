@@ -723,3 +723,25 @@
     padding-top: 6px;
   }
 }
+
+.sc-sync {
+  font-size: 14px;
+  color: #4d625d;
+  margin: 8px 4px;
+  line-height: 1.5;
+}
+.sc-sync button,
+.sc-sync summary {
+  color: var(--green);
+  cursor: pointer;
+  font-weight: 650;
+  padding: 7px 8px;
+}
+.sc-sync details {
+  background: white;
+  border-radius: 16px;
+  padding: 10px;
+}
+.sc-sync button:hover {
+  text-decoration: underline;
+}

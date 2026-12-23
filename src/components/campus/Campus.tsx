@@ -8,7 +8,10 @@ import { townMap } from '@/lib/town/places'
 import { campusPlaces } from './places'
 import { CampusMap, PlaceList } from './CampusMap'
 import { Travel } from './Travel'
+import { accountTrips } from './tripSync'
 import './campus.css'
+
+const travelStore = accountTrips(supabase)
 
 export default function Campus({ userId }: { userId: string }) {
   const { pathname } = useLocation()
@@ -59,6 +62,7 @@ export default function Campus({ userId }: { userId: string }) {
   if (pathname.replace(/\/$/, '') === '/travel') {
     return (
       <Travel
+        store={travelStore}
         userId={userId}
         tasks={
           status ||
