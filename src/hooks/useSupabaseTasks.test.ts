@@ -340,6 +340,20 @@ describe('useSupabaseTasks', () => {
   })
 
   describe('addTask', () => {
+    it('files a Campus task on the original insert and keeps its place on reload', async () => {
+      const { result } = renderHook(() => useSupabaseTasks())
+      await waitFor(() => expect(result.current.loading).toBe(false))
+      await act(async () => {
+        await result.current.addTask('Cable', undefined, undefined, undefined, {
+          place: 'elec', bucket: 'someday', context: 'personal',
+        })
+      })
+      expect(mockInsert).toHaveBeenCalledWith(expect.objectContaining({ place: 'elec', scope: 'individual' }))
+      await act(async () => { await result.current.refetch() })
+      expect(result.current.tasks.find(t => t.title === 'Cable')?.place).toBe('elec')
+    })
+
+
     it('stamps month_start on a month-bucket creation, defaulting to this month', async () => {
       const { result } = renderHook(() => useSupabaseTasks())
       await waitFor(() => expect(result.current.loading).toBe(false))

@@ -16,7 +16,9 @@ const travelStore = accountTrips(supabase)
 export default function Campus({ userId }: { userId: string }) {
   const { pathname } = useLocation()
   const { layers } = useDomain()
-  const { tasks, userId: owner, error, loading } = useSupabaseTasks()
+  const store = useSupabaseTasks()
+  const { tasks, userId: owner, loadError: error, loading } = store
+  const actions = { ...store, layers }
   const [map, setMap] = useState(() => townMap())
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -66,15 +68,14 @@ export default function Campus({ userId }: { userId: string }) {
         userId={userId}
         tasks={
           status ||
-          (station && (station.rows.length > 0 || Object.keys(moved).length > 0) ? (
-            <details className="sc-card">
-              <summary>Travel tasks · {station.rows.length}</summary>
-              <PlaceList place={station} places={places} move={move} />
-            </details>
+          (station ? (
+            <section className="sc-card">
+              <PlaceList actions={actions} place={station} places={places} move={move} />
+            </section>
           ) : null)
         }
       />
     )
   }
-  return <CampusMap move={move} now={now} places={places} status={status} />
+  return <CampusMap actions={actions} move={move} now={now} places={places} status={status} />
 }

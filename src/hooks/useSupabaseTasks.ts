@@ -628,6 +628,8 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // A failed mutation shouldn't unmount the place editor and lose its draft.
+  const [loadError, setLoadError] = useState<string | null>(null)
   const { members: familyMembers, getCurrentUserMember } = useFamilyMembers()
 
   // Always-current mirror of `tasks` for lookups inside stored closures.
@@ -689,7 +691,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
       setLoading(false)
       if (!expired) return
       // Refresh behind the render — no spinner, rows already on screen.
-      void loadTasks(user.id, setError).then((rows) => {
+      void loadTasks(user.id, setLoadError).then((rows) => {
         if (rows) setTasks(cloneRows(rows))
       })
       return
@@ -697,13 +699,14 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
 
     setLoading(true)
     setError(null)
+    setLoadError(null)
     try {
-      const rows = await loadTasks(user.id, setError)
+      const rows = await loadTasks(user.id, setLoadError)
       if (rows) setTasks(cloneRows(rows))
       // A load shared with another instance only reports its error to the
       // instance that started it; every waiter must still learn it failed, or
       // its page reads the empty list as "nothing here".
-      else setError((prev) => prev ?? "Couldn't load tasks")
+      else setLoadError((prev) => prev ?? "Couldn't load tasks")
     } finally {
       setLoading(false)
     }
@@ -837,6 +840,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     assignedToAll?: string[]  // Multiple family member IDs (for shared tasks)
     category?: TaskCategory  // What kind of family item
     context?: TaskContext | null  // Life domain for filtering (null = private/untagged)
+    place?: string  // File in Campus in the same write as the task.
     location?: string  // Address or place name
     locationPlaceId?: string  // Google Place ID for precise directions
     defaultAssigneeId?: string  // Default assignee if assignedTo is undefined
@@ -937,6 +941,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
         [effectiveAssignedTo, ...(options?.assignedToAll ?? [])],
         getCurrentUserMember()?.id,
       ),
+      ...(options?.place ? { place: options.place } : {}),
       location: options?.location,
       locationPlaceId: options?.locationPlaceId,
       isAllDay: options?.isAllDay,
@@ -998,6 +1003,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
           [effectiveAssignedTo, ...(options?.assignedToAll ?? [])],
           getCurrentUserMember()?.id,
         ),
+        ...(options?.place ? { place: options.place } : {}),
         location: options?.location ?? null,
         location_place_id: options?.locationPlaceId ?? null,
         is_all_day: options?.isAllDay ?? null,
@@ -2755,5 +2761,5 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
   const letGoTasks = useMemo(() => selectLetGoTasks(tasks), [tasks])
 
   // `userId`: whose focus rows count on a day (task_focus is per person).
-  return { tasks: liveTasks, letGoTasks, loading, error, refetch, addTask, addSubtask, addPrepTask, getPrepTasks, getLinkedTasks, toggleTask, toggleWaiting, deleteTask, updateTask, setGoalLink, updateTasksBulk, updateTaskOrders, scheduleTask, pushTask, setBucket, setGoal, keepForward, dropCommitment, completeTask, userId: user?.id ?? null }
+  return { tasks: liveTasks, letGoTasks, loading, error: loadError ?? error, loadError, familyMembers, refetch, addTask, addSubtask, addPrepTask, getPrepTasks, getLinkedTasks, toggleTask, toggleWaiting, deleteTask, updateTask, setGoalLink, updateTasksBulk, updateTaskOrders, scheduleTask, pushTask, setBucket, setGoal, keepForward, dropCommitment, completeTask, userId: user?.id ?? null }
 }

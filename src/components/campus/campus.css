@@ -247,7 +247,8 @@
 }
 .sc-inside {
   width: 100%;
-  max-height: 29vh;
+  height: clamp(100px, 20dvh, 172px);
+  object-position: center 59%;
   object-fit: cover;
   border-radius: 13px;
   margin: 12px auto;
@@ -680,7 +681,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
 }
-.sc-place-item a,
+.sc-place-item .sc-open-task,
 .sc-moved,
 .sc-choice {
   display: flex;
@@ -719,7 +720,7 @@
   .sc-list .sc-place-item {
     display: block;
   }
-  .sc-list .sc-place-item a {
+  .sc-list .sc-place-item .sc-open-task {
     padding-top: 6px;
   }
 }
@@ -744,4 +745,176 @@
 }
 .sc-sync button:hover {
   text-decoration: underline;
+}
+
+/* One task flow for the map, search, directory and Travel. */
+.sc-task-bar,
+.sc-task-actions,
+.sc-base label.sc-step,
+.sc-base form.sc-step,
+.sc-base .sc-resource,
+.sc-task-actions button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.sc-task-bar {
+  justify-content: space-between;
+  margin: 16px 0 0;
+}
+.sc-task-bar h3 {
+  margin: 0;
+}
+.sc-task-bar h3 span {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  padding-left: 3px;
+}
+.sc-base .sc-task-bar .sc-cta {
+  padding: 9px 15px;
+  flex-shrink: 0;
+  min-height: 44px;
+}
+.sc-open-task {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+}
+.sc-open-task:hover strong {
+  color: var(--green);
+}
+.sc-open-task span {
+  min-width: 0;
+}
+.sc-task-actions {
+  margin: 18px 0 12px;
+  flex-wrap: wrap;
+}
+.sc-task-actions button,
+.sc-step button,
+.sc-base .sc-resource,
+.sc-task a {
+  color: var(--green);
+  min-height: 44px;
+  gap: 6px;
+}
+.sc-task a {
+  display: block;
+  padding: 10px 0;
+  text-decoration: underline;
+}
+.sc-base .sc-resource {
+  width: fit-content;
+  font-size: 15px;
+}
+.sc-task-actions button:not(.sc-cta) {
+  padding: 8px 12px;
+}
+.sc-task h2 {
+  font-size: clamp(22px, 4vw, 26px);
+  line-height: 1.19;
+  margin: 7px 0;
+}
+.sc-task-notes {
+  white-space: pre-wrap;
+  background: #f3f7f4;
+  padding: 14px 16px;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+.sc-task {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.sc-task fieldset {
+  min-width: 0;
+}
+.sc-task select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0;
+  font-size: 16px;
+  font-weight: 400;
+  border: 1px solid #a4b5b6;
+  border-radius: 10px;
+  padding: 11px 8px;
+  background: white;
+  color: var(--ink);
+}
+.sc-task .sc-step {
+  min-height: 44px;
+  margin: 3px 0;
+  font-weight: 500;
+}
+.sc-step input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--green);
+  flex-shrink: 0;
+}
+.sc-step input:not([type='checkbox']) {
+  margin: 6px 0;
+}
+.sc-step button {
+  width: 44px;
+  display: grid;
+  place-items: center;
+}
+.sc-task button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.sc-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(165px, 100%), 1fr));
+  gap: 6px 12px;
+}
+.sc-fields label {
+  min-width: 0;
+  margin: 0;
+}
+.sc-fields input[type='date'] {
+  margin-bottom: 0;
+  min-height: 47px;
+}
+.sc-task form .sc-task-actions {
+  margin-bottom: 0;
+}
+.sc-task form .sc-task-actions .sc-cta {
+  margin: 0;
+}
+.sc-task .tiptap {
+  overflow-wrap: anywhere;
+}
+.sc-sheet:has(dialog[open]) {
+  visibility: hidden;
+}
+.sc-sheet dialog[open] {
+  visibility: visible;
+}
+
+.sc-saved {
+  color: var(--green);
+  font-size: 14px;
+  margin-left: 10px;
+}
+.sc-task-notes .tiptap {
+  min-height: 0;
+  padding: 0;
+}
+.sc-task-notes > div {
+  border: 0;
+}
+.sc-task-notes .tiptap a {
+  display: inline;
+  padding: 0;
+}
+.sc-task .sc-fields + small {
+  margin-top: 6px;
+}
+.sc-moved {
+  margin-top: 10px;
 }

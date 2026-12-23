@@ -26,11 +26,21 @@ export function campusPlaces(
             now,
           ) === 'today' || !!t.focus?.some((f) => f.userId === userId && localYmd(f.date) === localYmd(now))
         return {
+          task: t,
           id: t.id,
           from: t.place!,
           title: t.title,
           today,
           date: scheduledFor,
+          dateLabel: t.scheduledFor
+            ? ''
+            : t.plannedOn
+              ? 'Planned '
+              : t.dueOn
+                ? 'Due '
+                : t.neededOn
+                  ? 'Needed '
+                  : '',
           room: b.rooms.find((r) => r.id === t.place)?.name,
         }
       })

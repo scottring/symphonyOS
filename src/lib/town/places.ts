@@ -119,7 +119,18 @@ export function townMap(...layers: (TownChoices | null | undefined)[]): TownMap 
 let town = townMap()
 let rooms = index(town)
 const watching = new Set<() => void>()
-function index(m: TownMap) { return new Map(m.buildings.flatMap((b) => b.rooms.map((r) => [r.id, { building: b, room: r }] as const))) }
+function index(m: TownMap) {
+  const byPlace = new Map<string, { building: TownBuilding; room: Pick<TownRoom, 'id' | 'name'> }>()
+  for (const building of m.buildings) {
+    // Campus also accepts a whole building. Respect its wall exclusions even
+    // without a room. Never resurrect a disabled room sharing a building ID.
+    if (!PAINTED.some(b => b.rooms.some(r => r.id === building.id))) {
+      byPlace.set(building.id, { building, room: { id: building.id, name: building.name } })
+    }
+    for (const room of building.rooms) byPlace.set(room.id, { building, room })
+  }
+  return byPlace
+}
 
 /** The map everything below reads, as `useTown` draws it. */
 export function setTown(next: TownMap) {
@@ -137,7 +148,9 @@ export const whereIs = (place: string | null | undefined) => (place ? rooms.get(
 /** "Kitchen", or "Administrative, Bills" away from home. */
 export function placeLabel(place: string | null | undefined): string | null {
   const w = whereIs(place)
-  return w && (w.building.id === 'home' ? w.room.name : `${w.building.name}, ${w.room.name}`)
+  if (!w) return null
+  if (w.building.id === 'home' || w.room.name === w.building.name) return w.room.name
+  return `${w.building.name}, ${w.room.name}`
 }
 
 /** A box as CSS, measured against the picture (or the part of it) it sits on. */

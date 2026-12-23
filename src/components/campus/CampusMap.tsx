@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useState } from 'react'
+import { Sheet } from './Sheet'
+import { TaskPanel, type CampusActions } from './TaskPanel'
+import { usePanel } from './usePanel'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Briefcase,
@@ -12,7 +15,8 @@ import {
   ShoppingBag,
   Trees,
   Users,
-  X,
+  Plus,
+  ArrowUpRight,
   type LucideIcon,
 } from 'lucide-react'
 import type { Place } from './places'
@@ -51,38 +55,43 @@ const resources: Record<string, string[]> = {
   park: ['This week', '/week'],
 }
 
-export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const d = ref.current!
-    d.showModal()
-    return () => d.close()
-  }, [])
-  return (
-    <dialog
-      className="sc-sheet sc-base"
-      ref={ref}
-      aria-label={title}
-      onCancel={close}
-      onClick={(e) => {
-        if (e.target === ref.current) close()
-      }}
-    >
-      <section>
-        <header>
-          <h2>{title}</h2>
-          <button onClick={close} aria-label="Close">
-            <X />
-          </button>
-        </header>
-        {children}
-      </section>
-    </dialog>
-  )
-}
-
 type Move = (id: string, from: string | null, to: string | null) => Promise<void>
-export function PlaceList({ place, places, move }: { place: Place; places: Place[]; move?: Move }) {
+export function PlaceList({
+  place,
+  places,
+  move,
+  actions,
+}: {
+  place: Place
+  places: Place[]
+  move?: Move
+  actions?: CampusActions
+}) {
+  const [panel, openTask, closeTask] = usePanel('task')
+  const [finished, setFinished] = useState('')
+  const [recent, setRecent] = useState('')
+  function show(id: string) {
+    warn('')
+    setSelected('')
+    setRecent('')
+    setFinished('')
+    remember(null)
+    openTask(id)
+  }
+  async function reopen() {
+    if (!actions || busy) return
+    setBusy(true)
+    warn('')
+    try {
+      const task = actions.tasks.find((t) => t.id === finished)
+      if (!task || (task.completed && !(await actions.toggleTask(finished)))) throw Error()
+      setFinished('')
+    } catch {
+      warn('Couldn’t reopen this task. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
   const [selected, setSelected] = useState('')
   const [busy, setBusy] = useState(false)
   const [warning, warn] = useState('')
@@ -116,6 +125,37 @@ export function PlaceList({ place, places, move }: { place: Place; places: Place
   }
   return (
     <>
+      {actions && (
+        <>
+          <div className="sc-task-bar">
+            <h3>
+              {place.id === 'station' ? 'Travel tasks' : 'Tasks'} <span>{place.rows.length}</span>
+            </h3>
+            <button className="sc-cta" disabled={busy} onClick={() => show('new')}>
+              <Plus size={18} /> Add task
+            </button>
+          </div>
+          {panel && (
+            <TaskPanel
+              key={panel}
+              id={panel}
+              place={place}
+              actions={actions}
+              close={closeTask}
+              finish={setFinished}
+              saved={setRecent}
+            />
+          )}
+          {finished && (
+            <div className="sc-moved" role="status">
+              Task completed
+              <button disabled={busy} onClick={reopen}>
+                Reopen
+              </button>
+            </div>
+          )}
+        </>
+      )}
       {undo && (
         <div className="sc-moved" role="status">
           {undo.label}
@@ -125,71 +165,84 @@ export function PlaceList({ place, places, move }: { place: Place; places: Place
         </div>
       )}
       {warning && <p role="alert">{warning}</p>}
-      {!place.rows.length && !undo && <p>No open tasks here in your current view.</p>}
+      {!place.rows.length && !undo && !finished && <p>No open tasks here in your current view.</p>}
       <div className="sc-list">
-        {place.rows.map((row) => {
-          const rink = rooms.find((r) => r.id === 'rink' && r.id !== row.from && /\bhockey\b/i.test(row.title))
-          return (
-            <div key={row.id} className="sc-place-item">
-              <Link to={'/task/' + encodeURIComponent(row.id)}>
-                <span>
-                  <strong>{row.title}</strong>
-                  <small>
-                    {[row.room, row.date?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </small>
-                </span>
-                <ChevronRight size={18} />
-              </Link>
-              {move && (
-                <button
-                  className="sc-correct"
-                  disabled={busy}
-                  aria-label={'Wrong place? ' + row.title}
-                  aria-expanded={selected === row.id}
-                  onClick={() => {
-                    warn('')
-                    setSelected(selected === row.id ? '' : row.id)
-                  }}
-                >
-                  {selected === row.id ? 'Cancel' : 'Wrong place?'}
+        {place.rows
+          .slice()
+          .sort((a, b) => Number(b.id === recent) - Number(a.id === recent))
+          .map((row) => {
+            const rink = rooms.find((r) => r.id === 'rink' && r.id !== row.from && /\bhockey\b/i.test(row.title))
+            return (
+              <div key={row.id} className="sc-place-item">
+                <button className="sc-open-task" disabled={busy} onClick={() => show(row.id)}>
+                  <span>
+                    <strong>{row.title}</strong>
+                    {recent === row.id && (
+                      <span role="status" className="sc-saved">
+                        Saved
+                      </span>
+                    )}
+                    <small>
+                      {[
+                        row.room,
+                        row.date &&
+                          row.dateLabel + row.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </small>
+                  </span>
+                  <ChevronRight size={18} />
                 </button>
-              )}
-              {selected === row.id && (
-                <div className="sc-choice">
-                  {rink && (
-                    <button className="sc-cta" disabled={busy} onClick={() => change(row.id, row.from, rink.id)}>
-                      Move to {rink.name}
-                    </button>
-                  )}
-                  <select
-                    aria-label="Move to another room"
+                {move && (
+                  <button
+                    className="sc-correct"
                     disabled={busy}
-                    value=""
-                    onChange={(e) => {
-                      if (e.target.value) void change(row.id, row.from, e.target.value)
+                    aria-label={'Wrong place? ' + row.title}
+                    aria-expanded={selected === row.id}
+                    onClick={() => {
+                      setFinished('')
+                      warn('')
+                      setSelected(selected === row.id ? '' : row.id)
                     }}
                   >
-                    <option value="">Choose a room…</option>
-                    {places.map((p) => (
-                      <optgroup key={p.id} label={p.name}>
-                        {p.rooms.map((r) => (
-                          <option key={r.id} disabled={row.from === r.id} value={r.id}>
-                            {r.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
-                  </select>
-                  <button disabled={busy} onClick={() => change(row.id, row.from, null)}>
-                    Leave unfiled
+                    {selected === row.id ? 'Cancel' : 'Wrong place?'}
                   </button>
-                </div>
-              )}
-            </div>
-          )
-        })}
+                )}
+                {selected === row.id && (
+                  <div className="sc-choice">
+                    {rink && (
+                      <button className="sc-cta" disabled={busy} onClick={() => change(row.id, row.from, rink.id)}>
+                        Move to {rink.name}
+                      </button>
+                    )}
+                    <select
+                      aria-label="Move to another room"
+                      disabled={busy}
+                      value=""
+                      onChange={(e) => {
+                        if (e.target.value) void change(row.id, row.from, e.target.value)
+                      }}
+                    >
+                      <option value="">Choose a room…</option>
+                      {places.map((p) => (
+                        <optgroup key={p.id} label={p.name}>
+                          {p.rooms.map((r) => (
+                            <option key={r.id} disabled={row.from === r.id} value={r.id}>
+                              {r.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
+                    <button disabled={busy} onClick={() => change(row.id, row.from, null)}>
+                      Leave unfiled
+                    </button>
+                  </div>
+                )}
+              </div>
+            )
+          })}
       </div>
     </>
   )
@@ -199,20 +252,22 @@ export function CampusMap({
   now,
   status,
   move,
+  actions,
 }: {
+  actions?: CampusActions
   move?: Move
   places: Place[]
   now: Date
   status: string
 }) {
-  const [selection, select] = useState('')
+  const [selection, select, back] = usePanel('place')
   const [query, search] = useState('')
   const navigate = useNavigate()
   const place = places.find((p) => p.id === selection)
   const open = (id: string) => (id === 'station' ? navigate('/travel') : select(id))
   const close = () => {
-    select('')
-    search('')
+    back()
+    if (selection === 'search') search('')
   }
   const count = places.filter((p) => p.active).length
   const number = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][count]
@@ -328,10 +383,16 @@ export function CampusMap({
               </p>
             </details>
           )}
-          {status || <PlaceList place={place} places={places} move={move} />}
+          {status || <PlaceList actions={actions} place={place} places={places} move={move} />}
           {resources[place.id] && (
-            <Link className="sc-cta" to={resources[place.id][1]}>
-              {resources[place.id][0]} <ChevronRight size={18} />
+            <Link
+              className="sc-resource"
+              to={resources[place.id][1]}
+              target="_blank"
+              rel="noopener"
+              title="Open in a new tab"
+            >
+              Open {resources[place.id][0]} <ArrowUpRight size={16} />
             </Link>
           )}
         </Sheet>

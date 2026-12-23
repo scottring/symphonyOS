@@ -4,7 +4,7 @@ import { marker, markerKey, type AccountTrips } from './tripSync'
 import { Link } from 'react-router-dom'
 import { Check, ChevronLeft, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
-import { Sheet } from './CampusMap'
+import { Sheet } from './Sheet'
 import { dates, dayLabel, keepChecks, minutes, parseTrip, tripKey, writeTrip, type Trip } from './itinerary'
 
 function read(user: string) {

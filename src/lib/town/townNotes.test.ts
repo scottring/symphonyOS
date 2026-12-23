@@ -7,6 +7,14 @@ const now = new Date(2026, 11, 16, 9)
 const t = (id: string, place: string | null, day?: number, more: Partial<TownTask> = {}): TownTask => ({ id, title: id, place, scheduledFor: day == null ? null : new Date(2026, 11, day, 12), ...more })
 
 describe('the town', () => {
+  it('resolves a whole Campus building without bypassing wall exclusions', () => {
+    expect(placeLabel('shops')).toBe('Shops and restaurants')
+    expect(placeLabel('school')).toBe('School, Classrooms')
+    const notes = townNotes([t('work', 'stacks', 16), t('travel', 'station', 16)], now)
+    expect(notes).toHaveLength(2)
+    expect(notes.filter(onKitchenWall).map(n => n.id)).toEqual(['travel'])
+  })
+
   it('has the same rooms, names and boxes as the app', () => {
     const swift = readFileSync('apple/SymphonyOS/SymphonyOS/Town/Core/TownPlaces.swift', 'utf8')
     const theirs = [...swift.matchAll(/\("(\w+)", "([^"]+)", (\[[^\]]+\]), (\[[^\]]+\])\)/g)].map((m) => [m[1], m[2], JSON.parse(m[3]), JSON.parse(m[4])])
