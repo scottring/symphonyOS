@@ -1,6 +1,7 @@
 // src/apps/tasks/TasksApp.tsx
 import { Suspense, useMemo } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { openingView } from '@/lib/town/openingView';
 import { ListsProvider } from '@/contexts/ListsContext';
 import { NotesProvider } from '@/contexts/NotesContext';
 import { GoalsProvider } from '@/contexts/GoalsContext';
@@ -45,7 +46,7 @@ export function TasksApp() {
           <NotesProvider>
             <Routes>
             {/* Cutover paths (active when feature flag enabled) */}
-            <Route path="/" element={<Navigate to="/today" replace />} />
+            <Route path="/" element={<Navigate to={openingView(window.innerWidth, window.innerHeight)} replace />} />
             <Route path="today" element={<HomeViewContainer key="today" />} />
             <Route path="inbox" element={<Suspense fallback={null}><InboxViewContainer /></Suspense>} />
             <Route path="task/:taskId" element={<TaskViewRoute />} />

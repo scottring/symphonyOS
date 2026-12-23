@@ -25,6 +25,7 @@ export const TOWN_PLACES: Record<string, string> = {
   ins: 'Administrative: Insurance',
   music: 'Outdoors: Music',
   out: 'Outdoors: Outings',
+  rink: 'Outdoors: Ice rink',
   bed: 'Home: Bedroom',
   ubath: 'Home: Bathroom',
   kroom: 'Home: Second bedroom',
