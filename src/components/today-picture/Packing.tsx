@@ -304,6 +304,7 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
   }
 
   const holders = [...new Set([...names, ...rows.map((r) => r.who)])].filter(Boolean)
+  const [adding,startAdding]=useState<string|null>(null)
   const drag = useRef<{id:string; x:number; y:number; pointer:number; moved:boolean}|null>(null)
   const [target,setTarget]=useState<string|null>(null)
   const [moving,setMoving]=useState('')
@@ -350,7 +351,7 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
   const groups = [...holders, '']
     .filter((who) => !person || (person === NOBODY ? !who : who === person))
     .map((who) => ({ who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) }))
-    .filter((g) => g.rows.length || (wall && !person && visible.length>0))
+    .filter((g) => g.rows.length || ((wall || nyc) && !focused && (visible.length>0 || !waiting.length)))
   const left = (list: PackingRow[]) => list.filter((r) => !r.completed).length
   const filters = [{ key: '', label: 'Everyone', rows: visible }, ...holders.map((who) => ({ key: who, label: who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) })),
     { key: NOBODY, label: 'Unassigned', rows: visible.filter((r) => !r.who) }]
@@ -422,7 +423,16 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
         {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !prep && frame(groups.map((g) => <section data-pack-to={g.who} data-over={target===g.who} key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
-        <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{!g.rows.length?'Drop here':left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
+        <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{!g.rows.length?'Drop here':left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span>
+          <button type="button" aria-label={'Add item to '+(g.who||'Shared')} aria-expanded={adding===g.who} onClick={()=>startAdding(adding===g.who?null:g.who)}>{adding===g.who?'×':'+'}</button></h4>
+        {adding===g.who&&<form className="personEntry" onSubmit={async e=>{
+          e.preventDefault()
+          const value=String(new FormData(e.currentTarget).get('item')??'').trim()
+          if(value && await add([value],g.who))startAdding(null)
+        }}>
+          <input name="item" autoFocus required maxLength={180} aria-label={'New item for '+(g.who||'Shared')} placeholder={'Add for '+(g.who||'everyone')} onKeyDown={e=>{if(e.key==='Escape')startAdding(null)}}/>
+          <button type="submit">Add</button>
+        </form>}
         {g.rows.map((r) => <div className="npRow" data-moving={moving===r.id} key={r.id}>
           <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} /><span className="packGrip" title="Drag to a person or Shared" {...dragProps(r)} onClick={e=>{if(e.detail && e.currentTarget.dataset.dragged==='yes')e.preventDefault()}}>{r.item}</span></label>
           {wall&&<button type="button" aria-label={'Options for '+r.item} aria-expanded={editing===r.id} onClick={()=>setEditing(editing===r.id?'':r.id)}>···</button>}

@@ -168,3 +168,13 @@ it('keeps repacking independent of the outbound family list',async()=>{
  expect(localStorage.getItem('return-sample')).toContain('Alex — Tablet')
  expect(store.savePackingChange).not.toHaveBeenCalled()
 })
+
+it('adds an item directly to a person without changing the board filter',async()=>{
+ render(<PackingBoard wall members={members} title="Lake packing" listId="list" userId="me"/>)
+ fireEvent.click(await screen.findByLabelText('Add item to Sam'))
+ fireEvent.change(screen.getByLabelText('New item for Sam'),{target:{value:'Scarf'}})
+ fireEvent.click(screen.getByText('Add'))
+ await screen.findByLabelText('Scarf')
+ expect(store.savePackingChange).toHaveBeenCalledWith('list','me',expect.objectContaining({after:expect.objectContaining({text:'Sam — Scarf'})}))
+ expect(screen.getByLabelText('Rain jackets')).toBeInTheDocument()
+})

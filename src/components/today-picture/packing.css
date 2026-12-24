@@ -63,3 +63,8 @@
 .nyPack [data-moving=true]{opacity:.6}
 .packingScene .familyBags:has([data-moving=true]) section{align-self:stretch}
 @media(max-width:740px){.nyPack .packGrip{touch-action:pan-y}}
+.nyPack section h4{gap:6px;align-items:center;flex-wrap:wrap}
+.nyPack section h4 span{margin-left:auto}
+.nyPack section h4 button{font:24px/1 sans-serif}
+.nyPack section form.personEntry{padding:0;gap:4px;margin-bottom:8px;flex-wrap:nowrap}
+.nyPack section form.personEntry input{width:0;flex:1}
