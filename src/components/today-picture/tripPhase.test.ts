@@ -28,3 +28,9 @@ it('ignores stale reports, other dates and missing runs', () => {
   run.stations[0].schDep = '2026-12-23T21:12Z'
   expect(trainReport({ '176': [run] }, false, now)).toMatch(/No recent/)
 })
+
+import {hotelAddress} from './tripPhase'
+it('isolates the street address from private reservation details',()=>{
+ expect(hotelAddress('Hotel\n123 Example St, New York, NY 10001\nConfirmation 123456')).toBe('123 Example St, New York, NY 10001')
+ expect(hotelAddress('123 Example St, New York, NY 10001 Confirmation 123456')).toBeUndefined()
+})

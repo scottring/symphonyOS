@@ -49,3 +49,9 @@ export function trainReport(
   }
   return 'No recent report for this train. Check Amtrak.'
 }
+
+// Only pass an address line to mapping services. The note can also hold booking codes.
+export function hotelAddress(note:string) {
+  return note.split(/\r?\n/).map(s=>s.trim()).find(s=>
+    /^\d+ .+, New York, NY 1\d{4}$/i.test(s) && !/reservation|confirmation|pin\b|booking|#/i.test(s))
+}

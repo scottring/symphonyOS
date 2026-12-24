@@ -1,3 +1,4 @@
+import { hotelAddress } from './tripPhase'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -244,12 +245,15 @@ export function TripMorning(
   const station = back
     ? 'Moynihan Train Hall, New York, NY'
     : 'Baltimore Penn Station, 1500 N Charles St, Baltimore, MD'
+  const addressLine=hotelAddress(plan?.hotel??'')
+  const [changing,changeHotel]=useState(false)
+  const destination=place??(!changing&&addressLine?{name:'Hotel',address:addressLine,placeId:''}:null)
   const hotel = (
     <article>
       <small>
         <Hotel /> HOTEL
       </small>
-      {place ? <HotelRoute place={place} clear={() => setPlace(null)} /> : (
+      {destination ? <HotelRoute place={destination} clear={() => {changeHotel(true);setPlace(null)}} /> : (
         <>
           <h3>From Moynihan to your hotel</h3>
           <p>Choose your hotel for walking directions.</p>
@@ -287,7 +291,7 @@ export function TripMorning(
         </>
       )}
 
-      {plan?.hotel && <p>{plan.hotel}</p>}
+       {plan?.hotel && <details><summary>Private hotel details &amp; confirmation</summary><p style={{whiteSpace:'pre-line'}}>{plan.hotel}</p></details>}
       <details>
         <summary>
           {confirmation
@@ -313,11 +317,11 @@ export function TripMorning(
         {confirmation && <p>Saved on this device · {confirmation}</p>}
       </details>
       <a
-        href='https://mail.google.com/mail/u/0/#search/hotel+New+York+confirmation'
+        href='https://outlook.live.com/mail/0/'
         target='_blank'
         rel='noreferrer'
       >
-        Find booking in Gmail ↗
+        Open Outlook · search Priceline ↗
       </a>
     </article>
   )
@@ -395,7 +399,7 @@ export function TripMorning(
             rel='noreferrer'
             href={'https://www.google.com/maps/search/?api=1&query=' +
               encodeURIComponent(
-                q + ' near ' + (place?.address || 'Midtown Manhattan'),
+                q + ' near ' + (destination?.address || 'Midtown Manhattan'),
               )}
           >
             {q} ↗
