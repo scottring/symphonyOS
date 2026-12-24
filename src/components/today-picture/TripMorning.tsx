@@ -1,4 +1,4 @@
-import { hotelAddress } from './tripPhase'
+import { hotelAddress, stationSuggestion } from './tripPhase'
 import { useCallback, useEffect, useState } from 'react'
 import {
   ArrowUpRight,
@@ -371,18 +371,18 @@ export function TripMorning(
           </button>
         ))}
       </div>
-      {day === 24 && <p>4:08 PM · Train 176 to New York</p>}
+      {day === 24 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-24') && /Amtrak 176/i.test(s.title)) && <p>4:08 PM · Train 176 to New York</p>}
       {plan?.schedule.filter((s) => s.day === dayLabel('2026-12-' + day)).map((
         s,
         i,
       ) => (
         <p key={i}>
-          {s.time} · {s.title}
+          {stationSuggestion(day,s.title,s.details) ? 'See adjustable station timing · ' : s.time+' · '}{s.title}
           <br />
           {s.details}
         </p>
       ))}
-      {day === 27 && <p>3:04 PM · Train 87 to Baltimore</p>}
+      {day === 27 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-27') && /Amtrak 87/i.test(s.title)) && <p>3:04 PM · Train 87 to Baltimore</p>}
       <Link to='/travel'>Edit private itinerary →</Link>
       {(day===25||day===26)&&<details open={day===26}>
         <summary>Weekend ideas · check availability</summary>
@@ -540,7 +540,7 @@ export function TripMorning(
         </div>
       )}
       <footer>
-        Travel times, hotel entry and departure and checkout checks stay on this device.
+        Travel times, manual hotel entry and departure and checkout checks stay on this device.
         Packing is shared with the family.
       </footer>
     </section>

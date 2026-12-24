@@ -55,3 +55,8 @@ export function hotelAddress(note:string) {
   return note.split(/\r?\n/).map(s=>s.trim()).find(s=>
     /^\d+ .+, New York, NY 1\d{4}$/i.test(s) && !/reservation|confirmation|pin\b|booking|#/i.test(s))
 }
+
+export function stationSuggestion(day:number,title:string,details:string) {
+  return (day===24||day===27) && /^(Leave for the station|Be at Baltimore Penn|Be at Moynihan)$/i.test(title.trim()) &&
+    /^(Ride still open|Suggested buffer)/i.test(details.trim())
+}

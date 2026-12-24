@@ -34,3 +34,10 @@ it('isolates the street address from private reservation details',()=>{
  expect(hotelAddress('Hotel\n123 Example St, New York, NY 10001\nConfirmation 123456')).toBe('123 Example St, New York, NY 10001')
  expect(hotelAddress('123 Example St, New York, NY 10001 Confirmation 123456')).toBeUndefined()
 })
+
+import { stationSuggestion } from './tripPhase'
+it('replaces draft station times but keeps a confirmed ride',()=>{
+ expect(stationSuggestion(24,'Leave for the station','Ride still open · choose a ride under Prepare.')).toBe(true)
+ expect(stationSuggestion(24,'Be at Baltimore Penn','Suggested buffer before departure.')).toBe(true)
+ expect(stationSuggestion(24,'Leave for the station','Uber confirmed')).toBe(false)
+})
