@@ -2,7 +2,7 @@
 import json, os, subprocess, sys, time, urllib.request
 from pathlib import Path
 
-RUNNER = '\nimport sys\nimport run_agent\nfrom hermes_cli.oneshot import run_oneshot\n# One-shot mode ignores --ignore-rules, so personal memory and rules are turned\n# off here: a family answer must not draw on them. No session is kept either.\nclass FamilyAgent(run_agent.AIAgent):\n    def __init__(self, **kw):\n        super().__init__(**{**kw, "skip_context_files": True, "skip_memory": True, "session_db": None})\nrun_agent.AIAgent = FamilyAgent\nsys.exit(run_oneshot(sys.stdin.read(), model="gpt-6.3-astra", toolsets="clarify"))\n'
+RUNNER = '\nimport sys\nimport run_agent\nfrom hermes_cli.oneshot import run_oneshot\n# One-shot mode ignores --ignore-rules, so personal memory and rules are turned\n# off here: a family answer must not draw on them. No session is kept either.\nclass FamilyAgent(run_agent.AIAgent):\n    def __init__(self, **kw):\n        super().__init__(**{**kw, "skip_context_files": True, "skip_memory": True, "session_db": None})\nrun_agent.AIAgent = FamilyAgent\nsys.exit(run_oneshot(sys.stdin.read(), provider="openai-codex", model="gpt-6.3-astra", toolsets="clarify"))\n'
 token = (Path.home()/'.hermes/symphony-packing.key').read_text().strip()
 
 def exchange(body):
