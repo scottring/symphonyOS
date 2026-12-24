@@ -1,3 +1,5 @@
+import { PackingBoard } from '@/components/today-picture/Packing'
+import { isFamilyPackingList } from '@/lib/packing/rows'
 import { readTodayLook } from '@/lib/today/todayLook';
 import { AlongsideDay } from '@/components/plan/constellation/AlongsideDay';
 // src/apps/tasks/HomeViewContainer.tsx
@@ -897,8 +899,19 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
     ],
   );
 
+  const packingLists = lists.filter(isFamilyPackingList)
+  const selectedPacking = packingLists.find(l => l.id === searchParams.get('packList'))
+    ?? (searchParams.get('trip') === 'nyc' ? packingLists.filter(l => /new york|\bnyc\b/i.test(l.title)).sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime())[0] : undefined)
+  if (fixedView !== 'week' && userId && selectedPacking) {
+    return <section className="mx-auto max-w-2xl w-full rounded-2xl p-4 md:p-7 bg-[#102936] text-white">
+      <button className="mb-4 text-[#ffdc96] min-h-11" onClick={()=>navigate('/today')}>← Today</button>
+      <PackingBoard key={selectedPacking.id+userId} title={selectedPacking.title} members={familyMembers} userId={userId} listId={selectedPacking.id}/>
+    </section>
+  }
   return (
     <ScheduleActionsProvider value={scheduleActionsValue}>
+      {fixedView !== 'week' && packingLists.slice().sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime()).filter(l=>Date.now()-l.createdAt.getTime()<14*86400000).slice(0,1).map(l=>
+        <button key={l.id} className="mx-4 my-2 px-4 py-3 rounded-xl bg-[#102936] text-[#ffdc96]" onClick={()=>navigate('/today?packList='+l.id)}>{l.title} →</button>)}
       {fixedView !== 'week' && firstWeekUid && showFirstWeek && (
         // The SAME column the Today masthead draws in (TodayView's
         // max-w-[1152px] + md:px-10 lg:px-14), so the card sits directly above

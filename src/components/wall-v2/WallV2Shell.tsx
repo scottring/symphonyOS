@@ -345,7 +345,7 @@ export function WallV2Shell() {
   // Pins are wall-local; subscribe so a pin made in the sheet updates the face.
   useEffect(() => onPinnedListsChange(setPinnedListIds), []);
 
-  const { lists } = useLists();
+  const { lists } = useLists(showListSheet);
   // The wall is a shared kitchen display — personal lists never appear on it.
   const familyLists = useMemo(
     () => lists.filter((l) => l.visibility === 'family'),
@@ -1509,7 +1509,7 @@ export function WallV2Shell() {
       )}
 
       {showListSheet && (
-        <WallV2ListSheetContainer
+        <WallV2ListSheetContainer members={wallData.familyMembers} userId={user?.id}
           lists={familyLists}
           initialListId={sheetListId}
           pinnedIds={pinnedListIds}

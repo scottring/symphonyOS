@@ -22,7 +22,7 @@ function dbListToList(dbList: DbList): List {
   }
 }
 
-export function useLists() {
+export function useLists(refreshKey = false) {
   const { user } = useAuth()
   const [lists, setLists] = useState<List[]>([])
   const [loading, setLoading] = useState(true)
@@ -76,7 +76,7 @@ export function useLists() {
     }
 
     fetchLists()
-  }, [user])
+  }, [user, refreshKey])
 
   const addList = useCallback(async (list: {
     title: string

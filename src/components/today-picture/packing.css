@@ -1,0 +1,52 @@
+.nyPack {color:#fff9ef;font:15px/1.4 'DM Sans',sans-serif}
+.nyPack fieldset {min-width:0;border:0;margin:0;padding:0}
+.nyPack .npNames,.nyPack .npRow,.nyPack form{display:flex;gap:6px;align-items:center}
+.nyPack .npNames{flex-wrap:wrap}
+.nyPack .npRow{border-bottom:1px solid #ffffff25;padding:3px 0}
+.nyPack .npRow label{display:flex;align-items:center;gap:9px;flex:1;min-width:0;overflow-wrap:anywhere;border:none;cursor:pointer}
+.nyPack label:has(:checked){text-decoration:line-through;color:#afc6cd}
+.nyPack input[type=checkbox]{accent-color:#ffdc96;width:20px;height:20px;flex:none}
+.nyPack button,.nyPack select{border-radius:18px;background:#0c202c;color:#ffdc96;border:1px solid #ffffff38;min-height:44px;min-width:44px;padding:5px 10px;cursor:pointer;font-size:14px}
+.nyPack select{max-width:33%}
+.nyPack .npRow button{border:none;background:transparent;font-size:23px}
+.nyPack button[aria-pressed=true],.nyPack .npShare{background:#ffdc96;color:#0c202c}
+.nyPack button:disabled{opacity:.55}
+.nyPack p,.nyTrip .nyPack p{margin:10px 0;color:#dae7ee}
+.nyPack form{margin:8px 0}
+.nyPack form input{background:ivory;color:#091c28;border-radius:12px;min-width:0;padding:11px;flex:1;font-size:16px}
+.nyPack .npShare{margin-top:15px}
+.nyPackWall{overflow:hidden;background:#102936;padding:24px;border-radius:20px;flex:1;min-width:0}
+.nyPackWall .nyPack,.nyPackWall .nyPack :is(button,select,input){font-size:20px}
+.nyPackWall .nyPack :is(button,select,label){min-height:58px}
+.nyPackWall h3{font:500 34px 'Crimson Pro',Georgia,serif;margin:10px 0}
+.nyPackWall input[type=checkbox]{width:30px;height:30px}
+.nyPack .npRow{flex-wrap:wrap}
+.nyPack h4{display:flex;justify-content:space-between;align-items:baseline;margin:18px 0 2px;font:500 21px/1.2 'Crimson Pro',Georgia,serif;color:#fff9ef}
+.nyPack h4 span{font:500 13px 'DM Sans',sans-serif;color:#afc6cd}
+.nyPack .npSay{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.nyPack .npSay p{flex:1;min-width:0}
+.nyPack .npOffer{border:1px solid #ffdc9680;border-radius:14px;padding:12px 14px;margin:4px 0 10px;display:flex;flex-wrap:wrap;gap:8px}
+.nyPack .npOffer ul{flex-basis:100%;margin:0;padding:0;list-style:none}
+.nyPack .npOffer li{padding:3px 0;overflow-wrap:anywhere}
+.nyPack .npOffer .npGo{background:#ffdc96;color:#0c202c}
+.nyPackWall .nyPack h4{font-size:30px}
+.nyPackWall .nyPack h4 span{font-size:19px}
+@media(max-width:480px){.nyPack .npRow{flex-wrap:nowrap}.nyPack .npRow select{max-width:96px}}
+.nyPackWall:has(.kp){display:flex}
+.nyPackWall:has(.kp) .nyPack{flex:1;min-width:0;display:flex;flex-direction:column}
+.nyPackWall:has(.kp) fieldset{flex:1;min-height:0;display:flex;flex-direction:column}
+.nyPackWall:has(.kp) fieldset>*{flex:none}
+.nyPackWall fieldset>.kp{flex:1 1 0}
+.nyPack .npPower{margin:12px 0 16px;border:1px solid #ffdc9640;border-radius:15px;overflow:hidden;background:#071a254f}
+.nyPack .npPower>button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;border:0;border-radius:0;padding:10px 14px;font-weight:600}
+.npPower>button span+span{font-weight:400;color:#fff9ef}
+.npReadout{padding:0 14px 14px}
+.npReadout progress{width:100%;accent-color:#ffdc96;height:9px}
+.nyPack .npChecks{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}
+.nyPack .npChecks button{background:transparent;text-align:left;font-size:13px}
+.nyPackWall .npReadout{max-height:23vh;overflow:auto}
+.nyPack details.npChecks{display:block;border-block:1px solid #ffffff25;padding:10px 0}
+.nyPack details.npChecks summary{cursor:pointer;color:#ffdc96;padding:4px 0}
+.nyPack details.npChecks>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:14px}
+.nyPack details.npChecks select{max-width:48%}
+.nyPack details.npChecks span+span{font-size:13px;color:#bcd4da;text-align:right}

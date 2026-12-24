@@ -20,6 +20,7 @@ export interface WallListSummary {
 }
 
 interface Props {
+  packing?: React.ReactNode;
   lists: WallListSummary[];
   selectedListId: string | null;
   onSelectList: (id: string) => void;
@@ -37,7 +38,7 @@ interface Props {
 }
 
 export function WallV2ListSheet({
-  lists, selectedListId, onSelectList, items, loading, pinnedIds, onTogglePin,
+  packing, lists, selectedListId, onSelectList, items, loading, pinnedIds, onTogglePin,
   onAdd, onToggle, onEditText, onDelete, onClearDone, onClose,
 }: Props) {
   const [draft, setDraft] = useState('');
@@ -112,7 +113,7 @@ export function WallV2ListSheet({
 
       <div className="flex-1 min-h-0 flex gap-4">
         {/* Left rail — which list, and whether it lives on the wall face */}
-        <KioskPaged outerClassName={`${WALL.rail} rounded-2xl w-[280px] shrink-0 p-2`} className="flex flex-col gap-2">
+        <KioskPaged outerClassName={`${WALL.rail} rounded-2xl w-[280px] shrink-0 p-2 kp-narrow`} className="flex flex-col gap-2">
           {lists.map((list) => {
             const isPinned = pinnedIds.includes(list.id);
             return (
@@ -148,7 +149,7 @@ export function WallV2ListSheet({
         </KioskPaged>
 
         {/* Right pane — add field, open items, done drawer */}
-        <div className="flex-1 min-w-0 flex flex-col gap-3">
+        {packing ?? <div className="flex-1 min-w-0 flex flex-col gap-3">
           <div className="flex gap-2">
             <input
               ref={addRef}
@@ -291,7 +292,7 @@ export function WallV2ListSheet({
               </div>
             )}
           </KioskPaged>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -1,0 +1,377 @@
+import { powerTopic, tripPower } from '@/lib/packing/tripPower'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { supabase } from '@/lib/supabase'
+import { useLists } from '@/hooks/useLists'
+import { useAuth } from '@/hooks/useAuth'
+import { added, assigned, checked, renamed, proposed, removed, undo, type Change } from '@/lib/packing/changes'
+import { hear, matching } from '@/lib/packing/conversation'
+import { localHermes, type AskHermes } from '@/lib/packing/hermes'
+import { isFamilyPackingList, isGear, previousPackingList, readRow, writeRow, type PackingRow, type StoredRow } from '@/lib/packing/rows'
+import { loadPackingRows, savePackingChange, sendPackingRows, type Saved } from '@/lib/packing/store'
+import './packing.css'
+
+type Person = { id: string; name: string }
+
+const EACH = ['Phone + charger', 'Tablet or laptop + charger', 'Headphones + charging cable if wireless']
+const SHARED = ['Rain jackets', 'Comfortable shoes', 'Warm layers', 'Clothes for each day', 'IDs', 'Snacks for the journey']
+const NOBODY = 'nobody'
+const REFRESH_MS = 10_000
+const TURNS_KEPT = 12
+
+/** A plain starting point. Never one household's own names or gear. */
+function starter(names: string[]): StoredRow[] {
+  return [...names.flatMap((who) => EACH.map((item) => writeRow(who, item))), ...SHARED.map((item) => writeRow('', item))]
+    .map((row, i) => ({ ...row, id: crypto.randomUUID(), completed: false, sort_order: i }))
+}
+
+function readJson<T>(key: string | undefined, fallback: T): T {
+  try {
+    const raw = key && localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : fallback
+  } catch { return fallback }
+}
+
+/** The signed-in person's packing list for a trip: the family's shared list if
+ *  there is one, otherwise a draft on this device that can become it. */
+export function TripPacking({ members, listTitle, draftId }: { members: Person[]; listTitle: string; draftId: string }) {
+  const { user } = useAuth()
+  const { lists, loading, error, addList } = useLists()
+  const [sending, setSending] = useState(false)
+  const [problem, setProblem] = useState('')
+  // Made, but its items have not all arrived. Kept so a retry fills this list
+  // rather than making a second one.
+  const [unfilled, setUnfilled] = useState<string | null>(null)
+  const list = lists.find((l) => isFamilyPackingList(l) && l.title === listTitle)
+  const previous = previousPackingList(lists, list?.id)
+  if (!user) return <PackingBoard members={members} title={listTitle} />
+  const draftKey = `packing-draft:${draftId}:${user.id}`
+  if (loading) return <p>Checking family lists…</p>
+  if (list && !sending && !unfilled) {
+    return <PackingBoard key={list.id} members={members} title={list.title} listId={list.id} userId={user.id} previousListId={previous?.id} draftKey={draftKey} />
+  }
+
+  async function share(rows: StoredRow[]) {
+    if (!user) return
+    setSending(true)
+    setProblem('')
+    try {
+      let target = unfilled
+      if (!target) {
+        // Someone else may have shared one since this page loaded.
+        const { data, error: failure } = await supabase.from('lists').select('id').eq('title', listTitle).eq('visibility', 'family').limit(1)
+        if (failure) throw failure
+        if (data.length) {
+          setProblem('The family already has this list. Reload to open it. Your draft is still on this device.')
+          return
+        }
+        const made = await addList({ title: listTitle, visibility: 'family', category: 'travel' })
+        if (!made) throw new Error('not created')
+        target = made.id
+        setUnfilled(target)
+      }
+      if (await sendPackingRows(target, user.id, rows)) setUnfilled(null)
+      else setProblem('The list was made, but its items have not arrived. Your draft is safe here. Try sharing again.')
+    } catch {
+      setProblem('Could not share. Your draft is still on this device.')
+    } finally { setSending(false) }
+  }
+
+  return <>
+    <PackingBoard key={user.id} members={members} title={listTitle} userId={user.id} draftKey={draftKey}
+      previousListId={previous?.id} disabled={sending} onShare={error ? undefined : share} />
+    {(problem || error) && <p role="alert">{problem || 'Could not check the family’s lists. This is your draft on this device.'}</p>}
+  </>
+}
+
+export function PackingBoard({ members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes = localHermes, frame = (items) => items }: {
+  members: Person[]
+  title: string
+  listId?: string
+  userId?: string
+  draftKey?: string
+  previousListId?: string
+  onShare?: (rows: StoredRow[]) => Promise<void>
+  disabled?: boolean
+  askHermes?: AskHermes
+  /** Holds the items, e.g. in pages on the kitchen screen. `view` changes when
+   *  another person's items are shown. */
+  frame?: (items: ReactNode, view: string) => ReactNode
+}) {
+  const names = useMemo(() => [...new Set(members.map((m) => m.name))], [members])
+  const [stored, setStored] = useState<StoredRow[]>(() => (listId ? [] : readJson(draftKey, null) ?? starter(names)))
+  const rows = useMemo(() => stored.map((r) => readRow(r, names)), [stored, names])
+  // Sharing was cut off before this person's draft arrived: let them bring it in.
+  const [waiting] = useState<StoredRow[]>(() => (listId ? readJson(draftKey, []) : []))
+  const power = useMemo(() => tripPower(rows), [rows])
+  const [charging, focusPower] = useState(() => typeof location !== 'undefined' && new URLSearchParams(location.search).get('packing') === 'charging')
+  const focused = charging && power.gear.length > 0
+  const visible = focused ? power.gear : rows
+  const [person, setPerson] = useState('')
+  const [line, setLine] = useState('')
+  const [reply, setReply] = useState('What else do you need?')
+  const [ideas, setIdeas] = useState<string[]>([])
+  const [offer, setOffer] = useState<{ changes: Change[]; fromHermes: boolean } | null>(null)
+  const [lastSaved, setLastSaved] = useState<Change[]>([])
+  const [problem, setProblem] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [thinking, setThinking] = useState(false)
+  const [state, setState] = useState<'loading' | 'ready' | 'gone'>(listId ? 'loading' : 'ready')
+  const [previousGear, setPreviousGear] = useState<string[]>([])
+  const talkKey = userId && listId ? `packing-talk:${listId}:${userId}` : undefined
+  const [firstTalk] = useState<string[]>(() => readJson(talkKey, []))
+  const talk = useRef(firstTalk)
+  const reading = useRef(0)
+  const writing = useRef(false)
+
+  const refresh = useCallback(async () => {
+    if (!listId || writing.current) return
+    const turn = ++reading.current
+    try {
+      const next = await loadPackingRows(listId)
+      if (reading.current !== turn) return
+      setStored(next ?? [])
+      setState(next ? 'ready' : 'gone')
+      setProblem((p) => (p === OFFLINE ? '' : p))
+    } catch {
+      if (reading.current === turn) setProblem(OFFLINE)
+    }
+  }, [listId])
+
+  useEffect(() => {
+    if (!listId) return
+    const look = () => { if (!document.hidden) void refresh() }
+    look()
+    const timer = setInterval(look, REFRESH_MS)
+    document.addEventListener('visibilitychange', look)
+    return () => {
+      reading.current++
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', look)
+    }
+  }, [listId, refresh])
+
+  useEffect(() => {
+    if (!previousListId || !askHermes) return
+    let live = true
+    void supabase.from('list_items').select('text').eq('list_id', previousListId).then(({ data }) => {
+      if (live) setPreviousGear((data ?? []).map((r) => String(r.text)).filter(isGear).slice(0, 40))
+    })
+    return () => { live = false }
+  }, [previousListId, askHermes])
+
+  function remember(...turns: string[]) {
+    talk.current = [...talk.current, ...turns].slice(-TURNS_KEPT)
+    try { if (talkKey) localStorage.setItem(talkKey, JSON.stringify(talk.current)) } catch { /* this visit only */ }
+  }
+
+  /** Saves each step and reports exactly what happened. True when all saved. */
+  async function save(changes: Change[], done: string, canUndo = true) {
+    if (saving || disabled || state !== 'ready' || !changes.length) return false
+    setSaving(true)
+    writing.current = true
+    reading.current++
+    setProblem('')
+    const kept: Change[] = []
+    let result: Saved = 'saved'
+    let next = stored
+    for (const change of changes) {
+      if (listId && userId) result = await savePackingChange(listId, userId, change)
+      if (result !== 'saved') break
+      kept.push(change)
+      next = step(next, change)
+    }
+    if (!listId && draftKey) {
+      try { localStorage.setItem(draftKey, JSON.stringify(next)) } catch { result = 'failed' }
+    }
+    setStored(next)
+    writing.current = false
+    setSaving(false)
+    setLastSaved(canUndo ? kept : [])
+    if (result === 'saved') {
+      setReply(done)
+      setOffer(null)
+      setIdeas([])
+      return true
+    }
+    const part = kept.length ? `Saved ${kept.length} of ${changes.length}. ` : ''
+    setProblem(part + (result === 'moved' ? 'Someone else just changed that item, so it was left alone. This is the latest list.' : 'Could not save. Nothing else was changed. Try again.'))
+    if (kept.length) setOffer((o) => o && { ...o, changes: changes.slice(kept.length) })
+    if (result === 'moved') { setOffer(null); void refresh() }
+    return false
+  }
+
+  async function add(items: string[], who: string) {
+    if (focused && items.some(item=>!powerTopic.test(item))) focusPower(false)
+    const changes = added(items, who, rows)
+    if (!changes.length) { setReply('Already on the list.'); return true }
+    if (person && person !== who) setPerson('')
+    return save(changes, changes.length === 1 ? sentence(changes[0]) : `Added ${changes.length} items${who ? ' for ' + who : ''}.`)
+  }
+
+  async function ask(question: string, fallback: string[]) {
+    if (powerTopic.test(question)) focusPower(true)
+    if (!askHermes) {
+      if (fallback.length) { setIdeas(fallback); setReply(`Would you like to add ${fallback.join(' and ')}?`); setLine('') }
+      else setReply(`I didn’t save that. Name an item to add it, or say “packed rain jackets”, “remove snacks” or “add socks for ${names[0] ?? 'Sam'}”.`)
+      return
+    }
+    setThinking(true)
+    setReply('Thinking…')
+    try {
+      const answer = await askHermes(question, {
+        trip: title, person: person === NOBODY ? '' : person, people: names, rows, previousGear: previousGear.filter(g=>!(/fire/i.test(g)&&rows.some(r=>/alexa tablet/i.test(r.item)))), history: talk.current,
+        chargingCheck: power.summary,
+      })
+      const changes = proposed(answer.changes, rows, names)
+      setReply(answer.reply)
+      setOffer(changes.length ? { changes, fromHermes: true } : null)
+      remember('Family: ' + question, 'You: ' + answer.reply + (changes.length ? ' [Proposed: ' + changes.map((c) => c.label).join('; ') + ']' : ''))
+      setLine('')
+    } catch {
+      setIdeas(fallback)
+      setReply('Hermes isn’t answering. Nothing was changed, and your words are still here. You can add, tick and assign items as usual.')
+    } finally { setThinking(false) }
+  }
+
+  async function submit() {
+    const words = line.trim()
+    if (!words || saving || thinking) return
+    setOffer(null)
+    setIdeas([])
+    const heard = hear(words, names, person === NOBODY ? '' : person)
+    if (heard.kind === 'ask') return ask(words, heard.ideas)
+    if (heard.kind === 'add') { if (await add(heard.items, heard.who)) setLine(''); return }
+    // Resolve each noun separately. Never silently skip part of a command or
+    // check a whole kit when the person mentioned just one component.
+    const matches = heard.items.map((item) => matching(rows, [item], heard.who))
+    const uncertain = matches.some((group, i) => group.length === 0 || (group.length > 1 && heard.kind !== 'remove') ||
+      group[0].item.trim().toLowerCase() !== heard.items[i].trim().toLowerCase())
+    if (uncertain) {
+      if (askHermes) return ask(words, [])
+      setReply('I couldn’t match each item exactly. Tap the individual items or use their full names.')
+      return
+    }
+    const found = [...new Set(matches.flat())]
+    if (heard.kind === 'remove') {
+      setOffer({ changes: found.map(removed), fromHermes: false })
+      setReply(found.length > 1 ? 'Remove all of these?' : 'Remove this?')
+      setLine('')
+      return
+    }
+    const changes = found.filter((r) => r.completed !== (heard.kind === 'check')).map((r) => checked(r, heard.kind === 'check'))
+    if (!changes.length) { setReply(heard.kind === 'check' ? 'Already packed.' : 'That isn’t packed yet.'); setLine(''); return }
+    if (await save(changes, changes.map((c) => c.label).join('. ') + '.')) setLine('')
+  }
+
+  async function accept() {
+    if (!offer) return
+    const { changes, fromHermes } = offer
+    if (await save(changes, changes.length === 1 ? sentence(changes[0]) : `Saved ${changes.length} changes.`) && fromHermes) remember('[The family accepted that proposal.]')
+  }
+
+  function decline() {
+    if (offer?.fromHermes) remember('[The family declined that proposal.]')
+    setOffer(null)
+    setReply('Left as it was.')
+  }
+
+  async function takeBack() {
+    if (await save([...lastSaved].reverse().map(undo), 'Undone.', false)) remember('[The family undid the last change.]')
+  }
+
+  const pick = (who: string) => {
+    setPerson(who)
+    setOffer(null)
+    setIdeas([])
+    setReply(who === NOBODY ? 'Nobody has these yet.' : who ? `New items go to ${who}.` : 'What else do you need?')
+  }
+
+  const holders = [...new Set([...names, ...rows.map((r) => r.who)])].filter(Boolean)
+  const groups = [...holders, '']
+    .filter((who) => !person || (person === NOBODY ? !who : who === person))
+    .map((who) => ({ who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) }))
+    .filter((g) => g.rows.length)
+  const left = (list: PackingRow[]) => list.filter((r) => !r.completed).length
+  const filters = [{ key: '', label: 'Everyone', rows: visible }, ...holders.map((who) => ({ key: who, label: who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) })),
+    { key: NOBODY, label: 'Unassigned', rows: visible.filter((r) => !r.who) }]
+
+  if (state === 'gone') return <div className="nyPack"><h3>{title}</h3><p role="alert">This list has been removed or is no longer shared with you.</p></div>
+
+  return <div className="nyPack">
+    <small>PACKING · {rows.length - left(rows)} / {rows.length} PACKED</small>
+    <h3>{title}</h3>
+    <p>{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
+    <fieldset disabled={saving || disabled || state !== 'ready'}>
+      {power.gear.length>0 && <div className="npPower">
+        <button type="button" aria-expanded={focused} onClick={()=>{focusPower(!focused);setPerson('')}}>
+          <span>{focused?'← All packing':'Charging check'}</span>
+          <span>{left(power.gear)} of {power.gear.length} left</span>
+        </button>
+        {focused && <div className="npReadout">
+          <h4>{left(power.gear)?'Charging gear':'Equipment checked off'}</h4>
+          <progress aria-label="Electronics packed" value={power.summary.packedRows} max={power.gear.length}/>
+          {power.hubs.map(h=><p key={h.id}>{h.completed?'✓ ':''}{h.who} · {h.item}</p>)}
+          {power.summary.listedHubPorts!==null && <p>{power.summary.possibleHubDemand} devices may need the hub · {power.summary.listedHubPorts} hub ports listed. Check plug types and shared wattage.</p>}
+          <details className="npChecks">
+            <summary>Check cables and plugs · {power.kits.length} devices</summary>
+            {power.kits.map(k=><div key={k.row.id}>
+              <span>{k.row.who || 'Anyone'} · {k.row.item.split('+')[0]}</span>
+              {k.cable && k.check==='Check connector' ?
+                <select aria-label={'Confirm plug for '+k.row.who+' '+k.row.item} value="" onChange={e=>{
+                  if(!e.target.value||!k.cable)return
+                  setOffer({fromHermes:false,changes:[renamed(k.cable,k.cable.item+' ('+e.target.value+')')]})
+                  setReply('Save this detail to the shared list?')
+                }}>
+                  <option value="">Check plug</option>
+                  {(/watch/i.test(k.row.item)?['USB-A','USB-C']:/macbook/i.test(k.row.item)?['USB-C','MagSafe']:['USB-C','Lightning','Micro-USB']).map(v=><option key={v}>{v}</option>)}
+                </select> : <span>{k.check}</span>}
+            </div>)}
+          </details>
+          {askHermes && <button type="button" disabled={thinking} onClick={()=>void ask('Can we charge everyone’s devices at once? Use the current list, name the most important gap and ask one useful question. Do not change the list.', [])}>Ask Hermes about charging</button>}
+        </div>}
+      </div>}
+      <div className="npNames"  role="group" aria-label="Show">
+        {filters.map((f) => <button key={f.key} type="button" aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
+      </div>
+      <div className="npSay">
+        <p role="status">{saving ? 'Saving…' : reply}</p>
+        {lastSaved.length > 0 && !saving && !offer && <button type="button" onClick={() => void takeBack()}>Undo</button>}
+      </div>
+      {offer && <div className="npOffer" role="group" aria-label="Proposed changes">
+        <ul>{offer.changes.map((c) => <li key={(c.before ?? c.after)?.id}>{c.label}</li>)}</ul>
+        <button type="button" className="npGo" onClick={() => void accept()}>{offer.changes.every((c) => !c.after) ? (listId ? 'Remove for everyone' : 'Remove') : offer.changes.length > 1 ? 'Make these changes' : 'Make this change'}</button>
+        <button type="button" onClick={decline}>Not now</button>
+      </div>}
+      {ideas.length > 0 && <button type="button" onClick={() => void add(ideas, person === NOBODY ? '' : person)}>Add {ideas.join(' · ')}</button>}
+      <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
+        <input type="text" aria-label="Packing conversation" maxLength={250} value={line} readOnly={thinking} onChange={(e) => setLine(e.target.value)}
+          placeholder={person && person !== NOBODY ? 'Add for ' + person : askHermes ? 'Add an item, ask, or correct something' : 'Add an item'} />
+        <button disabled={!line.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
+      </form>
+      {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
+        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
+        <h4>{g.who || 'Unassigned'}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
+        {g.rows.map((r) => <div className="npRow" key={r.id}>
+          <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} />{r.item}</label>
+          <select aria-label={'Who packs ' + r.item} value={r.who} onChange={(e) => { const c = assigned(r, e.target.value, rows); void save([c], c.label + '.') }}>
+            <option value="">Anyone</option>{holders.map((n) => <option key={n}>{n}</option>)}
+          </select>
+          <button type="button" aria-label={'Remove ' + r.item} onClick={() => void save([removed(r)], 'Removed ' + r.item + '.')}>×</button>
+        </div>)}
+      </section>), person)}
+      {onShare && <button type="button" className="npShare" onClick={() => void onShare(stored)}>Share list with family &amp; kitchen</button>}
+    </fieldset>
+    {problem && <p role="alert">{problem}</p>}
+  </div>
+}
+
+const OFFLINE = 'Can’t reach the family list. This may be out of date.'
+
+function step(rows: StoredRow[], { before, after }: Change) {
+  if (!before) return after ? [...rows, after] : rows
+  return after ? rows.map((r) => (r.id === before.id ? after : r)) : rows.filter((r) => r.id !== before.id)
+}
+
+function sentence(change: Change) {
+  return change.label.replace(/^Add /, 'Added ').replace(/^Remove /, 'Removed ').replace(/^Change /, 'Changed ') + '.'
+}

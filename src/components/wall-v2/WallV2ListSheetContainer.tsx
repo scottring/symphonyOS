@@ -9,7 +9,13 @@ import { useListItems } from '@/hooks/useListItems';
 import { WallV2ListSheet, type WallListSummary } from './WallV2ListSheet';
 import type { List } from '@/types/list';
 
+import { PackingBoard } from '../today-picture/Packing';
+import { KioskPaged } from './activity/KioskPaged';
+import { isFamilyPackingList, previousPackingList } from '@/lib/packing/rows';
+
 interface Props {
+  members?: {id:string; name:string}[]
+  userId?:string
   lists: List[];
   initialListId: string | null;
   pinnedIds: string[];
@@ -20,13 +26,14 @@ interface Props {
 }
 
 export function WallV2ListSheetContainer({
-  lists, initialListId, pinnedIds, onTogglePin, onError, onClose,
+  members=[], userId, lists, initialListId, pinnedIds, onTogglePin, onError, onClose,
 }: Props) {
   const [selectedListId, setSelectedListId] = useState<string | null>(
     initialListId ?? lists[0]?.id ?? null,
   );
+  const packing = userId && lists.find((l) => l.id === selectedListId && isFamilyPackingList(l));
   const { items, addItem, updateItem, deleteItem, clearCompleted, error, loading } =
-    useListItems(selectedListId);
+    useListItems(packing ? null : selectedListId);
 
   // Track the last-surfaced error so we only call onError once per unique error,
   // regardless of whether the caller's onError reference is stable.
@@ -62,13 +69,15 @@ export function WallV2ListSheetContainer({
       title: list.title,
       // Only the selected list's items are loaded, so other rows show null
       // (unknown count) rather than a stale or wrong one.
-      openCount: list.id === selectedListId ? items.filter((i) => !i.completed).length : null,
+      openCount: !packing && list.id === selectedListId ? items.filter((i) => !i.completed).length : null,
     })),
-    [lists, selectedListId, items],
+    [lists, selectedListId, items, packing],
   );
 
   return (
     <WallV2ListSheet
+      packing={packing && userId ? <div className="nyPackWall"><PackingBoard key={packing.id+userId} members={members} title={packing.title} listId={packing.id} userId={userId} previousListId={previousPackingList(lists, packing.id)?.id}
+        frame={(items, view) => <KioskPaged resetKey={view} label="Packing pages">{items}</KioskPaged>} /></div> : undefined}
       lists={summaries}
       selectedListId={selectedListId}
       onSelectList={setSelectedListId}
