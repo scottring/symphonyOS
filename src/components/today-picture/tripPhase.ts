@@ -30,6 +30,7 @@ export function trainReport(
   const [number, from, to, date] = back
     ? ['87', 'NYP', 'BAL', '2026-12-27']
     : ['176', 'BAL', 'NYP', '2026-12-24']
+  if (!data[number]?.length) return 'No live listing yet for train '+number+'. Times shown are scheduled. Check Amtrak.'
   for (const train of data[number] ?? []) {
     const age = now - Date.parse(train.updatedAt)
     if (train.trainNum !== number || !(age >= 0 && age < 900000)) continue

@@ -57,3 +57,9 @@
 .packingScene .prepToggle{order:-2}
 .nyPack .prepToggle{background:#ffe2ad;color:#132737;font-weight:600}
 @media(max-width:480px){.nyPack form{flex-wrap:wrap}.nyPack form input{flex-basis:100%}}
+.nyPack .packGrip{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;flex:1;min-width:0;padding-block:7px}
+.nyPack .packGrip:active{cursor:grabbing}
+.nyPack [data-over=true]{outline:3px solid #ffdc96;outline-offset:-2px;background-color:#284957}
+.nyPack [data-moving=true]{opacity:.6}
+.packingScene .familyBags:has([data-moving=true]) section{align-self:stretch}
+@media(max-width:740px){.nyPack .packGrip{touch-action:pan-y}}

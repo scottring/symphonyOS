@@ -24,7 +24,7 @@ it('ignores stale reports, other dates and missing runs', () => {
   expect(trainReport({ '176': [run] }, false, now + 960000)).toMatch(
     /No recent/,
   )
-  expect(trainReport({ '176': [run] }, true, now)).toMatch(/No recent/)
+  expect(trainReport({ '176': [run] }, true, now)).toMatch(/No live listing/)
   run.stations[0].schDep = '2026-12-23T21:12Z'
   expect(trainReport({ '176': [run] }, false, now)).toMatch(/No recent/)
 })
@@ -40,4 +40,8 @@ it('replaces draft station times but keeps a confirmed ride',()=>{
  expect(stationSuggestion(24,'Leave for the station','Ride still open · choose a ride under Prepare.')).toBe(true)
  expect(stationSuggestion(24,'Be at Baltimore Penn','Suggested buffer before departure.')).toBe(true)
  expect(stationSuggestion(24,'Leave for the station','Uber confirmed')).toBe(false)
+})
+
+it('distinguishes no listing from an unavailable feed',()=>{
+ expect(trainReport({},false,Date.now())).toContain('No live listing yet')
 })

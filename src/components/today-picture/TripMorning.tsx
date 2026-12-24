@@ -224,7 +224,10 @@ export function TripMorning(
       fetch('https://api-v3.amtraker.com/v3/trains/' + (back ? '87' : '176'), {
         signal: AbortSignal.timeout(9000),
       })
-        .then((r) => r.json()).then((data) => {
+        .then((r) => {
+          if (!r.ok) throw Error('Train feed unavailable')
+          return r.json()
+        }).then((data) => {
           if (active) update(trainReport(data, back, Date.now()))
         })
         .catch(() => {

@@ -304,10 +304,53 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
   }
 
   const holders = [...new Set([...names, ...rows.map((r) => r.who)])].filter(Boolean)
+  const drag = useRef<{id:string; x:number; y:number; pointer:number; moved:boolean}|null>(null)
+  const [target,setTarget]=useState<string|null>(null)
+  const [moving,setMoving]=useState('')
+  function destination(x:number,y:number,root:HTMLElement) {
+    const el=document.elementFromPoint(x,y)?.closest<HTMLElement>('[data-pack-to]')
+    return el && root.closest('.nyPack')?.contains(el) ? el.dataset.packTo??null : null
+  }
+  function cancelDrag(){
+    drag.current=null
+    setMoving('')
+    setTarget(null)
+  }
+  function dragProps(row:PackingRow){
+    return {
+      onPointerDown(e:React.PointerEvent<HTMLElement>){
+        if(e.button!==0||!e.isPrimary||saving||thinking||disabled)return
+        e.currentTarget.dataset.dragged='no'
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current={id:row.id,x:e.clientX,y:e.clientY,pointer:e.pointerId,moved:false}
+      },
+      onPointerMove(e:React.PointerEvent<HTMLElement>){
+        const d=drag.current
+        if(!d||d.pointer!==e.pointerId||(!d.moved&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<8))return
+        d.moved=true
+        e.currentTarget.dataset.dragged='yes'
+        setMoving(d.id)
+        setTarget(destination(e.clientX,e.clientY,e.currentTarget))
+      },
+      onPointerUp(e:React.PointerEvent<HTMLElement>){
+        const d=drag.current
+        if(!d||d.pointer!==e.pointerId)return
+        cancelDrag()
+        if(!d.moved)return
+        const to=destination(e.clientX,e.clientY,e.currentTarget)
+        if(to===null||to===row.who||(!holders.includes(to)&&to!==''))return
+        const change=assigned(row,to,rows)
+        setEditing('')
+        void save([change],change.label+'.')
+      },
+      onLostPointerCapture:cancelDrag,
+      onPointerCancel:cancelDrag,
+    }
+  }
   const groups = [...holders, '']
     .filter((who) => !person || (person === NOBODY ? !who : who === person))
     .map((who) => ({ who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) }))
-    .filter((g) => g.rows.length)
+    .filter((g) => g.rows.length || (wall && !person && visible.length>0))
   const left = (list: PackingRow[]) => list.filter((r) => !r.completed).length
   const filters = [{ key: '', label: 'Everyone', rows: visible }, ...holders.map((who) => ({ key: who, label: who, rows: visible.filter((r) => r.who === who).sort((a,b)=>focused?Number(a.completed)-Number(b.completed):0) })),
     { key: NOBODY, label: 'Unassigned', rows: visible.filter((r) => !r.who) }]
@@ -357,7 +400,7 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
         </div>}
       </div>}
       <div className="npNames"  role="group" aria-label="Show">
-        {filters.map((f) => <button key={f.key} type="button" aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
+        {filters.map((f) => <button key={f.key} data-pack-to={f.key===NOBODY?'':f.key||undefined} data-over={target===(f.key===NOBODY?'':f.key||undefined)} type="button"  aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
       </div>
       {nyc && askHermes && <button type="button" onClick={()=>void ask('What is still missing for '+(person && person!==NOBODY?person:'the family')+'? Prioritize the next action given the journey, weather and current list. Respect prior corrections. Propose only missing items.',[])}>What’s missing?</button>}
       {prep && <Wardrobe days={days} who={person===NOBODY?'':person} rows={rows} save={save} extra={extra(person)} toggle={()=>setSpares({...spares,[person]:!extra(person)})}/>}
@@ -378,10 +421,10 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
         <button disabled={!line.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
-        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !prep && frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
-        <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
-        {g.rows.map((r) => <div className="npRow" key={r.id}>
-          <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} />{r.item}</label>
+        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !prep && frame(groups.map((g) => <section data-pack-to={g.who} data-over={target===g.who} key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
+        <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{!g.rows.length?'Drop here':left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
+        {g.rows.map((r) => <div className="npRow" data-moving={moving===r.id} key={r.id}>
+          <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} /><span className="packGrip" title="Drag to a person or Shared" {...dragProps(r)} onClick={e=>{if(e.detail && e.currentTarget.dataset.dragged==='yes')e.preventDefault()}}>{r.item}</span></label>
           {wall&&<button type="button" aria-label={'Options for '+r.item} aria-expanded={editing===r.id} onClick={()=>setEditing(editing===r.id?'':r.id)}>···</button>}
           {(!wall||editing===r.id)&&<><select aria-label={'Who packs ' + r.item} value={r.who} onChange={(e) => { const c = assigned(r, e.target.value, rows); void save([c], c.label + '.') }}>
             <option value="">Anyone</option>{holders.map((n) => <option key={n}>{n}</option>)}
