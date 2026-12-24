@@ -1,0 +1,1 @@
+For New York packing (Dec 24–27), open Clothing locker on Today or the kitchen packing board. Choose a person and a shelf. Suggestions use Manhattan forecast windows and include worn clothing. Add explicitly to sync, then check off or undo. Spare preferences apply locally until added. Forecast percentages are peak hourly precipitation chances.

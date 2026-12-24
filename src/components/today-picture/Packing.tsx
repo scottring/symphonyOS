@@ -1,3 +1,6 @@
+import { Wardrobe, useWardrobe } from './Wardrobe'
+import { nycTrip } from './nycTrip'
+import { clothes } from '@/lib/packing/outfits'
 import { powerTopic, tripPower } from '@/lib/packing/tripPower'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '@/lib/supabase'
@@ -110,6 +113,11 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
   const focused = charging && power.gear.length > 0
   const visible = focused ? power.gear : rows
   const [person, setPerson] = useState('')
+  const nyc = title === nycTrip.packingTitle
+  const days = useWardrobe(nyc)
+  const [locker,openLocker] = useState(nyc && typeof location !== 'undefined' && new URLSearchParams(location.search).get('packing') === 'clothes')
+  const [spares,setSpares] = useState<Record<string,boolean>>({})
+  const extra = (name:string) => spares[name] ?? /^kaleb$/i.test(name)
   const [editing,setEditing]=useState('')
   const [line, setLine] = useState('')
   const [reply, setReply] = useState('What else do you need?')
@@ -226,7 +234,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
     try {
       const answer = await askHermes(question, {
         trip: title, person: person === NOBODY ? '' : person, people: names, rows, previousGear: previousGear.filter(g=>!(/fire/i.test(g)&&rows.some(r=>/alexa tablet/i.test(r.item)))), history: talk.current,
-        chargingCheck: power.summary, journey,
+        chargingCheck: power.summary, journey: nyc ? JSON.stringify({journey,activities:'3-hour train, lots of walking in Manhattan Dec 24–27. Wear hoodie over 1–2 layers.',forecastF:days.length?days:'Unavailable',wet:'peak hourly precipitation probability (%)',suggestionsOnly:clothes(days,1).map(s=>s.item),pairsIncludingWorn:names.map(n=>[n,extra(n)?6:5]),spares:'Second spare tentative unless on list. Saved quantities take priority.'}) : journey,
       })
       const changes = proposed(answer.changes, rows, names)
       setReply(answer.source ? answer.source + ' · ' + answer.reply : answer.reply)
@@ -308,7 +316,8 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
     <h3>{title}</h3>
     <p className="npScope">{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
     <fieldset disabled={thinking || saving || disabled || state !== 'ready'}>
-      {power.gear.length>0 && <div className="npPower">
+      {nyc && <button type="button" className="lockerToggle" aria-expanded={locker} onClick={()=>{openLocker(!locker);focusPower(false);if(!locker&&(!person||person===NOBODY))pick(names[0]??'')}}>{locker?'← All packing':'Clothing locker'}</button>}
+      {!locker && power.gear.length>0 && <div className="npPower">
         <button type="button" aria-expanded={focused} onClick={()=>{focusPower(!focused);setPerson('')}}>
           <span>{focused?'← All packing':'Charging check'}</span>
           <span>{left(power.gear)} of {power.gear.length} left</span>
@@ -339,6 +348,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
       <div className="npNames"  role="group" aria-label="Show">
         {filters.map((f) => <button key={f.key} type="button" aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
       </div>
+      {locker && <Wardrobe days={days} who={person===NOBODY?'':person} rows={rows} save={save} extra={extra(person)} toggle={()=>setSpares({...spares,[person]:!extra(person)})}/>}
       <div className="npSay">
         <p role="status">{saving ? 'Saving…' : reply}</p>
         {lastSaved.length > 0 && !saving && !offer && <button type="button" onClick={() => void takeBack()}>Undo</button>}
@@ -356,7 +366,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
         <button disabled={!line.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
-        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
+        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !locker && frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
         <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
         {g.rows.map((r) => <div className="npRow" key={r.id}>
           <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} />{r.item}</label>

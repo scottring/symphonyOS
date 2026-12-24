@@ -51,3 +51,18 @@
 .nyPack details.npChecks select{max-width:48%}
 .nyPack details.npChecks span+span{font-size:13px;color:#bcd4da;text-align:right}
 @media(max-width:540px){.nyPack form{flex-wrap:wrap}.nyPack form input{flex-basis:100%}.nyPack form button{flex:1}}
+.nyPack .wardrobe {flex:1 0 100%;display:grid;grid-template-columns:min(40%,470px) 1fr;align-items:start;gap:22px;background:#0b202ef5;border-radius:20px;padding:16px;margin:10px 0;container-type:normal}
+.wardrobe .cubbies{display:grid;grid-template-columns:1fr 1fr;aspect-ratio:1;background:center/cover url(/edition/wardrobe.webp);border-radius:14px;overflow:hidden}
+.nyPack .wardrobe .cubbies button{display:flex;justify-content:center;align-items:end;background:transparent;border:0;border-radius:8px;padding:6px;color:white}
+.cubbies span{background:#071825ea;padding:5px 10px;border-radius:20px}
+.cubbies button[aria-pressed=true]{box-shadow:inset 0 0 0 4px #ffe1a6}
+.cubbies button[aria-pressed=true] span{background:#ffe1a6;color:#102432}
+.wardrobe .outlook{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px;margin-top:10px;color:#c7dae3;font-size:.9em}
+.wardrobe .outlook b{color:#ffe1a6}
+.wardrobe .npRow label{min-height:44px}
+.nyPack:has(.wardrobe) .npNames{order:-3;flex-basis:100%}
+.nyPack:not(.packingScene .nyPack) .wardrobe{grid-template-columns:1fr}
+.wardrobe .cubbies{width:min(100%,470px);margin:auto}
+@media(max-width:740px){.nyPack .wardrobe{grid-template-columns:1fr;padding:9px;gap:12px}}
+.packingScene .lockerToggle{order:-2}.nyPack .lockerToggle{background:#ffe2ad;color:#132737;font-weight:600}
+@media(max-width:540px){.wardrobe .outlook{grid-template-columns:1fr 1fr}}
