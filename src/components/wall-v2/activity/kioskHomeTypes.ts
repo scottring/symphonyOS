@@ -125,6 +125,7 @@ export interface KioskHomeV1Props {
   /** The kids' jobs today (spec 2026-12-02): guidance, never ticked here. */
   jobs?: WallJobsModel
   /** The Jobs board. */
+  onTravelDay?: () => void
   onOpenJobs?: () => void
   /** A job's how-to comic (Jax's breakfast or dinner). */
   onOpenComic?: (id: JobComic['id']) => void

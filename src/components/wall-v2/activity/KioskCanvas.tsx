@@ -100,6 +100,7 @@ import { planWeek } from '@/lib/wall/wallDates'
 /** The household tools in the bottom bar. Call is the canvas's own (it opens
  *  the Calling activity); the rest are the Shell's sheets. */
 export interface KioskTools {
+  onTravelDay?: () => void
   onGroceries: () => void
   onRecipes: () => void
   /** Secondary actions, behind one labelled More button. */
@@ -525,6 +526,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           onOpenDay={p.agenda && p.onSetDone ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: p.now.getDay() === 0 || p.now.getDay() === 6 ? 'weekend' : 'today' } }) } : undefined}
           onOpenSchool={p.schoolDigests ? openSchool : undefined}
           onOpenDinner={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'dinner' } }) }}
+          onTravelDay={p.tools.onTravelDay}
           onOpenJobs={() => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'jobs' } }) }}
           onOpenComic={(comic) => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'howto', comic } }) }}
         />

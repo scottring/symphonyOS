@@ -9,11 +9,15 @@ import { useListItems } from '@/hooks/useListItems';
 import { WallV2ListSheet, type WallListSummary } from './WallV2ListSheet';
 import type { List } from '@/types/list';
 
+import { TripMorning } from '../today-picture/TripMorning'
+import { nycTrip } from '../today-picture/nycTrip'
 import { PackingBoard } from '../today-picture/Packing';
 import './packing-wall.css'
 import { isFamilyPackingList, previousPackingList } from '@/lib/packing/rows';
 
 interface Props {
+  travelDay?: boolean
+  onTravelDay?: (open:boolean) => void
   members?: {id:string; name:string}[]
   userId?:string
   lists: List[];
@@ -26,7 +30,7 @@ interface Props {
 }
 
 export function WallV2ListSheetContainer({
-  members=[], userId, lists: available, initialListId, pinnedIds, onTogglePin, onError, onClose,
+  travelDay, onTravelDay, members=[], userId, lists: available, initialListId, pinnedIds, onTogglePin, onError, onClose,
 }: Props) {
   const lists = useMemo(() => {
     const recent = available.filter(isFamilyPackingList).filter(l=>!/^test\b/i.test(l.title))
@@ -81,8 +85,15 @@ export function WallV2ListSheetContainer({
     [lists, selectedListId, items, packing],
   );
 
+  const openTravel = packing && packing.title === nycTrip.packingTitle && onTravelDay
+  if (openTravel && travelDay && packing && userId) return (
+    <div className="travelWall">
+      <TripMorning userId={userId} listId={packing.id} wall={{close:onClose, packing:()=>openTravel(false)}} />
+    </div>
+  )
   if(packing && userId && !directory) return <div className="packingScene">
-    <header><button onClick={()=>setDirectory(true)}>‹ All lists</button>
+    <header><div style={{display:"flex",gap:10}}><button onClick={()=>setDirectory(true)}>‹ All lists</button>
+    {openTravel && <button style={{background:'#ffe2a6', color:'#112733'}} onClick={()=>openTravel(true)}>Travel Day →</button>}</div>
     <button onClick={onClose}>Close ×</button></header>
     <PackingBoard wall key={packing.id+userId} members={members} title={packing.title} listId={packing.id} userId={userId}
       previousListId={previousPackingList(lists.filter(l=>!/^test\b/i.test(l.title)), packing.id)?.id}

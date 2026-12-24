@@ -1,3 +1,5 @@
+import { nycTrip } from '../today-picture/nycTrip'
+import { isFamilyPackingList } from '@/lib/packing/rows'
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
 // src/components/wall-v2/WallV2Shell.tsx
 //
@@ -334,6 +336,7 @@ export function WallV2Shell() {
   const [showScratchpad, setShowScratchpad] = useState(false);
   const [scratchpadFocus, setScratchpadFocus] = useState<string | null>(null);
   const [showQuickCapture, setShowQuickCapture] = useState(false);
+  const [travelDay, setTravelDay] = useState(false)
   const [showListSheet, setShowListSheet] = useState(false);
   const [sheetListId, setSheetListId] = useState<string | null>(null);
   const [pinnedListIds, setPinnedListIds] = useState<string[]>(() => readPinnedLists());
@@ -1236,7 +1239,15 @@ export function WallV2Shell() {
   // labelled More sheet. Kitchen wall v2 picks its More tiles from these by
   // id (list, notes, theme, guest, settings) beside its own.
   const { dark: isDark, toggle: toggleTheme } = useWallTheme(kioskV1.pick.dark);
+  const travelListId = !guestMode && user?.id
+    ? familyLists.find(l => isFamilyPackingList(l) && l.title === nycTrip.packingTitle)?.id
+    : undefined
   const kioskTools = useMemo(() => ({
+    onTravelDay: travelListId ? () => {
+      setSheetListId(travelListId)
+      setTravelDay(true)
+      setShowListSheet(true)
+    } : undefined,
     onGroceries: () => {
       if (!groceryList) { showFlash('No family grocery list yet'); return; }
       setSheetListId(groceryList.id); setShowListSheet(true);
@@ -1251,7 +1262,7 @@ export function WallV2Shell() {
       { id: 'guest', label: 'Guest mode', sub: 'Hides the family’s day', icon: Users, onSelect: () => setGuestMode(true) },
       { id: 'settings', label: 'Settings', sub: 'Refresh and daily routines', icon: Settings, onSelect: () => handleDockAction('utilities') },
     ],
-  }), [groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
+  }), [travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
   // The board (2026-11-10): what we wait for and who waits on us, from the
   // app's own tasks, and the newest school digest's announcements.
   const board = useMemo(() => ({
@@ -1512,10 +1523,12 @@ export function WallV2Shell() {
         <WallV2ListSheetContainer members={wallData.familyMembers} userId={user?.id}
           lists={familyLists}
           initialListId={sheetListId}
+          travelDay={travelDay}
+          onTravelDay={travelListId ? setTravelDay : undefined}
           pinnedIds={pinnedListIds}
           onTogglePin={(id) => setPinnedListIds(togglePinnedList(id))}
           onError={showFlash}
-          onClose={() => setShowListSheet(false)}
+          onClose={() => { setTravelDay(false); setShowListSheet(false) }}
         />
       )}
 

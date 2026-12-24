@@ -247,6 +247,7 @@ export function FamilyBoard({ p, school, night, showTown }: {
             )}
           </div>
         ) : <>
+          {p.onTravelDay && <button type="button" style={{ background:'#ffe2a6', color:'#112733', padding:'0 16px', borderRadius:32 }} onClick={p.onTravelDay}>Travel Day →</button>}
           {last && canUndo ? (
             <button type="button" className="fb-undo" onClick={() => {
               p.onUndoRow?.(last.id, last.title)

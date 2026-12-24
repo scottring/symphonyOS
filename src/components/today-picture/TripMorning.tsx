@@ -159,14 +159,16 @@ function StationTiming(
 }
 
 export function TripMorning(
-  { members = [], userId, listId, previous }: {
+  { members = [], userId, listId, previous, wall }:  {
     members?: { id: string; name: string }[]
     userId: string
     listId: string
     previous?: string
+    wall?: { close: () => void; packing: () => void }
   },
 ) {
-  const kept = 'trip:' + trip.id + ':' + (userId ?? 'preview')
+  const sharedScreen = !!wall
+  const kept = (sharedScreen ? 'wall-trip:' : 'trip:') + trip.id + ':' + (userId ?? 'preview')
   const { searchPlaces, getPlaceDetails, placesError } = useDirections()
   const [searched, setSearched] = useState(false)
   const search = useCallback((s: string) => {
@@ -201,6 +203,7 @@ export function TripMorning(
   )
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000)
+    if (sharedScreen) return () => clearInterval(timer)
     let active = true
     function accept(t: Plan | null) {
       if (active && t?.first === '2026-12-24' && t.last === '2026-12-27') {
@@ -217,7 +220,7 @@ export function TripMorning(
       active = false
       clearInterval(timer)
     }
-  }, [userId])
+  }, [userId, sharedScreen])
   useEffect(() => {
     let active = true
     const check = () =>
@@ -294,6 +297,7 @@ export function TripMorning(
         </>
       )}
 
+      {!wall && <>
        {plan?.hotel && <details><summary>Private hotel details &amp; confirmation</summary><p style={{whiteSpace:'pre-line'}}>{plan.hotel}</p></details>}
       <details>
         <summary>
@@ -325,7 +329,7 @@ export function TripMorning(
         rel='noreferrer'
       >
         Open Outlook · search Priceline ↗
-      </a>
+      </a></>}
     </article>
   )
   const travel = (
@@ -386,7 +390,7 @@ export function TripMorning(
         </p>
       ))}
       {day === 27 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-27') && /Amtrak 87/i.test(s.title)) && <p>3:04 PM · Train 87 to Baltimore</p>}
-      <Link to='/travel'>Edit private itinerary →</Link>
+      {!wall && <Link to='/travel'>Edit private itinerary →</Link>}
       {(day===25||day===26)&&<details open={day===26}>
         <summary>Weekend ideas · check availability</summary>
         {day===26&&<p><a href="https://www.broadway.com/shows/the-lion-king/event/21762463/12-26-2026/1400/" target="_blank" rel="noreferrer">The Lion King · Saturday 2 PM ↗</a><br/>Minskoff Theatre · Check four seats together and total price before booking.</p>}
@@ -414,10 +418,13 @@ export function TripMorning(
   return (
     <section className='nyTrip' aria-label='New York trip'>
       <div className='nyHero'>
-        <Link to='/today'>← Today</Link>
+        {wall ? <nav className="nyActions">
+          <button onClick={wall.close}>‹ Kitchen</button>
+          <button className="nyGold" onClick={wall.packing}>Family packing &amp; Hermes →</button>
+        </nav> : <><Link to='/today'>← Today</Link>
         <a style={{ float: 'right' }} href='#family-packing'>
           Packing & Hermes ↓
-        </a>
+        </a></>}
         <small>DECEMBER 24 – 27 · 2026</small>
         <h2>New York</h2>
         <div className='nyActions'>
@@ -461,14 +468,14 @@ export function TripMorning(
               {report}
             </p>
             <div className='nyActions'>
-              <a
+              {!wall && <a
                 className='nyGold'
                 href={'https://mail.google.com/mail/u/0/#search/from%3Aamtrak.com+subject%3Aeticket+'+(back?'%7B12%2F24%2F2026+12%2F27%2F2026%7D':'12%2F24%2F2026')}
                 target='_blank'
                 rel='noreferrer'
               >
                 <Ticket />Find eTicket
-              </a>
+              </a>}
               <a
                 href='https://www.amtrak.com/track-your-train.html'
                 target='_blank'
@@ -523,7 +530,7 @@ export function TripMorning(
           />
         </div>
       </div>
-      <article id='family-packing' className='nyPacking'>
+      {wall ? <div className='nyActions' style={{padding:'0 4%'}}><button className='nyGold' onClick={wall.packing}>Open family packing →</button></div> : <article id='family-packing' className='nyPacking'>
         <PackingBoard
           journey={stages[stage] +
             '. Scheduled Eastern times: Dec 24 train 176 Baltimore Penn 4:08 PM to Moynihan 6:58 PM. Dec 27 train 87 Moynihan to Baltimore 3:04 PM. ' +
@@ -535,7 +542,7 @@ export function TripMorning(
           previousListId={previous}
           repackKey={back ? kept+':repack' : undefined}
         />
-      </article>
+      </article>}
       {stage === 0 && (
         <div className='nyGrid'>
           <div>{hotel}</div>

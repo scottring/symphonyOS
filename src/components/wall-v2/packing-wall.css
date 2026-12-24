@@ -163,3 +163,18 @@
     animation: none;
   }
 }
+
+.travelWall {
+  position: fixed;
+  inset: 0;
+  z-index: 66;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #091c28;
+  touch-action: pan-y;
+}
+.travelWall .nyTrip { font-size: clamp(18px, 1.2vw, 23px); }
+.travelWall .nyTrip .nyHero { padding-top: 16px; }
+.travelWall .nyTrip :is(button, a, summary) { min-height: 52px; font-size: 20px; }
+.travelWall .nyTrip .nyGrid { padding-right: 8%; }
+.packingScene .nyPack > h3 { margin-inline: min(22vw, 390px); }
