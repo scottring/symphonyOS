@@ -1,3 +1,4 @@
+import { PlaceNavigation } from '../layout/PageLinks'
 import { useState } from 'react'
 import { Sheet } from './Sheet'
 import { TaskPanel, type CampusActions } from './TaskPanel'
@@ -36,14 +37,6 @@ const icons: Record<string, LucideIcon> = {
   stacks: Briefcase,
   shops: ShoppingBag,
 }
-const links = [
-  ['Campus', '/campus'],
-  ['Today', '/today'],
-  ['This week', '/week'],
-  ['Later', '/later'],
-  ['Routines', '/routines'],
-  ['Lists', '/lists'],
-]
 const resources: Record<string, string[]> = {
   school: ['School digest', '/school-digest'],
   home: ['Household', '/home'],
@@ -284,13 +277,7 @@ export function CampusMap({
     <main className="sc-base sc-campus sentry-block">
       <div className="sc-canvas">
         <div className="sc-sky">
-          <nav aria-label="Symphony">
-            {links.map(([label, to]) => (
-              <Link to={to} key={to} aria-current={to === '/campus' ? 'page' : undefined}>
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <PlaceNavigation current="campus"/>
           <Link className="sc-logo" to="/today" aria-label="Symphony home">
             <img src="/symphony-logo.png" alt="" />
           </Link>

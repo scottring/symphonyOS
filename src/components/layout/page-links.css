@@ -1,0 +1,27 @@
+.sc-base .placeLinks {
+  position:relative; z-index:3; display:flex; align-items:center; width:fit-content;
+  max-width:100%; background:#132935f5; border-radius:40px; padding:4px;
+  color:white; pointer-events:auto; font: 15px 'DM Sans',sans-serif;
+}
+.sc-base .placeLinks nav { margin:0; padding:0; background:none; gap:0; width:auto }
+.sc-base .placeLinks nav a, .placeLinks summary {
+  display:flex; align-items:center; padding:0 clamp(7px,1.25vw,20px);
+  font-size:inherit; min-height:44px; border-radius:30px; list-style:none;
+}
+.placeLinks summary::-webkit-details-marker { display:none }
+.placeLinks summary:hover, .placeLinks details[open] summary { background:#ffffff26 }
+.sc-base .placeLinks nav a:is(:hover,[aria-current]) { background:#ffdfab; color:#142833 }
+.placeDrop {
+  position:absolute; top:calc(100% + 6px); right:0; width:min(320px,90vw);
+  background:#fffdf8; color:#142833; padding:8px; border-radius:16px;
+  box-shadow:0 10px 24px #0003; max-height:70dvh; overflow:auto;
+}
+.pageLinksGroup { display:grid; grid-template-columns:1fr 1fr; border-block-start:1px solid #15283220; padding:4px 0 }
+.pageLinksGroup:has(> a:only-child) { grid-template-columns:1fr }
+.placeDrop a { display:flex; align-items:center; min-height:44px; padding:0 12px; border-radius:10px }
+.placeDrop a:hover { background:#f4eee4 }
+@media(max-width:520px) {
+  .sc-base .placeLinks { font-size:clamp(12px,3.6vw,15px); width:100%; justify-content:space-between }
+  .sc-base .placeLinks nav { flex:1; justify-content:space-between }
+}
+.sc-sky:has(.placeLinks details[open]) { z-index:5 }

@@ -1,3 +1,5 @@
+import { useLists } from '@/hooks/useLists'
+import { packingNavigation, travelDayPath } from '../today-picture/tripNavigation'
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
@@ -12,6 +14,12 @@ import { accountTrips } from './tripSync'
 import './campus.css'
 
 const travelStore = accountTrips(supabase)
+
+function TravelPage(props: React.ComponentProps<typeof Travel>) {
+  const { lists } = useLists()
+  const { nyc } = packingNavigation(lists, new URLSearchParams())
+  return <Travel {...props} travelDay={nyc ? travelDayPath : undefined} />
+}
 
 export default function Campus({ userId }: { userId: string }) {
   const { pathname } = useLocation()
@@ -63,7 +71,7 @@ export default function Campus({ userId }: { userId: string }) {
   const station = places.find((p) => p.id === 'station')
   if (pathname.replace(/\/$/, '') === '/travel') {
     return (
-      <Travel
+      <TravelPage
         store={travelStore}
         userId={userId}
         tasks={

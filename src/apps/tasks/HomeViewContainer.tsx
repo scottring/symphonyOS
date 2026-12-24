@@ -1,7 +1,8 @@
 import { PackingBoard } from '@/components/today-picture/Packing'
 import {TripMorning} from '@/components/today-picture/TripMorning'
+import {packingNavigation, travelDayPath} from '@/components/today-picture/tripNavigation'
 import {nycTrip} from '@/components/today-picture/nycTrip'
-import { previousPackingList,isFamilyPackingList } from '@/lib/packing/rows'
+import { previousPackingList } from '@/lib/packing/rows'
 import { readTodayLook } from '@/lib/today/todayLook';
 import { AlongsideDay } from '@/components/plan/constellation/AlongsideDay';
 // src/apps/tasks/HomeViewContainer.tsx
@@ -104,7 +105,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
   const { members: familyMembers, getCurrentUserMember } = useFamilyMembers();
   const { isHidden: isEventHidden, hideEvent } = useHiddenCalendarEvents();
   const { getDomainForCalendar } = useCalendarDomainMappings();
-  const { lists, listsByCategory, addList } = useListsContext();
+  const { lists, loading: listsLoading, listsByCategory, addList } = useListsContext();
   const { addNote } = useNotesContext();
   const undo = useUndo();
   const { aliases, recordOutcome } = useResolutionLearning();
@@ -901,9 +902,13 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
     ],
   );
 
-  const packingLists = lists.filter(isFamilyPackingList)
-  const selectedPacking = packingLists.find(l => l.id === searchParams.get('packList'))
-    ?? (searchParams.get('trip') === 'nyc' ? packingLists.filter(l => /new york|\bnyc\b/i.test(l.title)).sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime())[0] : undefined)
+  const { available: packingLists, selected: selectedPacking, shortcut } = packingNavigation(lists, searchParams)
+  if (fixedView !== 'week' && !selectedPacking && (searchParams.has('packList') || searchParams.get('trip') === 'nyc')) {
+    return <section className="mx-auto max-w-xl p-6">
+      <p role="status">{listsLoading ? 'Opening packing list…' : 'This shared packing list is unavailable.'}</p>
+      <button className="min-h-11 underline" onClick={() => navigate('/today')}>Back to Today</button>
+    </section>
+  }
   if (fixedView !== 'week' && userId && selectedPacking) {
     if(selectedPacking.title===nycTrip.packingTitle)return <TripMorning key={userId+selectedPacking.id} members={familyMembers} listId={selectedPacking.id} userId={userId} previous={previousPackingList(packingLists.filter(l=>!/^test\b/i.test(l.title)),selectedPacking.id)?.id}/>
     return <section className="mx-auto max-w-2xl w-full rounded-2xl p-4 md:p-7 bg-[#102936] text-white">
@@ -913,8 +918,14 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
   }
   return (
     <ScheduleActionsProvider value={scheduleActionsValue}>
-      {fixedView !== 'week' && packingLists.filter(l=>!/^test\b/i.test(l.title)).sort((a,b)=>b.createdAt.getTime()-a.createdAt.getTime()).filter(l=>Date.now()-l.createdAt.getTime()<14*86400000).slice(0,1).map(l=>
-        <button key={l.id} className="mx-4 my-2 px-4 py-3 rounded-xl bg-[#102936] text-[#ffdc96]" onClick={()=>navigate('/today?packList='+l.id)}>{l.title===nycTrip.packingTitle?'New York · Trip & packing':l.title} →</button>)}
+      {fixedView !== 'week' && shortcut && (
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2 bg-[#102936] text-white">
+          {shortcut.title === nycTrip.packingTitle ? <>
+            <button className="min-h-11 font-semibold text-[#ffdfab]" onClick={() => navigate(travelDayPath)}>New York · Travel Day →</button>
+            <button className="ml-auto min-h-11 rounded-full border border-white/40 px-4" onClick={() => navigate(travelDayPath+'#family-packing')}>Packing list</button>
+          </> : <button className="min-h-11" onClick={() => navigate('/today?packList='+encodeURIComponent(shortcut.id))}>{shortcut.title} →</button>}
+        </div>
+      )}
       {fixedView !== 'week' && firstWeekUid && showFirstWeek && (
         // The SAME column the Today masthead draws in (TodayView's
         // max-w-[1152px] + md:px-10 lg:px-14), so the card sits directly above

@@ -6,3 +6,5 @@ Tap + beside a person or Shared to add directly to that column.
 Open Travel Day from the family board or New York packing header. Kitchen returns home. The shared screen skips account itineraries and email, keeps its own hotel selection and station settings, and links back to family packing. The shortcut requires the visible shared New York packing list.
 
 Print all opens the device print dialog with all people and shared gear, regardless of active filters. Checked items are marked X. Return mode prints the local return checks.
+
+Today offers Travel Day and a direct Packing list shortcut through Dec 27 Eastern. After return, use Travel or the saved trip link. The kitchen home shortcut expires at the same time, with Travel Day still accessible from the shared packing board. The private itinerary stays off the wall.

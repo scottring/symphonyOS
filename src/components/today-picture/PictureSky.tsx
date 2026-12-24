@@ -2,7 +2,7 @@ import { useRef, useEffect, type ReactNode } from 'react'
 import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { Link } from 'react-router-dom'
 import { ChevronLeft, ChevronRight, Inbox, Menu } from 'lucide-react'
-import { writeTodayLook } from '@/lib/today/todayLook'
+import { PageLinks, SecondaryLinks } from '../layout/PageLinks'
 import { backgroundArt } from '@/components/place/panoramas'
 import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import '@/styles/today-picture.css'
@@ -15,12 +15,6 @@ import '@/styles/today-picture.css'
  */
 
 export type PicturePageId = 'today' | 'week' | 'later'
-
-const PAGES: { id: PicturePageId; label: string; to: string }[] = [
-  { id: 'today', label: 'Today', to: '/today' },
-  { id: 'week', label: 'Week', to: '/week' },
-  { id: 'later', label: 'Later', to: '/later' },
-]
 
 export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxCount = 0, children }: {
   page: PicturePageId
@@ -65,9 +59,7 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
       {showScenery && <img className="tp-print" src={art.headingSrc ?? art.src} alt="" aria-hidden="true" draggable={false} />}
       <div className="tp-sky-bar">
         <nav className="tp-pill" aria-label="Pages">
-          {PAGES.map((p) => (
-            <Link key={p.id} to={p.to} className={p.id === page ? 'is-on' : undefined} aria-current={p.id === page ? 'page' : undefined}>{p.label}</Link>
-          ))}
+          <PageLinks current={page}/>
         </nav>
         <div className="tp-arrows">
           {/* The Inbox in plain sight (Scott, 2026-12-04), with what's waiting in it. */}
@@ -83,11 +75,7 @@ export function PictureSky({ page, label, eyebrow, title, sentence, step, inboxC
                 e.currentTarget.closest('details')?.removeAttribute('open')
                 openAssistant()
               }}>Chat with Symphony</button>
-              <Link to="/campus">Campus</Link>
-              <Link to="/travel">Travel</Link>
-              <Link to="/routines">Routines</Link>
-              <Link to="/settings">Settings</Link>
-              <button type="button" onClick={() => { writeTodayLook('classic'); window.location.reload() }}>Classic pages</button>
+              <SecondaryLinks current={page}/>
             </div>
           </details>
           {step?.back && <button type="button" className="tp-round tp-back" onClick={step.back.onBack}>{step.back.label}</button>}

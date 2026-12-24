@@ -1,3 +1,4 @@
+import { travelShortcutActive } from '../today-picture/tripNavigation'
 import { nycTrip } from '../today-picture/nycTrip'
 import { isFamilyPackingList } from '@/lib/packing/rows'
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
@@ -1242,8 +1243,9 @@ export function WallV2Shell() {
   const travelListId = !guestMode && user?.id
     ? familyLists.find(l => isFamilyPackingList(l) && l.title === nycTrip.packingTitle)?.id
     : undefined
+  const showTravelShortcut = travelShortcutActive(now.getTime())
   const kioskTools = useMemo(() => ({
-    onTravelDay: travelListId ? () => {
+    onTravelDay: showTravelShortcut && travelListId ? () => {
       setSheetListId(travelListId)
       setTravelDay(true)
       setShowListSheet(true)
@@ -1262,7 +1264,7 @@ export function WallV2Shell() {
       { id: 'guest', label: 'Guest mode', sub: 'Hides the family’s day', icon: Users, onSelect: () => setGuestMode(true) },
       { id: 'settings', label: 'Settings', sub: 'Refresh and daily routines', icon: Settings, onSelect: () => handleDockAction('utilities') },
     ],
-  }), [travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
+  }), [showTravelShortcut, travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
   // The board (2026-11-10): what we wait for and who waits on us, from the
   // app's own tasks, and the newest school digest's announcements.
   const board = useMemo(() => ({

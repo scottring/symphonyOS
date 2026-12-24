@@ -218,6 +218,7 @@ describe('TodayPicture', () => {
 
 it('exposes Campus, Travel and chat and lets the menu close without leaving Today', async () => {
   setup()
+  expect(within(screen.getByRole('navigation', {name:'Pages'})).getAllByRole('link').map(a=>a.textContent)).toEqual(['Today','Week','Later','Campus'])
   const trigger = screen.getByLabelText('More pages')
   await userEvent.click(trigger)
   expect(screen.getByRole('link', {name:'Campus'})).toHaveAttribute('href','/campus')

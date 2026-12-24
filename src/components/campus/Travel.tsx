@@ -1,8 +1,9 @@
 import { useState, type ReactNode, type FormEvent } from 'react'
 import { TripConnection } from './TripConnection'
 import { marker, markerKey, type AccountTrips } from './tripSync'
+import { PlaceNavigation } from '../layout/PageLinks'
 import { Link } from 'react-router-dom'
-import { Check, ChevronLeft, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
+import { Check, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
 import { Sheet } from './Sheet'
 import { dates, dayLabel, keepChecks, minutes, parseTrip, tripKey, writeTrip, type Trip } from './itinerary'
@@ -29,7 +30,7 @@ type Editor =
   | 'Remove trip'
   | 'Copy itinerary'
 
-export function Travel({ userId, tasks, store }: { userId: string; tasks?: ReactNode; store?: AccountTrips }) {
+export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string; userId: string; tasks?: ReactNode; store?: AccountTrips }) {
   const [saved, setSaved] = useState(() => read(userId))
   const { trip: t } = saved
   let linked = false
@@ -189,16 +190,7 @@ export function Travel({ userId, tasks, store }: { userId: string; tasks?: React
   return (
     <main className="sc-base sc-travel sentry-block">
       <div className="sc-wrap">
-        <header>
-          <Link to="/campus">
-            <ChevronLeft size={18} />
-            Campus
-          </Link>
-          <Link to="/today">
-            <img src="/symphony-logo.png" alt="" />
-            Symphony
-          </Link>
-        </header>
+        <div style={{padding:"12px 0"}}><PlaceNavigation current="travel"/></div>
         <div className="sc-banner">
           <p>Travel</p>
           <h1>{t?.title || 'Where to next?'}</h1>
@@ -207,6 +199,7 @@ export function Travel({ userId, tasks, store }: { userId: string; tasks?: React
               {dayLabel(t.first)} – {dayLabel(t.last)}, {t.last.slice(0, 4)}
             </p>
           )}
+          {travelDay && <Link className="sc-cta" to={travelDay}>New York · Travel Day & packing →</Link>}
         </div>
         {store && !saved.failed && (
           <TripConnection

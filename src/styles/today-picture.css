@@ -422,3 +422,15 @@
 
 .tp-school-exception { margin-top: 10px; font-size: 15px; color: var(--tp-muted); }
 .tp-school-exception button { display: block; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+
+.tp-sky-bar { flex-wrap:wrap }
+.tp-sky-bar .tp-menu-list { width:min(320px,90vw); max-height:70dvh }
+.tp-sky-bar .tp-menu-list a { display:flex; align-items:center; min-height:40px }
+@media(max-width:767px) {
+  .tp-sky-bar .tp-menu { display:none }
+  .tp-sky-bar .tp-pill { display:flex; background:none; padding:0 }
+  .tp-sky-bar .tp-pill a:not([href="/campus"]) { display:none }
+  .tp-sky-bar .tp-pill a { background:#ffffffcc; padding:12px }
+  .tp-sky-bar .tp-arrows { flex-wrap:wrap; gap:5px }
+  .tp-sky-bar .tp-round { padding-inline:9px }
+}

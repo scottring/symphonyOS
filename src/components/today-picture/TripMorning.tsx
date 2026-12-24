@@ -104,7 +104,7 @@ import {
   tripKey,
 } from '../campus/itinerary'
 import { supabase } from '@/lib/supabase'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 function clock(minutes: number) {
   const hour = Math.floor(minutes / 60)
   return (hour % 12 || 12) + ':' + String(minutes % 60).padStart(2, '0') +
@@ -168,6 +168,12 @@ export function TripMorning(
   },
 ) {
   const sharedScreen = !!wall
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (!sharedScreen && hash === '#family-packing') {
+      document.getElementById('family-packing')?.scrollIntoView?.({block:'start'})
+    }
+  }, [hash, sharedScreen])
   const kept = (sharedScreen ? 'wall-trip:' : 'trip:') + trip.id + ':' + (userId ?? 'preview')
   const { searchPlaces, getPlaceDetails, placesError } = useDirections()
   const [searched, setSearched] = useState(false)
@@ -390,7 +396,7 @@ export function TripMorning(
         </p>
       ))}
       {day === 27 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-27') && /Amtrak 87/i.test(s.title)) && <p>3:04 PM · Train 87 to Baltimore</p>}
-      {!wall && <Link to='/travel'>Edit private itinerary →</Link>}
+
       {(day===25||day===26)&&<details open={day===26}>
         <summary>Weekend ideas · check availability</summary>
         {day===26&&<p><a href="https://www.broadway.com/shows/the-lion-king/event/21762463/12-26-2026/1400/" target="_blank" rel="noreferrer">The Lion King · Saturday 2 PM ↗</a><br/>Minskoff Theatre · Check four seats together and total price before booking.</p>}
@@ -416,15 +422,15 @@ export function TripMorning(
     </article>
   )
   return (
-    <section className='nyTrip' aria-label='New York trip'>
+    <section id='travel-day' className='nyTrip' aria-label='New York trip'>
       <div className='nyHero'>
         {wall ? <nav className="nyActions">
           <button onClick={wall.close}>‹ Kitchen</button>
           <button className="nyGold" onClick={wall.packing}>Family packing &amp; Hermes →</button>
-        </nav> : <><Link to='/today'>← Today</Link>
-        <a style={{ float: 'right' }} href='#family-packing'>
-          Packing & Hermes ↓
-        </a></>}
+        </nav> : <nav className='nyActions' aria-label='Trip navigation'>
+        <Link to='/today'>‹ Today</Link>
+        <Link to='/travel'>Private itinerary</Link>
+        <a className='nyGold' href='#family-packing'>Packing list ↓</a></nav>}
         <small>DECEMBER 24 – 27 · 2026</small>
         <h2>New York</h2>
         <div className='nyActions'>
@@ -531,6 +537,7 @@ export function TripMorning(
         </div>
       </div>
       {wall ? <div className='nyActions' style={{padding:'0 4%'}}><button className='nyGold' onClick={wall.packing}>Open family packing →</button></div> : <article id='family-packing' className='nyPacking'>
+        <a href="#travel-day">↑ Travel Day</a>
         <PackingBoard
           journey={stages[stage] +
             '. Scheduled Eastern times: Dec 24 train 176 Baltimore Penn 4:08 PM to Moynihan 6:58 PM. Dec 27 train 87 Moynihan to Baltimore 3:04 PM. ' +
