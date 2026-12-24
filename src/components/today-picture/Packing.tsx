@@ -83,7 +83,7 @@ export function TripPacking({ members, listTitle, draftId }: { members: Person[]
   </>
 }
 
-export function PackingBoard({ members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes: customAsk, frame = (items) => items }: {
+export function PackingBoard({ journey, wall=false, members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes: customAsk, frame = (items) => items }: {
   members: Person[]
   title: string
   listId?: string
@@ -92,6 +92,8 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
   previousListId?: string
   onShare?: (rows: StoredRow[]) => Promise<void>
   disabled?: boolean
+  journey?:string
+  wall?:boolean
   askHermes?: AskHermes
   /** Holds the items, e.g. in pages on the kitchen screen. `view` changes when
    *  another person's items are shown. */
@@ -108,6 +110,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
   const focused = charging && power.gear.length > 0
   const visible = focused ? power.gear : rows
   const [person, setPerson] = useState('')
+  const [editing,setEditing]=useState('')
   const [line, setLine] = useState('')
   const [reply, setReply] = useState('What else do you need?')
   const [ideas, setIdeas] = useState<string[]>([])
@@ -212,7 +215,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
   async function ask(question: string, fallback: string[]) {
     if (thinking || saving) return
     setOffer(null)
-    if (powerTopic.test(question)) focusPower(true)
+    if (!wall && powerTopic.test(question)) focusPower(true)
     if (!askHermes) {
       if (fallback.length) { setIdeas(fallback); setReply(`Would you like to add ${fallback.join(' and ')}?`); setLine('') }
       else setReply(`I didn’t save that. Name an item to add it, or say “packed rain jackets”, “remove snacks” or “add socks for ${names[0] ?? 'Sam'}”.`)
@@ -223,7 +226,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
     try {
       const answer = await askHermes(question, {
         trip: title, person: person === NOBODY ? '' : person, people: names, rows, previousGear: previousGear.filter(g=>!(/fire/i.test(g)&&rows.some(r=>/alexa tablet/i.test(r.item)))), history: talk.current,
-        chargingCheck: power.summary,
+        chargingCheck: power.summary, journey,
       })
       const changes = proposed(answer.changes, rows, names)
       setReply(answer.source ? answer.source + ' · ' + answer.reply : answer.reply)
@@ -303,7 +306,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
   return <div className="nyPack">
     <small>PACKING · {rows.length - left(rows)} / {rows.length} PACKED</small>
     <h3>{title}</h3>
-    <p>{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
+    <p className="npScope">{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
     <fieldset disabled={thinking || saving || disabled || state !== 'ready'}>
       {power.gear.length>0 && <div className="npPower">
         <button type="button" aria-expanded={focused} onClick={()=>{focusPower(!focused);setPerson('')}}>
@@ -354,13 +357,14 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
         {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
-        <h4>{g.who || 'Unassigned'}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
+        <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
         {g.rows.map((r) => <div className="npRow" key={r.id}>
           <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} />{r.item}</label>
-          <select aria-label={'Who packs ' + r.item} value={r.who} onChange={(e) => { const c = assigned(r, e.target.value, rows); void save([c], c.label + '.') }}>
+          {wall&&<button type="button" aria-label={'Options for '+r.item} aria-expanded={editing===r.id} onClick={()=>setEditing(editing===r.id?'':r.id)}>···</button>}
+          {(!wall||editing===r.id)&&<><select aria-label={'Who packs ' + r.item} value={r.who} onChange={(e) => { const c = assigned(r, e.target.value, rows); void save([c], c.label + '.') }}>
             <option value="">Anyone</option>{holders.map((n) => <option key={n}>{n}</option>)}
           </select>
-          <button type="button" aria-label={'Remove ' + r.item} onClick={() => void save([removed(r)], 'Removed ' + r.item + '.')}>×</button>
+          <button type="button" aria-label={'Remove ' + r.item} onClick={() => void save([removed(r)], 'Removed ' + r.item + '.')}>{wall?'Remove':'×'}</button></>}
         </div>)}
       </section>), person)}
       {onShare && <button type="button" className="npShare" onClick={() => void onShare(stored)}>Share list with family &amp; kitchen</button>}

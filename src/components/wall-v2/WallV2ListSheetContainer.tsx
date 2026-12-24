@@ -10,7 +10,7 @@ import { WallV2ListSheet, type WallListSummary } from './WallV2ListSheet';
 import type { List } from '@/types/list';
 
 import { PackingBoard } from '../today-picture/Packing';
-import { KioskPaged } from './activity/KioskPaged';
+import './packing-wall.css'
 import { isFamilyPackingList, previousPackingList } from '@/lib/packing/rows';
 
 interface Props {
@@ -29,7 +29,7 @@ export function WallV2ListSheetContainer({
   members=[], userId, lists: available, initialListId, pinnedIds, onTogglePin, onError, onClose,
 }: Props) {
   const lists = useMemo(() => {
-    const recent = available.filter(isFamilyPackingList)
+    const recent = available.filter(isFamilyPackingList).filter(l=>!/^test\b/i.test(l.title))
       .filter(l => Date.now() - l.createdAt.getTime() < 14 * 86400000)
       .sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime())
     return [...recent, ...available.filter(l => !recent.includes(l))]
@@ -37,6 +37,7 @@ export function WallV2ListSheetContainer({
   const [selectedListId, setSelectedListId] = useState<string | null>(
     initialListId ?? lists[0]?.id ?? null,
   );
+  const [directory,setDirectory]=useState(false)
   const packing = userId && lists.find((l) => l.id === selectedListId && isFamilyPackingList(l));
   const { items, addItem, updateItem, deleteItem, clearCompleted, error, loading } =
     useListItems(packing ? null : selectedListId);
@@ -80,13 +81,19 @@ export function WallV2ListSheetContainer({
     [lists, selectedListId, items, packing],
   );
 
+  if(packing && userId && !directory) return <div className="packingScene">
+    <header><button onClick={()=>setDirectory(true)}>‹ All lists</button>
+    <button onClick={onClose}>Close ×</button></header>
+    <PackingBoard wall key={packing.id+userId} members={members} title={packing.title} listId={packing.id} userId={userId}
+      previousListId={previousPackingList(lists.filter(l=>!/^test\b/i.test(l.title)), packing.id)?.id}
+      frame={items=><div className="familyBags">{items}</div>}/>
+  </div>
   return (
     <WallV2ListSheet
-      packing={packing && userId ? <div className="nyPackWall"><PackingBoard key={packing.id+userId} members={members} title={packing.title} listId={packing.id} userId={userId} previousListId={previousPackingList(lists, packing.id)?.id}
-        frame={(items, view) => <KioskPaged resetKey={view} label="Packing pages">{items}</KioskPaged>} /></div> : undefined}
+      packing={packing ? <button className="text-3xl flex-1" onClick={()=>setDirectory(false)}>Open {packing.title} →</button> : undefined}
       lists={summaries}
       selectedListId={selectedListId}
-      onSelectList={setSelectedListId}
+      onSelectList={id=>{setSelectedListId(id);setDirectory(false)}}
       items={items}
       loading={loading}
       pinnedIds={pinnedIds}

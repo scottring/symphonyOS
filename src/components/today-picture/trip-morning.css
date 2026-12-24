@@ -1,0 +1,235 @@
+.nyTrip {
+  font: 15px/1.45 'DM Sans',sans-serif;
+  color: #fffaf0;
+  background: #091c28;
+  border-radius: 22px;
+  container-type: inline-size;
+  margin-bottom: 24px;
+}
+.nyTrip .nyHero {
+  border-radius: 22px 22px 0 0;
+  padding: 40px 4% 26px;
+  background: linear-gradient(90deg,#05141df2,#05141d40),linear-gradient(transparent
+    42%,#091c28),url(/edition/scene0.webp) center 49%/cover;
+}
+.nyTrip :is(h2,h3,strong) {
+  font: 500 28px/1.1 'Crimson Pro',Georgia,serif;
+  color: inherit;
+  margin: 10px 0;
+  letter-spacing: -.02em;
+}
+.nyTrip h2 {
+  font-size: clamp(50px,8cqw,84px);
+}
+.nyTrip small,
+.nyTrip a,
+.nyTrip summary {
+  color: #ffdc96;
+  font-weight: 600;
+}
+.nyTrip small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: .13em;
+}
+.nyTrip .nyRail,
+.nyTrip .nyActions,
+.nyTrip form,
+.nyTrip label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.nyTrip .nyRail {
+  max-width: 460px;
+  font-size: 13px;
+}
+.nyTrip .nyRail strong {
+  display: block;
+  font-size: 31px;
+  margin: 4px 0;
+}
+.nyTrip .nyRail span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffdc96;
+}
+.nyTrip .nyRail span:before,
+.nyTrip .nyRail span:after {
+  content: '';
+  height: 1px;
+  background: #ffdc9680;
+  flex: 1;
+}
+.nyTrip .nyActions {
+  flex-wrap: wrap;
+}
+.nyTrip .nyActions > *,
+.nyTrip form button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 30px;
+  border: 1px solid #ffffff55;
+  background: #0b212f;
+  color: ivory;
+  font-size: 14px;
+  min-height: 44px;
+}
+.nyTrip .nyActions .nyGold {
+  background: #ffdc96;
+  color: #102432;
+}
+.nyTrip :is(button,summary,a) {
+  cursor: pointer;
+}
+.nyTrip .nyActions > *:hover {
+  border-color: #ffdc96;
+}
+.nyTrip :is(small,.nyActions) svg {
+  width: 18px;
+  height: 18px;
+}
+.nyTrip .nyGrid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+  padding: 0 4%;
+}
+.nyTrip .nyGrid > div {
+  min-width: 0;
+}
+.nyTrip article {
+  background: #142e3d;
+  padding: 19px;
+  border: 1px solid #ffffff20;
+  border-radius: 16px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+}
+.nyTrip article > p,
+.nyTrip .nyHero p {
+  color: #d5dfe3;
+  margin: 10px 0 16px;
+}
+.nyTrip details,
+.nyTrip form {
+  margin-top: 12px;
+}
+.nyTrip input:not([type=checkbox]) {
+  background: #fffaf0;
+  color: #102432;
+  width: 100%;
+  min-width: 0;
+  border-radius: 12px;
+  font-size: 16px;
+}
+.nyTrip form input {
+  padding: 10px;
+}
+.nyTrip input::placeholder {
+  color: #425766;
+}
+.nyTrip [role=listbox] {
+  position: relative;
+  background: #fffaf0;
+  color: #102432;
+}
+.nyTrip [role=option] p {
+  color: #102432;
+  white-space: normal;
+}
+.nyTrip label {
+  min-height: 42px;
+  border-bottom: 1px solid #ffffff15;
+}
+.nyTrip label:has(:checked) {
+  text-decoration: line-through;
+  opacity: .7;
+}
+.nyTrip label input {
+  accent-color: #ffdc96;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.nyTrip footer {
+  padding: 4px 4% 22px;
+  color: #bfd0d7;
+  font-size: 13px;
+}
+@container (max-width:680px) {
+  .nyTrip .nyGrid {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .nyTrip .nyRail strong {
+    font-size: 23px;
+  }
+  .nyTrip .nyRail {
+    font-size: 12px;
+  }
+}
+.nyTrip article .relative > .absolute.left-0.right-0 {
+  position: relative;
+  inset: auto;
+}
+.nyTrip .nyTiming {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  color: #d5dfe3;
+}
+.nyTiming [role=group] {
+  display: flex;
+  align-items: center;
+  border-radius: 24px;
+  background: #091c28;
+  color: #ffdc96;
+}
+.nyTiming button {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 21px;
+  color: inherit;
+}
+.nyTiming button:hover {
+  background: #ffffff14;
+}
+.nyTiming button:disabled {
+  opacity: .4;
+  cursor: default;
+}
+.nyTiming output {
+  min-width: 64px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.nyTrip .nyActions button[aria-pressed=true] {
+  background: #ffdc96;
+  color: #102432;
+}
+.nyTrip .nyActions,
+.nyTrip small {
+  margin: 12px 0;
+}
+.nyTrip .nyPacking {
+  margin: 0 4% 20px;
+}
+.nyTrip .npRow label {
+  border: 0;
+}
+.nyTrip .npRow input[type=checkbox] {
+  width: 24px;
+  height: 24px;
+}

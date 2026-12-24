@@ -149,3 +149,14 @@ it('lets a short follow-up go directly to Hermes without creating a row', async 
   await screen.findByText('Hermes · Use the tablet lead.')
   expect(store.savePackingChange).not.toHaveBeenCalled()
 })
+
+it('keeps the wall overview open during a tablet question and offers inline controls', async()=>{
+ const ask=vi.fn<AskHermes>().mockResolvedValue({reply:'Check both tablets.',changes:[]})
+ render(<PackingBoard wall members={members} title="Lake packing" listId="list" userId="me" askHermes={ask}/>)
+ await screen.findByLabelText('Rain jackets')
+ say('Which tablets?')
+ await screen.findByText('Check both tablets.')
+ expect(screen.getByLabelText('Rain jackets')).toBeInTheDocument()
+ fireEvent.click(screen.getByLabelText('Options for Rain jackets'))
+ expect(screen.getByLabelText('Who packs Rain jackets')).toBeInTheDocument()
+})
