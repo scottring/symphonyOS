@@ -894,3 +894,6 @@
 }
 .is-v1 .kw-next-day svg { width: calc(28 * var(--p)); height: calc(28 * var(--p)); }
 .is-v1 .kw-next-day:active { transform: scale(.97); background: var(--kw-sym-tint); }
+.kp-narrow .kp-pager { flex-wrap: wrap; gap: 6px; }
+.kp-narrow .kp-where { order: -1; flex: 1 0 100%; }
+.kp-narrow .kp-btn { flex: 1 1 0; min-width: 0; padding-inline: 4px; justify-content: center; }
