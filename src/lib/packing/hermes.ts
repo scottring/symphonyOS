@@ -1,23 +1,21 @@
+import { supabase } from '@/lib/supabase'
 import type { PackingRow } from './rows'
 
-export interface HermesAnswer { reply: string; changes: unknown }
+export interface HermesAnswer { source?: 'Hermes' | 'Symphony'; reply: string; changes: unknown }
 export type AskHermes = (question: string, context: {
   trip: string; person: string; people: string[]; rows: PackingRow[]; previousGear: string[]; history: string[]; chargingCheck?: unknown
 }) => Promise<HermesAnswer>
 
-/** Hermes runs on this Mac behind the dev server only. Elsewhere the panel
- *  keeps to its own commands and says so. */
-export const localHermes: AskHermes | undefined =
-  import.meta.env.DEV && typeof location !== 'undefined' && location.hostname === '127.0.0.1' && import.meta.env.MODE !== 'test'
-    ? async (question, { trip, person, people, rows, previousGear, history, chargingCheck }) => {
-        const response = await fetch('/packing-hermes', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(50_000),
-          body: JSON.stringify({
-            question, trip, person, people, previousTripGear: previousGear, history, chargingCheck,
-            list: rows.map((r, i) => ({ ref: i + 1, who: r.who, item: r.item, packed: r.completed })),
-          }),
-        })
-        if (!response.ok) throw new Error('Hermes ' + response.status)
-        return response.json() as Promise<HermesAnswer>
-      }
-    : undefined
+
+export function packingAssistant(listId?: string): AskHermes | undefined {
+  if (!listId || import.meta.env.MODE === 'test') return undefined
+  return async (question, {person, people, rows, previousGear, history, chargingCheck}) => {
+    const {data,error} = await supabase.functions.invoke('packing-hermes', {
+      body: {listId, question, person, people, previousTripGear: previousGear, history, chargingCheck,
+        list: rows.map((r, i) => ({ ref: i + 1, who: r.who, item: r.item, packed: r.completed }))},
+      signal: AbortSignal.timeout(60000)
+    })
+    if (error || typeof data?.reply !== 'string') throw Error('Packing assistant unavailable')
+    return data
+  }
+}

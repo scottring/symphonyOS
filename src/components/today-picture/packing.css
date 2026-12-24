@@ -50,3 +50,4 @@
 .nyPack details.npChecks>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;font-size:14px}
 .nyPack details.npChecks select{max-width:48%}
 .nyPack details.npChecks span+span{font-size:13px;color:#bcd4da;text-align:right}
+@media(max-width:540px){.nyPack form{flex-wrap:wrap}.nyPack form input{flex-basis:100%}.nyPack form button{flex:1}}

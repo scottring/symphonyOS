@@ -365,3 +365,7 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # itself and runs every query as that person.
 [functions.symphony-mcp]
 verify_jwt = false
+
+[functions.packing-hermes]
+# Signed-in users checked via auth.getUser. Outbound worker uses a separate secret.
+verify_jwt = false

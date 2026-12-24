@@ -140,3 +140,12 @@ it('opens the charging canvas from a question without editing the list',async()=
  expect(screen.getByLabelText('Rain jackets')).toBeVisible()
  expect(store.savePackingChange).not.toHaveBeenCalled()
 })
+
+it('lets a short follow-up go directly to Hermes without creating a row', async () => {
+  const ask = vi.fn<AskHermes>().mockResolvedValue({source:'Hermes',reply:'Use the tablet lead.',changes:[]})
+  await board(ask)
+  fireEvent.change(box(), {target:{value:'the other one'}})
+  fireEvent.click(screen.getByText('Ask Hermes'))
+  await screen.findByText('Hermes · Use the tablet lead.')
+  expect(store.savePackingChange).not.toHaveBeenCalled()
+})

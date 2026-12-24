@@ -13,7 +13,7 @@ const packed = (r:PackingRow) => r.completed ? 'packed' as const : 'planned' as 
  * Keep assigned kits separate. Never count a historical item as packed or infer
  * an accessory's connector from a different device. */
 export function tripPower(rows:PackingRow[]) {
-  const gear = rows.filter(r=>powerTopic.test(r.item)||device.test(r.item)||accessory.test(r.item))
+  const gear = rows.filter(r=>!/\b(?:tablet prep|test in airplane mode|download movies)\b/i.test(r.item) && (powerTopic.test(r.item)||device.test(r.item)||accessory.test(r.item)))
   const hubs = gear.filter(r=>hub.test(r.item) && !device.test(r.item) && !/for (the )?hub/i.test(r.item))
   const devices = gear.filter(r=>!hubs.includes(r) && device.test(r.item) &&
     (!accessory.test(r.item) || /\+|\bwith\b|\band\b/i.test(r.item) && !/charging cable|charger for|cable for/i.test(r.item.split('+')[0])))

@@ -5,7 +5,7 @@ import { useLists } from '@/hooks/useLists'
 import { useAuth } from '@/hooks/useAuth'
 import { added, assigned, checked, renamed, proposed, removed, undo, type Change } from '@/lib/packing/changes'
 import { hear, matching } from '@/lib/packing/conversation'
-import { localHermes, type AskHermes } from '@/lib/packing/hermes'
+import { packingAssistant, type AskHermes } from '@/lib/packing/hermes'
 import { isFamilyPackingList, isGear, previousPackingList, readRow, writeRow, type PackingRow, type StoredRow } from '@/lib/packing/rows'
 import { loadPackingRows, savePackingChange, sendPackingRows, type Saved } from '@/lib/packing/store'
 import './packing.css'
@@ -83,7 +83,7 @@ export function TripPacking({ members, listTitle, draftId }: { members: Person[]
   </>
 }
 
-export function PackingBoard({ members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes = localHermes, frame = (items) => items }: {
+export function PackingBoard({ members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes: customAsk, frame = (items) => items }: {
   members: Person[]
   title: string
   listId?: string
@@ -97,6 +97,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
    *  another person's items are shown. */
   frame?: (items: ReactNode, view: string) => ReactNode
 }) {
+  const askHermes = useMemo(() => customAsk ?? packingAssistant(listId), [customAsk,listId])
   const names = useMemo(() => [...new Set(members.map((m) => m.name))], [members])
   const [stored, setStored] = useState<StoredRow[]>(() => (listId ? [] : readJson(draftKey, null) ?? starter(names)))
   const rows = useMemo(() => stored.map((r) => readRow(r, names)), [stored, names])
@@ -209,6 +210,8 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
   }
 
   async function ask(question: string, fallback: string[]) {
+    if (thinking || saving) return
+    setOffer(null)
     if (powerTopic.test(question)) focusPower(true)
     if (!askHermes) {
       if (fallback.length) { setIdeas(fallback); setReply(`Would you like to add ${fallback.join(' and ')}?`); setLine('') }
@@ -223,7 +226,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
         chargingCheck: power.summary,
       })
       const changes = proposed(answer.changes, rows, names)
-      setReply(answer.reply)
+      setReply(answer.source ? answer.source + ' · ' + answer.reply : answer.reply)
       setOffer(changes.length ? { changes, fromHermes: true } : null)
       remember('Family: ' + question, 'You: ' + answer.reply + (changes.length ? ' [Proposed: ' + changes.map((c) => c.label).join('; ') + ']' : ''))
       setLine('')
@@ -301,7 +304,7 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
     <small>PACKING · {rows.length - left(rows)} / {rows.length} PACKED</small>
     <h3>{title}</h3>
     <p>{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
-    <fieldset disabled={saving || disabled || state !== 'ready'}>
+    <fieldset disabled={thinking || saving || disabled || state !== 'ready'}>
       {power.gear.length>0 && <div className="npPower">
         <button type="button" aria-expanded={focused} onClick={()=>{focusPower(!focused);setPerson('')}}>
           <span>{focused?'← All packing':'Charging check'}</span>
@@ -345,7 +348,8 @@ export function PackingBoard({ members, title, listId, userId, draftKey, previou
       {ideas.length > 0 && <button type="button" onClick={() => void add(ideas, person === NOBODY ? '' : person)}>Add {ideas.join(' · ')}</button>}
       <form onSubmit={(e) => { e.preventDefault(); void submit() }}>
         <input type="text" aria-label="Packing conversation" maxLength={250} value={line} readOnly={thinking} onChange={(e) => setLine(e.target.value)}
-          placeholder={person && person !== NOBODY ? 'Add for ' + person : askHermes ? 'Add an item, ask, or correct something' : 'Add an item'} />
+          placeholder={person && person !== NOBODY ? 'Add for ' + person : askHermes ? 'Ask or add an item' : 'Add an item'} />
+        {askHermes && <button type="button" disabled={!line.trim() || thinking} onClick={()=>void ask(line.trim(),[])}>Ask Hermes</button>}
         <button disabled={!line.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
