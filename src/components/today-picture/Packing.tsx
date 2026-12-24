@@ -86,7 +86,7 @@ export function TripPacking({ members, listTitle, draftId }: { members: Person[]
   </>
 }
 
-export function PackingBoard({ journey, wall=false, members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes: customAsk, frame = (items) => items }: {
+export function PackingBoard({ repackKey, journey, wall=false, members, title, listId, userId, draftKey, previousListId, onShare, disabled = false, askHermes: customAsk, frame = (items) => items }: {
   members: Person[]
   title: string
   listId?: string
@@ -95,6 +95,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
   previousListId?: string
   onShare?: (rows: StoredRow[]) => Promise<void>
   disabled?: boolean
+  repackKey?:string
   journey?:string
   wall?:boolean
   askHermes?: AskHermes
@@ -115,7 +116,9 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
   const [person, setPerson] = useState('')
   const nyc = title === nycTrip.packingTitle
   const days = useWardrobe(nyc)
-  const [locker,openLocker] = useState(nyc && typeof location !== 'undefined' && new URLSearchParams(location.search).get('packing') === 'clothes')
+  const [returned,setReturned]=useState<Record<string,string>>({})
+  useEffect(()=>{setReturned(readJson(repackKey,{})??{})},[repackKey])
+  const [prep,showPrep] = useState(nyc && typeof location !== 'undefined' && new URLSearchParams(location.search).get('packing') === 'clothes')
   const [spares,setSpares] = useState<Record<string,boolean>>({})
   const extra = (name:string) => spares[name] ?? /^kaleb$/i.test(name)
   const [editing,setEditing]=useState('')
@@ -223,7 +226,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
   async function ask(question: string, fallback: string[]) {
     if (thinking || saving) return
     setOffer(null)
-    if (!wall && powerTopic.test(question)) focusPower(true)
+    if (!wall && powerTopic.test(question)) { showPrep(false); focusPower(true) }
     if (!askHermes) {
       if (fallback.length) { setIdeas(fallback); setReply(`Would you like to add ${fallback.join(' and ')}?`); setLine('') }
       else setReply(`I didn’t save that. Name an item to add it, or say “packed rain jackets”, “remove snacks” or “add socks for ${names[0] ?? 'Sam'}”.`)
@@ -234,7 +237,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
     try {
       const answer = await askHermes(question, {
         trip: title, person: person === NOBODY ? '' : person, people: names, rows, previousGear: previousGear.filter(g=>!(/fire/i.test(g)&&rows.some(r=>/alexa tablet/i.test(r.item)))), history: talk.current,
-        chargingCheck: power.summary, journey: nyc ? JSON.stringify({journey,activities:'3-hour train, lots of walking in Manhattan Dec 24–27. Wear hoodie over 1–2 layers.',forecastF:days.length?days:'Unavailable',wet:'peak hourly precipitation probability (%)',suggestionsOnly:clothes(days,1).map(s=>s.item),pairsIncludingWorn:names.map(n=>[n,extra(n)?6:5]),spares:'Second spare tentative unless on list. Saved quantities take priority.'}) : journey,
+        chargingCheck: power.summary, journey: nyc ? JSON.stringify({returnChecks:repackKey?rows.map(r=>({item:r.stored.text,repacked:returned[r.id]===r.stored.text})):undefined,journey: journey || 'Dec 24 train 176 Baltimore Penn 4:08 PM to Moynihan 6:58 PM. Return Dec 27 train 87 at 3:04 PM Eastern.',activities:'3-hour train, lots of walking in Manhattan Dec 24–27. Wear hoodie over 1–2 layers.',forecastF:days.length?days:'Unavailable',wet:'peak hourly precipitation probability (%)',suggestionsOnly:clothes(days,1).map(s=>s.item),pairsIncludingWorn:names.map(n=>[n,extra(n)?6:5]),spares:'Second spare tentative unless on list. Saved quantities take priority.'}) : journey,
       })
       const changes = proposed(answer.changes, rows, names)
       setReply(answer.source ? answer.source + ' · ' + answer.reply : answer.reply)
@@ -316,8 +319,16 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
     <h3>{title}</h3>
     <p className="npScope">{listId ? 'Shared with family · Kitchen list' : draftKey ? 'Private draft on this device' : 'Preview · Changes last until reload'}</p>
     <fieldset disabled={thinking || saving || disabled || state !== 'ready'}>
-      {nyc && <button type="button" className="lockerToggle" aria-expanded={locker} onClick={()=>{openLocker(!locker);focusPower(false);if(!locker&&(!person||person===NOBODY))pick(names[0]??'')}}>{locker?'← All packing':'Clothing locker'}</button>}
-      {!locker && power.gear.length>0 && <div className="npPower">
+      {repackKey && <details open><summary>Repack for home · {rows.filter(r=>returned[r.id]!==r.stored.text).length} left on this device</summary>
+        <p>These checks leave the family’s original list intact.</p>
+        {rows.map(r=><div className="npRow" key={r.id}><label><input type="checkbox" checked={returned[r.id]===r.stored.text} onChange={e=>{
+          const next={...returned,[r.id]:e.target.checked?r.stored.text:''}
+          setReturned(next)
+          try{localStorage.setItem(repackKey,JSON.stringify(next))}catch{setProblem('Return checks are only available until reload.')}
+        }}/>{r.stored.text}</label></div>)}
+      </details>}
+      {nyc && <button type="button" className="prepToggle"  aria-expanded={prep} onClick={()=>{showPrep(!prep);focusPower(false);if(!prep&&(!person||person===NOBODY))pick(names[0]??'')}}>{prep?'← All packing':'What to pack'}</button>}
+      {!prep && power.gear.length>0 && <div className="npPower">
         <button type="button" aria-expanded={focused} onClick={()=>{focusPower(!focused);setPerson('')}}>
           <span>{focused?'← All packing':'Charging check'}</span>
           <span>{left(power.gear)} of {power.gear.length} left</span>
@@ -348,7 +359,8 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
       <div className="npNames"  role="group" aria-label="Show">
         {filters.map((f) => <button key={f.key} type="button" aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
       </div>
-      {locker && <Wardrobe days={days} who={person===NOBODY?'':person} rows={rows} save={save} extra={extra(person)} toggle={()=>setSpares({...spares,[person]:!extra(person)})}/>}
+      {nyc && askHermes && <button type="button" onClick={()=>void ask('What is still missing for '+(person && person!==NOBODY?person:'the family')+'? Prioritize the next action given the journey, weather and current list. Respect prior corrections. Propose only missing items.',[])}>What’s missing?</button>}
+      {prep && <Wardrobe days={days} who={person===NOBODY?'':person} rows={rows} save={save} extra={extra(person)} toggle={()=>setSpares({...spares,[person]:!extra(person)})}/>}
       <div className="npSay">
         <p role="status">{saving ? 'Saving…' : reply}</p>
         {lastSaved.length > 0 && !saving && !offer && <button type="button" onClick={() => void takeBack()}>Undo</button>}
@@ -366,7 +378,7 @@ export function PackingBoard({ journey, wall=false, members, title, listId, user
         <button disabled={!line.trim() || thinking}>{thinking ? '…' : 'Send'}</button>
       </form>
       {state === 'loading' ? <p>Loading packing list…</p> : !groups.length ? <><p>Nothing here yet.</p>
-        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !locker && frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
+        {!rows.length && waiting.length > 0 && <button type="button" onClick={() => void save(waiting.map((r) => ({ before: null, after: r, label: 'Add ' + r.text })), 'Your draft is on the family list.')}>Bring in my draft · {waiting.length} items</button>}</> : !prep && frame(groups.map((g) => <section key={g.who || NOBODY} aria-label={g.who || 'Unassigned'}>
         <h4>{g.who || (wall?'Shared':'Unassigned')}<span>{left(g.rows) ? left(g.rows) + ' left' : 'All packed'}</span></h4>
         {g.rows.map((r) => <div className="npRow" key={r.id}>
           <label><input type="checkbox" checked={r.completed} onChange={() => { const c = checked(r, !r.completed); void save([c], c.label + '.') }} />{r.item}</label>

@@ -233,3 +233,5 @@
   width: 24px;
   height: 24px;
 }
+.nyTrip .nyTiming + label select {background:#102937;color:#fff9ee;min-height:44px;border-radius:12px;border:1px solid #ffffff55;padding:6px}
+.nyTrip .nyPacking .npRow label {min-height:44px}

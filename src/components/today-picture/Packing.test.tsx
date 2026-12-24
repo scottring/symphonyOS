@@ -160,3 +160,11 @@ it('keeps the wall overview open during a tablet question and offers inline cont
  fireEvent.click(screen.getByLabelText('Options for Rain jackets'))
  expect(screen.getByLabelText('Who packs Rain jackets')).toBeInTheDocument()
 })
+
+it('keeps repacking independent of the outbound family list',async()=>{
+ render(<PackingBoard members={members} title="Lake packing" listId="list" userId="me" repackKey="return-sample"/>)
+ const check=await screen.findByLabelText('Alex — Tablet')
+ fireEvent.click(check)
+ expect(localStorage.getItem('return-sample')).toContain('Alex — Tablet')
+ expect(store.savePackingChange).not.toHaveBeenCalled()
+})

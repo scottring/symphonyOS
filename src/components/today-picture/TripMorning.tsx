@@ -114,6 +114,7 @@ function StationTiming(
   { storageKey, back }: { storageKey: string; back: boolean },
 ) {
   const departure = back ? 904 : trip.departs
+  const [ride, setRide] = useKept(storageKey + ':journey', back ? 25 : 15)
   const [minutes, setMinutes] = useKept(storageKey, 20)
   return (
     <>
@@ -145,7 +146,13 @@ function StationTiming(
           </button>
         </div>
       </div>
-      <p>Allow extra time for the ride to the station.</p>
+      <label>Travel time including pickup
+        <select value={ride} onChange={e=>setRide(Number(e.target.value))}>
+          {Array.from({length:24},(_,i)=>(i+1)*5).map(m=><option key={m} value={m}>{m} min</option>)}
+        </select>
+      </label>
+      <p>Leave by <strong>{clock(departure-minutes-ride)}</strong> · estimate, excludes live traffic.</p>
+      {!back && <p>For a scheduled ride, choose Reserve in Uber and confirm the pickup time there.</p>}
     </>
   )
 }
@@ -173,6 +180,7 @@ export function TripMorning(
   const [now, tick] = useState(Date.now)
   const [chosen, choose] = useState<number | null>(null)
   const current = phase(now), stage = chosen ?? current, back = stage === 3
+  const [manualDay,selectDay] = useState(false)
   const [report, update] = useState('Checking train…')
   const [plan, show] = useState<Plan | null>(null)
   const [confirmation, saveCode] = useKept(kept + ':confirmation', '')
@@ -229,6 +237,10 @@ export function TripMorning(
       clearInterval(timer)
     }
   }, [back])
+  const easternDay=Number(new Date(now).toLocaleString('en-US',{day:'numeric',timeZone:'America/New_York'}))
+  useEffect(()=>{
+    if (!manualDay && chosen===null && easternDay>=24 && easternDay<=27) setDay(easternDay)
+  },[chosen,easternDay,manualDay])
   const station = back
     ? 'Moynihan Train Hall, New York, NY'
     : 'Baltimore Penn Station, 1500 N Charles St, Baltimore, MD'
@@ -349,7 +361,7 @@ export function TripMorning(
           <button
             key={d}
             aria-pressed={day === d}
-            onClick={() => setDay(d)}
+            onClick={() => {selectDay(true);setDay(d)}}
           >
             {['Thu', 'Fri', 'Sat', 'Sun'][d - 24]} {d}
           </button>
@@ -368,6 +380,12 @@ export function TripMorning(
       ))}
       {day === 27 && <p>3:04 PM · Train 87 to Baltimore</p>}
       <Link to='/travel'>Edit private itinerary →</Link>
+      {(day===25||day===26)&&<details open={day===26}>
+        <summary>Weekend ideas · check availability</summary>
+        {day===26&&<p><a href="https://www.broadway.com/shows/the-lion-king/event/21762463/12-26-2026/1400/" target="_blank" rel="noreferrer">The Lion King · Saturday 2 PM ↗</a><br/>Minskoff Theatre · Check four seats together and total price before booking.</p>}
+        <p><a href="https://bryantpark.org/activities/the-rink" target="_blank" rel="noreferrer">Bryant Park skating ↗</a> · Check sessions and skate rental. Bring gloves.</p>
+        <p><a href="https://www.juniorscheesecake.com/pages/45th-st-nyc" target="_blank" rel="noreferrer">Junior’s · Broadway at 45th ↗</a> · A meal near the theater. Check holiday hours.</p>
+      </details>}
       <h3>Explore nearby</h3>
       <div className='nyActions'>
         {['Restaurants', 'Family activities', 'Broadway theaters'].map((q) => (
@@ -401,11 +419,12 @@ export function TripMorning(
               key={i}
               aria-pressed={stage === i}
               onClick={() => {
+                selectDay(false)
                 choose(i === current ? null : i)
                 if (i === 3) setDay(27)
                 if (i < 2) setDay(24)
                 if (i === 2) {
-                  setDay(current === 2 ? new Date().getDate() : 25)
+                  setDay(current === 2 ? easternDay : 25)
                 }
               }}
             >
@@ -437,7 +456,7 @@ export function TripMorning(
             <div className='nyActions'>
               <a
                 className='nyGold'
-                href='https://mail.google.com/mail/u/0/#search/from%3Aamtrak.com+subject%3Aeticket+12%2F24%2F2026'
+                href={'https://mail.google.com/mail/u/0/#search/from%3Aamtrak.com+subject%3Aeticket+'+(back?'%7B12%2F24%2F2026+12%2F27%2F2026%7D':'12%2F24%2F2026')}
                 target='_blank'
                 rel='noreferrer'
               >
@@ -456,7 +475,10 @@ export function TripMorning(
       </div>
       <div className='nyGrid'>
         <div>
-          {stage === 0 && travel}
+           {stage === 0 && <>{travel}
+            <article><small>BEFORE LEAVING</small>
+              {['Save train tickets offline and bring IDs','Test downloaded movies and headphones on both Alexa tablets','Keep rain gear, dinner and water handy','Count bags, check stove and lock up'].map((label,i)=><Check key={i} label={label} storageKey={kept+':leave'+i}/>)}
+            </article></>}
           {stage === 1 && hotel}
           {stage === 2 && agenda}
           {back && (
@@ -467,6 +489,7 @@ export function TripMorning(
                 {[
                   'Check drawers and bathroom',
                   'Collect plugs, watch pucks and cables',
+                  'Check the safe and look under beds for tablets and headphones',
                   'Count bags and return keys',
                 ].map((s, i) => (
                   <Check
@@ -503,6 +526,7 @@ export function TripMorning(
           userId={userId}
           title={trip.packingTitle}
           previousListId={previous}
+          repackKey={back ? kept+':repack' : undefined}
         />
       </article>
       {stage === 0 && (
@@ -512,7 +536,7 @@ export function TripMorning(
         </div>
       )}
       <footer>
-        Station buffer, hotel entry and checkout checks stay on this device.
+        Travel times, hotel entry and departure and checkout checks stay on this device.
         Packing is shared with the family.
       </footer>
     </section>

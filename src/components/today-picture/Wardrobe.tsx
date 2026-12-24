@@ -26,22 +26,22 @@ export function useWardrobe(enabled:boolean) {
 export function Wardrobe({days,who,rows,save,extra,toggle}:{
   days:ReturnType<typeof outlook>;who:string;rows:PackingRow[];save:(changes:Change[],message:string)=>Promise<boolean>;extra:boolean;toggle:()=>void
 }){
-  const [index,select]=useState(0)
-  const shelves=clothes(days,extra?2:1)
-  const shelf=shelves[index]
-  const relevant=rows.filter(r=>shelf.match.test(r.item)&&(!r.who||r.who===who))
-  const personal=relevant.filter(r=>r.who===who)
-  const covered=index===1?personal.some(r=>/coat|jacket/i.test(r.item)):personal.length>0
-  return <div className="wardrobe">
-    <div className="cubbies">{shelves.map((s,i)=><button key={s.name} type="button" aria-pressed={i===index} onClick={()=>select(i)}><span>{s.name}</span></button>)}</div>
-    <div>
-      <strong>Manhattan · Dec 24–27</strong>
-      <div className="outlook">{days.length?days.map(d=><div key={d.day}>{d.day}<br/><b>{d.low}–{d.high}°F</b><br/>{d.wet}% precip.</div>):'Forecast unavailable · winter fallback'}</div>
-      <h4>{who||'Everyone'} · {shelf.name}</h4>
-      <p>{shelf.tip}</p>
-      {index===2&&who&&!covered&&<button type="button" aria-pressed={extra} onClick={toggle}>Second spare {extra?'✓':'+'}</button>}
-      {relevant.map(r=><div className="npRow" key={r.id}><label><input type="checkbox" checked={r.completed} onChange={()=>void save([checked(r,!r.completed)],r.completed?'Reopened.':'Checked off.')}/>{r.who||'Shared'} · {r.item}</label></div>)}
-      {!who?<p>Choose a name above to plan their bag.</p>:!covered&&<><p>{shelf.item}</p><button type="button" className="npShare" onClick={()=>void save(added([shelf.item],who,rows),'Added for '+who+'.')}>+ Add for {who}</button></>}
-    </div>
+  const parts=clothes(days,extra?2:1)
+  const selected=rows.filter(r=>r.who===who && who)
+  const items=parts.map((part,i)=>({
+    ...part, saved:selected.find(r=>i===1?/winter coat|light jacket/i.test(r.item):part.match.test(r.item))
+  }))
+  return <div className="tripPrep">
+    <strong>Manhattan · Dec 24–27</strong>
+    <p>{days.length?days.map(d=>d.day+' '+d.low+'–'+d.high+'°F · '+d.wet+'%').join('  /  ')+' (peak precipitation chance)':'Forecast unavailable · winter suggestions'}</p>
+    <p>{parts[0].tip} {parts[1].tip}</p>
+    {who?<><h4>{who} · Four days, three nights</h4>
+      {!items[2].saved&&<button type="button" aria-pressed={extra} onClick={toggle}>Second spare {extra?'✓':'+'}</button>}
+      {items.map(({name,item,saved})=><div className="npRow" key={name}>
+        {saved?<label><input type="checkbox" checked={saved.completed} onChange={()=>void save([checked(saved,!saved.completed)],saved.completed?'Reopened.':'Checked off.')}/>{saved.item}</label>:
+        <><span style={{flex:1}}>{item}</span><button type="button" aria-label={'Add '+name+' for '+who} onClick={()=>void save(added([item],who,rows),'Added for '+who+'.')}>+</button></>}
+      </div>)}
+      <p>Keep dry socks, headphones, snacks and the tablets within reach. Test downloads in airplane mode.</p>
+    </>:<p>Choose a name above for quantities and checkoffs.</p>}
   </div>
 }
