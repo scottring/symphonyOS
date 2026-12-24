@@ -4,3 +4,5 @@ Tap + beside a person or Shared to add directly to that column.
 
 ## Travel Day on the wall
 Open Travel Day from the family board or New York packing header. Kitchen returns home. The shared screen skips account itineraries and email, keeps its own hotel selection and station settings, and links back to family packing. The shortcut requires the visible shared New York packing list.
+
+Print all opens the device print dialog with all people and shared gear, regardless of active filters. Checked items are marked X. Return mode prints the local return checks.

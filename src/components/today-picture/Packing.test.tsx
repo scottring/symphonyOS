@@ -178,3 +178,19 @@ it('adds an item directly to a person without changing the board filter',async()
  expect(store.savePackingChange).toHaveBeenCalledWith('list','me',expect.objectContaining({after:expect.objectContaining({text:'Sam — Scarf'})}))
  expect(screen.getByLabelText('Rain jackets')).toBeInTheDocument()
 })
+
+it('prints everyone and shared items with current checks even from a filtered board', async () => {
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {})
+  try {
+    store.loadPackingRows.mockResolvedValueOnce(shared().map(r => ({ ...r, completed: r.id === '2' })))
+    await board()
+    fireEvent.click(screen.getByText('Alex · 1'))
+    fireEvent.click(screen.getByRole('button', {name:'Print all'}))
+    expect(print).toHaveBeenCalledOnce()
+    const paper = document.querySelector('.packingPaper')!
+    expect(paper.textContent).toContain('AlexTabletSamXTabletSharedRain jackets')
+    expect(store.savePackingChange).not.toHaveBeenCalled()
+  } finally {
+    print.mockRestore()
+  }
+})

@@ -1,0 +1,22 @@
+.nyPack .npPrint { display:inline-flex; align-items:center; gap:7px; margin:4px 0; }
+.packingPaper { display:none }
+@media print {
+  .packingPaper, .packingPaper * { visibility:visible }
+  html:has(.packingPaper), body:has(> .packingPaper) {
+    display:block !important;
+    position:static !important;
+    height:auto !important;
+    overflow:visible !important;
+    background:white !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  body:has(> .packingPaper) > :not(.packingPaper) { display:none !important }
+  .packingPaper { display:block; color:black; font: 10pt/1.15 Arial,sans-serif; overflow-wrap:anywhere; padding: 3mm }
+  .packingPaper h1 { font:bold 22pt Georgia,serif; margin:0 0 12pt }
+  .paperGroups { columns:2; column-gap:22pt }
+  .paperGroups section { break-inside:avoid; padding-bottom:12pt }
+  .paperGroups h2 { border-top:1pt solid; font:bold 15pt Georgia,serif; padding:5pt 0; break-after:avoid }
+  .paperItem { display:flex; align-items:flex-start; break-inside:avoid; padding:1.5pt 0 }
+  .paperItem b { flex:none; border:1pt solid; width:10pt; height:10pt; font:bold 8pt/8pt Arial; text-align:center; margin:1pt 6pt 0 0 }
+}

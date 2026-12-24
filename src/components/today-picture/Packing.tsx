@@ -1,3 +1,4 @@
+import { PackingPrint } from './PackingPrint'
 import { Wardrobe, useWardrobe } from './Wardrobe'
 import { nycTrip } from './nycTrip'
 import { clothes } from '@/lib/packing/outfits'
@@ -403,6 +404,7 @@ export function PackingBoard({ repackKey, journey, wall=false, members, title, l
       <div className="npNames"  role="group" aria-label="Show">
         {filters.map((f) => <button key={f.key} data-pack-to={f.key===NOBODY?'':f.key||undefined} data-over={target===(f.key===NOBODY?'':f.key||undefined)} type="button"  aria-pressed={person === f.key} onClick={() => pick(f.key)}>{f.label} · {left(f.rows)}</button>)}
       </div>
+      <PackingPrint title={title} rows={rows} owners={holders} returned={repackKey ? returned : undefined} />
       {nyc && askHermes && <button type="button" onClick={()=>void ask('What is still missing for '+(person && person!==NOBODY?person:'the family')+'? Prioritize the next action given the journey, weather and current list. Respect prior corrections. Propose only missing items.',[])}>What’s missing?</button>}
       {prep && <Wardrobe days={days} who={person===NOBODY?'':person} rows={rows} save={save} extra={extra(person)} toggle={()=>setSpares({...spares,[person]:!extra(person)})}/>}
       <div className="npSay">
