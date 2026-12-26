@@ -1,0 +1,425 @@
+button.guideLaunch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 26px;
+  background: #126956;
+  color: white;
+  white-space: nowrap;
+  font:
+    600 15px/1.3 'DM Sans',
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.sc-card header:has(.guideLaunch) {
+  flex-wrap: wrap;
+}
+.guideDialog {
+  overflow: auto;
+  margin: auto;
+  padding: 0;
+  position: fixed;
+  inset: 0;
+  width: min(100%, 970px);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  border: none;
+  color-scheme: light;
+  background: #f9f7f1;
+  overscroll-behavior: contain;
+}
+.guideDialog::backdrop {
+  background: #051921aa;
+  backdrop-filter: blur(10px);
+}
+body:has(.guideDialog[open]) {
+  overflow: hidden;
+}
+.nyGuide,
+.nyGuide * {
+  box-sizing: border-box;
+}
+.nyGuide {
+  --jade: #096755;
+  --fog: #49616a;
+  --paper: #f9f7f1;
+  --ink: #142f39;
+  --serif: 'Crimson Pro', Georgia, serif;
+  text-align: left;
+  font:
+    16px/1.42 'DM Sans',
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  max-width: 970px;
+  margin: auto;
+  overflow-wrap: anywhere;
+  color-scheme: light;
+}
+.nyGuide :is(button, a, summary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font:
+    600 14px/1.2 'DM Sans',
+    system-ui,
+    sans-serif;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--jade);
+  background: none;
+  border: 0;
+  padding: 0;
+  touch-action: manipulation;
+}
+.nyGuide :is(button, a, summary):focus-visible {
+  outline: 3px solid #ce7a26;
+  outline-offset: 2px;
+}
+.nyGuide svg {
+  flex: none;
+}
+.nyGuide :is(p, h1, h2, h3, ol, li) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nyGuide .guideHero {
+  padding: calc(15px + env(safe-area-inset-top)) 6% 27px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  height: clamp(210px, 59vw, 340px);
+  background:
+    linear-gradient(0deg, #041d2cee, transparent 67%),
+    linear-gradient(145deg, #0b273977, transparent 43%),
+    url(/travel/ny-0.webp) 74% 12% / cover;
+  color: white;
+}
+.guideToolbar,
+.guideBar,
+.guideTime,
+.guideLinks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.guideToolbar,
+.guideBar {
+  justify-content: space-between;
+}
+.guideToolbar b {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font: 600 21px var(--serif);
+  letter-spacing: -0.5px;
+  text-shadow: 0 1px 6px #17283680;
+}
+.guideToolbar img {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #fff;
+  padding: 3px;
+  object-fit: contain;
+}
+.nyGuide .guideToolbar button {
+  padding: 0 14px;
+  background: #0a233bdb;
+  border-radius: 24px;
+  color: #fff;
+  white-space: nowrap;
+}
+.guideKicker,
+.guideTime time {
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+.nyGuide h1 {
+  font: 500 clamp(49px, 13vw, 72px) / 1.05 var(--serif);
+  letter-spacing: -2px;
+  color: white;
+  margin: 6px 0 0;
+}
+.guideBody {
+  padding: 11px 5% max(19px, env(safe-area-inset-bottom));
+  min-width: 0;
+}
+.nyGuide h2 {
+  font: 600 26px/1.1 var(--serif);
+  letter-spacing: -0.7px;
+}
+.guideBar {
+  margin: 0 0 6px;
+}
+.guideBar button {
+  white-space: nowrap;
+  padding: 0 4px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.nyGuide ol {
+  margin-left: 6px;
+}
+.nyGuide li {
+  position: relative;
+  padding: 0 0 18px 20px;
+  border-left: 1px solid #b8cec7;
+}
+.nyGuide li:last-child {
+  border-color: transparent;
+}
+.nyGuide li:before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: -6px;
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  background: #0d705e;
+  box-shadow: 0 0 0 4px var(--paper);
+}
+.nyGuide li.guideRide:before {
+  width: 9px;
+  height: 9px;
+  left: -5px;
+  top: 11px;
+  background: #fff;
+  border: 2px solid #699389;
+  box-sizing: border-box;
+}
+.guideTime {
+  min-height: 31px;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.guideTime time {
+  font-size: 13px;
+  letter-spacing: 0.75px;
+  color: var(--jade);
+  font-variant-numeric: tabular-nums;
+}
+.guideTime span {
+  font-size: 12px;
+  color: #515f6a;
+  background: #e9ecec;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+}
+.guideTime span[data-state='Tentative'] {
+  background: #f9e8c9;
+  color: #824609;
+}
+.guideTime span[data-state='Confirmed'] {
+  background: #d9eee4;
+  color: #095844;
+}
+.guideTime button {
+  margin: -7px 0 -7px auto;
+  min-width: 44px;
+}
+.guideCard {
+  background: white;
+  border: 1px solid #e2e6e2;
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 3px 14px #2c413908;
+}
+.guidePhoto {
+  display: block;
+  width: 100%;
+  height: clamp(109px, 33vw, 169px);
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+.guideCard:has(.guidePhoto[src$='ny-1.webp']) .guidePhoto {
+  object-position: 50% 72%;
+  height: clamp(84px, 24vw, 124px);
+}
+.guideCard .guideInfo {
+  padding: 15px 16px;
+}
+.nyGuide h3 {
+  font: 600 24px/1.09 var(--serif);
+  letter-spacing: -0.6px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+.guideLeg h3 {
+  font:
+    650 17px/1.25 'DM Sans',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.35px;
+}
+.guideInfo strong {
+  display: block;
+  margin-top: 5px;
+  color: var(--jade);
+  font-weight: 600;
+  font-size: 14px;
+}
+.guideInfo p {
+  white-space: pre-line;
+  font-size: 15px;
+  color: var(--fog);
+  margin: 7px 0 0;
+}
+.guideLinks {
+  margin: 13px 0 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.guideLinks a {
+  flex: 1;
+  background: #e9f3ef;
+  padding: 0 10px;
+  border-radius: 12px;
+}
+.guideLinks a:first-child:not(:last-child) {
+  background: var(--jade);
+  color: white;
+}
+.guideLeg .guideLinks {
+  margin: 0 0 -8px;
+}
+.guideLeg .guideLinks a {
+  flex: none;
+  background: none;
+  padding: 0;
+}
+.guideInfo summary {
+  margin: 4px 0 -10px;
+  list-style: none;
+  color: var(--fog);
+  font-size: 13px;
+}
+.guideInfo summary::-webkit-details-marker {
+  display: none;
+}
+.guideInfo details[open] svg {
+  transform: rotate(180deg);
+}
+.guideInfo details[open] p {
+  font-size: 14px;
+}
+.nyGuide .guideHotel {
+  width: 100%;
+  padding: 14px 17px;
+  background: #142f39;
+  color: #fff;
+  border-radius: 16px;
+  justify-content: flex-start;
+  gap: 13px;
+  font-size: 16px;
+}
+.guideHotel small {
+  display: block;
+  font-weight: 450;
+  font-size: 14px;
+  color: #dde8e7;
+  margin-top: 4px;
+}
+.guideHotel svg:last-child {
+  margin-left: auto;
+}
+.nyGuide footer {
+  color: #5a6969;
+  text-align: center;
+  font-size: 12px;
+  margin: 19px 0 0;
+}
+.nyGuide footer a {
+  min-height: 34px;
+  font-size: 13px;
+  text-decoration: underline;
+}
+.nyGuide.compact .guidePhoto {
+  display: none;
+}
+.nyGuide.compact .guideHero {
+  height: auto;
+  gap: 14px;
+  background: #142f39;
+}
+.nyGuide.compact h1 {
+  font-size: 32px;
+}
+@media screen and (min-width: 800px) {
+  .nyGuide {
+    display: grid;
+    grid-template-columns: 43% minmax(0, 1fr);
+    min-height: 100dvh;
+  }
+  .nyGuide .guideHero {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    background-position: 72% center;
+    padding-bottom: 58px;
+  }
+  .nyGuide .guideBody {
+    padding: 27px 7%;
+  }
+  .nyGuide .guideToolbar button {
+    background: #0e293c;
+  }
+}
+@media (max-width: 360px) {
+  .guideBody {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .nyGuide li {
+    padding-left: 14px;
+  }
+  .guideCard .guideInfo {
+    padding: 13px;
+  }
+  .guideKicker {
+    letter-spacing: 0.8px;
+  }
+  .guideLinks a {
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+@media print {
+  .nyGuide {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .nyGuide :is(button, details) {
+    display: none;
+  }
+  .nyGuide .guideBar {
+    min-height: 45px;
+  }
+}
+
+.sc-base .sc-card header button.guideLaunch {
+  background: #096755;
+  color: white;
+  padding: 8px 14px;
+}
+.nyGuide .guideToolbar {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}

@@ -1,3 +1,5 @@
+import { DayViewButton } from '../campus/NewYorkDay'
+import { preferDayView } from '../campus/newYorkRoute'
 import { hotelAddress, stationSuggestion } from './tripPhase'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -168,7 +170,8 @@ export function TripMorning(
   },
 ) {
   const sharedScreen = !!wall
-  const { hash } = useLocation()
+  const { hash, search: query } = useLocation()
+  const [showDayFirst] = useState(() => !hash && !sharedScreen && preferDayView(query))
   useEffect(() => {
     if (!sharedScreen && hash === '#family-packing') {
       document.getElementById('family-packing')?.scrollIntoView?.({block:'start'})
@@ -373,6 +376,8 @@ export function TripMorning(
   const agenda = (
     <article>
       <small>ITINERARY</small>
+      {!sharedScreen && plan && <DayViewButton trip={plan} date={'2026-12-' + day}
+        initial={showDayFirst && !manualDay && chosen === null && stage === 2 && !hash} />}
       <div className='nyActions'>
         {[24, 25, 26, 27].map((d) => (
           <button

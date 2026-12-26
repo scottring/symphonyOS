@@ -1,8 +1,10 @@
+import { DayViewButton } from './NewYorkDay'
+import { isNewYork, newYorkDate, preferDayView } from './newYorkRoute'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import { TripConnection } from './TripConnection'
 import { marker, markerKey, type AccountTrips } from './tripSync'
 import { PlaceNavigation } from '../layout/PageLinks'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { Check, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
 import { Sheet } from './Sheet'
@@ -17,7 +19,7 @@ function read(user: string) {
   }
 }
 function startDay(t: Trip | null) {
-  const today = localYmd(new Date())
+  const today = t && isNewYork(t) ? newYorkDate() : localYmd(new Date())
   return t && today >= t.first && today <= t.last ? today : 'Prepare'
 }
 type Editor =
@@ -31,6 +33,8 @@ type Editor =
   | 'Copy itinerary'
 
 export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string; userId: string; tasks?: ReactNode; store?: AccountTrips }) {
+  const { search } = useLocation()
+  const [showDayFirst, setShowDayFirst] = useState(() => preferDayView(search))
   const [saved, setSaved] = useState(() => read(userId))
   const { trip: t } = saved
   let linked = false
@@ -44,10 +48,15 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
     ? 'Changes sync privately to your Symphony account.'
     : 'Saved in this browser until you choose to sync. Use a personal device.'
   const [day, pick] = useState(() => startDay(t))
+  const selectDay = (value: string) => {
+    setShowDayFirst(false)
+    pick(value)
+  }
   const [edit, setEdit] = useState<{ kind: Editor; index?: number } | null>(null)
   const [message, warn] = useState('')
   const open = (kind: Editor, index?: number) => {
     warn('')
+    setShowDayFirst(false)
     setEdit({ kind, index })
   }
   const close = () => {
@@ -233,7 +242,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
           <>
             <nav aria-label="Itinerary">
               {['Prepare', ...days, 'Ideas'].map((d) => (
-                <button aria-pressed={day === d} key={d} onClick={() => pick(d)}>
+                <button aria-pressed={day === d} key={d} onClick={() => selectDay(d)}>
                   {d.includes('-') ? dayLabel(d, true) : d}
                 </button>
               ))}
@@ -279,6 +288,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
                   <>
                     <header>
                       <h2>{dayLabel(day)}</h2>
+                      <DayViewButton trip={t} date={day} initial={showDayFirst} />
                       <button onClick={() => open('Plan a stop')}>
                         <Plus size={18} />
                         Add stop
@@ -308,7 +318,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
                         .sort((a, b) => minutes(a.time) - minutes(b.time))[0]
                       return (
                         first && (
-                          <button className="sc-stop" key={d} onClick={() => pick(d)}>
+                          <button className="sc-stop" key={d} onClick={() => selectDay(d)}>
                             <time>{dayLabel(d, true)}</time>
                             <span>{first.title}</span>
                           </button>

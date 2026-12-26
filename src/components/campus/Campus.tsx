@@ -18,7 +18,7 @@ const travelStore = accountTrips(supabase)
 function TravelPage(props: React.ComponentProps<typeof Travel>) {
   const { lists } = useLists()
   const { nyc } = packingNavigation(lists, new URLSearchParams())
-  return <Travel {...props} travelDay={nyc ? travelDayPath : undefined} />
+  return <Travel key={props.userId} {...props} travelDay={nyc ? travelDayPath : undefined} />
 }
 
 export default function Campus({ userId }: { userId: string }) {
