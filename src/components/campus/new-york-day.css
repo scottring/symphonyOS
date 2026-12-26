@@ -32,6 +32,17 @@ button.guideLaunch {
   background: #f9f7f1;
   overscroll-behavior: contain;
 }
+/* Match the 1.2x phone zoom applied by the large-text setting in index.css. */
+@media (max-width: 768px) {
+  html.large-text .guideDialog {
+    height: calc(100dvh / 1.2);
+    max-height: calc(100dvh / 1.2);
+  }
+  html.large-text .guideKicker {
+    letter-spacing: 0.6px;
+    text-wrap: balance;
+  }
+}
 .guideDialog::backdrop {
   background: #051921aa;
   backdrop-filter: blur(10px);

@@ -55,6 +55,18 @@ it('recognizes a Gmail browser thread link without accepting redirects', () => {
   expect(ticket(url.replace('/#', '/?next=example#'))).toBeUndefined()
 })
 
+it('keeps account-specific Gmail links for both inline and standalone ticket notes', () => {
+  const url = 'https://mail.google.com/mail/u/?authuser=family%40example.com#all/123456789abcdef0'
+  for (const separator of [' ', '\n']) {
+    const details = 'Confirmed · Gershwin Theatre.' + separator + 'Tickets: ' + url + ' Arrive early.'
+    const [row] = dayRows([{ ...play, details }])
+    expect(row.tickets).toBe(url)
+    expect(row.note).toContain('Arrive early.')
+    expect(row.note).not.toContain('mail.google.com')
+    expect(dayRows([{ ...play, details: details.replace('#all', '&next=example#all') }])[0].tickets).toBeUndefined()
+  }
+})
+
 it('skips and restores flexible stops without changing the source or hiding tickets', () => {
   const original = JSON.stringify(trip)
   render(<NewYorkDay date={date} trip={trip} />)

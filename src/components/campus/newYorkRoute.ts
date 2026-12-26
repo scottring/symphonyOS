@@ -7,14 +7,17 @@ export const map = (destination: string, mode = 'transit') =>
   mode
 
 // Only offer a ticket shortcut for an actual Gmail message, never a URL guessed from the title.
+const ticketPattern = /\bTickets:[ \t]*(https:\/\/mail\.google\.com\/mail\/\S+)/i
 function ticketLink(note: string) {
-  const candidate = note.match(/^Tickets:\s*(https:\/\/mail\.google\.com\/mail\/\S+)\s*$/im)?.[1]
+  const candidate = note.match(ticketPattern)?.[1]
   if (!candidate) return
   const url = new URL(candidate)
   if (
     url.origin === 'https://mail.google.com' &&
-    /^\/mail\/(?:u\/\d+\/)?$/.test(url.pathname) &&
-    !url.search &&
+    /^\/mail\/(?:u\/(?:\d+\/)?)?$/.test(url.pathname) &&
+    (!url.search ||
+      (url.searchParams.size === 1 &&
+        /^(?:\d+|[^\s@&]+@[^\s@&]+)$/.test(url.searchParams.get('authuser') ?? ''))) &&
     /^#(?:inbox|all)\/(?:[a-f0-9]{16}|FM[a-zA-Z0-9_-]{18,100})$/i.test(url.hash)
   )
     return url.href
@@ -45,7 +48,7 @@ export function dayRows(stops: Stop[]): Row[] {
     const tentative = /\btentative\b/i.test(title + ' ' + details)
     const status = tentative ? 'Tentative' : /^Confirmed\b/i.test(details) ? 'Confirmed' : undefined
     const tickets = ticketLink(details)
-    const note = tickets ? details.replace(/^Tickets: .*$/im, '').trim() : details
+    const note = tickets ? details.replace(ticketPattern, '').trim() : details
     const base = { time, status, tickets }
     if (/\bAMNH\b/i.test(title) && /Hayden Planetarium/i.test(details)) {
       const walk = details.match(/leave the hotel at (\d+:\d\d [AP]M)/i)
