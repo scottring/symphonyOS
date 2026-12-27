@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowUp, MessagesSquare, X } from 'lucide-react'
 import { minute, suggestion, type Block, type Turn } from '../../../../supabase/functions/_shared/weekDraft'
-import { findPlanner, planWeek, type Provider } from '@/lib/week/planProvider'
+import { findPlanner, planWeek, prepareDevice, type Provider, type Setup } from '@/lib/week/planProvider'
 import { backgroundArt } from '@/components/place/panoramas'
 import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import { eventDays } from '@/lib/week/journalSpread'
@@ -80,6 +80,8 @@ export function WeekConversation({
   const art = backgroundArt(sceneryBackground)
   const [provider, setProvider] = useState<Provider | null>(null)
   const [checking, setChecking] = useState(false)
+  const [setup, setSetup] = useState<Setup>()
+  const [progress, setProgress] = useState<number>()
   const targets = useRef(new Map<string, HTMLElement>())
   const dates = days.map((d) => d.key)
   const [draft, setDraft] = useState(empty)
@@ -107,28 +109,42 @@ export function WeekConversation({
       setTemporary(true)
     }
   }
-  async function connect() {
-    if (controller.current || provider) return
+  async function connect(prepare = false) {
+    if (controller.current || provider || (prepare && !setup)) return
     const req = new AbortController()
     controller.current = req
-    const timeout = setTimeout(() => req.abort(), 12000)
+    const timeout = setTimeout(() => req.abort(), prepare ? 15 * 60_000 : 12000)
     setChecking(true)
+    setSetup(undefined)
+    setProgress(prepare ? 0 : undefined)
     setMessage('')
     try {
-      const next = await findPlanner(owner, req.signal)
-      if (!req.signal.aborted && next) {
+      const next = prepare
+        ? await prepareDevice(owner, req.signal, setProgress)
+        : await findPlanner(owner, req.signal, (state) => {
+            req.signal.throwIfAborted()
+            setSetup(state)
+            setMessage(
+              state === 'downloadable'
+                ? 'Your browser can run AI here. Setup may download several GB. Use Wi-Fi. Your week stays on this device.'
+                : 'Your browser is downloading on-device AI. You can follow its progress here.',
+            )
+          })
+      req.signal.throwIfAborted()
+      if (next) {
         setDraft(recall(storageKey, dates))
         setProvider(next)
+        input.current?.focus()
       }
-      if (!next || req.signal.aborted)
-        setMessage(
-          'Week planning needs a connected assistant or an installed on-device model. No calendar details were sent.',
-        )
     } catch (e) {
       setMessage(
-        e instanceof Error && e.name === 'Error'
-          ? e.message
-          : 'Couldn’t connect to the planner. Please retry.',
+        req.signal.aborted
+          ? 'The connection timed out. Check your network and retry.'
+          : e instanceof Error && e.name === 'Error'
+            ? e.message
+            : prepare
+              ? 'Your browser couldn’t finish setup. Check free space and Wi-Fi, then retry. No calendar details were sent.'
+              : 'Couldn’t connect to the planner. Please retry.',
       )
     } finally {
       clearTimeout(timeout)
@@ -336,15 +352,24 @@ export function WeekConversation({
               </form>
               <div role="status">
                 {checking
-                  ? 'Checking AI availability…'
+                  ? progress === undefined
+                    ? 'Checking AI availability…'
+                    : progress === 100
+                      ? 'Finishing on-device setup…'
+                      : 'Preparing on-device AI… ' + progress + '%'
                   : busy === 'asking'
                     ? 'Reading your week…'
                     : busy === 'saving'
                       ? 'Saving…'
                       : message}
               </div>
+              {!checking && setup && (
+                <button type="button" className="sw-launch" onClick={() => void connect(true)}>
+                  {setup === 'downloadable' ? 'Set up on-device AI' : 'Show download progress'}
+                </button>
+              )}
               {!checking && !provider && message && (
-                <button type="button" className="sw-launch" onClick={() => void connect()}>
+                <button type="button" className={setup ? undefined : 'sw-launch'} onClick={() => void connect()}>
                   Retry connection
                 </button>
               )}

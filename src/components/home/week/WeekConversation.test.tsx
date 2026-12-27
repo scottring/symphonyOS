@@ -213,6 +213,90 @@ describe('Week conversation', () => {
     expect(props.onSave).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['downloadable', 'Set up on-device AI'],
+    ['downloading', 'Show download progress'],
+  ])('requires a click for %s and keeps the week out of setup', async (state, action) => {
+    const server = vi.fn(async () => Response.json({}, { status: 400 }))
+    vi.stubGlobal('fetch', server)
+    const availability = vi.fn().mockResolvedValueOnce(state).mockResolvedValue('available')
+    const destroy = vi.fn()
+    const prompt = vi.fn(async () => JSON.stringify({ reply: 'How about ten?', blocks: [block] }))
+    let finish!: () => void
+    const waiting = new Promise<void>((resolve) => { finish = resolve })
+    const create = vi.fn(async ({ monitor }) => {
+      monitor?.({ addEventListener: (_: string, cb: (e: { loaded: number }) => void) => cb({ loaded: 0.36 }) })
+      await waiting
+      return { prompt, destroy }
+    })
+    vi.stubGlobal('LanguageModel', { availability, create })
+    render(<WeekConversation {...props} />)
+    await open(false)
+    const setup = await screen.findByRole('button', { name: action })
+    send('Help me write')
+    expect(create).not.toHaveBeenCalled()
+    fireEvent.click(setup)
+    await screen.findByText(/36%/)
+    expect(JSON.stringify(create.mock.calls)).not.toMatch(/Dentist|Help me write/)
+    expect(screen.getByRole('button', { name: 'Send to planner' })).toBeDisabled()
+    finish()
+    await screen.findByText('Planning with On-device AI')
+    expect(screen.getByRole('textbox')).toHaveValue('Help me write')
+    expect(prompt).not.toHaveBeenCalled()
+    expect(destroy).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Send to planner' }))
+    await screen.findByText('How about ten?')
+    expect(server).toHaveBeenCalledOnce()
+    expect(prompt).toHaveBeenCalledOnce()
+    expect(props.onSave).not.toHaveBeenCalled()
+  })
+
+  it('handles unsupported browsers without offering setup', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 400 }))
+    vi.stubGlobal('LanguageModel', undefined)
+    render(<WeekConversation {...props} />)
+    await open(false)
+    await screen.findByText(/up-to-date Chrome/)
+    expect(screen.queryByText('Set up on-device AI')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Send to planner' })).toBeDisabled()
+  })
+
+  it('checks membership again after setup before revealing the draft', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 400 }))
+    sessionStorage.setItem(props.storageKey, JSON.stringify({
+      turns: [{ role: 'assistant', text: 'private words' }], blocks: [block],
+    }))
+    vi.stubGlobal('LanguageModel', {
+      availability: async () => 'downloadable',
+      create: async () => ({ destroy: vi.fn() }),
+    })
+    render(<WeekConversation {...props} />)
+    await open(false)
+    const setup = await screen.findByText('Set up on-device AI')
+    surface.value = 'display'
+    fireEvent.click(setup)
+    await screen.findByText('Open Week in your private Symphony account.')
+    expect(screen.queryByText('private words')).toBeNull()
+    expect(screen.queryByText(block.title)).toBeNull()
+  })
+
+  it('allows recovery from a failed download without losing the prompt', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({}, { status: 400 }))
+    vi.stubGlobal('LanguageModel', {
+      availability: async () => 'downloadable',
+      create: async () => { throw new DOMException('failed', 'NotAllowedError') },
+    })
+    render(<WeekConversation {...props} />)
+    await open(false)
+    const setup = await screen.findByText('Set up on-device AI')
+    send('Help me write')
+    fireEvent.click(setup)
+    await screen.findByText(/couldn’t finish setup/)
+    fireEvent.click(screen.getByText('Retry connection'))
+    await screen.findByText('Set up on-device AI')
+    expect(screen.getByRole('textbox')).toHaveValue('Help me write')
+  })
+
   it('refuses a paired display before reading the draft or contacting either model', async () => {
     surface.value = 'display'
     const availability = vi.fn()
