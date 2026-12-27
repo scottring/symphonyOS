@@ -32,12 +32,13 @@ interface Props {
 export function WallV2ListSheetContainer({
   travelDay, onTravelDay, members=[], userId, lists: available, initialListId, pinnedIds, onTogglePin, onError, onClose,
 }: Props) {
+  const [openedAt] = useState(Date.now)
   const lists = useMemo(() => {
     const recent = available.filter(isFamilyPackingList).filter(l=>!/^test\b/i.test(l.title))
-      .filter(l => Date.now() - l.createdAt.getTime() < 14 * 86400000)
+      .filter(l => openedAt - l.createdAt.getTime() < 14 * 86400000)
       .sort((a,b) => b.createdAt.getTime() - a.createdAt.getTime())
     return [...recent, ...available.filter(l => !recent.includes(l))]
-  }, [available])
+  }, [available, openedAt])
   const [selectedListId, setSelectedListId] = useState<string | null>(
     initialListId ?? lists[0]?.id ?? null,
   );
