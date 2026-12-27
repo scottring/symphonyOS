@@ -72,3 +72,11 @@ export function keepChecks(trip: Trip, before: Trip | null) {
   )
   return { ...trip, list }
 }
+
+// Retain the source index so editing a sorted row updates the right stop.
+export function orderedStops(trip: Trip, date: string) {
+  const label = dayLabel(date)
+  return trip.schedule.map((s, i) => ({ ...s, i }))
+    .filter(s => s.day === label)
+    .sort((a, b) => minutes(a.time) - minutes(b.time))
+}

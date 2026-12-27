@@ -1,4 +1,4 @@
-import { dayLabel, minutes, type Stop, type Trip } from './itinerary'
+import { orderedStops, minutes, type Stop, type Trip } from './itinerary'
 
 export const map = (destination: string, mode = 'transit') =>
   'https://www.google.com/maps/dir/?api=1&destination=' +
@@ -23,6 +23,11 @@ function ticketLink(note: string) {
     return url.href
 }
 
+export function stopDetails(details: string) {
+  const tickets = ticketLink(details)
+  return { tickets, note: tickets ? details.replace(ticketPattern, '').trim() : details }
+}
+
 type Row = {
   time: string
   title: string
@@ -37,7 +42,7 @@ type Row = {
 }
 
 export function stopsForDay(trip: Trip, date: string) {
-  return trip.schedule.filter((stop) => stop.day === dayLabel(date))
+  return orderedStops(trip, date)
 }
 
 // Route suggestions belong only to the stops whose notes actually request them.
@@ -46,9 +51,8 @@ export function dayRows(stops: Stop[]): Row[] {
   const rows: Row[] = []
   for (const { time, title, details } of stops) {
     const tentative = /\btentative\b/i.test(title + ' ' + details)
-    const status = tentative ? 'Tentative' : /^Confirmed\b/i.test(details) ? 'Confirmed' : undefined
-    const tickets = ticketLink(details)
-    const note = tickets ? details.replace(ticketPattern, '').trim() : details
+    const status = tentative ? 'Tentative' : /^Confirmed\b/im.test(details) ? 'Confirmed' : undefined
+    const { tickets, note } = stopDetails(details)
     const base = { time, status, tickets }
     if (/\bAMNH\b/i.test(title) && /Hayden Planetarium/i.test(details)) {
       const walk = details.match(/leave the hotel at (\d+:\d\d [AP]M)/i)
@@ -129,6 +133,12 @@ export function dayRows(stops: Stop[]): Row[] {
         ]
           .filter(Boolean)
           .join(' '),
+      })
+    } else if (/Circle Line/i.test(title) && /\bPier 83\b/i.test(title + ' ' + details)) {
+      rows.push({
+        ...base, title,
+        note: status === 'Confirmed' ? note.replace(/^Confirmed[ \t]*$/im, '').trim() : note,
+        route: map('Circle Line Sightseeing Cruises, Pier 83, W 42nd St'),
       })
     } else rows.push({ ...base, title, note })
   }

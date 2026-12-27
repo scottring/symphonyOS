@@ -51,7 +51,7 @@ function Row({ item, onOpen }: { item: ForwardItem; onOpen: (id: string) => void
     <li className="today-cu-row">
       <span className="today-cu-icon" aria-hidden="true"><KindIcon title={item.title} size={16} /></span>
       <button type="button" className="min-w-0 text-left text-neutral-700 hover:text-neutral-900" disabled={!item.id} onClick={() => item.id && onOpen(item.id)}>
-        {displayTitle(item.title)}
+        {item.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(item.title)}
         {!item.isAllDay && <span className="text-neutral-500"> · {item.when.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(':00', '')}</span>}
       </button>
     </li>
@@ -84,7 +84,7 @@ export function TodayComingUp({ items, onOpen }: { items: readonly ForwardItem[]
                   onClick={() => setOpened((s) => new Set(s).add(day.key))}>
                   <ChevronRight size={15} aria-hidden="true" />
                   <span className="tabular-nums">{shortDay(day.when)}</span>
-                  <span> · {day.items.length === 1 ? displayTitle(day.items[0].title) : `${day.items.length} things`}</span>
+                  <span> · {day.items.length === 1 ? (day.items[0].pickupConflict ? 'Check school pickup' : displayTitle(day.items[0].title)) : `${day.items.length} things`}</span>
                 </button>
               )}
             </div>

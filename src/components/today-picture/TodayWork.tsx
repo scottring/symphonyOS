@@ -1,3 +1,4 @@
+import { isSchoolPickup } from '@/lib/today/noSchool'
 import { useEffect, useState } from 'react'
 import type { TimelineItem } from '@/types/timeline'
 import type { AgendaEntry } from '@/lib/today/agenda'
@@ -70,10 +71,14 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
   const skipped = visible.filter(i => i.skipped)
   const details = (i: TimelineItem) => {
     const time = times.get(i.id)
-    if (!time) return null
+    const warning = page.checkSchoolPickup && i.type === 'task' && !i.completed && !i.skipped &&
+      (time || i.originalTask?.scheduledFor) && isSchoolPickup(i.title)
+      ? <span className="tp-stop-warn">No school · Check pickup</span> : null
+    if (!time) return warning
     const clash = clashes.get(i.id)
     const overlap = overlaps.get(i.id)
     return <>
+      {warning}
       <span className="tp-todo-sub">{formatTimeLong(time.start)}{time.hasEnd && ' – ' + formatTimeLong(time.end)}{i.location && ' · ' + i.location}</span>
       {i.subtitle && <span className="tp-todo-sub">{i.subtitle}</span>}
       {clash ? <span className="tp-stop-warn">Clashes with {clash.with}, {sayClock(clash.start)} to {sayClock(clash.end)}</span>

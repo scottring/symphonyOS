@@ -93,6 +93,7 @@ import { canOrderTodo, moveTodo, orderTodo } from '@/lib/today/todoOrder'
 import { resolveDrop, writeMoveAndRegisterUndo, SCALE_DROP_ID, type DropIntent } from '@/lib/today/todayDrop'
 import { useCalendarPermissions } from '@/hooks/useCalendarPermissions'
 import { selectUpNext, formatUpNextStatus } from '@/lib/today/upNext'
+import { pickupConflict, noSchoolReason } from '@/lib/today/noSchool'
 import { comingUp } from '@/lib/today/forwardLook'
 import { NeedsYourOK } from './NeedsYourOK'
 import { selectHorizonPool } from '@/lib/today/horizons'
@@ -338,7 +339,11 @@ export function TodayView({
   // this device (the calendar was wrong, or the kids went in after all).
   const schoolKey = `symphony-school-routines-shown:${localYmd(viewedDate)}`
   const [schoolShownDays, setSchoolShownDays] = useState<Record<string, boolean>>({})
-  const showSchoolRoutines = schoolShownDays[schoolKey] ?? (() => { try { return localStorage.getItem(schoolKey) === '1' } catch { return false } })()
+  const schoolShown = useCallback((key: string) => {
+    if (key in schoolShownDays) return schoolShownDays[key]
+    try { return localStorage.getItem(key) === '1' } catch { return false }
+  }, [schoolShownDays])
+  const showSchoolRoutines = schoolShown(schoolKey)
   const setShowSchoolRoutines = (on: boolean) => {
     setSchoolShownDays((m) => ({ ...m, [schoolKey]: on }))
     try { if (on) localStorage.setItem(schoolKey, '1'); else localStorage.removeItem(schoolKey) } catch { /* private window: this visit only */ }
@@ -489,7 +494,9 @@ export function TodayView({
   const comingUpItems = useMemo(() => {
     const match = makeAssigneeFilter(selectedAssignees ?? [])
     return comingUp(tasks.filter((t) => match(t.assignedTo, t.assignedToAll)), viewedDate)
-  }, [tasks, selectedAssignees, viewedDate])
+      .map(item => pickupConflict(events, item, schoolShown('symphony-school-routines-shown:' + localYmd(item.when)))
+        ? { ...item, pickupConflict: true } : item)
+  }, [tasks, selectedAssignees, viewedDate, events, schoolShown])
   // A placement saved on the page itself (a task dragged onto the day or a
   // time on it): the Day session hears it, and on its pick step it counts
   // as a pick.
@@ -1415,6 +1422,7 @@ export function TodayView({
         sentence={statusLine}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         schoolOff={data.schoolOff}
+        checkSchoolPickup={!showSchoolRoutines && !!noSchoolReason(events, viewedDate)}
         onShowSchool={setShowSchoolRoutines}
         specials={specials}
         otherAllDay={otherAllDay}

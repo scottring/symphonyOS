@@ -33,6 +33,7 @@ export interface TodayPictureProps {
   /** The day in one sentence (daySentence.ts). */
   email?: ReactNode
   sentence: ReactNode
+  checkSchoolPickup?: boolean
   schoolOff?: import('@/lib/today/types').TodayData['schoolOff']
   onShowSchool?: (show: boolean) => void
   specials: PictureSpecial[]
@@ -206,8 +207,8 @@ export function TodayPicture(props: TodayPictureProps) {
                     <li key={c.id ?? `${c.title}-${i}`}>
                       <span className="tp-next-when">{comingUpWhen(c)}</span>
                       {c.id
-                        ? <button type="button" onClick={() => onOpenTask(c.id!)}>{displayTitle(c.title)}</button>
-                        : <span>{displayTitle(c.title)}</span>}
+                        ? <button type="button" onClick={() => onOpenTask(c.id!)}>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</button>
+                        : <span>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</span>}
                     </li>
                   ))}
                 </ul>

@@ -1,5 +1,5 @@
 import { DayViewButton } from '../campus/NewYorkDay'
-import { preferDayView } from '../campus/newYorkRoute'
+import { preferDayView, stopDetails } from '../campus/newYorkRoute'
 import { hotelAddress, stationSuggestion } from './tripPhase'
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -98,14 +98,8 @@ function HotelRoute(
 }
 
 import { phase, stages, trainReport } from './tripPhase'
-import { accountTrips } from '../campus/tripSync'
-import {
-  dayLabel,
-  parseTrip,
-  type Trip as Plan,
-  tripKey,
-} from '../campus/itinerary'
-import { supabase } from '@/lib/supabase'
+import { useNewYorkPlan } from './useNewYorkPlan'
+import { stationTarget, trainDeparture, travelAgenda } from './returnPlan'
 import { Link, useLocation } from 'react-router-dom'
 function clock(minutes: number) {
   const hour = Math.floor(minutes / 60)
@@ -114,11 +108,12 @@ function clock(minutes: number) {
 }
 
 function StationTiming(
-  { storageKey, back }: { storageKey: string; back: boolean },
+  { storageKey, back, target }: { storageKey: string; back: boolean; target: number | undefined },
 ) {
-  const departure = back ? 904 : trip.departs
+  const departure = trainDeparture(back)
   const [ride, setRide] = useKept(storageKey + ':journey', back ? 25 : 15)
-  const [minutes, setMinutes] = useKept(storageKey, 20)
+  const [buffer, setMinutes] = useKept(storageKey, 20)
+  const minutes = target === undefined ? buffer : departure - target
   return (
     <>
       <h3 aria-live='polite'>
@@ -127,7 +122,9 @@ function StationTiming(
           {clock(departure - minutes)}
         </span>
       </h3>
-      <div className='nyTiming'>
+      {target !== undefined ? (
+        <p>{minutes} min before departure · <Link to="/travel?view=trip">Edit in Travel</Link></p>
+      ) : <div className='nyTiming'>
         <span>Station buffer</span>
         <div role='group' aria-label='Station buffer'>
           <button
@@ -148,7 +145,7 @@ function StationTiming(
             +
           </button>
         </div>
-      </div>
+      </div>}
       <label>Travel time including pickup
         <select value={ride} onChange={e=>setRide(Number(e.target.value))}>
           {Array.from({length:24},(_,i)=>(i+1)*5).map(m=><option key={m} value={m}>{m} min</option>)}
@@ -194,7 +191,7 @@ export function TripMorning(
   const current = phase(now), stage = chosen ?? current, back = stage === 3
   const [manualDay,selectDay] = useState(false)
   const [report, update] = useState('Checking train…')
-  const [plan, show] = useState<Plan | null>(null)
+  const plan = useNewYorkPlan(sharedScreen ? null : userId)
   const [confirmation, saveCode] = useKept(kept + ':confirmation', '')
   const [day, setDay] = useState(() =>
     Math.min(
@@ -212,24 +209,8 @@ export function TripMorning(
   )
   useEffect(() => {
     const timer = setInterval(() => tick(Date.now()), 30000)
-    if (sharedScreen) return () => clearInterval(timer)
-    let active = true
-    function accept(t: Plan | null) {
-      if (active && t?.first === '2026-12-24' && t.last === '2026-12-27') {
-        show(t)
-      }
-    }
-    try {
-      accept(parseTrip(localStorage.getItem(tripKey(userId)) || ''))
-    } catch { /* no local itinerary */ }
-    void accountTrips(supabase).load(userId).then((r) =>
-      accept(r?.plan ?? null)
-    ).catch(() => {})
-    return () => {
-      active = false
-      clearInterval(timer)
-    }
-  }, [userId, sharedScreen])
+    return () => clearInterval(timer)
+  }, [])
   useEffect(() => {
     let active = true
     const check = () =>
@@ -346,10 +327,12 @@ export function TripMorning(
       <small>
         <Car /> TO THE STATION
       </small>
+      {sharedScreen && <p>Estimate for this display only. Check Travel on your phone for your saved plan.</p>}
       <StationTiming
         key={station}
         storageKey={kept + ':station' + (back ? 'Return' : '')}
         back={back}
+        target={stationTarget(plan, back)}
       />
       <div className='nyActions'>
         <a
@@ -389,19 +372,14 @@ export function TripMorning(
           </button>
         ))}
       </div>
-      {day === 24 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-24') && /Amtrak 176/i.test(s.title)) && <p>4:08 PM · Train 176 to New York</p>}
-      {plan?.schedule.filter((s) => s.day === dayLabel('2026-12-' + day)).map((
-        s,
-        i,
-      ) => (
-        <p key={i}>
-          {stationSuggestion(day,s.title,s.details) ? 'See adjustable station timing · ' : s.time+' · '}{s.title}
-          <br />
-          {s.details}
+      {travelAgenda(plan, day).map(s => {
+        const { note, tickets } = stopDetails(s.details)
+        return <p key={s.i} className="sentry-block">
+          {stationSuggestion(day, s.title, s.details) && /^Leave for/i.test(s.title) ? 'See station timing' : s.time || 'Flexible'} · {s.title}
+          {note && <><br /><span style={{ whiteSpace: 'pre-line' }}>{note}</span></>}
+          {tickets && <><br /><a href={tickets} target="_blank" rel="noreferrer">Open tickets ↗</a></>}
         </p>
-      ))}
-      {day === 27 && !plan?.schedule.some(s=>s.day===dayLabel('2026-12-27') && /Amtrak 87/i.test(s.title)) && <p>3:04 PM · Train 87 to Baltimore</p>}
-
+      })}
       {(day===25||day===26)&&<details open={day===26}>
         <summary>Weekend ideas · check availability</summary>
         {day===26&&<p><a href="https://www.broadway.com/shows/the-lion-king/event/21762463/12-26-2026/1400/" target="_blank" rel="noreferrer">The Lion King · Saturday 2 PM ↗</a><br/>Minskoff Theatre · Check four seats together and total price before booking.</p>}
