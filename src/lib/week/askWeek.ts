@@ -103,12 +103,21 @@ export function conflict(b: Block, draft: Block[], busy: Booking[], now: Date) {
   return other ? 'Overlaps ' + other.title : ''
 }
 
+// Temporary review endpoint. Only Week on the review project's Vercel
+// deployment URLs opts in. The server also pins one exact preview origin.
+// Neither the hostname nor query parameters supply the request destination.
+export function weekFunctionName(origin: string) {
+  return /^https:\/\/symphony-rebuild-[a-z0-9]{9}-scottrings-projects\.vercel\.app$/.test(origin)
+    ? 'week-draft-preview-1227'
+    : agentFunctionName()
+}
+
 async function request(owner: string, payload: object, signal: AbortSignal) {
   const {
     data: { session },
   } = await supabase.auth.getSession()
   if (!session || session.user.id !== owner) throw new Error('Reopen Week after signing in again.')
-  const res = await fetch(import.meta.env.VITE_SUPABASE_URL + '/functions/v1/' + agentFunctionName(), {
+  const res = await fetch(import.meta.env.VITE_SUPABASE_URL + '/functions/v1/' + weekFunctionName(window.location.origin), {
     method: 'POST',
     signal,
     headers: {
