@@ -12,7 +12,7 @@ A draft stays in this tab for this account, range and filter combination. Clear 
 
 Opening the planner checks the signed-in member and sends a capability check without schedule details. The dedicated week mode uses the configured Claude model and the existing allowance controls. Only after Send does Claude receive visible titles and times, proposed blocks and recent chat. The checkbox includes the private “What Symphony knows” note. It starts off. The planner never writes the note.
 
-If the deployed function lacks week support, the planner can use the browser’s already installed on-device language model. This path has no memory note, server model call or automatic model download. The provider is shown before sending and stays fixed during the conversation. No rules-based replies or ordinary action-taking agent calls. When neither is ready, the draft stays in storage and the user can retry.
+If the deployed function lacks week support, the planner can use the browser’s on-device language model. When available for download, **Set up on-device AI** starts browser setup only after you click. This may download several GB. **Show download progress** follows a pending download. Keep the tab open and use Wi-Fi. The setup step does not pass your week to the model. When the browser lacks this feature, try current desktop Chrome on an eligible device. This path has no memory note, server model call or automatic model download. The provider is shown before sending and stays fixed during the conversation. No rules-based replies or ordinary action-taking agent calls. When neither is ready, the draft stays in storage and the user can retry.
 
 ## Preview and release checks
 
