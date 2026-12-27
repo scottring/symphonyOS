@@ -231,3 +231,18 @@ it('exposes Campus, Travel and chat and lets the menu close without leaving Toda
   await userEvent.click(screen.getByRole('button', {name:'Chat with Symphony'}))
   expect(trigger.closest('details')).not.toHaveAttribute('open')
 })
+
+it('keeps a conflicting pickup editable alongside the separate activity', async () => {
+  const task = item({ id: 'task-p', type: 'task', title: 'School pickup', startTime: day(15) })
+  const props = setup({
+    checkSchoolPickup: true, dayItems: [task], todo: [task],
+    comingUp: [
+      { id: 'p', title: 'Pick up kids at school', when: day(15), isAllDay: false, pickupConflict: true },
+      { id: 's', title: 'Ice skating', when: day(16), isAllDay: false },
+    ],
+  })
+  expect(screen.getByText('No school · Check pickup')).toBeVisible()
+  expect(screen.getByRole('button', { name: 'Ice skating' })).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: /Check pickup.*Pick up kids/ }))
+  expect(props.onOpenTask).toHaveBeenCalledWith('p')
+})

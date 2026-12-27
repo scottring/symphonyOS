@@ -58,3 +58,17 @@ describe('school routines', () => {
     expect(schoolRoutinesOff(rs).map((r) => r.id)).toEqual(['m', 'm1'])
   })
 })
+
+import { pickupConflict } from './noSchool'
+
+it('flags only the school leg of a break-day task and respects the date override', () => {
+  const events = [allDay('School Winter Break', '2026-12-23', '2027-01-04')]
+  const task = { title: 'Pick up kids at school → ice skating by 4:30', when: new Date(2026, 11, 29, 15, 30) }
+  expect(pickupConflict(events, task, false)).toBe(true)
+  expect(pickupConflict(events, task, true)).toBe(false)
+  expect(pickupConflict(events, { ...task, when: new Date(2027, 0, 4) }, false)).toBe(false)
+  expect(pickupConflict(events, { ...task, title: 'FFG pickup' }, false)).toBe(true)
+  for (const title of ['Skating', 'Pick up kids from school camp', 'Pick up school supplies', 'Walk home']) {
+    expect(pickupConflict(events, { ...task, title }, false)).toBe(false)
+  }
+})

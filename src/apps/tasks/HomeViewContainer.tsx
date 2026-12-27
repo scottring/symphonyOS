@@ -1,3 +1,4 @@
+import { TodayTrip } from '@/components/today-picture/TodayTrip'
 import { PackingBoard } from '@/components/today-picture/Packing'
 import {TripMorning} from '@/components/today-picture/TripMorning'
 import {packingNavigation, travelDayPath} from '@/components/today-picture/tripNavigation'
@@ -923,6 +924,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
           {shortcut.title === nycTrip.packingTitle ? <>
             <button className="min-h-11 font-semibold text-[#ffdfab]" onClick={() => navigate(travelDayPath)}>New York · Travel Day →</button>
             <button className="ml-auto min-h-11 rounded-full border border-white/40 px-4" onClick={() => navigate(travelDayPath+'#family-packing')}>Packing list</button>
+            {userId && <TodayTrip user={userId} date={localYmd(viewedDate)} />}
           </> : <button className="min-h-11" onClick={() => navigate('/today?packList='+encodeURIComponent(shortcut.id))}>{shortcut.title} →</button>}
         </div>
       )}

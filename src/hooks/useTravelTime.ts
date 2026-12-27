@@ -5,6 +5,8 @@ import { routeMode, type TravelChoice } from '@/lib/travelChoice'
 import type { TravelMode } from '@/types/directions'
 
 interface TravelTimeTarget {
+  title?: string
+  type?: string
   location?: string | null
   locationPlaceId?: string | null
   /** Google sometimes keeps a Teams/Meet join link here, not in `location`. */
@@ -33,9 +35,12 @@ export function useTravelTime(
 ): string | null {
   const [label, setLabel] = useState<string | null>(null)
   const { location, locationPlaceId, meetingUrl } = target
+  // A rail reservation may be hundreds of miles from the home address.
+  // Directions to a separate station pickup still work as usual.
+  const train = target.type === 'event' && /^(?:Train to\b|Amtrak\s+#?\d+\b)/i.test(target.title?.trim() ?? '')
 
   useEffect(() => {
-    if (!enabled || !isTravelDestination(location, locationPlaceId, meetingUrl)) {
+    if (train || !enabled || !isTravelDestination(location, locationPlaceId, meetingUrl)) {
       setLabel(null)
       return
     }
@@ -71,7 +76,7 @@ export function useTravelTime(
     return () => {
       cancelled = true
     }
-  }, [enabled, location, locationPlaceId, meetingUrl, mode])
+  }, [train, enabled, location, locationPlaceId, meetingUrl, mode])
 
-  return label
+  return train ? null : label
 }

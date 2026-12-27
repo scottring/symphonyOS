@@ -70,3 +70,15 @@ export function schoolRoutinesOff<R extends Pick<Routine, 'id' | 'name' | 'paren
   const named = new Set(routines.filter(isSchoolRoutine).map((r) => r.id))
   return routines.filter((r) => named.has(r.id) || (!!r.parent_routine_id && named.has(r.parent_routine_id)))
 }
+
+// Dated tasks may include a second commitment. Flag only the school leg,
+// and keep the original task, owner and time available for review.
+export function isSchoolPickup(title: string) {
+  const pickup = /^(?:(?:school|FFG) pick[\s-]?up|pick[\s-]?up (?:(?:the )?(?:kids|children|students|them) )?(?:at|from) (?:the )?(?:school|FFG))\b/i
+  const name = title.trim()
+  return pickup.test(name) && !/^(?:[\s-]+)(?:camp|supplies|materials|forms|photos)\b/i.test(name.replace(pickup, ''))
+}
+
+export function pickupConflict(events: readonly CalendarEvent[], item: { title: string; when: Date }, showSchool: boolean) {
+  return !showSchool && isSchoolPickup(item.title) && !!noSchoolReason(events, item.when)
+}

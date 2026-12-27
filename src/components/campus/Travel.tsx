@@ -1,3 +1,5 @@
+import { CopyDay } from './CopyDay'
+import { stopDetails } from './newYorkRoute'
 import { DayViewButton } from './NewYorkDay'
 import { isNewYork, newYorkDate, preferDayView } from './newYorkRoute'
 import { useState, type ReactNode, type FormEvent } from 'react'
@@ -8,7 +10,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { Check, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
 import { Sheet } from './Sheet'
-import { dates, dayLabel, keepChecks, minutes, parseTrip, tripKey, writeTrip, type Trip } from './itinerary'
+import { dates, dayLabel, keepChecks, orderedStops, parseTrip, tripKey, writeTrip, type Trip } from './itinerary'
 
 function read(user: string) {
   try {
@@ -71,11 +73,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
   const days = t ? dates(t) : []
   const prep = t?.list.filter((r) => r.group !== 'Ideas') ?? []
   const groups = [...new Set(prep.map((r) => r.group))]
-  const schedule =
-    t?.schedule
-      .map((s, i) => ({ ...s, i }))
-      .filter((s) => day !== 'Prepare' && day !== 'Ideas' && s.day === dayLabel(day))
-      .sort((a, b) => minutes(a.time) - minutes(b.time)) ?? []
+  const schedule = t && days.includes(day) ? orderedStops(t, day) : []
   function save(next: Trip | null, reset = false) {
     try {
       const base = store && marker(userId)
@@ -300,11 +298,12 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
                         <time>{s.time || 'Flexible'}</time>
                         <span>
                           <strong>{s.title}</strong>
-                          <small>{s.details}</small>
+                          <small>{stopDetails(s.details).note}</small>
                         </span>
                         <Pencil size={15} />
                       </button>
                     ))}
+                    {schedule.length > 0 && <CopyDay trip={t} date={day} />}
                   </>
                 )}
               </section>
@@ -313,9 +312,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
                   <section className="sc-card">
                     <h2>Day by day</h2>
                     {days.map((d) => {
-                      const first = t.schedule
-                        .filter((s) => s.day === dayLabel(d))
-                        .sort((a, b) => minutes(a.time) - minutes(b.time))[0]
+                      const first = orderedStops(t, d)[0]
                       return (
                         first && (
                           <button className="sc-stop" key={d} onClick={() => selectDay(d)}>

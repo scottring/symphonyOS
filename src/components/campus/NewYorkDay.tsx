@@ -6,7 +6,7 @@ import { map, isNewYork, dayRows, stopsForDay, newYorkDate } from './newYorkRout
 import { hotelAddress } from '../today-picture/tripPhase'
 import './new-york-day.css'
 
-export function NewYorkDay({ trip, date, close }: { trip: Trip; date: string; close?: () => void }) {
+export function NewYorkDay({ trip, date, close, fromToday }: { trip: Trip; date: string; close?: () => void; fromToday?: boolean }) {
   const days = dates(trip)
   const rows = dayRows(stopsForDay(trip, date))
   const hotel = hotelAddress(trip.hotel)
@@ -28,7 +28,7 @@ export function NewYorkDay({ trip, date, close }: { trip: Trip; date: string; cl
           </b>
           {close && (
             <button onClick={close}>
-              Full trip <X size={17} aria-hidden />
+              {fromToday ? 'Today' : 'Full trip'} <X size={17} aria-hidden />
             </button>
           )}
         </div>
@@ -126,7 +126,7 @@ export function NewYorkDay({ trip, date, close }: { trip: Trip; date: string; cl
           <br />
           Illustrative scenes ·{' '}
           {close ? (
-            <button onClick={close}>Back to full trip</button>
+            <button onClick={close}>{fromToday ? 'Back to Today' : 'Back to full trip'}</button>
           ) : (
             <a href="https://app.symphony-os.com/travel">Open Symphony Travel</a>
           )}
@@ -140,10 +140,12 @@ export function DayViewButton({
   trip,
   date,
   initial = false,
+  fromToday,
 }: {
   trip: Trip
   date: string
   initial?: boolean
+  fromToday?: boolean
 }) {
   const [open, setOpen] = useState(
     () => initial && date === newYorkDate() && !!stopsForDay(trip, date).length,
@@ -176,7 +178,7 @@ export function DayViewButton({
             className="guideDialog sentry-block"
             aria-label="New York day view"
           >
-            <NewYorkDay key={date} trip={trip} date={date} close={close} />
+            <NewYorkDay key={date} trip={trip} date={date} close={close} fromToday={fromToday} />
           </dialog>,
           document.body,
         )}

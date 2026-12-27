@@ -15,6 +15,7 @@ export interface ForwardItem {
   id?: string
   title: string
   when: Date
+  pickupConflict?: boolean
   isAllDay: boolean
 }
 
