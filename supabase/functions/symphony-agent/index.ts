@@ -21,6 +21,8 @@ import { planningWeekStart } from './planning.ts'
 import { PLACE_IDS, PLACES_LINE, mapLine, type TownMapRow } from '../_shared/townPlaces.ts'
 import { placeFromReply, sharingFromReply, placeQuestion, type Past } from '../_shared/placeGuess.ts'
 import { readKnown, remember } from '../_shared/remember.ts'
+import { weekInput } from '../_shared/weekDraft.ts'
+import { draftWeek } from './weekDraft.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
 import { buildDraftPayload, clampMaxResults } from '../_shared/gmail-tools.ts'
 import { assembleContext } from '../_shared/context-graph/assemble.ts'
@@ -1480,6 +1482,22 @@ Deno.serve(async (req) => {
   const display = identity === 'display'
   const surface = display ? 'wall' : surfaceParsed.surface
   const wall = surface === 'wall'
+  // Separate from the regular agent loop. No action tools or database writer
+  // are passed to the model, even if a calendar title asks for a change.
+  if (body.mode === 'week-draft') {
+    if (wall || body.owner !== user.id) return json({ error: 'Private Week only' }, 403)
+    if (body.probe === true) return json({ planner: 'week-draft-v1' })
+    const input = weekInput(body.week)
+    if (!input) return json({ error: 'Invalid week' }, 400)
+    try {
+      const facts = input.useMemory ? await readKnown(db, user.id) : ''
+      const draft = await draftWeek(input, facts, MODEL, apiKey, paidFetch)
+      if (draft) return json(draft)
+    } catch (err) {
+      if (err instanceof AiUsageError) return json({ code: err.code, retry_at: err.retryAt }, err.status)
+    }
+    return json({ error: 'Week draft unavailable' }, 502)
+  }
   // mode:'place': which room a new task hangs in (placeGuess.ts), for an add
   // that had no conversation, such as Siri. Reads the person's own map through
   // their own client and writes nothing; any failure is simply no room.

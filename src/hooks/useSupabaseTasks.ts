@@ -832,6 +832,8 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
 
   // Options for creating linked tasks
   interface AddTaskOptions {
+    /** Minutes, included in the same insert as an approved time block. */
+    estimatedDuration?: number
   /** Last day of a task that runs over several days (scheduledFor is the first). */
   endsOn?: Date
     linkedTo?: LinkedActivity
@@ -945,6 +947,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
       location: options?.location,
       locationPlaceId: options?.locationPlaceId,
       isAllDay: options?.isAllDay,
+      estimatedDuration: options?.estimatedDuration,
       parentTaskId: options?.parentTaskId,
       phoneNumber: options?.phoneNumber,
       email: options?.email,
@@ -1007,6 +1010,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
         location: options?.location ?? null,
         location_place_id: options?.locationPlaceId ?? null,
         is_all_day: options?.isAllDay ?? null,
+        ...(options?.estimatedDuration != null ? { estimated_duration: options.estimatedDuration } : {}),
         parent_task_id: options?.parentTaskId ?? null,
         phone_number: options?.phoneNumber ?? null,
         email: options?.email ?? null,

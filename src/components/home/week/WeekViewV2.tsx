@@ -1,4 +1,7 @@
 import { WeekPicture } from '@/components/today-picture/WeekPicture'
+import { WeekConversation } from './WeekConversation'
+import { timeOf, plannerSpans } from '@/lib/week/askWeek'
+import { getAuthUser } from '@/lib/supabase'
 import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -1101,10 +1104,31 @@ export function WeekViewV2(props: WeekViewV2Props) {
     listenCanvasWrites,
   }
 
+  // Scope both the transcript and requests to the actual range and filters.
+  // Private proposals must never appear in a family-only view.
+  const draftKey = JSON.stringify(['symphony.week.v1', userId, journalDays.map(d => d.key),
+    [...layers].sort(), selectedAssignees, props.selectedAssignee, people])
+  const planner = userId && journalDays.length > 0 && layers.has('personal') && layers.has('work') ? (
+    <WeekConversation key={draftKey} storageKey={draftKey} owner={userId}
+      days={journalDays} tasks={weekListed.filter(t => !t.scheduledFor)} spans={plannerSpans(journalSpans, journalDays)}
+      status={!tasksLoaded ? 'Tasks are still loading.' : sources?.events === 'ready' ? 'Using visible entries.' : 'Calendar coverage unverified.'}
+      onSelect={handleSelectBlock}
+      onSave={async (block, id) => {
+        if (!tasksLoaded || (await getAuthUser()).data.user?.id !== userId) return false
+        const created = await addTask(block.title, undefined, undefined, timeOf(block), {
+          id, context: block.context, assignedTo: null, estimatedDuration: block.minutes, isAllDay: false,
+        })
+        if (!created) return false
+        pushAction?.('Added “' + block.title + '”', () => { void deleteTask(created) })
+        return true
+      }} />
+  ) : null
+
   if (props.picture) {
     return (
       <WeekPicture
-        weekStart={weekAnchor}
+        planner={planner}
+        weekStart={weekStart}
         days={journalDays}
         weekList={weekListed.filter((t) => !t.scheduledFor)}
         isCurrent={weekIsCurrent}
@@ -1125,6 +1149,7 @@ export function WeekViewV2(props: WeekViewV2Props) {
   return (
     <WeekPlanHost tasks={tasks} weekStart={weekAnchor} meId={meId} isPast={weekIsPast}>
     <div className="relative week-content">
+      {planner}
 
       <DndContext
         sensors={sensors}

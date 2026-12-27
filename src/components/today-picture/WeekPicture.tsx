@@ -1,4 +1,4 @@
-import { createElement, useMemo } from 'react'
+import { createElement, useMemo, type ReactNode } from 'react'
 import { Utensils } from 'lucide-react'
 import type { JournalDay, JournalEntry } from '@/lib/week/journalDays'
 import type { Task } from '@/types/task'
@@ -23,6 +23,7 @@ import { Person } from './TodayPicture'
  */
 
 export interface WeekPictureProps {
+  planner?: ReactNode
   weekStart: Date
   days: JournalDay[]
   /** The week's list: tasks for the week with no day of their own. */
@@ -52,7 +53,7 @@ export function weekSentence(days: JournalDay[], listCount: number, todayKey: st
   const counts = days.map((d) => ({ d, n: shownEntries(d).filter((e) => !e.completed).length }))
   const total = counts.reduce((sum, c) => sum + c.n, 0)
   const parts: string[] = []
-  if (total === 0) parts.push('A clear week')
+  if (total === 0) parts.push('No entries on these days')
   else {
     parts.push(`${total} ${total === 1 ? 'thing' : 'things'} on the days`)
     const busiest = counts.reduce((a, b) => (b.n > a.n ? b : a))
@@ -100,7 +101,7 @@ export function WeekPicture(props: WeekPictureProps) {
                     <small>{d.date.toLocaleDateString('en-US', { weekday: 'short' })}</small>
                     <b>{d.date.getDate()}</b>
                   </span>
-                  <span className="tp-node-label">{isToday ? 'today' : n === 0 ? 'free' : `${n} ${n === 1 ? 'thing' : 'things'}`}</span>
+                  <span className="tp-node-label">{isToday ? 'today' : n === 0 ? '—' : `${n} ${n === 1 ? 'thing' : 'things'}`}</span>
                 </button>
               )
             })}
@@ -109,6 +110,7 @@ export function WeekPicture(props: WeekPictureProps) {
       </PictureSky>
 
       <div className="tp-sheet">
+        {props.planner}
         <section aria-labelledby="wp-days">
           <h2 id="wp-days" className="tp-h2">The days</h2>
           <ol className="wp-days">
@@ -136,7 +138,7 @@ export function WeekPicture(props: WeekPictureProps) {
                     </ul>
                   )}
                   {entries.length === 0
-                    ? <p className="wp-free">Free</p>
+                    ? <p className="wp-free">No entries shown</p>
                     : (
                       <ul className="wp-entries">
                         {entries.map((e) => {
@@ -198,7 +200,6 @@ export function WeekPicture(props: WeekPictureProps) {
             )}
         </section>
 
-        <p className="tp-foot">To change anything, tell Claude.</p>
       </div>
     </div>
   )

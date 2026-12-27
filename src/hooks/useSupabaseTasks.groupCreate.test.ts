@@ -97,6 +97,20 @@ describe('groupItems — every member survives the write', () => {
     nextId = 1
   })
 
+  it('creates a private timed block with its duration in the original insert', async () => {
+    const { result } = renderHook(() => useSupabaseTasks())
+    await waitFor(() => expect(result.current.loading).toBe(false))
+    const at = new Date(2031, 0, 1, 9)
+    await act(async () => {
+      await result.current.addTask('Write', undefined, undefined, at, {
+        id: 'block', context: 'work', assignedTo: null, isAllDay: false, estimatedDuration: 150,
+      })
+    })
+    expect(db).toHaveLength(1)
+    expect(db[0]).toMatchObject({ scope: 'individual', estimated_duration: 150, scheduled_for: at.toISOString() })
+    expect(result.current.tasks[0].estimatedDuration).toBe(150)
+  })
+
   it('keeps BOTH tasks under the new wrapper', async () => {
     // Reported from real use: after a drag created a group, the items inside it
     // vanished until the page was refreshed. Reparenting the second child

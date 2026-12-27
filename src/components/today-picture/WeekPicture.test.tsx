@@ -49,7 +49,7 @@ describe('WeekPicture', () => {
     // A routine is on the week only when it is tagged for it.
     expect(within(sat).queryByText('Bedtime')).not.toBeInTheDocument()
     expect(screen.getByRole('listitem', { name: 'Friday, November 27' })).toHaveClass('is-today')
-    expect(screen.getByRole('listitem', { name: 'Wednesday, November 25' })).toHaveTextContent('Free')
+    expect(screen.getByRole('listitem', { name: 'Wednesday, November 25' })).toHaveTextContent('No entries shown')
   })
 
   it('ticks a task done and opens a thing when tapped; events have no tick', async () => {
@@ -62,14 +62,14 @@ describe('WeekPicture', () => {
   })
 
   it('keeps the week list, the Inbox and the week arrows', async () => {
-    const props = setup()
+    const props = setup({ planner: <button>Plan my week with AI</button> })
     await userEvent.click(screen.getByRole('button', { name: 'Mark Book the dentist done' }))
     expect(props.onToggleTask).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Inbox, 2 items' })).toHaveAttribute('href', '/inbox')
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(props.onNext).toHaveBeenCalled()
     expect(screen.getByRole('link', { name: 'Week' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByText('To change anything, tell Claude.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Plan my week with AI' })).toBeInTheDocument()
   })
 
   it('offers the way back from another week', () => {
@@ -82,6 +82,6 @@ describe('weekSentence', () => {
   it('says how much, the busiest day and the list', () => {
     const busy = day(28, [party, entry({ id: 'e2', kind: 'event', title: 'A' }), entry({ id: 'e3', kind: 'event', title: 'B' })])
     expect(weekSentence([day(26, [boxing]), busy], 2, null)).toBe('4 things on the days; Saturday is the busiest, with 3. 2 more on the week’s list.'.replace('’', "'"))
-    expect(weekSentence([day(26)], 0, null)).toBe('A clear week.')
+    expect(weekSentence([day(26)], 0, null)).toBe('No entries on these days.')
   })
 })
