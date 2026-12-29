@@ -230,8 +230,8 @@ export function WallV2Shell() {
   // ─── Adapted live data ───
   const liveWeather = useMemo(() => adaptWeather(weather), [weather]);
 
-  // The kiosk's worst failure is looking authoritative while hours out of date
-  // (Pi lost WiFi on 2026-07-21 and 2026-07-29). useWallData already tracked the
+  // The kiosk's worst failure is looking authoritative while hours out of date.
+  //. useWallData already tracked the
   // error and the last good refresh; nothing rendered them until now.
   const freshness = useMemo(
     () =>
@@ -288,7 +288,7 @@ export function WallV2Shell() {
     temp: 0, high: 0, low: 0, condition: 'Loading', rainChance: 0, icon: Sun,
   };
 
-  // ─── The kiosk's activity (conversational canvas, 2026-10-10) ───
+  // ─── The kiosk's activity (conversational canvas) ───
   // One stage at a time inside a stable frame: home, dinner, groceries,
   // cooking, leaving, bedtime, calling, a person's page, a recipe. Cooking
   // and timers are held across stage changes and persisted for the day.
@@ -308,7 +308,7 @@ export function WallV2Shell() {
     kioskDispatch(meal ? { type: 'OPEN', stage: { kind: 'recipe', source: 'dinner' } } : { type: 'BACK' });
   }, [kioskDispatch]);
   // Cooking something that was never on the plan: the picker, and the one
-  // recipe it hands over (Scott, 2026-09-07). The index stays loaded while the
+  // recipe it hands over. The index stays loaded while the
   // viewer is open so Back lands on the shelf instantly instead of re-querying.
   const [showRecipePicker, setShowRecipePicker] = useState(false);
   const [recipeQuery, setRecipeQuery] = useState('');
@@ -484,7 +484,7 @@ export function WallV2Shell() {
       };
     }
     if (!viewerMeal.recipeUrl && !viewerMeal.recipeContent) return null;
-    // Tonight's dinner, at the wall's ×2 / ×3 (Scott, 2026-10-04: the wall
+    // Tonight's dinner, at the wall's ×2 / ×3 (the wall
     // showed the base recipe while the plan called for it tripled). A stored
     // recipe opens in place of its link so the scaled amounts are what shows.
     const scaled = recipeViewerMeal === 'dinner' && dinnerFactor !== 1 && viewerMeal.recipeContent
@@ -545,7 +545,7 @@ export function WallV2Shell() {
     next: nextDiscussion,
   } = useDailyDiscussionPrompt();
   // A tap on the strip's question OPENS it. It used to dismiss it — one
-  // touch and tonight's question was gone for the day (Scott, 2026-09-03).
+  // touch and tonight's question was gone for the day.
   const [showQuestionSheet, setShowQuestionSheet] = useState(false);
 
   // ─── Bottom strip ───
@@ -565,7 +565,7 @@ export function WallV2Shell() {
     }
   }, [updateTask, unflagEvent]);
 
-  // The scratchpad (Scott, 2026-10-07): notes jotted here or posted from the
+  // The scratchpad: notes jotted here or posted from the
   // app, plus what was flagged "Bring up" — it replaced the For Discussion
   // overlay and took the Specials box's place on the face.
   const scratchpad = useScratchpad(user?.id ?? null);
@@ -575,7 +575,7 @@ export function WallV2Shell() {
   ), [scratchpad.notes, discussionItems]);
   const scratchSorted = useMemo(() => recentlySorted(scratchpad.notes, now), [scratchpad.notes, now]);
   // A flagged task being talked over in the app says whose turn it is
-  // (discussions v2, 2026-10-14). Only rows already on the wall are marked.
+  // (discussions v2). Only rows already on the wall are marked.
   const { rows: discussionRows } = useDiscussionInbox();
   const turnOf = useMemo(() => new Map(discussionRows
     .filter((r) => r.entityType === 'task' && r.waitingOn.length > 0 && r.state.kind !== 'settled')
@@ -687,7 +687,7 @@ export function WallV2Shell() {
     if (!q) return null;
     return { lead: `${q.when === 'today' ? 'Today' : 'Tomorrow'} · ${q.time}`, prompt: q.prompt, more: handoffQuestions.length - 1 };
   }, [handoffQuestions]);
-  // School papers (spec 2026-10-20): one write, then the wall reloads.
+  // School papers: one write, then the wall reloads.
   const handlePaper = useCallback((write: Promise<boolean>) => {
     void (async () => {
       if (!(await write)) showFlash('Couldn’t save — try again');
@@ -732,7 +732,7 @@ export function WallV2Shell() {
     else showFlash(`Tonight: ${dinner.mealName}`);
   }, [selectedDinnerDay, dinnerEvent, dinner, showFlash, setRecipeViewerMeal, kioskDispatch]);
 
-  // ─── The wall, by time of day (Scott, 2026-10-04) ───
+  // ─── The wall, by time of day ───
   // Everything below projects data the wall already holds; no new queries.
   const { history: instanceHistory, refresh: refreshHistory } = useMemberInstanceHistory();
   const kids = useMemo(() => wallData.familyMembers.filter((m) => memberShape(m) === 'kid'), [wallData.familyMembers]);
@@ -794,7 +794,7 @@ export function WallV2Shell() {
   }, [moment, todayRows, kidsNow]);
   // Only the evening lists rows in the centre (tomorrow's morning): in the
   // morning and afternoon those rows are Today's, and the wall says each
-  // thing once (2026-10-07).
+  // thing once.
   const focusRows = useMemo(() => {
     if (moment === 'evening' && tomorrowData) {
       const tomorrowStart = new Date(tomorrowData.date); tomorrowStart.setHours(0, 0, 0, 0);
@@ -868,7 +868,7 @@ export function WallV2Shell() {
     })),
     [kidModels],
   );
-  // Wall v1 (2026-10-13): the Home screen that leads, chosen from the
+  // Wall v1: the Home screen that leads, chosen from the
   // household's own routines (each kid's morning, home-from-school and
   // bedtime collections) and tonight's dinner time — no new queries.
   // Local preview only: /wall-v2?at=6:58 shows the screen that leads at that
@@ -880,7 +880,7 @@ export function WallV2Shell() {
     const d = new Date(now); d.setHours(Number(m[1]), Number(m[2]), 0, 0);
     return d;
   }, [now]);
-  // A scene picked by hand at the wall (Scott, 2026-10-20: a late dinner
+  // A scene picked by hand at the wall (a late dinner
   // needs the dinner scene back). It leads until the clock's own scene
   // changes or 30 minutes pass; heldScreen decides, this only remembers.
   const [sceneHold, setSceneHold] = useState<SceneHold | null>(null);
@@ -905,7 +905,7 @@ export function WallV2Shell() {
         member,
         special: model.school?.special ?? null,
         tomorrowSpecial: model.school?.tomorrowSpecial ?? null,
-        // A paper a parent has, due today, rides in the bag line (spec 2026-10-20).
+        // A paper a parent has, due today, rides in the bag line.
         bag: bagWithPapers(model.needed.filter((n) => !n.tomorrow).map((n) => n.title), model.papers),
         tomorrowBag: model.needed.filter((n) => n.tomorrow).map((n) => n.title),
         papers: model.papers.map((pp) => ({ id: pp.id, title: pp.title, due: pp.due, dueOn: pp.dueOn, notes: pp.notes, late: pp.late, heldByName: pp.heldBy ? memberName(pp.heldBy) ?? null : null, done: pp.done })),
@@ -914,7 +914,7 @@ export function WallV2Shell() {
         // the day: folder, then math or reading), plus homework due. Not the
         // old name match, which pulled in "Bag packed: homework folder" from
         // the morning and "Own reading" from bedtime. The day's practice that
-        // stands on its own (Puzzle Trail at 6:45, Scott 2026-10-29) joins it.
+        // stands on its own joins it.
         after: [
           ...afterSchoolRows(model).filter((r) => r.entityType === 'task'),
           ...homeRows,
@@ -926,7 +926,7 @@ export function WallV2Shell() {
         };
     });
     // The day's landmarks come from the routines (the wall's day list leaves
-    // most-days routines out by design, 2026-09-07), events from the calendar.
+    // most-days routines out by design), events from the calendar.
     const t = (previewAt ?? now).getHours() * 60 + (previewAt ?? now).getMinutes();
     const dinnerShort = dinnerEvent ? (dinner.mealName.split(/\s+with\s+/i)[0] || dinner.mealName) : null;
     const landmarks: { at: number; title: string }[] = [
@@ -982,7 +982,7 @@ export function WallV2Shell() {
       },
       onNotes: () => { setScratchpadFocus(null); setShowScratchpad(true); },
       at: previewAt ?? undefined,
-      // The kids' jobs today, as pictures (spec 2026-12-02): guidance, not tracking.
+      // The kids' jobs today, as pictures: guidance, not tracking.
       jobs: wallJobs({ routines: wallData.routines, kids: kidModels.map(({ member }) => member), date: previewAt ?? now, now: previewAt ?? now }),
     };
   }, [kidModels, dinnerStartDate, now, previewAt, sceneHold, todayRows, dinnerEvent, dinner, tomorrowData, todayItems, wallData.familyMembers, wallData.overdueTasks, wallData.routines, wallData.homeworkTasks, wallData.paperTasks, scratchRows, memberName, discussionPrompt, turnOf]);
@@ -1047,7 +1047,7 @@ export function WallV2Shell() {
 
   // Sentences said to the wall (the Pi's listener, or typed into Tell
   // Symphony): what it may save, each with Undo, and what it knows — only
-  // what this screen already shows (household layer, 2026-10-13).
+  // what this screen already shows (household layer).
   const wallVoice: WallVoice | undefined = useMemo(() => {
     if (!user) return undefined;
     const nameOf = (id: string) => wallData.familyMembers.find((m) => m.id === id)?.name ?? null;
@@ -1112,8 +1112,7 @@ export function WallV2Shell() {
     if (next) showFlash([`${kioskV1.weekend.tomorrowLabel} ${next.time}`, next.title, next.sub].filter(Boolean).join(' · '));
   }, [timeline, todayRows, showFlash, kioskV1]);
 
-  // School work on the home screen opens like any wall row (Scott,
-  // 2026-11-03): the whole title, the digest's notes (what to do, where it
+  // School work on the home screen opens like any wall row: the whole title, the digest's notes (what to do, where it
   // came from, the teacher's words) and Done. Homework due later isn't on
   // today's timeline, so it is built from the task itself.
   const handleOpenWork = useCallback((taskId: string) => {
@@ -1132,14 +1131,14 @@ export function WallV2Shell() {
     });
   }, [timeline, wallData.homeworkTasks, wallData.paperTasks, wallData.tasks, storeTasks]);
 
-  // A check on the day's lists (Scott, 2026-10-17): the same writer the
+  // A check on the day's lists: the same writer the
   // action sheet's Done uses, and the flash says it took.
   const handleCompleteRow = useCallback((id: string, title?: string) => {
     handleToggleComplete(id, true);
     const said = title ?? todayRows.find((r) => r.id === id)?.title;
     if (said) showFlash(`Done · ${said}`);
   }, [handleToggleComplete, todayRows, showFlash]);
-  // One child's letter on a school task (2026-12-16): read as it stands, so
+  // One child's letter on a school task: read as it stands, so
   // two children ticking close together each keep their own.
   const kidWrites = useRef<Promise<void>>(Promise.resolve());
   const handleKidDone = useCallback((taskId: string, kidId: string, done: boolean) => {
@@ -1161,10 +1160,10 @@ export function WallV2Shell() {
     if (title) showFlash(`Not done · ${title}`);
   }, [handleToggleComplete, showFlash]);
 
-  // All of today · This weekend (Scott, 2026-10-18): every item the wall
+  // All of today · This weekend: every item the wall
   // holds for those days, and a check that goes both ways.
   const agenda = useMemo(() => {
-    // The weekend as the Week page draws it (Scott, 2026-10-21: "make it
+    // The weekend as the Week page draws it ("make it
     // match the main app"): Saturday, Sunday, and Sometime this weekend.
     const planned = (routineId: string, dayKey: string) => wallData.routineInstances.some((i) => i.entity_id === routineId && i.planned_on === dayKey);
     const weekend = agendaWeekend(wallData.days, wallData.familyMembers, now, { tasks: wallData.weekendTasks, planned });
@@ -1176,7 +1175,7 @@ export function WallV2Shell() {
       week: wallData.days.map((d) => agendaDay(d, wallData.familyMembers, now)),
     };
   }, [wallData.days, wallData.familyMembers, wallData.weekendTasks, wallData.routineInstances, now]);
-  // A sticky written on the wall (Scott, 2026-10-18): a scratchpad note, so
+  // A sticky written on the wall: a scratchpad note, so
   // it's on Home, in Notes and in the app's scratchpad alike.
   const handleAddSticky = useCallback(async (text: string, by: string | null) => {
     const ok = await scratchpad.add(text, 'note', by);
@@ -1265,7 +1264,7 @@ export function WallV2Shell() {
       { id: 'settings', label: 'Settings', sub: user && !isDisplayUser(user) ? 'Pair this display or refresh' : 'Refresh and daily routines', icon: Settings, onSelect: () => handleDockAction('utilities') },
     ],
   }), [user, showTravelShortcut, travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
-  // The board (2026-11-10): what we wait for and who waits on us, from the
+  // The board: what we wait for and who waits on us, from the
   // app's own tasks, and the newest school digest's announcements.
   const board = useMemo(() => ({
     waits: boardWaits(withSteps(storeTasks), wallData.familyMembers, now),
@@ -1306,12 +1305,13 @@ export function WallV2Shell() {
           the lanes absorb whatever is left rather than the other way round.
           Nothing scrolls: this display has no wheel and no scrollbar, so
           anything past the fold is unreachable, not merely awkward. */}
-      {/* The wall, by time of day (Scott, 2026-10-04): Today · the moment ·
+      {/* The wall, by time of day: Today · the moment ·
           specials and coming up · the question and the kids' lists. */}
       {/* Edge to edge, the top too unless the stale banner sits above it. */}
       <div className="flex-1 min-h-0 -m-4 mt-0 first:-mt-4">
         <KioskCanvas
           displayScope={user?.id}
+          kitchenDisplay={isDisplayUser(user)}
           isDark={isDark}
           activity={kiosk}
           now={now}
@@ -1507,7 +1507,7 @@ export function WallV2Shell() {
         showFab={false}
       />
 
-      {/* Wall mic disabled 2026-05-25 (kids playing with it). Restore by
+      {/* Wall mic disabled. Restore by
           re-adding <WallMicButton /> here + its import. */}
 
       {guestMode && (
