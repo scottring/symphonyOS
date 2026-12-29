@@ -95,6 +95,7 @@ export function buildMealDayRecipes(params: {
   recipes: Recipe[]
   centerDate: Date
   slot: MealSlot
+  includeTitleOnly?: boolean
   radiusDays?: number
 }): MealDayRecipe[] {
   const { plans, recipes, centerDate, slot, radiusDays = MEAL_DAY_RADIUS } = params
@@ -135,7 +136,7 @@ export function buildMealDayRecipes(params: {
     const sourceUrl = recipe?.sourceUrl ?? adHocRecipeUrl(entry, entriesById) ?? undefined
 
     // Nothing to cook from — skip, so an arrow never lands on an empty screen.
-    if (ingredients.length === 0 && instructions.length === 0 && !sourceUrl) continue
+    if (!params.includeTitleOnly && ingredients.length === 0 && instructions.length === 0 && !sourceUrl) continue
 
     out.push({
       dateKey: localDateKey(date),

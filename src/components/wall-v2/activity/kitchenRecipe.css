@@ -67,3 +67,19 @@
   .kr-columns { grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: .35em }
   .is-kitchen .kw-more .kw-tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
 }
+.kr-dates { display: flex; align-items: center; flex: none; gap: .4em; min-width: 0 }
+.kr-dates > button { justify-content: center; min-width: max(44px, 2.3em); background: var(--kw-sym-tint); border-radius: 50% }
+.kr-dates > div { position: relative; display: flex; flex: 1; gap: .35em; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x }
+.kr .kr-dates div button { flex: 0 0 23%; min-width: 8em; min-height: 48px; display: block; padding: .36em .75em; border-radius: .65em; background: var(--kw-surface); border: 1px solid var(--kw-line); touch-action: pan-x; font-size: .88em; overflow: hidden }
+.kr-dates :is(span, b) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
+.kr-dates span { font-size: .9em; color: var(--kw-ink) }
+.kr .kr-dates div button[aria-pressed=true] { background: var(--kw-sym); color: var(--kw-on-sym) }
+.kr-dates button[aria-pressed=true] span { color: inherit }
+.is-kitchen .kr:has(.kr-dates) { gap: .44em }
+.kr:has(.kr-dates) h2 { font-size: 1.62em }
+@media(max-height: 650px), (max-width: 550px) {
+  .kr:has(.kr-dates) h2 { font-size: 1.32em }
+  .kr:has(.kr-dates) .kr-heading { min-height: 44px }
+  .kr:has(.kr-dates) .kr-primary { font-size: .9em }
+}
+.kiosk-canvas.is-v1.is-kitchen[data-stage="dinner"] { grid-template-columns: minmax(0, 1fr) }

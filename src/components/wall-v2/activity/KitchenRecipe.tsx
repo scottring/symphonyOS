@@ -1,10 +1,17 @@
-import type { Dispatch } from 'react'
-import { BookOpen, ChefHat, Check, Minus, Plus } from 'lucide-react'
+import { useRef, useState, useLayoutEffect, type Dispatch } from 'react'
+import { BookOpen, ChevronLeft, ChevronRight, ChefHat, Check, Minus, Plus } from 'lucide-react'
 import { cookingSteps, isIngredientLine, scaledLine } from '@/lib/wall/activity/cookingModel'
 import { DEFAULT_BASE_SERVES, MAX_SERVES, MIN_SERVES, servesFactor, type KioskEvent, type KioskState } from '@/lib/wall/activity/kioskActivity'
 import type { KioskDinner } from './KioskStages'
 import { useCookingRecipe } from './useCookingRecipe'
+import { localDateKey, type MealDayRecipe } from '@/lib/mealDayRecipes'
 import './kitchenRecipe.css'
+
+export interface DinnerMenu {
+  days: MealDayRecipe[]
+  loading: boolean
+  failed: boolean
+}
 
 interface Props {
   dinner: KioskDinner | null
@@ -17,29 +24,71 @@ interface Props {
 }
 
 // Reading a recipe never starts or resets a cooking session.
-export function KitchenRecipe({ dinner: d, title, state, dispatch, start, browse, addMissing }: Props) {
+export function KitchenRecipe({ today, menu, ...props }: Props & { today: Date; menu?: DinnerMenu }) {
+  const tonight = localDateKey(today)
+  const [picked, pick] = useState<{ anchor: string; day: string } | null>(null)
+  const days = (menu?.days ?? []).filter(d => d.dateKey !== tonight)
+  const selected = picked?.anchor === tonight ? days.find(d => d.dateKey === picked.day) : undefined
+  const key = selected?.dateKey ?? tonight
+  const rail = useRef<HTMLDivElement>(null)
+  const options = [...days, { dateKey: tonight, date: today, title: props.title }]
+    .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+  const index = options.findIndex(d => d.dateKey === key)
+  const select = (i: number) => pick({ anchor: tonight, day: options[i].dateKey })
+  useLayoutEffect(() => {
+    const el = rail.current
+    const active = el?.querySelector<HTMLElement>('[aria-pressed=true]')
+    if (el && active) el.scrollLeft = active.offsetLeft - (el.clientWidth - active.offsetWidth) / 2
+  }, [key, index, options.length])
+  const other: KioskDinner | null = selected ? {
+    title: selected.title, key: null, timeLabel: null, minutes: null, cue: null, imageUrl: null,
+    ingredients: selected.ingredients, baseServes: DEFAULT_BASE_SERVES, hasRecipe: !!selected.instructions.length,
+    source: selected.instructions.length ? { inline: selected } :
+      selected.sourceUrl ? { url: selected.sourceUrl } :
+        selected.recipeId ? { recipeId: selected.recipeId } : { inline: selected },
+  } : null
+  return <article className="kr" aria-label="Full recipe">
+    {options.length > 1 && <nav aria-label="Dinner dates" className="kr-dates">
+      <button type="button" aria-label="Previous dinner" disabled={!index} onClick={() => select(index - 1)}><ChevronLeft /></button>
+      <div ref={rail}>
+        {options.map((day, i) => <button key={day.dateKey} type="button" aria-pressed={key === day.dateKey}
+          onClick={() => select(i)}>
+          <b>{day.dateKey === tonight ? 'Tonight' : day.date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</b>
+          <span>{day.title}</span>
+        </button>)}
+      </div>
+      <button type="button" aria-label="Next dinner" disabled={index === options.length - 1} onClick={() => select(index + 1)}><ChevronRight /></button>
+    </nav>}
+    {menu?.failed ? <small role="status">Dinner list couldn’t refresh.</small> :
+      menu?.loading && options.length === 1 ? <small role="status">Loading dinners…</small> : null}
+    <RecipeBody {...props} key={key + (other?.title ?? props.dinner?.key ?? '')} dinner={other ?? props.dinner}
+      title={other?.title ?? props.title} back={other ? () => pick(null) : undefined} />
+  </article>
+}
+
+function RecipeBody({ dinner: d, title, state, dispatch, start, browse, addMissing, back }: Props & { back?: () => void }) {
   const { recipe, loading, error } = useCookingRecipe(d?.source ?? null)
   const base = d?.baseServes ?? DEFAULT_BASE_SERVES
   const resume = state.cooking && state.cooking.key === d?.key ? state.cooking : null
-  const count = resume?.serves ?? state.serves ?? base
+  const count = back ? base : resume?.serves ?? state.serves ?? base
   const factor = servesFactor(count, base)
   const steps = cookingSteps(recipe?.instructions)
   const lines = recipe?.ingredients.some(s => s.trim()) ? recipe.ingredients : d?.ingredients ?? []
   const checkable = lines.filter(isIngredientLine)
   // The grocery proposal uses indices into the saved ingredients, never
   // those of a different or newly fetched list.
-  const canCheck = !!d && checkable.length > 0 && d.ingredients.length === checkable.length &&
+  const canCheck = !back && !!d && checkable.length > 0 && d.ingredients.length === checkable.length &&
     checkable.every((line, i) => line === d.ingredients[i])
   const missing = checkable.filter((_, i) => !state.have.includes(i)).length
   const waiting = loading || d?.pending
   let index = -1
-  return <article className="kr" aria-label="Full recipe">
-    <header>
+  return <>
+    <header aria-live="polite">
       <div>
         <h2>{title}</h2>
         {(d?.minutes || d?.cue) && <p>{[d.minutes && d.minutes + ' min', d.cue].filter(Boolean).join(' · ')}</p>}
       </div>
-      {steps.length > 0 && d?.key ?
+      {back ? <button type="button" className="kr-primary" onClick={back}>Back to tonight</button> : steps.length > 0 && d?.key ?
         <button type="button" className="kr-primary" onClick={start}><ChefHat />{resume ? 'Resume step ' + (resume.step + 1) : 'Start cooking'}</button> :
         <button type="button" className="kr-primary" onClick={browse}><BookOpen />Browse recipes</button>}
     </header>
@@ -49,7 +98,7 @@ export function KitchenRecipe({ dinner: d, title, state, dispatch, start, browse
         <section aria-label="Ingredients">
           <div className="kr-heading">
             <h3>Ingredients</h3>
-            {lines.length > 0 && <div className="kr-scale" role="group" aria-label="Servings">
+            {!back && lines.length > 0 && <div className="kr-scale" role="group" aria-label="Servings">
               {!resume && <button disabled={count <= MIN_SERVES} aria-label="Fewer servings" onClick={() => dispatch({ type: 'SET_SERVES', serves: count - 1 })}><Minus /></button>}
               <span>{count === base ? 'As written' : '×' + Number(factor.toFixed(2))}</span>
               {!resume && <button disabled={count >= MAX_SERVES} aria-label="More servings" onClick={() => dispatch({ type: 'SET_SERVES', serves: count + 1 })}><Plus /></button>}
@@ -79,5 +128,5 @@ export function KitchenRecipe({ dinner: d, title, state, dispatch, start, browse
           </div>
         </section>
       </div>}
-  </article>
+  </>
 }

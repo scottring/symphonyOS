@@ -97,9 +97,9 @@ export function KitchenFocus({ held, timerLabel, timers, now, plan, calendar, di
         {!visible.length && <p>{calendar.allDay[0]?.title || 'No upcoming events'}</p>}
       </div>
       {m.remaining.length > visible.length && <button className="kf-extra" onClick={() => { setFull(true); setShowTimers(false) }}>+ {m.remaining.length - visible.length} more</button>}
-      {m.tonight && <button className="kf-meal" onClick={onDinner}>
+      {m.tonight ? <button className="kf-meal" onClick={onDinner}>
         <span><Utensils aria-hidden="true" />Tonight</span><b>{m.tonight.title}</b>{m.tonight.sub && <small>{m.tonight.sub}</small>}
-      </button>}
+      </button> : <button className="kf-meal" onClick={onDinner}><span><Utensils />Dinner</span><b>Browse dinners</b></button>}
     </aside>
   </div>
 }
