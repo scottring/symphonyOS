@@ -161,7 +161,8 @@ function useMealCardData(event: CalendarEvent | null, fallbackName: string) {
     () => event ? resolveRecipeUrl(event.description) : null,
     [event],
   );
-  const { recipe } = useRecipe(event?.recipeId ?? null);
+  const { recipe: result, loading } = useRecipe(event?.recipeId ?? null);
+  const recipe = result && result.id === event?.recipeId ? result : null;
   const recipeContent = useMemo(() => {
     if (!recipe) return null;
     if (recipe.ingredients.length === 0 && recipe.instructions.length === 0) return null;
@@ -172,8 +173,8 @@ function useMealCardData(event: CalendarEvent | null, fallbackName: string) {
     };
   }, [recipe]);
   return useMemo(
-    () => ({ mealName, recipeUrl, recipeContent, recipe }),
-    [mealName, recipeUrl, recipeContent, recipe],
+    () => ({ mealName, recipeUrl, recipeContent, recipe, pending: !!event?.recipeId && loading }),
+    [mealName, recipeUrl, recipeContent, recipe, event?.recipeId, loading],
   );
 }
 
@@ -831,10 +832,12 @@ export function WallV2Shell() {
     const r = dinner.recipe;
     // Cooking mode reads the same content the recipe viewer shows: the stored
     // recipe when it has steps, else the recipe's page.
-    const source = r && r.instructions.length > 0 ? { recipeId: r.id } : dinner.recipeUrl ? { url: dinner.recipeUrl } : null;
+    const url = dinner.recipeUrl || r?.sourceUrl;
+    const source = r && (r.instructions.some(s => s.trim()) || !url) ? { recipeId: r.id } : url ? { url } : null;
     return {
       key: source?.recipeId ?? (source?.url ? `url:${source.url}` : null),
       title: dinner.mealName,
+      pending: dinner.pending,
       imageUrl: r?.imageUrl ?? null,
       timeLabel: dinnerStartDate ? `Dinner at ${dinnerStartDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'Dinner tonight',
       at: dinnerStartDate ? dinnerStartDate.getTime() : null,

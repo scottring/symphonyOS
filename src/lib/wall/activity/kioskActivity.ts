@@ -127,6 +127,7 @@ export type KioskEvent =
 export interface HoldContext {
   /** Someone has ticked part of tonight's bedtime routine, not all of it. */
   bedtimeInProgress: boolean
+  readingDinner?: boolean
 }
 
 export function initialKioskState(dateKey: string, restore?: Partial<Pick<KioskState, 'cooking' | 'timers' | 'departure'>> & { onCookingStage?: boolean }): KioskState {
@@ -184,8 +185,8 @@ export function stageHoldsOpen(s: KioskState, ctx: HoldContext): boolean {
   switch (stage.kind) {
     // An idle math screen goes home; the drawing and typing wait on the stage.
     // The jobs are pictures to glance at: an idle wall goes home too.
+    case 'dinner': return !!ctx.readingDinner
     case 'home':
-    case 'dinner':
     case 'math':
     case 'energy':
     case 'lights':

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, Check, Ellipsis, List, Utensils, type LucideIcon } from 'lucide-react'
 import { isMeal, planTime, type KitchenDay } from '@/lib/wall/activity/kitchenDay'
 import { kitchenFocus, minuteOfDay, parts } from '@/lib/wall/activity/kitchenFocus'
@@ -15,7 +15,10 @@ interface Props {
   weather: { icon: LucideIcon; condition: string; temp: number } | null
   alerts: KioskHomeV1Props['homeAlerts']
   onMore: () => void
-  onTasks: () => void
+  held: ReactNode[]
+  timerLabel?: string | null
+  timers: ReactNode
+  onTasks: (() => void) | null
   onTomorrow: (() => void) | null
   onDinner: () => void
 }
@@ -30,22 +33,25 @@ function Reminder({ text, storageKey }: { text: string; storageKey: string }) {
   }}><span>{done && <Check />}</span>{text}</button>
 }
 
-export function KitchenFocus({ now, plan, calendar, dinner, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
+export function KitchenFocus({ held, timerLabel, timers, now, plan, calendar, dinner, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
+  const [timerView, setShowTimers] = useState(false)
+  const showTimers = timerView && !!timers
   const [full, setFull] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const m = kitchenFocus(plan, calendar, now, dinner)
   const visible = m.remaining.slice(0, 3)
   const first = m.timeline.findIndex(x => !x.past)
   useEffect(() => {
-    if (!full) return
+    if (!full && !showTimers) return
     const active = list.current?.querySelector<HTMLElement>('[aria-current]')
     if (active && list.current) list.current.scrollTop = active.offsetTop
     let timer: number
-    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setFull(false), 90000) }
+    const reset = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { setFull(false); setShowTimers(false) }, 90000) }
     reset()
     window.addEventListener('pointerdown', reset)
-    return () => { window.clearTimeout(timer); window.removeEventListener('pointerdown', reset) }
-  }, [full])
+    window.addEventListener('scroll', reset, true)
+    return () => { window.clearTimeout(timer); window.removeEventListener('pointerdown', reset); window.removeEventListener('scroll', reset, true) }
+  }, [full, showTimers])
   const reminderKey = ['kitchen-check', plan?.date, plan?.revision, m.when].join(':')
   const compact = m.headline.length > 17 || (m.detail?.length ?? 0) > 60
   return <div className="kf">
@@ -56,12 +62,12 @@ export function KitchenFocus({ now, plan, calendar, dinner, weather, alerts, onM
         {weather && <div className="kf-weather" title={weather.condition}><weather.icon aria-hidden="true" />{Math.round(weather.temp)}°</div>}
       </div>
       {alerts && <HouseAlerts alerts={alerts} />}
-      {full ? <div className="kf-list" ref={list} aria-label="Full day">
+      {showTimers && timers ? <div className="kf-list kf-timers">{timers}</div> : full ? <div className="kf-list" ref={list} aria-label="Full day">
         {calendar.allDay.map(x => <div key={x.key}><span>All day</span>{x.title}</div>)}
         {m.timeline.map((x, i) => <div key={i} aria-current={i === first ? 'time' : undefined} className={x.past ? 'kf-past' : ''}>
           <span>{x.label}</span><div>{x.title}{x.sub && <small>{x.sub}</small>}{x.reminder && <small>{x.reminder}</small>}</div>
         </div>)}
-        {m.tonight && <div><span>Tonight</span>{m.tonight.title}</div>}
+        {m.tonight && <div><span>Tonight</span><button onClick={onDinner}>{m.tonight.title}</button></div>}
       </div> : <div className={'kf-focus' + (compact ? ' kf-compact' : '')}>
         <div className="kf-label">{m.label}</div>
         <h1 className={m.headline.length > 62 ? 'kf-long' : ''}>{m.headline}</h1>
@@ -73,8 +79,11 @@ export function KitchenFocus({ now, plan, calendar, dinner, weather, alerts, onM
           </div>}
       </div>}
       <nav aria-label="Kitchen">
-        <button onClick={() => setFull(!full)}>{full ? <><ArrowLeft /> Back</> : <><List /> Full day</>}</button>
-        {full && <button onClick={onTasks}>Family to-dos</button>}
+        {full || (showTimers && timers) ? <button onClick={() => { setFull(false); setShowTimers(false) }}><ArrowLeft /> Home</button> :
+          <button onClick={() => setFull(true)}><List /> Full day</button>}
+        {!full && held}
+        {timers && !full && !showTimers && <button aria-label="Timers" onClick={() => { setFull(false); setShowTimers(true) }}>Timers{timerLabel && ' · ' + timerLabel}</button>}
+        {full && onTasks && <button onClick={onTasks}>Family to-dos</button>}
         {full && onTomorrow && <button onClick={onTomorrow}>Tomorrow</button>}
         <button aria-label="More" onClick={onMore}><Ellipsis /></button>
       </nav>
@@ -82,13 +91,13 @@ export function KitchenFocus({ now, plan, calendar, dinner, weather, alerts, onM
     <aside aria-label="Family calendar" className={visible.length > 2 ? 'kf-busy' : ''}>
       <h2>Today</h2>
       <div className="kf-events">
-        {visible.map((x, i) => <button key={i} onClick={() => setFull(true)}>
+        {visible.map((x, i) => <button key={i} onClick={() => { setFull(true); setShowTimers(false) }}>
           <span>{x.label}</span><b>{x.title}</b>{x.sub && <small>{x.sub}</small>}
         </button>)}
         {!visible.length && <p>{calendar.allDay[0]?.title || 'No upcoming events'}</p>}
       </div>
-      {m.remaining.length > visible.length && <button className="kf-extra" onClick={() => setFull(true)}>+ {m.remaining.length - visible.length} more</button>}
-      {m.tonight && <button className="kf-meal" onClick={dinner ? onDinner : () => setFull(true)}>
+      {m.remaining.length > visible.length && <button className="kf-extra" onClick={() => { setFull(true); setShowTimers(false) }}>+ {m.remaining.length - visible.length} more</button>}
+      {m.tonight && <button className="kf-meal" onClick={onDinner}>
         <span><Utensils aria-hidden="true" />Tonight</span><b>{m.tonight.title}</b>{m.tonight.sub && <small>{m.tonight.sub}</small>}
       </button>}
     </aside>
