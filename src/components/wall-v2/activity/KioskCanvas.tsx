@@ -1,3 +1,4 @@
+import { useKitchenDay } from '@/hooks/useKitchenDay'
 // The household kiosk as an activity canvas (conversational canvas, slice 7).
 //
 //   top band   clock + date  |  YOU ARE IN · the activity  |  weather · Household
@@ -108,6 +109,7 @@ export interface KioskTools {
 }
 
 export interface KioskCanvasProps {
+  previewPlan?: import('@/lib/wall/activity/kitchenDay').KitchenDay
   displayScope?: string
   isDark: boolean
   activity: KioskActivity
@@ -285,6 +287,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const next = nextCommitment(p.rows, p.now)
   const showHeld = showsHeldColumn(state)
   // Home is the town, unless a pot on the stove has the side column.
+  const kitchen = useKitchenDay(p.displayScope, localYmd(p.now))
   const townOn = p.house !== undefined && !showHeld
   const [moreOpen, setMoreOpen] = useState(false)
   const [stickyOpen, setStickyOpen] = useState(false)
@@ -507,6 +510,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
           onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onPushTask={p.onPushTask} onKidDone={p.onKidDone}
           town={townOn ? {
+            plan: p.displayScope === 'sample-kitchen' ? p.previewPlan : kitchen,
             displayScope: p.displayScope,
             notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), ...overview,
             // The school opens its own page: the digest, each child's homework.

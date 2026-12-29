@@ -89,6 +89,7 @@ export interface KioskHomeV1Props {
   /** School work nobody has put a child on: it must not go missing. */
   schoolLoose?: (KidHomeworkRow & { owners?: string[] })[]
   town?: {
+    plan?: import('@/lib/wall/activity/kitchenDay').KitchenDay | null
     displayScope?: string
     notes: TownNote[]; digest: DigestLine | null; onOpen: (building: string) => void
     /** Today's family calendar (the strip beside the town), and tomorrow's for the night. */
@@ -100,7 +101,7 @@ export interface KioskHomeV1Props {
     todo: OverviewRow[]
     /** Tasks ticked off today, by name. */ done: string[]
   }
-  /** Away mode and heaters left on, from Home Assistant on the wall Pi
+  /** Appliances, away mode and heaters from Home Assistant on the wall Pi
    *  (Scott, 2026-12-18). Absent off the Pi. A heater can be turned off here. */
   homeAlerts?: { warnings: HouseWarning[]; turnOff: (id: string) => void }
   /** The scratchpad: the night's talk-abouts open it. */

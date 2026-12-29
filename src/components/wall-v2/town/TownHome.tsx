@@ -1,8 +1,11 @@
+import { FamilyPlan } from './FamilyPlan'
+import { localYmd } from '@/lib/cadence/config'
+import { isMeal, planTime, calendarSlot } from '@/lib/wall/activity/kitchenDay'
 // Family responsibilities beside the calendar. Town opens the full map.
 // Household completion and undo stay in the existing task controls.
 import { FamilyBoard } from './FamilyBoard'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
+import { BatteryCharging, CookingPot, WashingMachine, Wind, Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -184,16 +187,16 @@ function DayCalendar({ p, night, allDay, all, fit }: { p: KioskHomeV1Props; nigh
   )
 }
 
-/** Away mode and heaters left on (Home Assistant). Shown only when there is
- *  one; a heater can be turned off from here, never on. */
+const houseIcons = { away: Plane, heater: Flame, washer: WashingMachine, dryer: Wind, dishwasher: CookingPot, ev: BatteryCharging }
+/** Home Assistant notices. Only heaters have a control. */
 function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAlerts']> }) {
   if (!alerts.warnings.length) return null
   return (
     <section className="th-house" aria-label="The house" role="status">
       {alerts.warnings.map((w) => {
-        const Mark = w.kind === 'away' ? Plane : Flame
+        const Mark = houseIcons[w.kind]
         return (
-          <div key={w.id} className="th-row th-alert">
+          <div key={w.id} className="th-row th-alert" data-kind={w.kind}>
             <Mark className="th-alert-mark" aria-hidden="true" />
             <span className="th-words"><b>{w.text}</b><small>{w.note}</small></span>
             {w.kind === 'heater' && <button type="button" className="th-off" onClick={() => alerts.turnOff(w.id)}>Turn off</button>}
@@ -205,6 +208,8 @@ function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAle
 }
 
 export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) {
+  const plan = !night && p.town?.plan?.date === localYmd(p.now) ? p.town.plan : null
+  const [tasks, showTasks] = useState(false)
   const [mapOpen, setMapOpen] = useState(false)
   useEffect(() => {
     if (!mapOpen) return
@@ -233,7 +238,17 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   const dayStart = new Date(p.now.getFullYear(), p.now.getMonth(), p.now.getDate() + (night ? 1 : 0)).getTime()
   let day: CalRow[] = [...cal.timed]
   const put = (r: CalRow) => { const at = day.findIndex((x) => x.at > r.at); day.splice(at === -1 ? day.length : at, 0, r) }
-  const door = lead?.id === 'door' ? lead : null
+  if (plan) {
+    day = day.map(r => {
+      const e = calendarSlot(plan, r.title)
+      if (!e || !r.end || r.end !== planTime(e.time + e.len)
+        || day.filter(other => calendarSlot(plan, other.title) === e).length !== 1) return r
+      const start = new Date(p.now)
+      const at = start.setHours(Math.floor(e.time / 60), e.time % 60, 0, 0)
+      return { ...r, title: e.name.split(/\s+[·–—-]\s+/)[0].trim(), time: planTime(e.time), at, now: at <= t0 && !r.past }
+    }).sort((a,b) => a.at - b.at)
+  }
+  const door = !plan && lead?.id === 'door' ? lead : null
   if (door) {
     const at = dayStart + (p.anchors.morning?.end ?? hmMin(door.time)) * 60_000
     put({ key: 'door', title: door.title, time: door.time, end: null, sub: door.line ?? null, owners: door.owners, open: null, past: !night && at + 10 * 60_000 <= t0, now: false, at, onTap: door.onTap })
@@ -248,11 +263,19 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
       past: at + HOUR <= t0, now: false, at, onTap: dinner.onTap, dinner: true, plan: !planned,
     })
   }
+  const meal = plan?.items.find(isMeal)
+  if (plan && (meal || planned)) {
+    const existing = day.find(r => r.dinner)
+    day = day.filter(r => !r.dinner)
+    day.push({ key: 'dinner', title: meal?.name.replace(/^Dinner\s*·\s*/i, '') || existing?.title || 'Dinner',
+      time: 'Tonight', end: null, sub: 'Dinner', owners: [], open: null, past: false,
+      now: false, at: dayStart + 24 * HOUR, onTap: planned ? dinner?.onTap : undefined, dinner: true })
+  }
   // Whole rows only: what's over gives way first, then the day's end; the
   // footer counts both.
   const box = useRef<HTMLDivElement>(null)
   const [fit, setFit] = useState({ earlier: 0, cut: 0, coming: 0 })
-  const sizeKey = [mapOpen, night, digest?.bad, p.homeAlerts?.warnings.map((w) => w.id).join(','), cal.allDay.map((a) => a.key).join(','), comingTotal, coming.map((d) => d.date).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
+  const sizeKey = [mapOpen, night, cal.allDay.map((a) => a.key).join(','), comingTotal, coming.map((d) => d.date).join(','), ...day.map((r) => `${r.key}:${r.past}:${r.title}`)].join('|')
   const [sized, setSized] = useState(sizeKey)
   if (sized !== sizeKey) { setSized(sizeKey); setFit({ earlier: 0, cut: 0, coming: 0 }) }
   useLayoutEffect(() => {
@@ -267,9 +290,15 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
   return (
     <div className="th" data-home={night ? 'night' : 'day'}>
       <div className={mapOpen ? 'th-town' : 'th-town th-overview'}>
-        {!mapOpen ? <FamilyBoard key={JSON.stringify([p.town?.displayScope, p.now.toDateString()])} p={p} school={due} night={night} showTown={() => setMapOpen(true)} /> : (
+        <div className="th-notices">
+          {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
+          {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
+        </div>
+        {!mapOpen && !tasks && plan?.items.some(x => !x.parallel && !isMeal(x)) ?
+          <FamilyPlan day={plan} now={p.now} showTasks={() => showTasks(true)} showTown={() => setMapOpen(true)} />
+          : !mapOpen ? <FamilyBoard showPlan={plan?.items.some(x => !x.parallel && !isMeal(x)) ? () => showTasks(false) : undefined} key={JSON.stringify([p.town?.displayScope, p.now.toDateString()])} p={p} school={due} night={night} showTown={() => setMapOpen(true)} /> : (
           <section aria-label="The town">
-            <button type="button" className="fb-return" onClick={() => setMapOpen(false)}>‹ Responsibilities</button>
+            <button type="button" className="fb-return" onClick={() => setMapOpen(false)}>{plan && !tasks ? '‹ Our day' : '‹ Responsibilities'}</button>
             {town.flatMap((b) => b.rooms).filter((r) => lit.has(r.id)).map((r) => {
               const b = on(r.light)
               return <span key={r.id} data-lit={r.id} className="th-lit" aria-hidden="true" style={{ ...boxCss(b), backgroundPosition: `${px(-b[0])} ${px(DROP - b[1])}` }} />
@@ -292,8 +321,6 @@ export function TownHome({ p, night }: { p: KioskHomeV1Props; night: boolean }) 
         )}
       </div>
       <div ref={box} className="th-side">
-        {p.homeAlerts && <HouseAlerts alerts={p.homeAlerts} />}
-        {digest?.bad && <p className="th-bad" role="status">{digest.text}</p>}
         <DayCalendar p={p} night={night} allDay={cal.allDay} all={day} fit={fit} />
         <Coming p={p} days={firstRows(coming, comingTotal - fit.coming)} />
       </div>

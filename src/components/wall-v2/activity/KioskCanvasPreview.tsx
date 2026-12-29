@@ -313,7 +313,20 @@ const ALERT_LIGHTS = {
   connect: () => {}, toggle: async () => {}, runScene: async () => {}, allOff: async () => {}, callService: async () => {},
 } as HomeLights
 
+// Local test fixture for simultaneous house messages. No Home Assistant requests.
+const SENSE_LIGHTS: HomeLights = {
+  ...ALERT_LIGHTS,
+  warnings: [
+    ALERT_LIGHTS.warnings[1],
+    { id: 'binary_sensor.dryer_power', kind: 'dryer', text: 'Dryer likely finished', note: 'Power stopped at 4:52 PM' },
+    { id: 'binary_sensor.electric_vehicle_power', kind: 'ev', text: 'Car is charging', note: 'Since 5:10 PM' },
+    { id: 'binary_sensor.dishwasher_power', kind: 'dishwasher', text: 'Dishwasher is running', note: 'Since 5:26 PM' },
+    { id: 'binary_sensor.washer_power', kind: 'washer', text: 'Washer is running', note: 'Since 5:30 PM' },
+  ],
+}
+
 export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1Screen, dock }: { scene?: KioskScene; theme?: 'light' | 'dark'; v1Screen?: KioskScreen; dock?: ListenerPreview }) {
+  const alerts = new URLSearchParams(window.location.search).get('alerts')
   const clock = v1Screen ? V1_CLOCK[v1Screen] : SCENE_CLOCK[scene]
   const now = useMemo(() => { const d = new Date(2026, 9, 13); d.setHours(clock.h, clock.min, 0, 0); return d }, [clock])
   const dateKey = `fixture-${scene}`
@@ -504,7 +517,7 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         agenda={{ ...AGENDA, sometime: AGENDA_SOMETIME, week: [...AGENDA.today, { key: 'wed', date: new Date(2026, 9, 14), label: 'Wednesday, Oct 14', isToday: false, allDay: [], timed: [ar('event-dentist', 'event', '3:30p', 'Dentist — Mia', ['mi'], { sub: 'Dr. Lee' }), ar('routine-piano-w', 'routine', '4:15p', 'Piano practice', ['mi'])], anytime: [ar('task-plumber', 'task', null, 'Call the plumber', ['sk'])] }, ...AGENDA.weekend] }}
         house={HOUSE.filter((t) => !completed.includes('task-' + t.id))}
         days={[{ date: new Date(now), isToday: true, birthdays: [], milestones: [], items: { all: [{ id: 'event-grandma', type: 'event', title: 'Grandma and Grandpa visiting', startTime: null, endTime: null, completed: false, allDay: true }] } }, ...COMING_DAYS(now)] as unknown as WallDayData[]}
-        lights={new URLSearchParams(window.location.search).get('alerts') === '1' ? ALERT_LIGHTS : undefined}
+        lights={alerts === 'sense' ? SENSE_LIGHTS : alerts === '1' ? ALERT_LIGHTS : undefined}
         schoolDigests={new URLSearchParams(window.location.search).get('nodigest') === '1' ? DIGESTS.slice(1) : DIGESTS}
         onSetDone={noop}
         onAddSticky={async () => true}

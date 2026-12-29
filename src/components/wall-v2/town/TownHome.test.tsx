@@ -283,7 +283,9 @@ describe("the kitchen wall's Overview", () => {
       expect(onOpenDay).toHaveBeenCalled()
     } finally {
       if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh)
+      else Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight')
       if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch)
+      else Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight')
     }
   })
   it('counts the day’s to-dos with no time on the House’s sign, which opens it (2026-12-19)', () => {
@@ -297,7 +299,21 @@ describe("the kitchen wall's Overview", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Home, 4 to do' }))
     expect(base.town!.onOpen).toHaveBeenCalledWith('home')
   })
-  it('shows the house only when Away mode or a heater is on, and a heater turns off from here', () => {
+  it('keeps Sense readings on the left with no device controls or calendar entries', () => {
+    const turnOff = vi.fn()
+    const { container } = render(<TownHome p={props({ homeAlerts: { turnOff, warnings: [
+      { id: 'binary_sensor.dryer_power', kind: 'dryer', text: 'Dryer likely finished', note: 'Power stopped at 9:10 AM' },
+      { id: 'binary_sensor.electric_vehicle_power', kind: 'ev', text: 'Car is charging', note: 'Since 9:00 AM' },
+    ] } })} night={false} />)
+    const house = screen.getByRole('status', { name: 'The house' })
+    expect(house.closest('.th-overview')).toBeTruthy()
+    expect(house.textContent).toContain('Dryer likely finished')
+    expect(house.textContent).toContain('Car is charging')
+    expect(within(house).queryByRole('button')).toBeNull()
+    expect(container.querySelector('.th-side')?.textContent).not.toMatch(/Dryer|charging/)
+  })
+
+  it('stays quiet without notices, and only a heater can be turned off from here', () => {
     const turnOff = vi.fn()
     const { rerender } = render(<TownHome p={props({ homeAlerts: { warnings: [], turnOff } })} night={false} />)
     expect(screen.queryByRole('region', { name: 'The house' })).toBeNull()
@@ -374,4 +390,32 @@ describe('Review on the kitchen board', () => {
     tap('Undo ' + title)
     expect(base.onUndoRow).toHaveBeenCalledWith('task-hw', title)
   })
+})
+
+it('uses the approved workshop start, preserves parallel calendar rows and shows dinner without a time', () => {
+  const base = props()
+  const calendar = { allDay: [], timed: [cr('camp', 'Art club', 9, 0, { end: '3:00' }), cr('visit', 'Guest', 9, 30)] }
+  const items = [
+    { time: 510, len: 60, name: 'Family game' },
+    { time: 570, len: 15, name: 'Pack bags' },
+    { time: 570, len: 120, name: 'Guest', calendar: true as const, parallel: true as const },
+    { time: 600, len: 300, name: 'ArtClub', calendar: true as const },
+    { time: 1145, len: 20, name: 'Dinner · Pasta', calendar: true as const },
+  ]
+  const plan = { date: '2026-12-16', revision: 1, items }
+  const show = (h: number, m: number) => <TownHome p={{ ...base, now: new Date(2026, 11, 16, h, m), town: { ...base.town!, plan, calendar } }} night={false} />
+  const { rerender } = render(show(8, 46))
+  const board = screen.getByRole('region', { name: 'Family plan' })
+  expect(board.querySelector('[aria-current]')?.textContent).toContain('Family game')
+  const strip = screen.getByRole('region', { name: 'Today' })
+  expect(strip.textContent).toMatch(/9:30.*Guest.*10:00.*ArtClub.*Tonight.*Pasta/)
+  expect(strip.textContent).not.toMatch(/7:05|6:30|9:00/)
+  expect(board.textContent).not.toMatch(/Guest|Pasta/)
+  rerender(show(9, 30))
+  expect(board.querySelector('[aria-current]')?.textContent).toContain('Pack bags')
+  fireEvent.click(screen.getByRole('button', {name: 'Family to-dos'}))
+  expect(screen.getByRole('region', { name: 'Family responsibilities' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', {name: /Our day/}))
+  rerender(show(10, 0))
+  expect(screen.getByRole('region', {name:'Family plan'}).querySelector('[aria-current]')?.textContent).toContain('ArtClub')
 })
