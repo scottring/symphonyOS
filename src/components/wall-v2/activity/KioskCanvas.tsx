@@ -7,7 +7,7 @@ import { useKitchenDay } from '@/hooks/useKitchenDay'
 //   bottom bar Home · Back · held chips · Call · Groceries · Recipes · More ·
 //              Tell Symphony · NEXT
 //
-// The live wall (v1 data) draws Kitchen wall v2 (mockup approved 2026-10-14):
+// The live wall (v1 data) draws Kitchen wall v2:
 // a top band (clock · date · weather · the moment), the stage, and the
 // conversation dock (KioskDock) as the only bottom bar; More takes the
 // stage's side column in place (KioskMorePanel). The frame above is the
@@ -57,6 +57,7 @@ import { dockCopy } from '@/lib/wall/activity/dockCopy'
 import { talkUsesBand } from '@/lib/wall/wallTalk'
 import { localYmd } from '@/lib/cadence/config'
 import { WallConversation, WallTalkLead, WallTalkStage, type WallTalkWeek } from './WallTalk'
+import { KitchenFocus } from './KitchenFocus'
 import { KioskHome } from './KioskHome'
 import type { KioskHomeV1Props } from './kioskHomeTypes'
 import { greeting } from '@/lib/home/bearings'
@@ -110,6 +111,7 @@ export interface KioskTools {
 
 export interface KioskCanvasProps {
   previewPlan?: import('@/lib/wall/activity/kitchenDay').KitchenDay
+  kitchenDisplay?: boolean
   displayScope?: string
   isDark: boolean
   activity: KioskActivity
@@ -167,7 +169,7 @@ export interface KioskCanvasProps {
   flash: (msg: string) => void
   /** Sentences said to the wall: what it can save and what it knows. */
   voice?: WallVoice
-  /** Wall v1 (2026-10-13): the Home screens chosen from the household's
+  /** Wall v1: the Home screens chosen from the household's
    *  routines, the trimmed bar and automatic dark. Without it, the slice-7 Home. */
   v1?: KioskV1Data
   /** Design previews only: hold the listener in one state. */
@@ -210,7 +212,7 @@ function useWallFonts(on: boolean) {
     link.rel = 'stylesheet'
     link.href = V2_FONTS
     document.head.appendChild(link)
-    // The jobs' rounded face (spec 2026-12-02): for the kids' jobs only.
+    // The jobs' rounded face: for the kids' jobs only.
     const fun = document.createElement('link')
     fun.id = 'kw-fonts-jobs'
     fun.rel = 'stylesheet'
@@ -222,7 +224,7 @@ function useWallFonts(on: boolean) {
 /** What the Shell hands the v1 Home; the canvas adds the handlers. */
 export type KioskV1Data = Pick<KioskHomeV1Props, 'pick' | 'anchors' | 'kids' | 'restLine' | 'restSub' | 'notes' | 'talks' | 'question' | 'tomorrow' | 'weekend' | 'onAnotherQuestion' | 'board' | 'jobs' | 'schoolLoose'> & {
   onNotes: () => void
-  /** The day's scenes, for picking one by hand (Scott, 2026-10-20). `clock`
+  /** The day's scenes, for picking one by hand. `clock`
    *  is the scene the clock would show; `held` when a pick is leading. */
   scenes?: { choices: KioskScreen[]; clock: KioskScreen; held: boolean; onPick: (screen: KioskScreen) => void }
   /** Local preview of another time of day (localhost ?at=6:58). */
@@ -297,7 +299,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const [agendaDay, setAgendaDay] = useState<{ stage: KioskStage; label: string | null } | null>(null)
   const openedOn = stage.kind === 'agenda' && stage.view === 'today' && stage.offset ? p.agenda?.week?.[stage.offset]?.label ?? null : null
   const agendaDayTitle = agendaDay && agendaDay.stage === stage ? agendaDay.label : openedOn
-  // Home's "Tomorrow ›" (Scott, 2026-12-13: the kitchen screen had no way to
+  // Home's "Tomorrow ›" (the kitchen screen had no way to
   // other days): opens the day page one day on, where ‹ › keep stepping.
   const openTomorrow = p.agenda && p.onSetDone && (p.agenda.week?.length ?? 0) > 1
     ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: 'today', offset: 1 } }) }
@@ -502,6 +504,8 @@ export function KioskCanvas(p: KioskCanvasProps) {
 
   const openSchool = () => { setMoreOpen(false); p.onRefreshDigests?.(); dispatch({ type: 'OPEN', stage: { kind: 'digest' } }) }
   let content: ReactNode
+  const plan = p.displayScope === 'sample-kitchen' ? p.previewPlan : kitchen
+  const homeAlerts: KioskHomeV1Props['homeAlerts'] = p.lights?.status === 'ready' ? { warnings: p.lights.warnings, turnOff: (id) => { void p.lights!.callService('switch', 'turn_off', { entity_id: id }) } } : undefined
   switch (stage.kind) {
     case 'home':
       content = p.v1 ? (
@@ -510,13 +514,13 @@ export function KioskCanvas(p: KioskCanvasProps) {
           have={state.have} scale={p.dinner ? Math.max(1, Math.round((state.serves ?? p.dinner.baseServes) / p.dinner.baseServes)) : 1}
           onTick={p.onTick} onTapRow={p.onTapRow} onOpenWork={p.onOpenWork} onCompleteRow={p.onCompleteRow} onUndoRow={p.onUndoRow} onPushTask={p.onPushTask} onKidDone={p.onKidDone}
           town={townOn ? {
-            plan: p.displayScope === 'sample-kitchen' ? p.previewPlan : kitchen,
+            plan,
             displayScope: p.displayScope,
             notes: houseNotes ?? [], digest: digestLine(p.schoolDigests, p.v1.at ?? p.now), ...overview,
             // The school opens its own page: the digest, each child's homework.
             onOpen: (building) => { if (building === 'school' && p.schoolDigests) openSchool(); else dispatch({ type: 'OPEN', stage: { kind: 'house', building } }) },
           } : undefined}
-          homeAlerts={p.lights?.status === 'ready' ? { warnings: p.lights.warnings, turnOff: (id) => { void p.lights!.callService('switch', 'turn_off', { entity_id: id }) } } : undefined}
+          homeAlerts={homeAlerts}
           onOpenKid={(m) => dispatch({ type: 'OPEN', stage: { kind: 'person', memberId: m.id } })}
           onToggleHave={(index) => dispatch({ type: 'TOGGLE_HAVE', index })}
           onScale={(n) => { if (p.dinner) dispatch({ type: 'SET_SERVES', serves: p.dinner.baseServes * n }) }}
@@ -605,7 +609,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     case 'lights':
       content = p.lights ? <LightsStage home={p.lights} /> : null
       break
-    // The kids' jobs (spec 2026-12-02): pictures to look at, and Jax's comics.
+    // The kids' jobs: pictures to look at, and comics.
     case 'jobs':
       content = p.v1?.jobs
         ? <JobsStage jobs={p.v1.jobs}
@@ -652,11 +656,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
   )
   const v1 = p.v1
   // v1: light by day, warm dark after dinner, on its own; the old manual
-  // "Dark view" forced dark all day (Scott, 2026-10-13: "patchwork").
+  // "Dark view" forced dark all day ("patchwork").
   const dark = v1 ? v1.pick.dark : p.isDark
-  // The calm wall (2026-11-10): Home names no moment; the clock and the day say it.
+  // The calm wall: Home names no moment; the clock and the day say it.
   const title = v1 && stage.kind === 'home' ? '' : stage.kind === 'agenda' && agendaDayTitle ? agendaDayTitle : place
-  // Behind Home, the woodblock mountain overlook (Scott, 2026-11-10: "the
+  // Behind Home, the woodblock mountain overlook ("the
   // most recent woodblock style background"), whatever the app's own
   // scenery is set to; faint while More is open.
   const wash = v1 && stage.kind === 'home' ? sceneryArt('woodblock', 'mountain-town', 'daytime').src : null
@@ -682,7 +686,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
 
   // ─── Kitchen wall v2: top band · stage · the conversation dock ───
   if (v1) {
-    // The calm wall's places (Scott, 2026-11-10: "allows you to navigate to
+    // The calm wall's places ("allows you to navigate to
     // where you need to navigate"): one tap each, from any screen.
     const go = (kind: 'dinner' | 'digest' | 'relish' | 'jobs') => () => {
       setMoreOpen(false)
@@ -700,7 +704,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       ...(v1.jobs?.kids.length ? [{ id: 'jobs', label: 'Jobs', icon: Star, onSelect: go('jobs'), current: (stage.kind === 'jobs' || stage.kind === 'howto') && !moreOpen }] : []),
       { id: 'relish', label: 'Relish', icon: MessageCircleHeart, onSelect: go('relish'), current: stage.kind === 'relish' && !moreOpen },
       ...(lists ? [{ id: 'lists', label: 'Lists', icon: ShoppingCart, onSelect: lists.onSelect }] : []),
-      // The lights (2026-12-04): only where Home Assistant answers, the wall Pi.
+      // The lights: only where Home Assistant answers, the wall Pi.
       ...(hasLights ? [{ id: 'lights', label: 'Lights', icon: Lightbulb, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'lights' } }) }, current: stage.kind === 'lights' && !moreOpen }] : []),
       ...(p.schoolDigests ? [{ id: 'school', label: 'School', icon: GraduationCap, onSelect: go('digest'), current: stage.kind === 'digest' && !moreOpen }] : []),
       ...(notes ? [{ id: 'notes', label: 'Notes', icon: StickyNote, onSelect: notes.onSelect }] : []),
@@ -711,13 +715,21 @@ export function KioskCanvas(p: KioskCanvasProps) {
     const away = stage.kind !== 'home' || moreOpen || takeover || talk.active || !!tell.answer
     const wallNow = v1.at ?? p.now
     const ampm = /PM$/i.test(p.clock) ? 'pm' : /AM$/i.test(p.clock) ? 'am' : ''
-    // The wall as the picture Today (Scott, 2026-12-04): the sky across the
+    // The wall as the picture Today: the sky across the
     // top holds the date, the clock, the print and the sun's path; Home's
     // paper sheet sits below it. A side panel (More, the conversation)
     // brings back the classic Home.
     const picture = stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
     const town = picture && townOn
     const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
+    if ((p.kitchenDisplay || plan) && !away && !showHeld && !chips.length && !typing && !stickyOpen &&
+        !tell.isThinking && !tell.isListening && !tell.isSpeaking && !tell.feedback && !talk.saved) {
+      return <div ref={wallRef} className="kiosk-canvas is-v1" onPointerDownCapture={touched} data-stage="home">
+        <KitchenFocus key={p.displayScope} plan={plan} calendar={overview.calendar} now={wallNow} weather={W}
+          alerts={homeAlerts} dinner={p.dinner?.title} onDinner={go('dinner')} onTomorrow={openTomorrow}
+          onTasks={() => dispatch({ type: 'OPEN', stage: { kind: 'house' } })} onMore={() => setMoreOpen(true)} />
+      </div>
+    }
     const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
     return (
       <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''} ${town ? 'is-town-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
@@ -734,7 +746,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
           </div>
         )}
         <header className={`kw-top ${stage.kind === 'home' ? 'is-home' : ''}`}>
-          {/* Home's masthead (2026-11-17): the day's numeral, a greeting, the
+          {/* Home's masthead: the day's numeral, a greeting, the
               date and the weather; the clock keeps the right edge everywhere.
               On the picture, Today's heading: the weather over the date. */}
           {picture ? (<>

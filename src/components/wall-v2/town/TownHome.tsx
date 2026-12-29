@@ -19,7 +19,7 @@ import { dayCards } from '../activity/WallPicture'
 const first = (m: Pick<FamilyMember, 'name'>) => m.name.split(' ')[0]
 
 /** The picture: the town's own 1200 × 800 at 1290 wide, 70 down, on 1290 × 940,
- *  hung DROP lower so less lawn shows in front (Scott, 2026-12-17); the sky
+ *  hung DROP lower so less lawn shows in front; the sky
  *  above it is painted on (kiosk-house.css, .th-town). */
 const DROP = 70
 const PIC = { w: 1290, h: 940, k: 1290 / 1200, top: 70 + DROP }
@@ -28,7 +28,7 @@ const px = (n: number) => `calc(${Math.round(n * 10) / 10} * var(--p))`
 const boxCss = ([x, y, w, h]: Box): CSSProperties => ({ left: px(x), top: px(y), width: px(w), height: px(h) })
 
 /** Each building's mark, the same as the apps': the name shows while a finger
- *  is on it (Scott, 2026-12-17: icons, with the full names on hover). */
+ *  is on it (icons, with the full names on hover). */
 const ICON: Record<string, LucideIcon> = { station: TramFront, friends: Users, school: GraduationCap, clinic: HeartPulse, bank: Landmark, park: Trees, home: House, stacks: Briefcase, shops: ShoppingBag }
 
 /** Where each sign sits, in the picture's own units: over its roof. */
@@ -39,7 +39,7 @@ function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, din
   const mine = inBuilding(notes, b.id).filter(isHot)
   const today = mine.filter((n) => n.when === 'today').length
   if (today) return { text: `${today} today`, hot: true, badge: String(today) }
-  // The day's to-dos with no time live in the House now (2026-12-19).
+  // The day's to-dos with no time live in the House now.
   if (b.id === 'home' && todo) return { text: `${todo} to do`, hot: true, badge: String(todo) }
   if (mine.length) return { text: `${mine.length} in 7 days`, hot: true, badge: String(mine.length) }
   return { text: b.id === 'home' ? dinner : null, hot: false, badge: null }
@@ -189,7 +189,7 @@ function DayCalendar({ p, night, allDay, all, fit }: { p: KioskHomeV1Props; nigh
 
 const houseIcons = { away: Plane, heater: Flame, washer: WashingMachine, dryer: Wind, dishwasher: CookingPot, ev: BatteryCharging }
 /** Home Assistant notices. Only heaters have a control. */
-function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAlerts']> }) {
+export function HouseAlerts({ alerts }: { alerts: NonNullable<KioskHomeV1Props['homeAlerts']> }) {
   if (!alerts.warnings.length) return null
   return (
     <section className="th-house" aria-label="The house" role="status">
