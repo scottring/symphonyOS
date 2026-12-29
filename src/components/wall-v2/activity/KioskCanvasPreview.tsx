@@ -14,6 +14,7 @@
 //
 // Not routed here — mount it on a dev-only route.
 
+import { localDateKey } from '@/lib/mealDayRecipes'
 import { useMemo, useState } from 'react'
 import { Sun, Plus, ClipboardList, StickyNote, Moon, Settings, Users } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
@@ -493,6 +494,12 @@ export function KioskCanvasPreview({ scene = 'home-evening', theme = 'light', v1
         members={MEMBERS} rows={rows} homeRows={rows} kidsNow={kidsNow} focusRows={[]}
         handoffs={scene === 'home-afternoon' ? [{ key: 'h', time: '5p', prompt: 'Who’s picking up Mia from swim?' }] : []}
         checklists={lists} bedtime={buildBedtimeGrid(evening ? lists : [])} dinner={dinner}
+        dinnerMenu={{ loading: false, failed: false, days: ['Tomato soup', 'Lemon pasta', 'Black bean tacos', 'Mushroom risotto', 'Dinner out'].map((title, i) => {
+          const date = new Date(now)
+          date.setDate(date.getDate() + i + 1)
+          return { date, dateKey: localDateKey(date), title, ingredients: i === 1 ? ['Spaghetti', 'Lemon', 'Olive oil'] : [],
+            instructions: i === 1 ? ['Boil the pasta.', 'Toss with lemon and oil.'] : [] }
+        }) }}
         nextMeal={scene === 'quiet' ? { label: 'Tonight', title: 'Turkey chili', imageUrl: null } : scene === 'bedtime' ? { label: 'Dinner tomorrow', title: 'Sheet-pan salmon', imageUrl: null } : null}
         comingUp={[{ dateKey: 'a', dayLabel: 'Wed', summary: 'Trash day · early release 12:30' }, { dateKey: 'b', dayLabel: 'Sat', summary: 'Mia’s swim meet, 9:00' }]}
         question={{ text: 'If our family had a flag, what would be on it?', isHandoff: false }}

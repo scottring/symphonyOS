@@ -395,9 +395,26 @@ export function WallV2Shell() {
   }, [todayKey]);
   // Dinner days load unconditionally: the wall-face card pages days too, not
   // just the viewer. The fetch keys off the three-week window, so this is one
-  // load per session, not a poll. Breakfast stays gated — a breakfast recipe on
+  // load with periodic refresh. Breakfast stays gated — a breakfast recipe on
   // the wall is rare, and there's no breakfast card to page.
-  const { days: dinnerDays } = useMealDayRecipes(anchorDate, 'dinner', true);
+  const { days: dinnerDays, menu, loading: dinnerLoading, error: dinnerError } = useMealDayRecipes(anchorDate, 'dinner', true);
+  const dinnerMenu = useMemo(() => {
+    // Prefer the saved meal with ingredients. Fill gaps only from explicit
+    // dinners already visible on this wall. Never fetch a private calendar.
+    const days = [...menu]
+    for (let offset = 1; offset <= 6; offset++) {
+      const date = new Date(anchorDate)
+      date.setDate(date.getDate() + offset)
+      const dateKey = localDateKey(date)
+      if (days.some(d => d.dateKey === dateKey)) continue
+      const event = findDinnerEvent(wallData.calendarEvents, date)
+      if (!event || !/\b(dinner|supper)\b/i.test(event.title)) continue
+      days.push({ date, dateKey, title: extractRecipeNameHint(event.title) || event.title,
+        ingredients: [], instructions: [], recipeId: event.recipeId ?? undefined,
+        sourceUrl: resolveRecipeUrl(event.description) ?? undefined })
+    }
+    return { days, loading: dinnerLoading, failed: !!dinnerError }
+  }, [anchorDate, menu, wallData.calendarEvents, dinnerLoading, dinnerError])
   const { days: breakfastDays } = useMealDayRecipes(
     anchorDate, 'breakfast', recipeViewerMeal === 'breakfast',
   );
@@ -1333,6 +1350,7 @@ export function WallV2Shell() {
           checklists={checklists}
           bedtime={bedtimeGrid}
           dinner={kioskDinner}
+          dinnerMenu={dinnerMenu}
           nextMeal={nextMeal}
           comingUp={comingUpRows}
           question={handoffAsk ? { text: handoffAsk.prompt, isHandoff: true } : (discussionDismissed || !discussionPrompt ? null : { text: discussionPrompt, isHandoff: false })}

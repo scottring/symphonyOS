@@ -308,3 +308,13 @@ describe('planned dinners for Today and Week', () => {
     expect(weekStartsForRange(WED, 1)).toEqual(['2026-08-02'])
   })
 })
+
+it('includes a shared dinner without directions only when browsing the menu', () => {
+  const args = { plans: [plan({ weekStartIso: THIS_WEEK, entries: [
+    entry({ id: 'day', dayOfWeek: 4, adHocTitle: 'Dinner out' }),
+  ] })], recipes: [], centerDate: WED, slot: 'dinner' as const }
+  expect(buildMealDayRecipes(args)).toEqual([])
+  expect(buildMealDayRecipes({ ...args, includeTitleOnly: true })).toMatchObject([
+    { dateKey: '2026-08-06', title: 'Dinner out', instructions: [] },
+  ])
+})

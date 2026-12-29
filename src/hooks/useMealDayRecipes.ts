@@ -83,6 +83,7 @@ async function queryMealPlans(weeks: string[]): Promise<{ plans: MealDayPlan[]; 
 }
 
 interface UseMealDayRecipesResult {
+  menu: MealDayRecipe[]
   days: MealDayRecipe[]
   loading: boolean
   error: string | null
@@ -99,6 +100,20 @@ export function useMealDayRecipes(
   const [error, setError] = useState<string | null>(null)
 
   // Stable string key — a Date identity would refetch on every clock tick.
+  const [refresh, setRefresh] = useState(0)
+  useEffect(() => {
+    if (!enabled || slot !== 'dinner') return
+    const again = () => setRefresh(v => v + 1)
+    const visible = () => { if (!document.hidden) again() }
+    const timer = window.setInterval(visible, 300000)
+    window.addEventListener('symphony-plan-updated', again)
+    document.addEventListener('visibilitychange', visible)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener('symphony-plan-updated', again)
+      document.removeEventListener('visibilitychange', visible)
+    }
+  }, [enabled, slot])
   const weekStarts = useMemo(() => weekStartsCovering(centerDate), [centerDate])
   const weekStartsKey = weekStarts.join(',')
 
@@ -117,12 +132,19 @@ export function useMealDayRecipes(
     }
     void load()
     return () => { cancelled = true }
-  }, [enabled, weekStartsKey])
+  }, [enabled, weekStartsKey, refresh])
 
   const days = useMemo(
     () => (enabled ? buildMealDayRecipes({ plans, recipes, centerDate, slot }) : []),
     [enabled, plans, recipes, centerDate, slot],
   )
 
-  return { days, loading, error }
+  // The paired display may browse shared dinners, including title-only nights.
+  // Keep the legacy recipe viewer and its recipe-only paging intact.
+  const menu = useMemo(() => {
+    if (!enabled || slot !== 'dinner') return []
+    const shared = plans.map(p => ({ ...p, entries: p.entries.filter(e => !e.forMemberId) }))
+    return buildMealDayRecipes({ plans: shared, recipes, centerDate, slot, includeTitleOnly: true })
+  }, [enabled, plans, recipes, centerDate, slot])
+  return { days, menu, loading, error }
 }

@@ -584,6 +584,27 @@ describe('Kitchen wall v2: the conversation dock', () => {
 describe('Paired kitchen navigation', () => {
   beforeEach(() => { localStorage.clear() })
   const tap = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }))
+  it('browses across weeks without carrying checks, scale or cooking into another night', () => {
+    const menu = { loading: false, failed: false, days: [
+      { date: new Date(2026, 9, 11), dateKey: '2026-10-11', title: 'Soup', ingredients: ['2 carrots'], instructions: ['Simmer the carrots.'] },
+      { date: new Date(2026, 9, 12), dateKey: '2026-10-12', title: 'Dinner out', ingredients: [], instructions: [] },
+    ] }
+    render(<Harness v1={v1Rest} kitchenDisplay dinnerMenu={menu} />)
+    tap(/Tonight.*Turkey chili/)
+    tap(/ground turkey/)
+    tap('Next dinner')
+    expect(screen.getByText('Simmer the carrots.')).toBeVisible()
+    expect(screen.getByText('2 carrots')).toBeVisible()
+    expect(screen.queryByText('Start cooking')).toBeNull()
+    expect(screen.queryByLabelText('More servings')).toBeNull()
+    tap(/Mon, Oct 12/)
+    expect(screen.getByText('No recipe is linked to this dinner.')).toBeVisible()
+    expect(screen.queryByText('Simmer the carrots.')).toBeNull()
+    tap('Previous dinner')
+    tap('Back to tonight')
+    expect(screen.getByRole('button', { name: /ground turkey/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Start cooking')).toBeVisible()
+  })
   it('reads the whole recipe before cooking and returns home with the step and timer intact', () => {
     render(<Harness v1={v1Rest} kitchenDisplay />)
     tap(/Tonight.*Turkey chili/)

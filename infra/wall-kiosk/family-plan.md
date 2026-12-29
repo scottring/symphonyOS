@@ -18,3 +18,7 @@ From a personal sign-in on the wall, tap More → Settings → Pair this display
 Home returns to the current day even during cooking. Use Full day for the timeline and More for secondary tools. Tap Tonight to read the ingredients and directions together. Each column pans independently by finger, mouse drag or wheel. A meal without a linked recipe offers the household recipe shelf. Start cooking opens guided steps. Full recipe or Home leaves the current step and timers running. Tap the cooking shortcut on Home to resume.
 
 For a local visual check use `/kiosk-preview?v1=dinner&kitchen=1` in development. Try a running timer, a trip through More and a return to Home. Confirm a drag across ingredients moves the list without checking a row.
+
+### Browsing dinners
+
+Tap Tonight (or Browse dinners when tonight is empty). Swipe the dates, use the arrows or tap a day to read its ingredients and directions. The strip includes available shared meal-plan dinners up to seven days before and after today, including entries without a recipe. Back to tonight restores the active recipe. Only tonight offers cooking, serving changes, ingredient checks and shopping. Browsing never moves meals or edits a calendar.

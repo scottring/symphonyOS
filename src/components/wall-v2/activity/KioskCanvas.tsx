@@ -57,7 +57,7 @@ import { dockCopy } from '@/lib/wall/activity/dockCopy'
 import { talkUsesBand } from '@/lib/wall/wallTalk'
 import { localYmd } from '@/lib/cadence/config'
 import { WallConversation, WallTalkLead, WallTalkStage, type WallTalkWeek } from './WallTalk'
-import { KitchenRecipe } from './KitchenRecipe'
+import { KitchenRecipe, type DinnerMenu } from './KitchenRecipe'
 import { isMeal } from '@/lib/wall/activity/kitchenDay'
 import { KitchenFocus } from './KitchenFocus'
 import { KioskHome } from './KioskHome'
@@ -135,6 +135,7 @@ export interface KioskCanvasProps {
   checklists: { member: FamilyMember; list: WallChecklist | null; live?: string | null }[]
   bedtime: BedtimeGrid
   dinner: KioskDinner | null
+  dinnerMenu?: DinnerMenu
   nextMeal: { label: string; title: string; imageUrl: string | null; onOpen?: () => void } | null
   comingUp: ComingUpRow[]
   question: { text: string; isHandoff: boolean } | null
@@ -562,7 +563,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       break
     case 'dinner':
       if (paired) {
-        content = <KitchenRecipe key={p.dinner?.key ?? plannedMeal} dinner={p.dinner}
+        content = <KitchenRecipe today={p.v1?.at ?? p.now} menu={p.dinnerMenu} dinner={p.dinner}
           title={p.dinner?.title || plannedMeal || 'Dinner'} state={state} dispatch={dispatch}
           start={startCooking} browse={p.tools.onRecipes} addMissing={addMissing} />
         break
@@ -762,7 +763,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     const kitchenHeld = chips.flatMap((chip, i) => chip.kind === 'cooking' || chip.kind === 'timer' ? [heldEls[i]] : [])
     const dockHeld = paired ? kitchenHeld : heldEls
     const shownPlaces: DockPlace[] = paired ? [
-      ...(stage.kind !== 'dinner' && (plannedMeal || p.dinner) ? [{
+      ...(stage.kind !== 'dinner' && (plannedMeal || p.dinner || p.dinnerMenu) ? [{
         id: 'dinner', label: stage.kind === 'cooking' ? 'Full recipe' : 'Dinner', icon: BookOpen, onSelect: go('dinner'),
       }] : []),
     ] : picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
