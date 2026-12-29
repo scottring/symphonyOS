@@ -1,0 +1,43 @@
+.display-pair {
+  --gap: clamp(5px, 1vmin, 12px);
+  width: 100%; height: 100dvh; overflow: auto; display: flex;
+  background: #f6f3eb; color: #243e38; text-align: center;
+  font: 500 clamp(15px, 2.25vmin, 23px)/1.35 'DM Sans', sans-serif;
+  padding: clamp(12px, 2vmin, 30px); touch-action: manipulation;
+}
+.display-pair form { margin: auto; width: min(100%, 1100px); }
+.display-pair h1 { font: 600 clamp(30px, 5.2vmin, 56px)/1.1 'Crimson Pro', Georgia, serif; margin: 0 0 var(--gap); }
+.display-pair h1 svg { display: inline-block; width: .8em; height: .8em; margin-right: .35em; vertical-align: -.05em; }
+.display-pair button, .display-pair input {
+  color: inherit; background: #fffefa; border: 1px solid #cfcfc3; border-radius: 12px;
+  font-weight: 650; min-height: clamp(46px, 8.1vmin, 90px); padding: 0 .7em;
+}
+.display-pair button { box-shadow: 0 2px 0 #162d241a; user-select: none; }
+.display-pair button:disabled { opacity: .52; }
+.display-pair button:enabled:active { background: #cee9de; transform: translateY(2px); }
+.display-pair :focus-visible { outline: 3px solid #20756c; outline-offset: 2px; }
+.pair-entry, .pair-actions, .pair-keys > div { display: flex; justify-content: center; align-items: center; gap: var(--gap); }
+.pair-entry { margin: 2.5vmin 0; gap: 2vmin; }
+.pair-entry input {
+  width: 8em; max-width: 58%; text-align: center; letter-spacing: .27em;
+  padding: 0 0 0 .27em; font: 650 clamp(26px, 5vmin, 54px)/1.2 monospace;
+}
+.display-pair [role=alert] { color: #96331c; margin-bottom: var(--gap); }
+.pair-keys { display: grid; gap: var(--gap); }
+.pair-keys button { width: calc((100% - 9 * var(--gap)) / 10); font-size: clamp(20px, 3.2vmin, 34px); padding: 0; }
+.pair-keys button[aria-label] { width: 15%; }
+.pair-keys svg { margin: auto; }
+.pair-actions { margin-top: 2.5vmin; gap: 2vmin; }
+.pair-actions button { min-width: 25%; }
+.pair-actions button[type=submit] { background: #125e50; color: white; }
+.pair-actions button[type=submit]:enabled:active { background: #0c483e; }
+@media (max-width: 560px) {
+  .pair-keys > div { display: contents; }
+  .display-pair .pair-keys { display: grid; grid-template-columns: repeat(6, 1fr); }
+  .pair-keys button, .pair-keys button[aria-label] { width: 100%; }
+  .pair-keys button[aria-label] { grid-column: span 6; }
+  .pair-entry { flex-wrap: wrap; }
+  .pair-entry label { width: 100%; }
+  .pair-entry input { max-width: 70%; }
+  .pair-actions button { min-width: 42%; }
+}

@@ -44,3 +44,29 @@ describe('WallV2UtilitySheet', () => {
     expect(updatedIcon?.getAttribute('class')).toContain('animate-spin');
   });
 });
+
+describe('wall pairing', () => {
+  it('opens a touch keyboard for a personal login and can cancel without claiming', () => {
+    const p = props()
+    render(<WallV2UtilitySheet {...p} personId="parent" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Pair this display' }))
+    const tap = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+    const field = screen.getByLabelText('Pairing code')
+    for (const k of 'A5Z') tap(k)
+    tap('Backspace')
+    expect(field).toHaveValue('A5')
+    tap('Clear')
+    expect(field).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Pair this display' })).toBeDisabled()
+    for (const k of 'QX273B') tap(k)
+    expect(field).toHaveValue('QX273B')
+    expect(screen.getByRole('button', { name: 'Pair this display' })).toBeEnabled()
+    tap('Cancel')
+    expect(p.onClose).toHaveBeenCalledOnce()
+  })
+
+  it('does not offer a pairing action on an already paired wall', () => {
+    render(<WallV2UtilitySheet {...props()} />)
+    expect(screen.queryByText('Pair this display')).toBeNull()
+  })
+})

@@ -1,67 +1,86 @@
-// src/components/auth/PairDisplayScreen.tsx
-//
-// The wall's front door when nobody is signed in: type the six-character
-// code an owner made in Settings → Displays. The display gets its own
-// restricted sign-in (src/lib/display/pairing.ts); no adult account is left
-// open on the kitchen wall.
-
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Delete, Monitor } from 'lucide-react'
 import { claimPairingCode } from '@/lib/display/pairing'
+import { pairKitchenWall } from '@/lib/display/pairKitchenWall'
+import './pairDisplay.css'
 
-export function PairDisplayScreen({ onSignInInstead }: { onSignInInstead: () => void }) {
+type Props = { personId: string; onCancel: () => void; onSignInInstead?: never }
+  | { personId?: never; onCancel?: never; onSignInInstead: () => void }
+
+const rows = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']
+
+export function PairDisplayScreen({ personId, onCancel, onSignInInstead }: Props) {
   const [code, setCode] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const submitting = useRef(false)
 
+  useEffect(() => {
+    if (busy || (!code && !onCancel)) return
+    const timer = window.setTimeout(() => { setCode(''); onCancel?.() }, 120000)
+    return () => window.clearTimeout(timer)
+  }, [code, busy, onCancel])
+
+  const edit = (value: string) => {
+    setError('')
+    setCode(value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))
+  }
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
+    if (submitting.current || code.length !== 6) return
+    submitting.current = true
     setBusy(true)
-    const r = await claimPairingCode(code)
+    setError('')
+    try {
+      const result = personId ? await pairKitchenWall(code, personId) : await claimPairingCode(code)
+      if (result.ok) {
+        window.location.replace(result.familyMemberId ? '/kid' : '/wall-v2')
+        return
+      }
+      setError(result.error)
+    } catch {
+      setError('Could not connect. Please try again.')
+    }
+    setCode('')
     setBusy(false)
-    if (!r.ok) { setError(r.error); return }
-    // The session is now a display: reload so the auth gate opens on the
-    // wall, or on the kid's own screen for a kid's tablet.
-    window.location.replace(r.familyMemberId ? '/kid' : '/wall-v2')
+    submitting.current = false
   }
 
   return (
-    <div className="min-h-screen bg-bg-base flex flex-col items-center justify-center px-6 py-12">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-3 mb-2">
-            <img src="/symphony-logo.png" alt="Symphony Logo" className="w-12 h-12" />
-            <h1 className="font-display text-3xl text-neutral-900">Symphony</h1>
-          </div>
-          <p className="text-neutral-600">Pair this display with your household</p>
+    <div className="display-pair sentry-block" onKeyDown={e => {
+      if (e.key === 'Escape' && !busy) onCancel?.()
+    }}>
+      <form onSubmit={submit} aria-busy={busy}>
+        <h1><Monitor aria-hidden="true" />Pair this display</h1>
+        <p>On your phone, open Settings → General → Displays → Pair a display.</p>
+        <p>{personId ? 'Use a kitchen wall code. Pairing replaces your sign-in in this browser.' : 'Enter the six characters below. The code lasts 10 minutes.'}</p>
+        <div className="pair-entry">
+          <label htmlFor="pairing-code">Pairing code</label>
+          <input id="pairing-code" value={code} onChange={e => edit(e.target.value)}
+            maxLength={6} autoComplete="off" autoFocus spellCheck={false} inputMode="none"
+            disabled={busy} placeholder="······" />
+          <button type="button" disabled={busy || !code} onClick={() => edit('')}>Clear</button>
         </div>
-        <div className="card p-8">
-          <form onSubmit={submit} className="space-y-5">
-            <div className="space-y-2">
-              <label htmlFor="pairing-code" className="block text-sm font-medium text-neutral-600">Pairing code</label>
-              <input
-                id="pairing-code"
-                value={code}
-                onChange={(e) => setCode(e.target.value.toUpperCase())}
-                className="input-base text-center text-2xl tracking-[0.4em] font-mono"
-                placeholder="ABC123"
-                maxLength={6}
-                autoComplete="off"
-                autoFocus
-                inputMode="text"
-              />
-              <p className="text-xs text-neutral-500">On a phone or computer: Settings → Displays → Pair a display. The code lasts ten minutes.</p>
+        {error && <p role="alert">{error}</p>}
+        <div className="pair-keys" role="group" aria-label="On-screen keyboard">
+          {rows.map((row, i) => (
+            <div key={row}>
+              {[...row].map(key => <button key={key} type="button" disabled={busy || code.length === 6}
+                onClick={() => edit(code + key)}>{key}</button>)}
+              {i === rows.length - 1 && <button type="button" aria-label="Backspace"
+                disabled={busy || !code} onClick={() => edit(code.slice(0, -1))}><Delete aria-hidden="true" /></button>}
             </div>
-            {error && <div role="alert" className="p-3 rounded-lg text-sm bg-danger-50 text-danger-700">{error}</div>}
-            <button type="submit" disabled={busy || code.trim().length !== 6} className="w-full btn-primary py-3 text-base font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed">
-              {busy ? 'Pairing…' : 'Pair this display'}
-            </button>
-          </form>
-          <button type="button" onClick={onSignInInstead} className="mt-5 w-full text-sm text-neutral-500 hover:text-neutral-700">
-            Not a display? Sign in instead
+          ))}
+        </div>
+        <div className="pair-actions">
+          <button type="button" disabled={busy} onClick={onCancel ?? onSignInInstead}>
+            {onCancel ? 'Cancel' : 'Not a display? Sign in instead'}
+          </button>
+          <button type="submit" disabled={busy || code.length !== 6}>
+            {busy ? 'Pairing…' : 'Pair this display'}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   )
 }
