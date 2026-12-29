@@ -9,11 +9,28 @@ create table private.kitchen_days (
 alter table private.kitchen_days enable row level security;
 revoke all on private.kitchen_days from public, anon, authenticated;
 
+-- Both RPCs run as the migration owner. Callers cannot use this helper to
+-- look up other devices. Keep normal Settings revocation effective here too.
+create function private.is_active_kitchen_display(viewer uuid)
+returns boolean language sql stable set search_path = '' as $$
+  select exists (
+    select 1
+      from public.household_displays d
+      join public.household_members m
+        on m.user_id = d.user_id and m.household_id = d.household_id
+     where d.user_id = $1 and d.revoked_at is null
+       and d.family_member_id is null and d.layout is null
+       and m.role = 'display' and m.status = 'active'
+  );
+$$;
+revoke all on function private.is_active_kitchen_display(uuid) from public, anon, authenticated;
+
 create function public.read_kitchen_day(viewer uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('date', k.day, 'revision', k.revision, 'items', k.items)
     from private.kitchen_days k
    where k.viewer = auth.uid() and k.viewer = $1
+     and private.is_active_kitchen_display(k.viewer)
      and k.day = (now() at time zone 'America/New_York')::date;
 $$;
 revoke all on function public.read_kitchen_day(uuid) from public, anon, authenticated;
@@ -32,7 +49,9 @@ declare
 begin
   if secret is null or secret !~ '^[0-9a-f]{64}$' then return false; end if;
   select * into wall from private.kitchen_days
-    where writer_hash = sha256(convert_to(secret, 'UTF8')) for update;
+    where writer_hash = sha256(convert_to(secret, 'UTF8'))
+      and private.is_active_kitchen_display(viewer)
+    for update;
   if not found then return false; end if;
   if board is null or jsonb_typeof(board) <> 'object' or pg_column_size(board) > 65536
     or board - array['date','revision','items'] <> '{}'
