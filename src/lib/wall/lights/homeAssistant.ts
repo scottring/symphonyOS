@@ -115,9 +115,9 @@ export function lightsSummary(lights: WallLight[]): string {
 
 export interface HouseWarning {
   id: string
-  kind: 'away' | 'heater'
+  kind: 'away' | 'heater' | 'washer' | 'dryer' | 'dishwasher' | 'ev'
   text: string
-  /** "Turns off at 8:42": when Home Assistant's own limit will switch it off. */
+  /** Timing or context for the household message. */
   note: string
 }
 

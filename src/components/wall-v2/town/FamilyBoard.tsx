@@ -12,10 +12,11 @@ const PAGE = 6
 
 /** Only the existing wall lists. Family events stay on the calendar and
  * school work keeps its per-child attribution. */
-export function FamilyBoard({ p, school, night, showTown }: {
+export function FamilyBoard({ p, school, night, showTown, showPlan }: {
   p: KioskHomeV1Props
   school: SchoolTodo[]
   night: boolean
+  showPlan?: () => void
   showTown: () => void
 }) {
   const { patternCount, stateFor, choose, recent, clearRecent, temporary } = useBoardVisibility(p.town?.displayScope, p.now)
@@ -139,7 +140,7 @@ export function FamilyBoard({ p, school, night, showTown }: {
           </>
         ) : (
           <>
-            <h2>{night ? 'Still open' : 'Family to-dos'}</h2>
+            {showPlan ? <button type="button" onClick={showPlan}>‹ Our day</button> : <h2>{night ? 'Still open' : 'Family to-dos'}</h2>}
             <span className="fb-count" aria-live="polite">{visible.length}</span>
             <select aria-label="Show responsibilities for" value={filter} onChange={(e) => select(e.target.value)}>
               <option value="">Everyone</option>

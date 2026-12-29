@@ -11,6 +11,7 @@ import {
   HA_REFRESH_KEY, HA_URL, authCodeFrom, authorizeUrl, houseWarnings, readTokens, tokenBody, wallLights, withTapped,
   type HaState, type HaTokens, type HouseWarning, type Tapped, type WallLight, type WallScene,
 } from '@/lib/wall/lights/homeAssistant'
+import { applianceObserver, MAX_GAP } from '@/lib/wall/energy/applianceStatus'
 import { roomLights, type RoomLight } from '@/lib/wall/lights/kidLights'
 
 const POLL_MS = 15_000
@@ -35,7 +36,7 @@ export interface HomeLights {
   /** Every light with its colour support, for the kids' tablets (the wall
    *  reports these to Symphony; see useKidLightRelay). */
   room: RoomLight[]
-  /** Away mode and heaters left on, for the Overview (nothing else). */
+  /** Household notices for the Overview, including read-only appliance states. */
   warnings: HouseWarning[]
   /** Call a Home Assistant service, then read the lights again soon. */
   callService: (domain: string, name: string, data: Record<string, unknown>) => Promise<void>
@@ -89,6 +90,8 @@ export function useHomeLights(): HomeLights {
 
   useEffect(() => {
     let stopped = false
+    const appliances = applianceObserver()
+    let expiry: ReturnType<typeof setTimeout> | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     const later = (ms: number) => { clearTimeout(timer); if (!stopped) timer = setTimeout(poll, ms) }
     async function poll() {
@@ -112,9 +115,21 @@ export function useHomeLights(): HomeLights {
         if (!res.ok) throw new Error(String(res.status))
         const states = (await res.json()) as HaState[]
         const next = wallLights(states)
-        if (!stopped) { setLights(withTapped(next.lights, tapped.current, Date.now())); setScenes(next.scenes); setRoom(roomLights(states)); setWarnings(houseWarnings(states)); setStatus('ready') }
+        if (!stopped) {
+          const now = Date.now()
+          setLights(withTapped(next.lights, tapped.current, now))
+          setScenes(next.scenes)
+          setRoom(roomLights(states))
+          const house = houseWarnings(states)
+          setWarnings([...house, ...appliances(states, now)])
+          // A stalled request may never enter catch. Expire the Sense messages anyway.
+          clearTimeout(expiry)
+          expiry = setTimeout(() => setWarnings(house), MAX_GAP)
+          setStatus('ready')
+        }
         later(POLL_MS)
       } catch {
+        appliances([], Date.now())
         // Unreachable: not the wall Pi, or Home Assistant is restarting.
         if (stopped) return
         setStatus((s) => (s === 'ready' || s === 'error' ? 'error' : 'absent'))
@@ -123,7 +138,7 @@ export function useHomeLights(): HomeLights {
     }
     kick.current = (ms) => later(ms)
     void poll()
-    return () => { stopped = true; clearTimeout(timer) }
+    return () => { stopped = true; clearTimeout(timer); clearTimeout(expiry) }
   }, [call])
 
   const service = useCallback(async (domain: string, name: string, data: Record<string, unknown>) => {
