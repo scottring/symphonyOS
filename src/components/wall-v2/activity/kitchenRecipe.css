@@ -1,0 +1,69 @@
+/* Paired displays keep the same paper, type and teal across activities. */
+.kiosk-canvas.is-v1.is-kitchen:not(.is-dark) {
+  --kw-bg: #fff9ef; --kw-ink: #0b2636; --kw-sym: #006e68;
+  --kw-surface: #fffefa; --kw-line: #ddd8cc;
+}
+.is-kitchen .kr {
+  display: flex; flex-direction: column; height: 100%; gap: .7em;
+  color: var(--kw-ink); font: 500 max(17px, calc(32 * var(--p)))/1.28 var(--kw-sans);
+  overflow-wrap: anywhere;
+}
+.kr > header, .kr-heading, .kr-scale, .kr button { display: flex; align-items: center; gap: .55em }
+.kr > header, .kr-heading { justify-content: space-between }
+.kr > header { flex: none }
+.kr h2, .kr h3 { margin: 0; font: 700 1.95em/1.02 var(--kw-serif); letter-spacing: -.025em }
+.kr h3 { font-size: 1.39em }
+.kr p { margin: .25em 0; color: var(--kw-muted) }
+.kr button { color: var(--kw-sym); min-height: max(44px, calc(84 * var(--p))); cursor: pointer; text-align: left }
+.kr button:disabled { opacity: .45; cursor: default }
+.kr button:active { opacity: .75 }
+.kr button svg { width: 1.1em; height: 1.1em }
+.kr button.kr-primary { flex: none; padding: .65em 1.2em; border-radius: 99px; background: var(--kw-sym); color: var(--kw-on-sym); font-weight: 700 }
+.kr-columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 38% minmax(0,1fr); gap: 1.4em; grid-template-rows: 100% }
+.kr section { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top: 2px solid var(--kw-line) }
+.kr-scroll {
+  flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+  touch-action: pan-y; scroll-behavior: auto; user-select: none; -webkit-user-select: none;
+  padding-right: .35em; padding-bottom: .4em;
+}
+.kr-scroll button, .kf-list button { touch-action: pan-y }
+.is-kitchen[data-stage="dinner"] .kw-top { margin-block: calc(14 * var(--p)) }
+.is-kitchen[data-stage="dinner"] .kw-dock { margin-block: calc(16 * var(--p)) }
+.kr .kr-scale button { min-height: max(42px, calc(72 * var(--p))); min-width: max(42px, calc(72 * var(--p))) }
+.kr button.kr-item { min-height: max(44px, calc(69 * var(--p))) }
+.kr-heading { min-height: max(55px, calc(104 * var(--p))); flex: none }
+.kr-heading span, .kr header p { font-size: .82em; color: var(--kw-muted) }
+.kr-scale { gap: .2em }
+.kr-scale button { min-width: max(42px, calc(84 * var(--p))); justify-content: center; border-radius: 50%; background: var(--kw-sym-tint) }
+.kr ul, .kr ol { padding: 0; margin: 0; list-style: none }
+.kr li { border-bottom: 1px solid var(--kw-line); white-space: pre-line; padding: .24em 0 }
+.kr li:has(button) { padding: 0 }
+.kr .kr-item { color: inherit; width: 100%; padding: .2em .1em }
+.kr-item span { flex: none; width: 1.1em; height: 1.1em; border-radius: .25em; border: 2px solid var(--kw-sym); display: grid; place-content: center }
+.kr .kr-item[aria-pressed=true] { color: var(--kw-muted); text-decoration: line-through }
+.kr .kr-shopping { font-size: .85em; font-weight: 700 }
+.kr ol li { display: flex; align-items: flex-start; gap: .72em; padding: .45em 0 }
+.kr ol b { font-variant-numeric: tabular-nums; color: var(--kw-sym); flex: 0 0 1.5em; text-align: center }
+.kr li[aria-current] { background: var(--kw-sym-tint) }
+.is-kitchen .kw-navb:first-child { color: var(--kw-on-sym); background: var(--kw-sym); border-radius: calc(22 * var(--p)) }
+.is-kitchen .kw-navb { min-width: max(62px, calc(136 * var(--p))); min-height: 48px }
+.is-kitchen .kw-navb span { font-size: max(14px, calc(26 * var(--p))) }
+.is-kitchen .kw-more { width: 100%; height: 100% }
+.is-kitchen .kw-more .kw-tiles { grid-template-columns: repeat(4,minmax(0,1fr)); gap: .6em }
+.is-kitchen .kw-more .kw-tile small { display: none }
+.is-kitchen .kw-more .kw-tile { min-height: max(54px, calc(108 * var(--p))) }
+@media (max-aspect-ratio: 5/4) {
+  .is-kitchen .kc-stage:not(.is-held) { display: block }
+  .is-kitchen .kc-main { height: 100% }
+  .is-kitchen .kw-dock { height: auto; margin: 5px 8px; min-height: 56px }
+  .is-kitchen .kw-nav { overflow-x: auto; max-width: calc(100vw - 60px); touch-action: pan-x }
+  .is-kitchen .kw-navb { flex-shrink: 0 }
+  .is-kitchen .kw-navb svg { width: 19px; height: 19px }
+  .is-kitchen .kw-top { height: 32px }
+  .is-kitchen .kw-tile b { font-size: 14px }
+  .is-kitchen .kw-top :is(.kw-clock, .kw-moment, .kw-date) { font-size: 14px }
+  .is-kitchen .kr { font-size: max(16px, 2.8vw); gap: .4em }
+  .kr > header, .kr-heading { flex-wrap: wrap }
+  .kr-columns { grid-template-columns: 100%; grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: .35em }
+  .is-kitchen .kw-more .kw-tiles { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}

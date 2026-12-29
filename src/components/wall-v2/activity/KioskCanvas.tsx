@@ -57,6 +57,8 @@ import { dockCopy } from '@/lib/wall/activity/dockCopy'
 import { talkUsesBand } from '@/lib/wall/wallTalk'
 import { localYmd } from '@/lib/cadence/config'
 import { WallConversation, WallTalkLead, WallTalkStage, type WallTalkWeek } from './WallTalk'
+import { KitchenRecipe } from './KitchenRecipe'
+import { isMeal } from '@/lib/wall/activity/kitchenDay'
 import { KitchenFocus } from './KitchenFocus'
 import { KioskHome } from './KioskHome'
 import type { KioskHomeV1Props } from './kioskHomeTypes'
@@ -72,7 +74,7 @@ import { DINNER_ROW, wallDayRows } from '@/lib/wall/activity/wallDay'
 import { useDragScroll } from './useDragScroll'
 import { KioskPaged } from './KioskPaged'
 import {
-  BedtimeStage, CookingStage, DepartureStage, DinnerStage, GroceriesStage, HeldColumn, type KioskDinner,
+  BedtimeStage, CookingStage, DepartureStage, DinnerStage, GroceriesStage, HeldColumn, TimerList, type KioskDinner,
 } from './KioskStages'
 import { WallV2PhoneScreen, type PhoneFixture } from '../WallV2PhoneScreen'
 import { MathStage } from './MathStage'
@@ -237,7 +239,11 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const { state, dispatch, nowMs, touched } = p.activity
   const stage = currentStage(state)
   const comp = useMemo(() => kioskComposition(p.moment, p.now), [p.moment, p.now])
-  const hold = useMemo(() => ({ bedtimeInProgress: p.bedtime.inProgress }), [p.bedtime.inProgress])
+  const kitchen = useKitchenDay(p.displayScope, localYmd(p.now))
+  const plan = p.displayScope === 'sample-kitchen' ? p.previewPlan : kitchen
+  const paired = !!(p.v1 && (p.kitchenDisplay || plan))
+  const plannedMeal = plan?.items.find(isMeal)?.name.replace(/^(?:eat |have )?(?:family )?(?:dinner|supper)\s*[·:–—-]?\s*/i, '')
+  const hold = useMemo(() => ({ bedtimeInProgress: p.bedtime.inProgress, readingDinner: paired }), [p.bedtime.inProgress, paired])
   const { setHold } = p.activity
   const goBack = useCallback(() => dispatch({ type: 'BACK' }), [dispatch])
   const goHome = useCallback(() => dispatch({ type: 'HOME' }), [dispatch])
@@ -287,11 +293,10 @@ export function KioskCanvas(p: KioskCanvasProps) {
     }
   }, [p.v1, p.now, p.house, p.days, p.members, houseNotes])
   const next = nextCommitment(p.rows, p.now)
-  const showHeld = showsHeldColumn(state)
-  // Home is the town, unless a pot on the stove has the side column.
-  const kitchen = useKitchenDay(p.displayScope, localYmd(p.now))
-  const townOn = p.house !== undefined && !showHeld
   const [moreOpen, setMoreOpen] = useState(false)
+  const showHeld = showsHeldColumn(state) && !(paired && (moreOpen || stage.kind === 'dinner'))
+  // Home is the town, unless a pot on the stove has the side column.
+  const townOn = p.house !== undefined && !showHeld
   const [stickyOpen, setStickyOpen] = useState(false)
   // The day the day page has stepped to, for the title ("Wednesday, Dec 16"
   // rather than "All of today"). Tied to the stage it was set on, so a new
@@ -457,6 +462,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
   const energyNow = energy && hasReading(energy.now) ? energy.now : null
   const hasLights = !!p.lights && p.lights.status !== 'absent'
   const moreTiles = [
+    paired && p.bedtime.inProgress ? { id: 'bedtime', label: 'Bedtime', icon: Star, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'bedtime' } }) } } : null,
+    paired && !state.departure.done && state.departure.checked.length ? { id: 'leaving', label: 'Leaving', icon: ChevronRight, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'departure' } }) } } : null,
+    paired && p.v1?.jobs?.kids.length ? { id: 'jobs', label: 'Jobs', icon: Star, onSelect: () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'jobs' } }) } } : null,
     talk.enabled ? { id: 'plan', label: 'Help me plan the week', sub: planWeek(p.now, talk.weekStartsOn).label, icon: CalendarDays, onSelect: () => { setMoreOpen(false); void tell.handle('Help me plan the week', false) } } : null,
     math && math.kids.length > 0
       ? { id: 'math', label: 'Math of the day', sub: mathLeft ? `${mathLeft} still to solve` : 'All done today', icon: Calculator, onSelect: () => { setMoreOpen(false); openMath() } }
@@ -504,7 +512,6 @@ export function KioskCanvas(p: KioskCanvasProps) {
 
   const openSchool = () => { setMoreOpen(false); p.onRefreshDigests?.(); dispatch({ type: 'OPEN', stage: { kind: 'digest' } }) }
   let content: ReactNode
-  const plan = p.displayScope === 'sample-kitchen' ? p.previewPlan : kitchen
   const homeAlerts: KioskHomeV1Props['homeAlerts'] = p.lights?.status === 'ready' ? { warnings: p.lights.warnings, turnOff: (id) => { void p.lights!.callService('switch', 'turn_off', { entity_id: id }) } } : undefined
   switch (stage.kind) {
     case 'home':
@@ -554,6 +561,12 @@ export function KioskCanvas(p: KioskCanvasProps) {
       )
       break
     case 'dinner':
+      if (paired) {
+        content = <KitchenRecipe key={p.dinner?.key ?? plannedMeal} dinner={p.dinner}
+          title={p.dinner?.title || plannedMeal || 'Dinner'} state={state} dispatch={dispatch}
+          start={startCooking} browse={p.tools.onRecipes} addMissing={addMissing} />
+        break
+      }
       content = p.dinner
         ? <DinnerStage d={p.dinner} state={state} nowMs={nowMs} dispatch={dispatch}
             onStartCooking={() => { const said = startCooking(); if (said.startsWith('No')) p.flash(said) }}
@@ -577,7 +590,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
       content = state.cooking
         ? <CookingStage session={state.cooking} recipe={recipe} loading={loading} error={error} timers={state.timers} nowMs={nowMs}
             dispatch={dispatch} onStartTimer={startTimer} onOutOfSomething={outOfSomething}
-            onOpenRecipe={p.onOpenRecipe} />
+            onOpenRecipe={paired ? () => dispatch({ type: 'OPEN', stage: { kind: 'dinner' } }) : p.onOpenRecipe} />
         : <div className="kc-card kc-fill"><p className="kc-quiet-line">Nothing is cooking.</p></div>
       break
     case 'departure':
@@ -648,6 +661,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     content = <WallTalkStage plan={talk.planning} side={convo} lead={<WallTalkLead talk={talk} week={week} today={p.now} onBack={endTalk} />} />
   }
 
+  if (paired && moreOpen) content = morePanel
   const W = p.weather
   const bottomTool = (label: string, sub: string | null, Icon: LucideIcon, onClick: () => void, aria?: string, active = false) => (
     <button type="button" className={`kc-tool ${active ? 'is-active' : ''}`} onClick={onClick} aria-label={aria ?? label} aria-current={active ? 'page' : undefined}>
@@ -659,7 +673,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
   // "Dark view" forced dark all day ("patchwork").
   const dark = v1 ? v1.pick.dark : p.isDark
   // The calm wall: Home names no moment; the clock and the day say it.
-  const title = v1 && stage.kind === 'home' ? '' : stage.kind === 'agenda' && agendaDayTitle ? agendaDayTitle : place
+  const title = paired && (moreOpen || stage.kind === 'dinner') ? (moreOpen ? 'Kitchen' : 'Dinner') : v1 && stage.kind === 'home' ? '' : stage.kind === 'agenda' && agendaDayTitle ? agendaDayTitle : place
   // Behind Home, the woodblock mountain overlook ("the
   // most recent woodblock style background"), whatever the app's own
   // scenery is set to; faint while More is open.
@@ -678,6 +692,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     if (c.kind === 'timer') return <span key={c.kind} className={`kc-held-chip ${c.ringing ? 'is-ringing' : ''}`} role="status">{body}</span>
     const kind = c.kind
     const go = () => {
+      if (paired) setMoreOpen(false)
       if (kind === 'cooking') dispatch({ type: 'RESUME_COOKING' })
       else dispatch({ type: 'OPEN', stage: { kind } })
     }
@@ -719,21 +734,41 @@ export function KioskCanvas(p: KioskCanvasProps) {
     // top holds the date, the clock, the print and the sun's path; Home's
     // paper sheet sits below it. A side panel (More, the conversation)
     // brings back the classic Home.
-    const picture = stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
+    const picture = !paired && stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
     const town = picture && townOn
     const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
-    if ((p.kitchenDisplay || plan) && !away && !showHeld && !chips.length && !typing && !stickyOpen &&
-        !tell.isThinking && !tell.isListening && !tell.isSpeaking && !tell.feedback && !talk.saved) {
+    const toKitchen = () => {
+      setMoreOpen(false)
+      setTyping(false)
+      setStickyOpen(false)
+      if (tell.isListening) {
+        if (tell.live) tell.listener.cancel()
+        else tell.stopListening()
+      }
+      endTalk()
+      goHome()
+    }
+    if (paired && !away && !typing && !tell.isThinking && !tell.isListening && !tell.isSpeaking && !tell.feedback && !talk.saved) {
       return <div ref={wallRef} className="kiosk-canvas is-v1" onPointerDownCapture={touched} data-stage="home">
         <KitchenFocus key={p.displayScope} plan={plan} calendar={overview.calendar} now={wallNow} weather={W}
+          held={chips.flatMap((chip, i) => chip.kind === 'cooking' ? [heldEls[i]] : [])}
+          timerLabel={chips.find(c => c.kind === 'timer')?.timer}
+          timers={state.timers.length ? <TimerList timers={state.timers} nowMs={nowMs} dispatch={dispatch} /> : null}
           alerts={homeAlerts} dinner={p.dinner?.title} onDinner={go('dinner')} onTomorrow={openTomorrow}
-          onTasks={() => dispatch({ type: 'OPEN', stage: { kind: 'house' } })} onMore={() => setMoreOpen(true)} />
+          onTasks={houseNotes && p.onCompleteRow && p.onUndoRow ? () => dispatch({ type: 'OPEN', stage: { kind: 'house' } }) : null} onMore={() => setMoreOpen(true)} />
+        {stickyOpen && p.onAddSticky && <StickySheet members={p.members} onSave={p.onAddSticky} onClose={() => setStickyOpen(false)} />}
       </div>
     }
-    const shownPlaces = picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
+    const kitchenHeld = chips.flatMap((chip, i) => chip.kind === 'cooking' || chip.kind === 'timer' ? [heldEls[i]] : [])
+    const dockHeld = paired ? kitchenHeld : heldEls
+    const shownPlaces: DockPlace[] = paired ? [
+      ...(stage.kind !== 'dinner' && (plannedMeal || p.dinner) ? [{
+        id: 'dinner', label: stage.kind === 'cooking' ? 'Full recipe' : 'Dinner', icon: BookOpen, onSelect: go('dinner'),
+      }] : []),
+    ] : picture ? places.filter((x) => ['today', 'dinner', 'jobs', 'lists', 'lights'].includes(x.id)) : places
     return (
-      <div ref={wallRef} className={`kiosk-canvas is-v1 ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''} ${town ? 'is-town-home' : ''}`} onPointerDownCapture={touched} data-stage={stage.kind}>
-        {wash && !town && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
+      <div ref={wallRef} className={`kiosk-canvas is-v1 ${paired ? 'is-kitchen' : ''} ${dark ? 'is-dark dark' : ''} sky-${stage.kind === 'home' ? v1.pick.screen : 'activity'} ${moreOpen ? 'is-more' : ''} ${picture ? 'is-picture-home' : ''} ${town ? 'is-town-home' : ''}`} onPointerDownCapture={touched} data-stage={paired && moreOpen ? 'more' : stage.kind}>
+        {!paired && wash && !town && <div className={`kv-wash is-woodblock ${moreOpen ? 'is-faint' : ''}`} aria-hidden="true"><img src={wash} alt="" /></div>}
         {picture && !town && (
           <div className="kq-sky-path">
             <WallDayPath
@@ -754,7 +789,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
               <span className="kq-eyebrow">{pictureNight ? 'Tonight' : 'Today'}{W ? ` · ${Math.round(W.temp)}° and ${W.condition.toLowerCase()}` : ''}</span>
               <b className="kq-title">{wallNow.toLocaleDateString('en-US', { weekday: 'long' })}, {wallNow.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</b>
             </span>
-            {openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
+            {!paired && openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
           </>) : stage.kind === 'home' ? (
             <span className="kw-mast">
               <span className="kw-num" aria-hidden="true">{wallNow.getDate()}</span>
@@ -762,7 +797,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
                 <b className="kw-greet">{greeting(wallNow)}</b>
                 <span className="kw-date">{p.dateLabel}{W ? ` · ${Math.round(W.temp)}° and ${W.condition.toLowerCase()}` : ''}</span>
               </span>
-              {openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
+              {!paired && openTomorrow && <button type="button" className="kw-next-day" onClick={openTomorrow}>Tomorrow<ChevronRight aria-hidden="true" /></button>}
             </span>
           ) : <span className="kw-date">{p.dateLabel}</span>}
           {p.freshness}
@@ -780,17 +815,19 @@ export function KioskCanvas(p: KioskCanvasProps) {
         <div className={`kc-stage ${showHeld ? 'is-held' : ''}`}>
           {showHeld && <HeldColumn session={state.cooking} recipe={recipe} timers={state.timers} nowMs={nowMs} dispatch={dispatch} />}
           <main className={`kc-main is-${stage.kind} ${stage.kind === 'home' ? `v1-${v1.pick.screen}` : ''}`}>
-            <KioskPaged outerClassName="kc-main-inner" resetKey={stage.kind}>{content}</KioskPaged>
+            {paired && (moreOpen || stage.kind === 'dinner') ? content :
+              <KioskPaged outerClassName="kc-main-inner" resetKey={stage.kind}>{content}</KioskPaged>}
           </main>
-          {moreOpen && (stage.kind !== 'home' || takeover) && <div className="kw-more-over">{morePanel}</div>}
+          {!paired && moreOpen && (stage.kind !== 'home' || takeover) && <div className="kw-more-over">{morePanel}</div>}
         </div>
 
         <KioskDock
           tell={tell} copy={copy} typing={typing} setTyping={setTyping}
-          onHome={away ? () => { setMoreOpen(false); setTyping(false); endTalk(); dispatch({ type: 'HOME' }) } : undefined}
-          onBack={state.stack.length >= 2 ? () => dispatch({ type: 'BACK' }) : undefined}
+          kitchen={paired}
+          onHome={paired ? toKitchen : away ? () => { setMoreOpen(false); setTyping(false); endTalk(); dispatch({ type: 'HOME' }) } : undefined}
+          onBack={paired && (moreOpen || (stage.kind === 'cooking' && state.stack.at(-2)?.kind === 'dinner')) ? undefined : state.stack.length >= (paired ? 3 : 2) ? () => dispatch({ type: 'BACK' }) : undefined}
           moreOpen={moreOpen} onMore={() => setMoreOpen((o) => !o)}
-          held={heldEls.length ? <div className="kw-held" aria-label="Held activities">{heldEls}</div> : null}
+          held={dockHeld.length && !(paired && stage.kind === 'dinner' && state.cooking && !state.timers.length) ? <div className="kw-held" aria-label="Held activities">{dockHeld}</div> : null}
           next={v1.next}
           replyInSide={talkInSide}
           places={shownPlaces}

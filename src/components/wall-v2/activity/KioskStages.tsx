@@ -19,6 +19,7 @@ import type { KidRow } from '@/lib/wall/kidDayModel'
 import { KioskPaged } from './KioskPaged'
 
 export interface KioskDinner {
+  pending?: boolean
   /** Recipe identity for cooking (recipe id, else url); null = nothing to cook from. */
   key: string | null
   title: string

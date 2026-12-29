@@ -12,3 +12,9 @@ The wall reads a single approved Eastern day. This leaves the existing household
 ### Pairing a touch-only wall
 
 From a personal sign-in on the wall, tap More → Settings → Pair this display. A signed-out wall opens the keyboard directly. On a separate phone or computer choose Settings → General → Displays → The kitchen wall → Pair a display. Enter the six characters on the wall and tap Pair this display within ten minutes. An invalid or expired code leaves the original login in place. Cancel closes the keyboard. Successful pairing replaces the sign-in for this browser profile, including its other Symphony tabs. A paired wall hides this action. Check paired displays on the phone before provisioning the plan for that specific login.
+
+### Using the paired screen
+
+Home returns to the current day even during cooking. Use Full day for the timeline and More for secondary tools. Tap Tonight to read the ingredients and directions together. Each column pans independently by finger, mouse drag or wheel. A meal without a linked recipe offers the household recipe shelf. Start cooking opens guided steps. Full recipe or Home leaves the current step and timers running. Tap the cooking shortcut on Home to resume.
+
+For a local visual check use `/kiosk-preview?v1=dinner&kitchen=1` in development. Try a running timer, a trip through More and a return to Home. Confirm a drag across ingredients moves the list without checking a row.
