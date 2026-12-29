@@ -1262,9 +1262,9 @@ export function WallV2Shell() {
       // The label follows the EFFECTIVE theme (automatic or overridden).
       { id: 'theme', label: isDark ? 'Light view' : 'Dark view', sub: 'Until the wall switches by itself', icon: isDark ? Sun : Moon, onSelect: toggleTheme },
       { id: 'guest', label: 'Guest mode', sub: 'Hides the family’s day', icon: Users, onSelect: () => setGuestMode(true) },
-      { id: 'settings', label: 'Settings', sub: 'Refresh and daily routines', icon: Settings, onSelect: () => handleDockAction('utilities') },
+      { id: 'settings', label: 'Settings', sub: user && !isDisplayUser(user) ? 'Pair this display or refresh' : 'Refresh and daily routines', icon: Settings, onSelect: () => handleDockAction('utilities') },
     ],
-  }), [showTravelShortcut, travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
+  }), [user, showTravelShortcut, travelListId, groceryList, showFlash, handleDockAction, scratchRows.length, isDark, toggleTheme]);
   // The board (2026-11-10): what we wait for and who waits on us, from the
   // app's own tasks, and the newest school digest's announcements.
   const board = useMemo(() => ({
@@ -1407,6 +1407,7 @@ export function WallV2Shell() {
 
       {showUtilities && (
         <WallV2UtilitySheet
+          personId={user && !isDisplayUser(user) ? user.id : undefined}
           hideRoutines={hideRoutines}
           isDark={isDark}
           refreshing={wallData.loading}
