@@ -639,6 +639,18 @@ describe('Paired kitchen navigation', () => {
     tap('Home')
     expect(screen.getByRole('button', { name: 'Full day' })).toBeVisible()
   })
+  it('answers from the displayed dinner and clears on returning home', () => {
+    render(<Harness v1={v1Rest} dinner={null} displayScope="sample-kitchen" previewPlan={{
+      date: '2026-10-10', revision: 1, items: [{ time: 1110, len: 40, name: 'Dinner · Potato soup', calendar: true }],
+    }} />)
+    tap('Ask')
+    tap('What’s for dinner?')
+    expect(screen.getByRole('heading', { name: 'Potato soup' })).toBeVisible()
+    tap(/Home/)
+    tap('Ask')
+    expect(screen.getByRole('textbox', { name: 'Ask the kitchen' })).toHaveValue('')
+    expect(screen.queryByText('Connect map')).toBeNull()
+  })
   it('offers the recipe shelf for an unlinked meal on the family plan', () => {
     render(<Harness v1={v1Rest} dinner={null} displayScope="sample-kitchen" previewPlan={{
       date: '2026-10-10', revision: 1, items: [{ time: 1110, len: 40, name: 'Dinner · Potato soup', calendar: true }],

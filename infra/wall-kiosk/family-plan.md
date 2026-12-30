@@ -22,3 +22,6 @@ For a local visual check use `/kiosk-preview?v1=dinner&kitchen=1` in development
 ### Browsing dinners
 
 Tap Tonight (or Browse dinners when tonight is empty). Swipe the dates, use the arrows or tap a day to read its ingredients and directions. The strip includes available shared meal-plan dinners up to seven days before and after today, including entries without a recipe. Back to tonight restores the active recipe. Only tonight offers cooking, serving changes, ingredient checks and shopping. Browsing never moves meals or edits a calendar.
+
+### Kitchen guide
+Ask opens a read-only lookup for the visible family day, dinner and optional display content supplied after pairing. Home and inactivity discard the question. No personal assistant history or general agent tools are available. Use Connect map on a paired kitchen wall with an adult present. Enter the one-use code into the private guide on an adult device within three minutes, then check that the wall shows the new map. The broadcast relay receives only an encrypted map. If the relay is unavailable, choose the exported JSON map file directly. Use only display-safe content. The map is stored locally for this display and browser, never in the repository. Clear browser data when retiring a device. Update map replaces the local copy. A browser reset requires another transfer.
