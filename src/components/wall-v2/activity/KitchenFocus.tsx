@@ -6,8 +6,10 @@ import type { OverviewCalendar } from '@/lib/wall/activity/overview'
 import { HouseAlerts } from '../town/TownHome'
 import type { KioskHomeV1Props } from './kioskHomeTypes'
 import './kitchenFocus.css'
+import { KitchenGuide } from './KitchenGuide'
 
 interface Props {
+  viewer?: string
   now: Date
   plan?: KitchenDay | null
   calendar: OverviewCalendar
@@ -33,9 +35,10 @@ function Reminder({ text, storageKey }: { text: string; storageKey: string }) {
   }}><span>{done && <Check />}</span>{text}</button>
 }
 
-export function KitchenFocus({ held, timerLabel, timers, now, plan, calendar, dinner, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
+export function KitchenFocus({ viewer, held, timerLabel, timers, now, plan, calendar, dinner, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
   const [timerView, setShowTimers] = useState(false)
   const showTimers = timerView && !!timers
+  const [guide, setGuide] = useState(false)
   const [full, setFull] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const m = kitchenFocus(plan, calendar, now, dinner)
@@ -81,6 +84,7 @@ export function KitchenFocus({ held, timerLabel, timers, now, plan, calendar, di
       <nav aria-label="Kitchen">
         {full || (showTimers && timers) ? <button onClick={() => { setFull(false); setShowTimers(false) }}><ArrowLeft /> Home</button> :
           <button onClick={() => setFull(true)}><List /> Full day</button>}
+        {!full && !showTimers && <button onClick={() => setGuide(true)}>Ask</button>}
         {!full && held}
         {timers && !full && !showTimers && <button aria-label="Timers" onClick={() => { setFull(false); setShowTimers(true) }}>Timers{timerLabel && ' · ' + timerLabel}</button>}
         {full && onTasks && <button onClick={onTasks}>Family to-dos</button>}
@@ -101,5 +105,12 @@ export function KitchenFocus({ held, timerLabel, timers, now, plan, calendar, di
         <span><Utensils aria-hidden="true" />Tonight</span><b>{m.tonight.title}</b>{m.tonight.sub && <small>{m.tonight.sub}</small>}
       </button> : <button className="kf-meal" onClick={onDinner}><span><Utensils />Dinner</span><b>Browse dinners</b></button>}
     </aside>
+    {guide && <KitchenGuide viewer={viewer} close={() => setGuide(false)} board={{
+      dinner: [m.tonight?.title, m.tonight?.sub].filter(Boolean).join(' · '),
+      now: [m.label, m.headline, m.detail].filter(Boolean).join(' · '),
+      next: m.after ? (isMeal(m.after) ? 'Dinner' : planTime(m.after.time) + ' · ' + parts(m.after).title) :
+        m.label.startsWith('Up next') ? m.label + ' · ' + m.headline :
+          m.remaining.filter(x => x.time > minuteOfDay(now)).map(x => x.label + ' · ' + x.title)[0] || '',
+    }} />}
   </div>
 }
