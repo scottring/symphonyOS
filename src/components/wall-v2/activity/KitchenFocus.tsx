@@ -14,6 +14,8 @@ interface Props {
   plan?: KitchenDay | null
   calendar: OverviewCalendar
   dinner?: string
+  /** The family calendar could not be read: never say the day is clear. */
+  calendarDown?: boolean
   weather: { icon: LucideIcon; condition: string; temp: number } | null
   alerts: KioskHomeV1Props['homeAlerts']
   onMore: () => void
@@ -35,13 +37,13 @@ function Reminder({ text, storageKey }: { text: string; storageKey: string }) {
   }}><span>{done && <Check />}</span>{text}</button>
 }
 
-export function KitchenFocus({ viewer, held, timerLabel, timers, now, plan, calendar, dinner, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
+export function KitchenFocus({ viewer, held, timerLabel, timers, now, plan, calendar, dinner, calendarDown, weather, alerts, onMore, onTasks, onTomorrow, onDinner }: Props) {
   const [timerView, setShowTimers] = useState(false)
   const showTimers = timerView && !!timers
   const [guide, setGuide] = useState(false)
   const [full, setFull] = useState(false)
   const list = useRef<HTMLDivElement>(null)
-  const m = kitchenFocus(plan, calendar, now, dinner)
+  const m = kitchenFocus(plan, calendar, now, dinner, calendarDown)
   const visible = m.remaining.slice(0, 3)
   const first = m.timeline.findIndex(x => !x.past)
   useEffect(() => {
@@ -98,7 +100,7 @@ export function KitchenFocus({ viewer, held, timerLabel, timers, now, plan, cale
         {visible.map((x, i) => <button key={i} onClick={() => { setFull(true); setShowTimers(false) }}>
           <span>{x.label}</span><b>{x.title}</b>{x.sub && <small>{x.sub}</small>}
         </button>)}
-        {!visible.length && <p>{calendar.allDay[0]?.title || 'No upcoming events'}</p>}
+        {!visible.length && <p>{calendar.allDay[0]?.title || (calendarDown ? 'Can’t reach the calendar right now' : 'No upcoming events')}</p>}
       </div>
       {m.remaining.length > visible.length && <button className="kf-extra" onClick={() => { setFull(true); setShowTimers(false) }}>+ {m.remaining.length - visible.length} more</button>}
       {m.tonight ? <button className="kf-meal" onClick={onDinner}>

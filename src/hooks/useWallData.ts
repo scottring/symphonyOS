@@ -4,6 +4,7 @@ import { withDayKeys } from '@/lib/recurrenceDays'
 import { supabase } from '@/lib/supabase'
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar'
 import { useAuth } from '@/hooks/useAuth'
+import { isDisplayUser } from '@/lib/display/displayWrites'
 import { resolveRoutine, effectiveTimeOfDay, isOwnTabletOnly, type LastCompletionMap } from '@/lib/routineUtils'
 import { noSchoolReason, schoolAwareDayEvents, schoolRoutinesOff } from '@/lib/today/noSchool'
 import type { Layer } from '@/lib/domains'
@@ -220,6 +221,16 @@ export async function fetchSharedEvents(notes: WallEventNote[], have: CalendarEv
   }
 }
 
+/** A paired wall has no calendar account; the server reads the household's
+ *  family calendars for it. A failure throws, so it is never an empty day. */
+export async function fetchDisplayEvents(start: Date, end: Date): Promise<{ events: CalendarEvent[]; incomplete: boolean }> {
+  const { data, error } = await supabase.functions.invoke('google-calendar-events', {
+    body: { startDate: start.toISOString(), endDate: end.toISOString(), domain: 'family' },
+  })
+  if (error || data?.error || !Array.isArray(data?.events)) throw new Error('Calendar unavailable')
+  return { events: data.events as CalendarEvent[], incomplete: data.incomplete === true }
+}
+
 export interface UseWallDataOptions {
   /** A kid's own tablet (/kid): keep the routines marked "Only on their own
    *  tablet". Everywhere else (the kitchen kiosk) they are left out here, at
@@ -340,7 +351,15 @@ export function useWallData(options: UseWallDataOptions = {}): UseWallDataReturn
           .in('status', ['pending', 'in_progress']),
 
         // 7. Calendar events (family calendars only for kiosk — excludes work)
-        isConnected
+        isDisplayUser(user) && !ownTablet
+          ? fetchDisplayEvents(startDate, endDate).then((r) => {
+              calendarFailed = r.incomplete
+              return r.events
+            }).catch(() => {
+              calendarFailed = true
+              return [] as CalendarEvent[]
+            })
+          : isConnected
           ? fetchEvents(startDate, endDate, 'family').catch(() => {
               calendarFailed = true
               return [] as CalendarEvent[]

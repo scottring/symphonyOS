@@ -1332,6 +1332,7 @@ export function WallV2Shell() {
         <KioskCanvas
           displayScope={user?.id}
           kitchenDisplay={isDisplayUser(user)}
+          calendarDown={wallData.calendarUnavailable}
           isDark={isDark}
           activity={kiosk}
           now={now}

@@ -10,6 +10,7 @@ import {
   readProviderEnv,
   type CalendarConnectionRow,
 } from '../_shared/calendar-providers/index.ts'
+import { displayCalendars, displayScope } from '../_shared/calendar-providers/displayScope.ts'
 import { eventsToCache, STORED_EVENT_COLUMNS, type CachedEventRow } from '../_shared/calendar-providers/cache.ts'
 
 const corsHeaders = {
@@ -43,6 +44,24 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_URL') ?? '',
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     )
+
+    // A paired kitchen wall: its own sign-in, no account of its own. It gets
+    // the household's family calendars and nothing else, whatever it asks for.
+    // Nothing is cached, and no account names or errors go back to it.
+    if (user.is_anonymous) {
+      const scope = await displayScope(supabaseClient as never, supabaseAdmin as never, user.id)
+      if (!scope) return json({ error: 'No calendar connection found' }, 404)
+      if (scope.calendarIds.size === 0) return json({ events: [], incomplete: false })
+      const { data: rows, error } = await supabaseAdmin.from('calendar_connections').select(CONNECTION_COLUMNS).in('user_id', scope.userIds)
+      if (error || !rows?.length) return json({ error: 'No calendar connection found' }, 404)
+      const opened = await openConnections(supabaseAdmin, rows as CalendarConnectionRow[], readProviderEnv((n) => Deno.env.get(n)))
+      const { calendars, incomplete } = displayCalendars(scope, opened)
+      const events = await fetchEventsAcross(opened, calendars, user.id, {
+        start: new Date(startDate).toISOString(),
+        end: new Date(endDate).toISOString(),
+      })
+      return json({ events: events.map(({ connection_id: _connection, ...event }) => event), incomplete })
+    }
 
     // Every account this user has connected — one row per account.
     const { data: connections, error: connError } = await supabaseAdmin

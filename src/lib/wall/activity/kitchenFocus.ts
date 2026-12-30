@@ -19,7 +19,7 @@ function supper(step: KitchenStep | undefined, fallback?: string) {
   return { title, sub: side.charAt(0).toUpperCase() + side.slice(1) }
 }
 
-export function kitchenFocus(day: KitchenDay | null | undefined, calendar: OverviewCalendar, now: Date, dinner?: string) {
+export function kitchenFocus(day: KitchenDay | null | undefined, calendar: OverviewCalendar, now: Date, dinner?: string, calendarDown = false) {
   const min = minuteOfDay(now)
   const items = day?.items ?? []
   const meal = items.find(isMeal)
@@ -61,7 +61,7 @@ export function kitchenFocus(day: KitchenDay | null | undefined, calendar: Overv
     ? title + ' at ' + planTime(when) : title
   const label = active ? (focus && !isMeal(focus) ? 'Now  ·  Until ' + planTime(focus.time + focus.len) : 'Now')
     : title ? 'Up next' + (headline === title && when !== undefined && !(focus && isMeal(focus)) ? '  ·  ' + planTime(when) : '') : 'Today'
-  return { events, remaining, tonight, label, headline: headline || 'No more plans', detail,
+  return { events, remaining, tonight, label, headline: headline || (calendarDown ? 'Check the calendar' : 'No more plans'), detail,
     reminder: focus && parts(focus).reminder, when, after: active ? after : undefined,
     timeline: [...items.filter(x => !x.calendar && !isMeal(x)).map(x => ({
       ...parts(x), time: x.time, past: x.time + x.len <= min, label: planTime(x.time)

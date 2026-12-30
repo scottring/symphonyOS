@@ -114,6 +114,7 @@ export interface KioskTools {
 export interface KioskCanvasProps {
   previewPlan?: import('@/lib/wall/activity/kitchenDay').KitchenDay
   kitchenDisplay?: boolean
+  calendarDown?: boolean
   displayScope?: string
   isDark: boolean
   activity: KioskActivity
@@ -751,7 +752,7 @@ export function KioskCanvas(p: KioskCanvasProps) {
     }
     if (paired && !away && !typing && !tell.isThinking && !tell.isListening && !tell.isSpeaking && !tell.feedback && !talk.saved) {
       return <div ref={wallRef} className="kiosk-canvas is-v1" onPointerDownCapture={touched} data-stage="home">
-        <KitchenFocus viewer={p.displayScope} key={p.displayScope} plan={plan} calendar={overview.calendar} now={wallNow} weather={W}
+        <KitchenFocus viewer={p.displayScope} key={p.displayScope} plan={plan} calendar={overview.calendar} calendarDown={p.calendarDown} now={wallNow} weather={W}
           held={chips.flatMap((chip, i) => chip.kind === 'cooking' ? [heldEls[i]] : [])}
           timerLabel={chips.find(c => c.kind === 'timer')?.timer}
           timers={state.timers.length ? <TimerList timers={state.timers} nowMs={nowMs} dispatch={dispatch} /> : null}
