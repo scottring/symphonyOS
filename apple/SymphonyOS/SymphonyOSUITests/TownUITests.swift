@@ -24,6 +24,27 @@ final class TownUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["To do, 4"].waitForExistence(timeout: 5))
     }
 
+    func testTalkingThroughTheDaySavingAndTakingItBack() {
+        let app = launch("-TownPage", "today")
+        let open = app.buttons["Talk through the day"]
+        XCTAssertTrue(open.waitForExistence(timeout: 10)); open.tap()
+        let state = app.staticTexts["live.state"]
+        XCTAssertTrue(state.waitForExistence(timeout: 5)); XCTAssertEqual(state.label, "As planned now")
+        let box = app.descendants(matching: .any)["Say or type anything"].firstMatch
+        box.tap(); box.typeText("An hour of guitar")
+        app.buttons["Send"].tap()
+        XCTAssertTrue(app.buttons["Save the day"].waitForExistence(timeout: 5))
+        XCTAssertEqual(state.label, "Not saved yet")
+        XCTAssertTrue(app.descendants(matching: .any)["live.Guitar"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Save the day"].tap()
+        XCTAssertTrue(app.staticTexts.matching(identifier: "live.state").matching(NSPredicate(format: "label == 'Saved'")).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Save the day"].exists)
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.buttons["Next day"].waitForExistence(timeout: 5))
+        app.buttons["Today page"].tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+    }
+
     func testWhatYouHandOverIsInLater() {
         let app = launch("-TownPage", "today")
         let row = app.buttons["Move Renew the passport"]

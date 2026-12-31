@@ -31,6 +31,8 @@ struct TownTodayPage<Foot: View>: View {
     var calendar: TodayWords.Calendar = .ready
     /// Side by side, under the bar of pages.
     var split = false
+    /// Opens the day as pictures, to talk through; nil where Symphony's agent isn't offered.
+    var onTalk: (() -> Void)?
     let onStep: (Int) -> Void
     let onToday: () -> Void
     let onOpen: (SymphonyTask) -> Void
@@ -135,6 +137,13 @@ struct TownTodayPage<Foot: View>: View {
             Text(words.label).font(.custom("DMSans-SemiBold", size: 14)).textCase(.uppercase).tracking(1.8).foregroundStyle(Color.parkGold)
                 .padding(.top, split ? 18 : 12)
             headline(words)
+            if let onTalk {
+                Button(action: onTalk) {
+                    Label("Talk through the day", systemImage: "bubble.left").font(.custom("DMSans-SemiBold", size: 17)).foregroundStyle(Color(hex: 0x06403C))
+                        .padding(.horizontal, 18).frame(minHeight: 48).background(.white, in: Capsule())
+                }
+                .buttonStyle(.plain).padding(.top, 14)
+            }
             todo
         }
         .foregroundStyle(.white)

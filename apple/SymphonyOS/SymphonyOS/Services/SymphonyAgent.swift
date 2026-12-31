@@ -114,6 +114,88 @@ enum SymphonyAgent {
                                              workspaceContext: Page(date: PlanCalendar.ymd(date))))
     }
 
+    // MARK: Talking through a day
+
+    /// What the agent is told about the draft on the page, every turn (web `changeCardNote`).
+    struct DraftNote: Encodable, Equatable {
+        struct Op: Encodable, Equatable {
+            let op, title: String
+            let `where`: String
+            var taskId, date, time, question, eventId, routineId, toDate: String?
+            var minutes: Int?
+        }
+        /// "pending", "approved" (saved) or "dismissed".
+        let state: String
+        let title: String
+        let ops: [Op]
+        let at: String
+
+        init(_ draft: LiveDraft, state: String, now: Date = Date()) {
+            self.state = state; title = draft.title; at = LiveDaySave.iso(now)
+            ops = draft.ops.map { Op(op: $0.op, title: $0.title, where: LiveDay.destination($0), taskId: $0.taskId, date: $0.date, time: $0.time, question: $0.question,
+                                     eventId: $0.eventId, routineId: $0.routineId, toDate: $0.toDate, minutes: $0.minutes) }
+        }
+    }
+
+    /// A day being talked through: no `cards: false`, so the agent only reads and drafts; it cannot save.
+    static func liveBody(messages: [Message], memberId: UUID?, date: Date, note: DraftNote?, turnId: UUID) throws -> Data {
+        struct Page: Encodable { let page = "today"; let date: String }
+        struct Day: Encodable { let date: String }
+        struct Body: Encodable {
+            let messages: [Message]
+            let currentMemberId: String?
+            let turnId: String
+            let workspaceContext: Page
+            let liveDay: Day
+            let changeCard: DraftNote?
+        }
+        let ymd = PlanCalendar.ymd(date)
+        return try JSONEncoder().encode(Body(messages: light(messages), currentMemberId: memberId?.uuidString.lowercased(), turnId: turnId.uuidString.lowercased(),
+                                             workspaceContext: Page(date: ymd), liveDay: Day(date: ymd), changeCard: note))
+    }
+
+    static func draft(line: String) -> LiveDraft? {
+        struct Drawn: Decodable { let type: String; let set: LiveDraft }
+        guard line.hasPrefix("data:"), let d = try? JSONDecoder().decode(Drawn.self, from: Data(line.dropFirst(5).utf8)), d.type == "change_set" else { return nil }
+        return d.set
+    }
+
+    /// One turn about the day. Each new draft is handed over as it arrives, before the words. Nil when the
+    /// turn failed; nothing can have been saved either way.
+    static func talk(_ messages: [Message], memberId: UUID?, date: Date, note: DraftNote?, onDraft: @MainActor @Sendable (LiveDraft) -> Void) async -> LiveReply {
+        var words: String?
+        do {
+            var request = try await request(body: liveBody(messages: messages, memberId: memberId, date: date, note: note, turnId: UUID()))
+            request.timeoutInterval = 120
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else {
+                var data = Data()
+                for try await byte in bytes { data.append(byte); if data.count > 4000 { break } }
+                return .failed(refusal(data))
+            }
+            for try await line in bytes.lines {
+                if let draft = draft(line: line) { await onDraft(draft); continue }
+                guard let event = event(line: line) else { continue }
+                if event.type == "error" { return .failed(event.message) }
+                if event.type == "done" { words = event.reply?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+            }
+        } catch { if words == nil { return .failed(nil) } }
+        return words.map(LiveReply.said) ?? .failed(nil)
+    }
+    enum LiveReply: Equatable { case said(String), failed(String?) }
+
+    private static func request(body: Data) async throws -> URLRequest {
+        let token = try await supabase.auth.session.accessToken
+        var request = URLRequest(url: SupabaseConfig.url.appendingPathComponent("functions/v1/symphony-agent"))
+        request.httpMethod = "POST"
+        request.timeoutInterval = 60
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        return request
+    }
+
     /// A refusal's own words, when it is the AI allowance saying so (web `describeRefusal`).
     static func refusal(_ data: Data) -> String? {
         struct Refusal: Decodable { let error: String?; let code: String? }
@@ -124,14 +206,7 @@ enum SymphonyAgent {
     static func send(_ messages: [Message], memberId: UUID?, date: Date, turnId: UUID) async -> Reply {
         var turn = Turn()
         do {
-            let token = try await supabase.auth.session.accessToken
-            var request = URLRequest(url: SupabaseConfig.url.appendingPathComponent("functions/v1/symphony-agent"))
-            request.httpMethod = "POST"
-            request.timeoutInterval = 60
-            request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            request.setValue(SupabaseConfig.anonKey, forHTTPHeaderField: "apikey")
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = try body(messages: messages, memberId: memberId, date: date, turnId: turnId)
+            let request = try await request(body: body(messages: messages, memberId: memberId, date: date, turnId: turnId))
             let (bytes, response) = try await URLSession.shared.bytes(for: request)
             guard (response as? HTTPURLResponse)?.statusCode == 200 else {
                 var data = Data()

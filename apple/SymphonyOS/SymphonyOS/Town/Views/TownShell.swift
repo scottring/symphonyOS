@@ -64,6 +64,8 @@ struct TownShell: View {
     @State private var welcome = false
     @State private var showMap = false
     @State private var showControl = false
+    @State private var talk = LiveDayTalk()
+    @State private var talking = false
     @AppStorage(TownWho.key) private var whose = ""
     /// The phone's list over the town: just what's lit, or pulled up.
     @State private var sheetUp = false
@@ -168,6 +170,9 @@ struct TownShell: View {
         #else
         .sheet(isPresented: $welcome) { welcoming.frame(width: 640, height: 680) }
         #endif
+        #if os(iOS)
+        .fullScreenCover(isPresented: $talking) { liveDay }
+        #endif
         .onAppear(perform: start)
         .onChange(of: auth.currentUser?.id, initial: true) { _, id in if let id { map.open(for: id, household: ownHousehold) } }
         .onChange(of: ownHousehold) { _, h in if let id = auth.currentUser?.id { map.open(for: id, household: h); Task { await map.refresh() } } }
@@ -241,6 +246,11 @@ struct TownShell: View {
         // Debug: `-TownChoices '{"buildings":{"school":{"name":"Studio"}}}'` is a map somebody changed.
         if let c = TownPage.argument("-TownChoices").flatMap({ try? JSONDecoder().decode(TownChoices.self, from: Data($0.utf8)) }) { map.save(c, family: false) }
         if TownPage.argument("-TownControl") != nil { showControl = true }
+        // Debug: `-TownLive 0` opens the day to talk through; 1, 2 or 3 with that many things already said.
+        if let n = TownPage.argument("-TownLive").flatMap(Int.init) {
+            talking = true
+            Task { for words in DemoMode.liveWords.prefix(n) { _ = await talk.say(words, about: date, with: liveServices); try? await Task.sleep(for: .seconds(2)) } }
+        }
         // Debug: `-TownItem routine` (or task, event) opens the first one on today's list.
         if let kind = TownPage.argument("-TownItem") {
             Task { try? await Task.sleep(for: .seconds(1)); openedItem = day.timelineItems.first { "\($0.type)" == kind } }
@@ -603,10 +613,55 @@ struct TownShell: View {
                       tasks: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }),
                       unfinished: appState.isToday ? late(notes) : [], writer: writer, who: who,
                       calendar: calendar.items(for: date) == nil ? .loading : .ready, split: split,
-                      onStep: { step($0) }, onToday: { withAnimation { appState.goToToday() } },
+                      onTalk: talkOpener, onStep: { step($0) }, onToday: { withAnimation { appState.goToToday() } },
                       onOpen: { opened = $0 }, onItem: { openedItem = $0 }) { foot }
             .padding(.top, wide && !split ? 58 : 0)
             .background { if wide && !split { Color.parkNavy.ignoresSafeArea() } }
+    }
+
+    private var talkOpener: (() -> Void)? {
+        guard appState.edition == .full else { return nil }
+        return { openLiveDay() }
+    }
+
+    /// A draft left unsaved is still there, on the day it's about.
+    private func openLiveDay() {
+        if talk.draft != nil, let on = talk.day { appState.selectedDate = on }
+        talking = true
+    }
+
+    private var liveDay: some View {
+        LiveDayPage(talk: talk, services: liveServices, date: date, items: day.timelineItems,
+                    places: Dictionary(uniqueKeysWithValues: tasks.compactMap { t in t.place.map { (t.id, $0) } }),
+                    dinner: domain == nil || domain == "family" ? dinners.dinner(on: date)?.title : nil,
+                    calendar: calendar.items(for: date) == nil ? .loading : .ready, userId: userId,
+                    onStep: { step($0) }, onClose: { talking = false })
+            .environment(desk)
+    }
+
+    private var liveServices: LiveDayTalk.Services {
+        #if DEBUG
+        if DemoMode.isOn { return DemoMode.liveDay(tasks) }
+        #endif
+        let member = FamilyMember.current(in: members, authUserId: auth.currentUser?.id)?.id
+        let on = date, calendar = calendar, appState = appState
+        let saver = LiveDaySave(wire: LiveDayServer(), userId: userId, members: members,
+                                startOf: { key in calendar.items(for: on)?.first { $0.eventKey == key }?.startTime })
+        return LiveDayTalk.Services(
+            talk: { await SymphonyAgent.talk($0, memberId: member, date: $2, note: $1, onDraft: $3) },
+            save: { draft in
+                // The calendar as it is now, so an appointment somebody has moved isn't moved again.
+                if draft.ready.contains(where: { $0.op == "event_move" }) { await calendar.refresh(on, maxAge: 0) }
+                return await saver.save(draft)
+            },
+            undo: { await saver.undo($0) },
+            push: { await appState.pushNow?() },
+            reload: {
+                await appState.resyncNow?()
+                await calendar.refresh(on, maxAge: 0)
+                appState.agentWrites += 1
+                try? await Task.sleep(for: .milliseconds(300))      // the page gathers up a sync's changes
+            })
     }
 
     /// Dated in the last week and still open: on the list, saying which day it's from.
