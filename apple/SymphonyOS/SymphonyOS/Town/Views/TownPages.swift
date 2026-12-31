@@ -171,6 +171,7 @@ struct TownDayPage: View {
 struct StepArrows: View {
     let name: String
     let onStep: (Int) -> Void
+    @Environment(\.onPark) private var onPark
     var body: some View {
         HStack(spacing: 0) {
             arrow("chevron.left", "Previous \(name)", -1)
@@ -179,7 +180,7 @@ struct StepArrows: View {
     }
     private func arrow(_ icon: String, _ label: String, _ n: Int) -> some View {
         Button { onStep(n) } label: {
-            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(Color.textSecondary)
+            Image(systemName: icon).font(.system(size: 16, weight: .semibold)).foregroundStyle(onPark ? .white : Color.textSecondary)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain).accessibilityLabel(label)

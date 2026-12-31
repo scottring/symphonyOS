@@ -13,7 +13,7 @@ final class TownDesk {
         self.undo = undo
         clock?.cancel()
         clock = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: .seconds(10))
             if !Task.isCancelled { self?.toast = nil }
         }
     }
@@ -56,6 +56,7 @@ struct TownRow: View {
 
     @Environment(TownDesk.self) private var desk
     @Environment(\.goToRoom) private var go
+    @Environment(\.onPark) private var onPark
     @State private var ticked = false
 
     var body: some View {
@@ -64,12 +65,12 @@ struct TownRow: View {
             Button { onOpen(task) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(task.title)
-                        .font(.bodyLarge)
+                        .font(onPark ? .parkRow : .bodyLarge)
                         .strikethrough(task.completed || ticked)
-                        .foregroundStyle(task.completed || ticked ? Color.textTertiary : Color.textPrimary)
+                        .foregroundStyle(onPark ? Color.white.opacity(task.completed || ticked ? 0.6 : 1) : task.completed || ticked ? Color.textTertiary : Color.textPrimary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    if !small.isEmpty { Text(small).font(.bodySmall).foregroundStyle(late ? Color.amberStrong : Color.textSecondary) }
+                    if !small.isEmpty { Text(small).font(.bodySmall).foregroundStyle(onPark ? (late ? Color.parkGold : .white.opacity(0.8)) : late ? Color.amberStrong : Color.textSecondary) }
                 }
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
@@ -80,17 +81,17 @@ struct TownRow: View {
                     .buttonStyle(.plain).padding(.leading, 6).accessibilityLabel("Go to \(r.name)")
             }
             Menu { choices } label: {
-                Image(systemName: "ellipsis").font(.system(size: 15)).foregroundStyle(Color.textTertiary)
-                    .frame(width: 36, height: 44).contentShape(Rectangle())
+                Image(systemName: "ellipsis").font(.system(size: onPark ? 17 : 15)).foregroundStyle(onPark ? .white.opacity(0.85) : Color.textTertiary)
+                    .frame(width: onPark ? 44 : 36, height: 44).contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .frame(width: 36, height: 44)     // the Mac sizes a menu by its icon alone
+            .frame(width: onPark ? 44 : 36, height: 44)     // the Mac sizes a menu by its icon alone
             .accessibilityLabel("Move \(task.title)")
         }
         .padding(.vertical, 5)
-        .sheetRow()
+        .overlay(alignment: .top) { Rectangle().fill(onPark ? .white.opacity(0.3) : Color.cardBorder).frame(height: 1).padding(.leading, onPark ? 0 : 48) }
         .contextMenu { choices }
         .draggable(task.id.uuidString)
     }
@@ -177,15 +178,17 @@ struct TownTick: View {
     let on: Bool
     let label: String
     let action: () -> Void
+    @Environment(\.onPark) private var onPark
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().strokeBorder(on ? Color.townGreen : Color.textTertiary, lineWidth: 1.7)
+                Circle().strokeBorder(on ? Color.townGreen : onPark ? .white : Color.textTertiary, lineWidth: onPark ? 2 : 1.7)
                 if on { Circle().fill(Color.townGreen); Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(.white) }
             }
-            .frame(width: 25, height: 25)
+            .frame(width: onPark ? 28 : 25, height: onPark ? 28 : 25)
             .frame(width: 44, height: 44)
             .contentShape(Rectangle())
+            .padding(.leading, onPark ? -8 : 0)     // the circle lines up with the words above it
         }
         .buttonStyle(.plain)
         .sensoryFeedback(.success, trigger: on) { _, now in now }

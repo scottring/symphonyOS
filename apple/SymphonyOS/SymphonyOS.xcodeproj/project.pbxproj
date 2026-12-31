@@ -183,6 +183,7 @@
 		8CC62F967B14432A0E0FCCEE /* WalkTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7272175141F27602DFD60E4 /* WalkTestSupport.swift */; };
 		8D021752D7B958E5DCEAAB11 /* WalkSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 112539BA8D97B92C4D064876 /* WalkSceneView.swift */; };
 		8D1E635A9040E6D030F315FF /* SignpostTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27771913B0E4539345E8EC18 /* SignpostTests.swift */; };
+		902C763DE510C9A063698364 /* TodayWordsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF27E09D639073BBF74894E /* TodayWordsTests.swift */; };
 		924BE76EC6A35003332EAF78 /* WalkBannerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8FDDE639E062C6E13265AC2 /* WalkBannerViews.swift */; };
 		9253935FFF954C13B561FAF6 /* TownAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0DA9EE7C1F008880F938082 /* TownAsk.swift */; };
 		94051EB5503A837C9F489B82 /* TownUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7607D59109BD4F908BD929E /* TownUITests.swift */; };
@@ -228,6 +229,7 @@
 		AB341F3096AC1FFB5BD3B539 /* PlannerComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D31FA63E65DA22E03392AD /* PlannerComponents.swift */; };
 		ABE9A8BC2D5D54648AAE7FF9 /* WalkExamples+People.swift in Sources */ = {isa = PBXBuildFile; fileRef = B71D6DE028592AFB46714630 /* WalkExamples+People.swift */; };
 		AC12E66743A4E713474768C8 /* DailyMetrics+Tent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F5475BF2B0C49BF9B4D88F3 /* DailyMetrics+Tent.swift */; };
+		ACC89A3E7CF1C695A2D80BE0 /* TodayWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2AC4A79513914D8EC102450 /* TodayWords.swift */; };
 		AEA84EBE5503B7AEC8B9D5A0 /* CrimsonPro-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2A262D445DAE6081A4A96C82 /* CrimsonPro-SemiBold.ttf */; };
 		AEC57D4F42405E991AB68FFD /* TownWelcome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F24A0C688BC37A0503C88F /* TownWelcome.swift */; };
 		AF33FCFA857823EDFA1A347D /* WalkLightLesson.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7278BA76CC2034FEF57010A3 /* WalkLightLesson.swift */; };
@@ -248,6 +250,7 @@
 		B820B5F6590A811B1B4343E6 /* CookSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 886E6A44F4EAF512A2F1DC39 /* CookSession.swift */; };
 		B84B580A2ED0E7D542A6CABE /* DailyMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A425F590C6C0947C2B2BC6 /* DailyMetrics.swift */; };
 		B86949FAEE65C6C28EC7496D /* DailySpreadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27A510C4A1FB18237DE193C1 /* DailySpreadTests.swift */; };
+		B897D115214DDEAB47547C93 /* TownTodayPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14777867274C5803FC9DBDE /* TownTodayPage.swift */; };
 		B8FCCA25AA5225D0C499716B /* CookView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4D6F0507BFAF3A740903CCB /* CookView.swift */; };
 		BA95289A567417D281DD5EB7 /* WalkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F965A54FF53FA305FCD38C0B /* WalkView.swift */; };
 		BAC9271B1175D9367F5C5D30 /* AuthView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD1BE1E7E379CBBA6DD1A49 /* AuthView.swift */; };
@@ -622,6 +625,7 @@
 		A11B12B1E4BBF3F0C54E4A8D /* DailyDemoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyDemoTests.swift; sourceTree = "<group>"; };
 		A1D31FA63E65DA22E03392AD /* PlannerComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerComponents.swift; sourceTree = "<group>"; };
 		A1F9446DDAF7EBB12527E246 /* SymphonyWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SymphonyWidgets.entitlements; sourceTree = "<group>"; };
+		A2AC4A79513914D8EC102450 /* TodayWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWords.swift; sourceTree = "<group>"; };
 		A3F16C365946AC66C84014F7 /* PlanPaperView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanPaperView.swift; sourceTree = "<group>"; };
 		A40876FAD0142104701A764E /* WalkExamples+Money.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "WalkExamples+Money.swift"; sourceTree = "<group>"; };
 		A48DEE8D67C715E1A3A6D4F5 /* AccountDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionTests.swift; sourceTree = "<group>"; };
@@ -690,11 +694,13 @@
 		CBF0FC1CF6088ADE5D739EB5 /* EventNote.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventNote.swift; sourceTree = "<group>"; };
 		CCA7DCDE1B3C18FAAD465BDB /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
 		CD94E09AB9B75AC2DC251E35 /* LightSpreadUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightSpreadUITests.swift; sourceTree = "<group>"; };
+		CDF27E09D639073BBF74894E /* TodayWordsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWordsTests.swift; sourceTree = "<group>"; };
 		CE8500148F5BD97291AF8393 /* LightPlannerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightPlannerView.swift; sourceTree = "<group>"; };
 		CF475C4AF30EC00DCE982A8C /* ActionableInstance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActionableInstance.swift; sourceTree = "<group>"; };
 		CFAA0B50009017A969F45E84 /* ControlRoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlRoom.swift; sourceTree = "<group>"; };
 		D1017D1F6A2435F12FB26EC9 /* WalkBackdropTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkBackdropTests.swift; sourceTree = "<group>"; };
 		D1383EE5C83DE0489DE695E0 /* RoutineOccurrenceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineOccurrenceSheet.swift; sourceTree = "<group>"; };
+		D14777867274C5803FC9DBDE /* TownTodayPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TownTodayPage.swift; sourceTree = "<group>"; };
 		D19E4BEB2CD68FA6F5256F36 /* View+Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "View+Extensions.swift"; sourceTree = "<group>"; };
 		D221F6CA1BFCFE2656D2828E /* TodayDayColumn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayDayColumn.swift; sourceTree = "<group>"; };
 		D281A39DAC953BBEB0F5A15B /* PhotoCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoCaptureService.swift; sourceTree = "<group>"; };
@@ -991,6 +997,7 @@
 			children = (
 				0FB73A37148AD0749BEA95E0 /* DayFeed.swift */,
 				2CE5994CB412D7BFADBC317B /* PlanHelper.swift */,
+				A2AC4A79513914D8EC102450 /* TodayWords.swift */,
 				A0DA9EE7C1F008880F938082 /* TownAsk.swift */,
 				F2316D7EB1FBED7EE3900132 /* TownChoices.swift */,
 				44038624BC009F46AAD9F544 /* TownIdeas.swift */,
@@ -1258,6 +1265,7 @@
 				C9E2D64DE9ED113AF92FDB48 /* TownPicture.swift */,
 				C54E32F0EC17DF6F6B6251A9 /* TownShare.swift */,
 				C3CC197C8922A6F4644932FA /* TownShell.swift */,
+				D14777867274C5803FC9DBDE /* TownTodayPage.swift */,
 				70F24A0C688BC37A0503C88F /* TownWelcome.swift */,
 				6A8ECD8F814E51AC97EC92E0 /* TripHelperViews.swift */,
 			);
@@ -1327,6 +1335,7 @@
 				C4E6747A78170172B1525262 /* TimelineEnrichmentTests.swift */,
 				BB29FF05A2D7D279DC175F6A /* TodayLayoutTests.swift */,
 				AF28A8BCEE20A55E2E5007B3 /* TodayPictureTests.swift */,
+				CDF27E09D639073BBF74894E /* TodayWordsTests.swift */,
 				D6F83617D54EE036C0E5071A /* TownTests.swift */,
 				647DB8B59C79986B2899A975 /* TripsTests.swift */,
 				0520FFEAC5EC0322E443EF0C /* WalkArtCutTests.swift */,
@@ -1727,6 +1736,7 @@
 				F90FEBB07169AAE26DA4DC6F /* TimelineEnrichmentTests.swift in Sources */,
 				A558EB89256A9A88556E2464 /* TodayLayoutTests.swift in Sources */,
 				D25274CF0E0569F48496494F /* TodayPictureTests.swift in Sources */,
+				902C763DE510C9A063698364 /* TodayWordsTests.swift in Sources */,
 				66C7855E53686A26C08E30DF /* TownTests.swift in Sources */,
 				C2CA5B24564FC5229D63B9EF /* TripsTests.swift in Sources */,
 				FB45194E10F3115201274CE3 /* WalkArtCutTests.swift in Sources */,
@@ -1934,6 +1944,7 @@
 				DBF0E56D0DDD4CD37C3C3E91 /* TodayLayout.swift in Sources */,
 				A8D8A1F2E6370F9E4251941E /* TodayPicture.swift in Sources */,
 				2A74129707085D80D5C57282 /* TodayView.swift in Sources */,
+				ACC89A3E7CF1C695A2D80BE0 /* TodayWords.swift in Sources */,
 				9253935FFF954C13B561FAF6 /* TownAsk.swift in Sources */,
 				208E6CF29829BF4539D1CEDF /* TownChoices.swift in Sources */,
 				F136B2DC54CE5F324825EBC9 /* TownIdeas.swift in Sources */,
@@ -1946,6 +1957,7 @@
 				689107DD3048964D6F293BA6 /* TownPlaces.swift in Sources */,
 				A8D7CE1F8AF76EB43CA7B4B0 /* TownShare.swift in Sources */,
 				CEA4F4E639774A86443542FB /* TownShell.swift in Sources */,
+				B897D115214DDEAB47547C93 /* TownTodayPage.swift in Sources */,
 				AEC57D4F42405E991AB68FFD /* TownWelcome.swift in Sources */,
 				28516EB23EC5E19D3021A0D7 /* TownWriter.swift in Sources */,
 				95C88F1CF1EAAAC66D77A250 /* TriageController.swift in Sources */,

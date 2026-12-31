@@ -4,12 +4,13 @@ import SwiftData
 /// Which face the app wears.
 enum TownFace {
     static let key = "app.face.town"
-    /// Somebody new starts in the town; everyone else keeps what they have until they choose.
+    /// Everybody starts here (Scott, 2026-12-31: one Today on every screen); somebody who chose the
+    /// old screens by hand keeps them.
     static func on(chosen: Bool?, edition: Edition) -> Bool {
         #if DEBUG
         if DemoMode.isOn && !forced { return chosen ?? false }
         #endif
-        return forced || (chosen ?? (edition == .light))
+        return forced || (chosen ?? true)
     }
     static var forced: Bool { ProcessInfo.processInfo.arguments.contains("-Town") }
 }
@@ -295,16 +296,18 @@ struct TownShell: View {
                 narrow(p).tabItem { Label(p == .week ? "Week" : p.rawValue, systemImage: p.icon) }.tag(p)
             }
         }
-        .tint(Color.townGreen)
+        .tint(page == .today && Self.parkToday ? Color.white : Color.townGreen)
     }
 
     @ViewBuilder private func narrow(_ p: TownPage) -> some View {
         if p == .town {
             townPane.background(Color.bgBase.ignoresSafeArea())
+        } else if p == .today && Self.parkToday {
+            today(split: false).darkTabs()
         } else {
             ScrollView { pageBody(p, wide: false).padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 20) }
                 .scrollDismissesKeyboard(.interactively)
-                .safeAreaInset(edge: .bottom, spacing: 0) { foot.padding(.horizontal, 12).padding(.vertical, 8) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { foot.padding(.horizontal, 12).padding(.vertical, 8).footGround(.bgBase) }
                 .overlay(alignment: .topTrailing) {
                     if p != .today && p != .week { HStack(spacing: 6) { TownWhoMenu(people: writer.people); moreButton }.padding(.trailing, 10).padding(.top, 4) }
                 }
@@ -320,6 +323,7 @@ struct TownShell: View {
             case .town: townPane
             case .routines: NavigationStack { RoutineListView() }.padding(.top, 62)
             case .lists: NavigationStack { ListsView() }.padding(.top, 62)
+            case .today where Self.parkToday: today(split: size.width > size.height)
             default:
                 ScrollView {
                     pageBody(page, wide: true)
@@ -327,7 +331,7 @@ struct TownShell: View {
                         .padding(.horizontal, 28).padding(.top, 78).padding(.bottom, 24)
                         .frame(maxWidth: .infinity)
                 }
-                .safeAreaInset(edge: .bottom, spacing: 0) { foot.frame(maxWidth: 620).padding(12) }
+                .safeAreaInset(edge: .bottom, spacing: 0) { foot.frame(maxWidth: 620).padding(12).frame(maxWidth: .infinity).footGround(.bgBase) }
             }
             topBar
         }
@@ -586,6 +590,25 @@ struct TownShell: View {
         }
     }
 
+    #if os(iOS)
+    static let parkToday = true
+    #else
+    static let parkToday = false
+    #endif
+
+    /// The day like the kitchen wall: the park with what's next and what to do, the calendar on paper.
+    private func today(split: Bool) -> some View {
+        TownTodayPage(day: day, date: date, dinner: domain == nil || domain == "family" ? dinners.dinner(on: date) : nil,
+                      carried: appState.isToday ? CarriedRoutines.select(routines: routines, instances: instances, today: .now, domain: domain) : [],
+                      tasks: Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) }),
+                      unfinished: appState.isToday ? late(notes) : [], writer: writer, who: who,
+                      calendar: calendar.items(for: date) == nil ? .loading : .ready, split: split,
+                      onStep: { step($0) }, onToday: { withAnimation { appState.goToToday() } },
+                      onOpen: { opened = $0 }, onItem: { openedItem = $0 }) { foot }
+            .padding(.top, wide && !split ? 58 : 0)
+            .background { if wide && !split { Color.parkNavy.ignoresSafeArea() } }
+    }
+
     /// Dated in the last week and still open: on the list, saying which day it's from.
     private func late(_ notes: TownNotes) -> [SymphonyTask] { notes.notes.filter { $0.late && $0.when == .today }.map(\.task) }
 
@@ -596,6 +619,17 @@ struct TownShell: View {
         let was = t.place, writer = writer
         withAnimation { writer.hang(t, in: place) }
         desk.say("Now in \(TownMap.label(place) ?? "the town")") { writer.hang(t, in: was) }
+    }
+}
+
+private extension View {
+    /// Light icons over the park's dark foot.
+    @ViewBuilder func darkTabs() -> some View {
+        #if os(iOS)
+        toolbarColorScheme(.dark, for: .tabBar)
+        #else
+        self
+        #endif
     }
 }
 

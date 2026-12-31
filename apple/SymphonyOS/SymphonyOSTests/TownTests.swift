@@ -300,8 +300,8 @@ final class TownTests: XCTestCase {
 
     /// Somebody new starts in the town; everyone else keeps what they chose.
     func testWhoStartsInTheTown() {
-        XCTAssertTrue(TownFace.on(chosen: nil, edition: .light)); XCTAssertFalse(TownFace.on(chosen: nil, edition: .full))
-        XCTAssertTrue(TownFace.on(chosen: true, edition: .full)); XCTAssertFalse(TownFace.on(chosen: false, edition: .light))
+        XCTAssertTrue(TownFace.on(chosen: nil, edition: .light)); XCTAssertTrue(TownFace.on(chosen: nil, edition: .full))
+        XCTAssertTrue(TownFace.on(chosen: true, edition: .full)); XCTAssertFalse(TownFace.on(chosen: false, edition: .light)); XCTAssertFalse(TownFace.on(chosen: false, edition: .full))
         XCTAssertFalse(TownPage.all(in: .light).contains(.routines)); XCTAssertEqual(TownPage.all(in: .full), TownPage.allCases)
     }
 
