@@ -47,6 +47,8 @@ export interface ApplyDeps extends Partial<MoreApplyDeps> {
     areaId?: string
     /** add with `school`: what kind of school item, and the day it is needed. */
     category?: TaskCategory; neededOn?: Date
+    /** add with a time and a length, in minutes. */
+    estimatedDuration?: number
   }) => Promise<string | undefined>
   deleteTask: (id: string) => Promise<unknown>
   /** The planned week's start, for an add with no day (plannedWeekStart). */
@@ -641,7 +643,7 @@ export async function applyChangeSet(card: ChangeSet, given: ApplyDeps): Promise
             ? { ...(op.school === 'bring' ? {} : { category: op.school === 'homework' ? 'homework' as const : 'paper' as const }), neededOn: localDay(op.date!) }
             : {}
           const options = when
-            ? { isAllDay: !op.time, bucket: 'timed' as const, ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed, ...school }
+            ? { isAllDay: !op.time, bucket: 'timed' as const, ...(op.time && op.minutes ? { estimatedDuration: op.minutes } : {}), ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed, ...school }
             : { bucket: 'week' as const, weekStart: deps.weekStart, ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed }
           const id = await deps.addTask(op.title, when, options)
           if (!id) return fail()

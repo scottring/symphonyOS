@@ -29,7 +29,10 @@ export type ChoiceOpKind = 'choice_add' | 'option_add' | 'option_status' | 'opti
 export type EventOpKind = 'event_log' | 'event_plan'
 /** Mirrors src/types/goalLog.ts. */
 export type LogKind = 'call' | 'visit' | 'message' | 'meeting' | 'note'
-export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind
+/** An appointment on the person's real calendar, moved with a day's draft.
+ *  Only while their live day is open (liveDay.ts): no other page can save it. */
+export type CalendarOpKind = 'event_move'
+export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
 /** Mirrors src/types/choice.ts. */
 export type OptionStatus = 'considering' | 'contacted' | 'heard_back' | 'ruled_out' | 'chosen'
 export type ColumnKind = 'text' | 'money' | 'date' | 'yesno'
@@ -47,6 +50,12 @@ export interface ChangeOp {
   captureWeekStart?: string
   key: string
   op: ChangeOpKind
+  /** place, add, event_move: how long it takes. None = as it was (or no length). */
+  minutes?: number
+  /** event_move: the appointment on the person's real calendar, and when it ended as read (`seen` is its start). */
+  eventId?: string
+  calendarId?: string
+  seenEnd?: string
   taskId?: string
   /** The task's or routine's title (resolved server-side), or the new task's / routine's name for add and routine_add. */
   title: string
@@ -184,7 +193,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TASK_KINDS: readonly TaskOpKind[] = ['place', 'unplace', 'add', 'someday', 'assign', 'done', 'merge', 'talk']
 const ROUTINE_KINDS: readonly RoutineOpKind[] = ['routine_skip', 'routine_move', 'routine_who', 'routine_change', 'routine_rest', 'routine_add']
 const PLAN_KINDS: readonly PlanOpKind[] = ['plan_add', 'plan_carry', 'plan_let_go', 'plan_done']
-export const OP_KINDS: readonly ChangeOpKind[] = [...TASK_KINDS, ...ROUTINE_KINDS, ...PLAN_KINDS]
+export const OP_KINDS: readonly ChangeOpKind[] = [...TASK_KINDS, ...ROUTINE_KINDS, ...PLAN_KINDS, 'event_move']
 const KINDS = new Set<ChangeOpKind>(OP_KINDS)
 const THIS_WEEK = new Set<ChangeOpKind>(['routine_skip', 'routine_move', 'routine_who'])
 const LASTING = new Set<ChangeOpKind>(['routine_change', 'routine_rest'])
@@ -259,6 +268,25 @@ export function changeSetFromInput(input: Record<string, unknown>, key: string, 
       const r = planOp(op as PlanOpKind, o, base, `Op ${i + 1}`, touched)
       if ('error' in r) return r
       ops.push(r.op)
+      continue
+    }
+
+    if (o.minutes !== undefined && o.minutes !== null) {
+      if (!['place', 'add', 'event_move'].includes(op) || typeof o.minutes !== 'number' || !Number.isInteger(o.minutes) || o.minutes < 5 || o.minutes > 720) {
+        return { error: `Op ${i + 1}: minutes is a whole number from 5 to 720, on place, add or event_move only` }
+      }
+      if (typeof o.time !== 'string') return { error: `Op ${i + 1}: minutes needs a time too` }
+      base.minutes = o.minutes
+    }
+    if (op === 'event_move') {
+      const id = typeof o.event_id === 'string' ? o.event_id.trim() : ''
+      if (!id) return { error: `Op ${i + 1}: event_move needs event_id, from symphony_list_events` }
+      if (touched.has(id)) return { error: `Op ${i + 1}: this appointment already has an op in the list. Send one op per appointment.` }
+      touched.add(id)
+      const date = realDate(o.date)
+      const time = realTime(o.time)
+      if (!date || !time) return { error: `Op ${i + 1}: event_move needs the new date (YYYY-MM-DD) and time (HH:MM, 24-hour)` }
+      ops.push({ ...base, eventId: id, date, time })
       continue
     }
 
@@ -716,7 +744,7 @@ export function changeCardNote(raw: unknown): string {
   const ops = (Array.isArray(c.ops) ? c.ops : []).slice(0, MAX_OPS).flatMap((o) => {
     if (!o || typeof o !== 'object') return []
     const r = o as Record<string, unknown>
-    return [{ op: str(r.op, 16), title: str(r.title, 300), where: str(r.where, 60), ...(typeof r.taskId === 'string' ? {taskId:str(r.taskId, 40)} : {}), ...(typeof r.date === 'string' ? {date:str(r.date, 10)} : {}), ...(typeof r.time === 'string' ? {time:str(r.time, 5)} : {}), ...(typeof r.question === 'string' ? {question:str(r.question, MAX_QUESTION)} : {}) }]
+    return [{ op: str(r.op, 16), title: str(r.title, 300), where: str(r.where, 60), ...(typeof r.taskId === 'string' ? {taskId:str(r.taskId, 40)} : {}), ...(typeof r.date === 'string' ? {date:str(r.date, 10)} : {}), ...(typeof r.time === 'string' ? {time:str(r.time, 5)} : {}), ...(typeof r.question === 'string' ? {question:str(r.question, MAX_QUESTION)} : {}), ...(typeof r.eventId === 'string' ? {event_id:str(r.eventId, 200)} : {}), ...(typeof r.routineId === 'string' ? {routine_id:str(r.routineId, 40)} : {}), ...(typeof r.toDate === 'string' ? {to_date:str(r.toDate, 10)} : {}), ...(typeof r.minutes === 'number' ? {minutes:r.minutes} : {}) }]
   })
   const asked = ops.some((o) => 'question' in o)
   const draft = c.state === 'pending' && c.draft && typeof c.draft === 'object' ? c.draft as Record<string, unknown> : undefined
@@ -745,6 +773,8 @@ export const PROPOSE_CHANGES_TOOL = {
           type: 'object',
           properties: {
             op: { type: 'string', enum: OP_KINDS.filter((k) => !k.startsWith('plan_')) },
+            event_id: { type: 'string', description: 'event_move: the calendar event\'s id from symphony_list_events. event_move moves one appointment to a new date and time; use it only when told the live day is open.' },
+            minutes: { type: 'number', description: 'place, add, event_move with a time: how long it takes, when the person says or it is plain (an hour of guitar = 60). For event_move leave it out to keep the length.' },
             task_id: { type: 'string', description: 'Existing task id (task ops except add; for merge, the task kept)' },
             from_task_id: { type: 'string', description: 'merge: the duplicate task that closes into task_id' },
             note: { type: 'string', description: 'talk: a short line, e.g. "with Iris" (at most 120 characters). routine_add: the person’s timing cues or details, such as "Sunday evening, whenever he gets home" (at most 1000 characters).' },

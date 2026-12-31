@@ -845,6 +845,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
     locationPlaceId?: string  // Google Place ID for precise directions
     defaultAssigneeId?: string  // Default assignee if assignedTo is undefined
     isAllDay?: boolean  // Whether the task is all-day (no specific time)
+    estimatedDuration?: number  // Minutes; the length of its block on the day
     parentTaskId?: string  // Link as follow-up to a parent task (for context lineage)
     phoneNumber?: string  // Tap-to-call number (e.g. resolved from a linked contact)
     email?: string        // Tap-to-mail address
@@ -945,6 +946,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
       location: options?.location,
       locationPlaceId: options?.locationPlaceId,
       isAllDay: options?.isAllDay,
+      estimatedDuration: options?.estimatedDuration,
       parentTaskId: options?.parentTaskId,
       phoneNumber: options?.phoneNumber,
       email: options?.email,
@@ -1007,6 +1009,7 @@ export function useSupabaseTasks(supabase = defaultSupabase) {
         location: options?.location ?? null,
         location_place_id: options?.locationPlaceId ?? null,
         is_all_day: options?.isAllDay ?? null,
+        ...(options?.estimatedDuration ? { estimated_duration: options.estimatedDuration } : {}),
         parent_task_id: options?.parentTaskId ?? null,
         phone_number: options?.phoneNumber ?? null,
         email: options?.email ?? null,

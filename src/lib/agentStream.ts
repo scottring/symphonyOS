@@ -130,6 +130,8 @@ export interface StreamHandlers {
   /** 'wall': the kitchen wall — the agent reads only the family layer and
    *  proposes every change (supabase/functions/symphony-agent/wallMode.ts). */
   surface?: 'wall' | 'onboarding' | 'onboarding_activity'
+  /** The day being talked through as pictures (LiveDay.tsx). */
+  liveDay?: { date: string }
   /** The wall's "Help me plan the week": the days being planned (YYYY-MM-DD). */
   wallPlan?: { from: string; to: string }
   /** Another deployed copy of the agent function (e.g. a test copy). */
@@ -210,6 +212,7 @@ export async function streamSymphonyAgent(
         ...(handlers.sessionContext ? { sessionContext: handlers.sessionContext } : {}),
         ...(handlers.turnId ? { turnId: handlers.turnId } : {}),
         ...(handlers.surface ? { surface: handlers.surface } : {}),
+        ...(handlers.liveDay ? { liveDay: handlers.liveDay } : {}),
         ...(handlers.wallPlan ? { wallPlan: handlers.wallPlan } : {}),
       }),
       ...(handlers.signal ? { signal: handlers.signal } : {}),

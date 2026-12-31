@@ -57,6 +57,11 @@
 .tk button.tk-headline:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
 .tk-detail { margin: 4px 0 0; font-size: 17px; font-weight: 600; }
 .tk-detail button { background: none; border: 0; padding: 0; color: var(--gold); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tk .tk-through {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 48px; margin-top: 14px; padding: 10px 20px; border: 0; border-radius: 26px;
+  background: #fff; color: #06403c; font: 700 17px/1.2 var(--font-family-sans); cursor: pointer; box-shadow: 0 4px 16px #0006;
+}
+.tk .tk-through:hover { background: var(--gold); }
 .tk-notices { flex: none; max-height: 30%; overflow-y: auto; margin-top: 12px; color: #16232b; }
 .tk-notices:empty { display: none; }
 

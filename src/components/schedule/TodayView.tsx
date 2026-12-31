@@ -81,6 +81,8 @@ import { TodaySectionList, findTimelineItem } from './TodaySectionList'
 import { TodayDragProvider } from './TodayDragProvider'
 import { TodayDayScale, type DayScaleHandle } from './TodayDayScale'
 import { TodayAgenda } from './TodayAgenda'
+import { LiveDay } from '@/components/today-picture/LiveDay'
+import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { TodayPicture } from '@/components/today-picture/TodayPicture'
 import { TodayRoutineChecklist } from './TodayRoutineChecklist'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
@@ -846,6 +848,8 @@ export function TodayView({
   const canvasActivity = useCanvasActivity()
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
+  const liveTalk = useLiveTalk()
+  const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
   const preview: TodayPreview = useMemo(() => todayPreview(changeSet, viewedDate), [changeSet, viewedDate])
   // Viewing another day: "Tomorrow"/"Yesterday" reads better than repeating the
   // weekday the date line above already shows.
@@ -1410,6 +1414,19 @@ export function TodayView({
     onSkip={(c) => { void canvasActivity.run(`Skip “${c.routine.name}” this time`, () => carriedRoutines.skip(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
     onOpen={(id) => handleSelectItem(`routine-${id}`)} />
 
+  if (picture && liveTalk) {
+    // The day as saved: LiveDay applies the draft itself, so what moves is drawn moving.
+    const sections: DaySection[] = ['allday', 'unscheduled']
+    return (
+      <LiveDay talk={liveTalk} viewedDate={viewedDate} isToday={data.isToday}
+        items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
+        todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
+        dinner={dinner?.title}
+        calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
+        whoOf={whoOf} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
+    )
+  }
+
   if (picture) {
     // The kids' specials as badges; other all-day things by name.
     const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
@@ -1449,6 +1466,7 @@ export function TodayView({
         onMoveTodo={(activeId, overId) => { void ctx.onReorderTasks?.(moveTodo(pictureTodo, activeId, overId)) }}
         onOpenTask={(id) => handleSelectItem(`task-${id}`)}
         onDateChange={onDateChange}
+        onTalkThrough={() => setLive(true)}
         inboxCount={filterInboxTasksForLayers(tasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}
       />
     )

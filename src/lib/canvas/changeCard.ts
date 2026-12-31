@@ -31,7 +31,10 @@ export type ChoiceOpKind = 'choice_add' | 'option_add' | 'option_status' | 'opti
  *  (event_log) or one planned ahead (event_plan), about a goal or one of its
  *  choices' options. Never a status change by itself: that is its own row. */
 export type EventOpKind = 'event_log' | 'event_plan'
-export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind
+/** An appointment on the real calendar, moved with the rest of a day's draft
+ *  (Today's live day; calendarMoves.ts writes it). */
+export type CalendarOpKind = 'event_move'
+export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
 export type PlanLevel = 'year' | 'season' | 'month'
 
 export type DayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
@@ -42,6 +45,12 @@ export interface ChangeOp {
   captureWeekStart?: string
   key: string
   op: ChangeOpKind
+  /** place, add, event_move: how long it takes. None = as it was (or no length). */
+  minutes?: number
+  /** event_move: the appointment on the person's real calendar, and when it ended as read (`seen` is its start). */
+  eventId?: string
+  calendarId?: string
+  seenEnd?: string
   taskId?: string
   /** The task's or routine's current title (resolved server-side), or the new
    *  task's / routine's name for add and routine_add. */
@@ -162,7 +171,7 @@ export interface ChangeOp {
 }
 
 /** Which heading a row sits under on the card. */
-export type OpScope = 'task' | 'week' | 'lasting' | 'plan' | 'choice'
+export type OpScope = 'calendar' | 'task' | 'week' | 'lasting' | 'plan' | 'choice'
 export const CHOICE_OPS: ReadonlySet<ChangeOpKind> = new Set<ChoiceOpKind>(['choice_add', 'option_add', 'option_status', 'option_set', 'price_line', 'column_add', 'work_set', 'choice_choose', 'choice_reopen', 'follow_up', 'event_log', 'event_plan'])
 export const isChoiceOp = (op: ChangeOp) => CHOICE_OPS.has(op.op)
 export const isEventOp = (op: ChangeOp) => op.op === 'event_log' || op.op === 'event_plan'
@@ -170,12 +179,14 @@ export const isEventOp = (op: ChangeOp) => op.op === 'event_log' || op.op === 'e
 export const isGoalEvent = (op: ChangeOp) => isEventOp(op) && !op.choiceId && !op.choiceKey
 export function opScope(op: ChangeOp): OpScope {
   if (isChoiceOp(op)) return 'choice'
+  if (op.op === 'event_move') return 'calendar'
   if (op.op.startsWith('plan_')) return 'plan'
   if (op.op === 'routine_skip' || op.op === 'routine_move' || op.op === 'routine_who') return 'week'
   if (op.op.startsWith('routine_')) return 'lasting'
   return 'task'
 }
 export const SCOPE_HEADING: Record<OpScope, string> = {
+  calendar: 'Calendar',
   task: 'Tasks',
   week: 'Routines · this week only',
   lasting: 'Routines · from now on',
@@ -222,13 +233,13 @@ export interface ChangeCardNote {
   draft?: ChangeSet
   state: 'pending' | 'approved' | 'dismissed'
   title: string
-  ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string }[]
+  ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string; eventId?: string; routineId?: string; toDate?: string; minutes?: number }[]
   /** ISO time the card reached this state. */
   at: string
 }
 
 export function changeCardNote(set: ChangeSet, state: ChangeCardNote['state'], now = new Date()): ChangeCardNote {
-  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}) })), at: now.toISOString() }
+  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), at: now.toISOString() }
 }
 
 /** Tasks with their steps (and Today-group members) laid out flat. The app
@@ -330,6 +341,7 @@ const inArea = (op: ChangeOp, where: string) => (op.areaName ? `${where} · ${op
 export function opRow(op: ChangeOp, today: Date): { kind: RowKind; title: string; where: string } {
   switch (op.op) {
     case 'place': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
+    case 'event_move': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
     case 'unplace': return { kind: 'MOVE', title: op.title, where: '→ Sometime this week' }
     case 'add': return { kind: 'ADD', title: op.title, where: inArea(op, op.date ? dayWords(op, today) : 'No day yet') }
     case 'someday': return { kind: 'LATER', title: op.title, where: '→ Someday' }
@@ -408,7 +420,7 @@ export function opWrite(op: ChangeOp, task: Task): { updates: Partial<Task>; pre
     case 'place': {
       const when = opWhen(op)!
       return before(op.time
-        ? { scheduledFor: when, isAllDay: false, bucket: 'timed' }
+        ? { scheduledFor: when, isAllDay: false, bucket: 'timed', ...(op.minutes ? { estimatedDuration: op.minutes } : {}) }
         : lineDropUpdates(task, { kind: 'day', at: when }))
     }
     case 'unplace': return timingRemoval(task, 'day')

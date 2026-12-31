@@ -1,4 +1,8 @@
 import { isPicturePage } from '@/lib/today/todayLook';
+import { applyWithCalendar } from '@/lib/canvas/calendarMoves';
+import { liveDayAt, LiveTalkProvider } from '@/contexts/LiveTalkContext';
+import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
+import { eventItemKey } from '@/types/timeline';
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
 import { makeChoiceWriters } from '@/lib/choices/applyDeps'
 import {approveWaitingCard, resolveConversationAction} from '@/lib/conversationActions';
@@ -290,11 +294,16 @@ function ShellLayoutInner({ children }: Props) {
   // A guided planning session on the page (GuidedSessionContext): its step
   // goes with every turn, its header tops the conversation, its own thread.
   const guided = useGuidedSession();
+  // Talking through one day as pictures (/today?live=1): the page draws the
+  // conversation beside the day, and every change waits on the draft.
+  const liveDate = liveDayAt(location.pathname, location.search, localYmd(new Date()));
+  const liveDay = useMemo(() => (liveDate ? { date: liveDate } : undefined), [liveDate]);
+  const live = !!liveDay;
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
   const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {
     void refetch();
     window.dispatchEvent(new Event('symphony-plan-updated'));
-  }, onWorkspace: (page,date) => { if (connectedWorkspace) { const url=workspaceDestination(page,date); if(url) navigate(url); } }, taskContext: conversationContext.taskContext, sessionContext: guided?.sessionContext, workspaceContext: connectedWorkspace ? screenContext : undefined, onMutate: () => { void refetch(); window.dispatchEvent(new Event('symphony-plan-updated')); }, turnObserver });
+  }, onWorkspace: (page,date) => { if (connectedWorkspace) { const url=workspaceDestination(page,date); if(url) navigate(url); } }, taskContext: conversationContext.taskContext, sessionContext: guided?.sessionContext, liveDay, workspaceContext: connectedWorkspace ? screenContext : undefined, onMutate: () => { void refetch(); window.dispatchEvent(new Event('symphony-plan-updated')); }, turnObserver });
   const { hidden: aiHidden, setHidden: setAiHidden } = useScratchpadHidden();
   const [phoneChatOpen, setPhoneChatOpen] = useState(false);
   const [conversationDraft, setConversationDraft] = useState('');
@@ -395,7 +404,7 @@ function ShellLayoutInner({ children }: Props) {
   // An explicit request opens it for this page without changing that preference.
   const [pictureChat, setPictureChat] = useState(false);
   useEffect(() => { setPictureChat(false); }, [location.pathname]);
-  const aiOpen = !isMobile && (pictureToday ? pictureChat : !aiHidden);
+  const aiOpen = !isMobile && !live && (pictureToday ? pictureChat : !aiHidden);
   // A new selection brings Details to the front.
   const selectionKey = selection ? `${selection.kind}:${selection.id}` : null;
   useEffect(() => { if (selectionKey) setPane('details'); }, [selectionKey]);
@@ -441,11 +450,11 @@ function ShellLayoutInner({ children }: Props) {
     if (launchNonce === 0 || launchNonce === seenLaunchNonce.current) return;
     seenLaunchNonce.current = launchNonce;
     const seed = consumeSeed();
-    if (seed?.stayOnPage) { pageGuide?.close(); }
+    if (seed?.stayOnPage || live) { pageGuide?.close(); }
     else if (isMobile) setPhoneChatOpen(true);
     else showPane('ai');
     if (seed && seed.autoSend !== false) void assistant.sendMessage(seed.message);
-  }, [launchNonce, isMobile, dockedBar, consumeSeed, assistant, showPane, pageGuide]);
+  }, [launchNonce, isMobile, live, dockedBar, consumeSeed, assistant, showPane, pageGuide]);
 
   // Closing the More sheet returns focus to its tab, not to <body>.
   const moreTabRef = useRef<HTMLButtonElement>(null);
@@ -479,8 +488,9 @@ function ShellLayoutInner({ children }: Props) {
   const latestTasks = useRef(tasks);
   useEffect(() => { latestTasks.current = tasks; }, [tasks]);
   const sessionLevel = guided?.level;
+  const { events: calendarEvents, updateEvent: updateCalendarEvent } = useGoogleCalendar();
   const applyChanges = useCallback(async (set: ChangeSet) => {
-    const result = await applyReviewedChange(set, {
+    const result = await applyWithCalendar(set, (rest) => applyReviewedChange(rest, {
       // A let-go item is still a row a card can place and bring back.
       tasks: [...tasks, ...(letGoTasks ?? [])], updateTask, deleteTask,
       addTask: (title, when, options) => addTask(title, undefined, undefined, when, options),
@@ -510,12 +520,15 @@ function ShellLayoutInner({ children }: Props) {
       choiceWriters,
       // Undo's conflict check reads the rows as they are then.
       latest: () => ({ tasks: latestTasks.current, routines: canvasRoutines }),
-    }, reviewedWriter);
+    }, reviewedWriter), {
+      update: updateCalendarEvent,
+      startOf: (id) => { const ev = calendarEvents.find((e) => eventItemKey(e) === id); const at = ev && (ev.start_time || ev.startTime); return at ? new Date(at) : undefined; },
+    });
     // A guided session hears that a card was applied (Week: planned once
     // something is applied at its choosing step).
     if (result.ok) guidedLatest.current?.onApplied?.();
     return result;
-  }, [reviewedWriter, tasks, letGoTasks, updateTask, deleteTask, addTask, completeTask, toggleTask, canvasRoutines, updateRoutine, deleteRoutine, addRoutine, skipInstance, undoInstanceDone, reschedule, undoReschedule, setOccurrenceAssignee, soleDomain, goals, addGoal, updateGoal, deleteGoal, keepForward, dropCommitment, choiceWriters, sessionLevel]);
+  }, [reviewedWriter, tasks, letGoTasks, updateTask, deleteTask, addTask, completeTask, toggleTask, canvasRoutines, updateRoutine, deleteRoutine, addRoutine, skipInstance, undoInstanceDone, reschedule, undoReschedule, setOccurrenceAssignee, soleDomain, goals, addGoal, updateGoal, deleteGoal, keepForward, dropCommitment, choiceWriters, sessionLevel, updateCalendarEvent, calendarEvents]);
   const canvasRefetch = useCallback(() => { window.dispatchEvent(new Event('symphony-plan-updated')); return Promise.all([refetch(), refetchRoutines()]); }, [refetch, refetchRoutines]);
   // School review saves happen in Settings. Refresh the mounted planning
   // data immediately, including when the realtime socket has gone to sleep.
@@ -540,6 +553,10 @@ function ShellLayoutInner({ children }: Props) {
     onNewChat={guided ? newSessionThread : undefined}
     toolActivity={assistant.toolActivity} onSourceClick={setActiveNoteId}
     emptyHint={conversationContext.entityContext ? `Ask about ${conversationContext.entityContext.name}` : undefined} />;
+  const liveTalk = live ? {
+    messages: assistant.messages, busy: assistant.loading, error: assistant.error,
+    send: (text: string) => { void assistant.sendMessage(text); }, fresh: resetConversation, onSourceClick: setActiveNoteId,
+  } : null;
   const openConversation = () => { if (isMobile) setPhoneChatOpen(true); else showPane('ai'); };
 
   return (
@@ -548,6 +565,7 @@ function ShellLayoutInner({ children }: Props) {
     <PageHelpContext.Provider value={pageHelp}>
     <LearnPageContext.Provider value={screenContext.page}>
     <CanvasBridge onActivity={setCanvasActivity} />
+    <LiveTalkProvider value={liveTalk}>
     <DesktopControlsContext.Provider value={desktopControls}>
     <DesktopLeadContext.Provider value={desktopLead}>
     <DesktopCenterContext.Provider value={desktopCenter}>
@@ -580,7 +598,7 @@ function ShellLayoutInner({ children }: Props) {
                 // above. See mobileChrome.ts — this used to be a separate, smaller
                 // hardcoded literal (2.75rem) that silently fell out of sync with
                 // the bar's actual height and clipped AttentionLine.
-                paddingBottom: `calc(${MOBILE_TAB_BAR_HEIGHT} + 0.5rem + env(safe-area-inset-bottom, 0px))`,
+                paddingBottom: live ? 0 : `calc(${MOBILE_TAB_BAR_HEIGHT} + 0.5rem + env(safe-area-inset-bottom, 0px))`,
               }
             : { marginRight: `${paneWidth}px`,  } as CSSProperties
         }
@@ -595,7 +613,7 @@ function ShellLayoutInner({ children }: Props) {
             confirm. */}
         {/* Phone Today folds the domain lens into its one Filters control in
             the tab row, so this header row would only repeat it. */}
-        {isMobile && !planPeriodForPath(location.pathname) && (
+        {isMobile && !live && !planPeriodForPath(location.pathname) && (
           // Rides in the top-right corner, level with the page title, rather
           // than spending a row of its own above it.
           <header
@@ -611,7 +629,7 @@ function ShellLayoutInner({ children }: Props) {
           <div className="scenery-page">
             <PhoneBack isRoot={!!planPeriodForPath(location.pathname)} />
             {!pictureToday && <PlanNavigation mobile mobileControlsRef={setMobilePlanControls} />}
-            {location.pathname !== '/discussions' && (
+            {location.pathname !== '/discussions' && !live && (
               <WaitingOnYouBanner rows={discussionRows}
                 onOpen={(row) => navigate(row ? `/discussions?open=${row.sessionId}` : '/discussions')} />
             )}
@@ -762,7 +780,7 @@ function ShellLayoutInner({ children }: Props) {
       {/* The dock: Today · Week · + · Later · More. While a text field has
           focus the keyboard owns the bottom edge, so the dock steps aside and
           the capture bar sits on the keyboard (as on iOS). */}
-      {isMobile && !typing && (
+      {isMobile && !typing && !live && (
         <nav className="phone-dock scenery-page" aria-label="Main">
           <div className="phone-dock-row">
             <button type="button" className="phone-dock-tab"
@@ -861,6 +879,7 @@ function ShellLayoutInner({ children }: Props) {
     </DesktopCenterContext.Provider>
     </DesktopLeadContext.Provider>
     </DesktopControlsContext.Provider>
+    </LiveTalkProvider>
     </LearnPageContext.Provider>
     </PageHelpContext.Provider>
     </ChatTaskActionsProvider>

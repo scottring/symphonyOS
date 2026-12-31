@@ -36,6 +36,8 @@ export const WRITE_TOOLS = new Set([
 
 export interface AgentTurnHandlers {
   surface?: 'wall' | 'onboarding' | 'onboarding_activity'
+  /** The day being talked through as pictures. */
+  liveDay?: { date: string }
   onPlanSaved?: (saved: { id: string; level: number; date: string }) => void
   onWorkspace?: (page:string,date?:string)=>void
   workspaceContext?: WorkspaceContext
@@ -154,6 +156,7 @@ export async function runAgentTurn(
       onPoint: handlers.onPoint,
       turnId: handlers.turnId,
       surface: handlers.surface,
+      liveDay: handlers.liveDay,
       workspaceContext: handlers.workspaceContext,
       changeCard: handlers.changeCard,
       onWorkspace: handlers.onWorkspace,

@@ -83,7 +83,7 @@ function chatWhere(op: ChangeOp, where: string): string {
  *  "Fall", and choice changes under their goal and choice: "Redo the
  *  bathrooms · Contractor"). A card of tasks alone keeps no heading, as before. */
 function groups(ops: ChangeOp[]): { key: string; heading: string | null; ops: ChangeOp[] }[] {
-  const order: OpScope[] = ['plan', 'choice', 'task', 'week', 'lasting']
+  const order: OpScope[] = ['plan', 'choice', 'calendar', 'task', 'week', 'lasting']
   const out: { key: string; scope: OpScope; heading: string; ops: ChangeOp[] }[] = []
   for (const op of ops) {
     const scope = opScope(op)

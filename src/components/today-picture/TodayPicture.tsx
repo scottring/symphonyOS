@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Utensils } from 'lucide-react'
+import { MessageCircle, Utensils } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember, FamilyMemberColor } from '@/types/family'
 import { FAMILY_COLORS } from '@/types/family'
@@ -69,6 +69,8 @@ export interface TodayPictureProps {
   onMoveTodo?: (activeId: string, overId: string) => void
   onOpenTask: (id: string) => void
   onDateChange: (date: Date) => void
+  /** Open this day as pictures beside a conversation (LiveDay.tsx). */
+  onTalkThrough?: () => void
   /** Unprocessed captures waiting in the Inbox; the sky bar's Inbox button shows it. */
   inboxCount?: number
 }
@@ -162,6 +164,7 @@ export function TodayPicture(props: TodayPictureProps) {
               ? <button type="button" className="tk-headline" onClick={() => onSelect(next.item.id)}>{headline}</button>
               : <p className="tk-headline">{headline}</p>}
           {!sentence && next?.item.location && <p className="tk-detail">{next.item.location}</p>}
+          {props.onTalkThrough && <button type="button" className="tk-through" onClick={props.onTalkThrough}><MessageCircle size={20} aria-hidden="true" />Talk through the day</button>}
           {props.email && <p className="tk-detail">{props.email}</p>}
         </div>
         {props.notices && <div className="tk-notices">{props.notices}</div>}

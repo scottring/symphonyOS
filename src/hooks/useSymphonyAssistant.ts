@@ -25,6 +25,8 @@ export interface UseSymphonyAssistantOptions {
   taskContext?: AssistantTaskContext
   /** The planning session and step the conversation is inside (sent every turn). */
   sessionContext?: AssistantSessionContext
+  /** The day being talked through as pictures: its draft is drawn as it is made. */
+  liveDay?: { date: string }
   /** Persist conversations to chat_sessions under this entity_type (e.g.
    *  'symphony_rail', 'task'). Omit only for truly ephemeral chats. */
   persistKey?: string
@@ -106,7 +108,7 @@ async function readThread(entityType: string, entityId: string): Promise<{ id: s
  * chat_sessions so conversations survive reloads (history dropdown).
  */
 export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
-  const { surface, resolveAction, onPlanSaved, onWorkspace, onMutate, taskContext, sessionContext, workspaceContext, persistKey, persistEntityId, turnObserver } = options ?? {}
+  const { surface, resolveAction, onPlanSaved, onWorkspace, onMutate, taskContext, sessionContext, liveDay, workspaceContext, persistKey, persistEntityId, turnObserver } = options ?? {}
   // The last message sent, so a failed turn can be retried with the same turn
   // id (the server can then recognise writes it already made).
   const lastTurn = useRef<{ text: string; turnId: string; changeCard?: ChangeCardNote } | null>(null)
@@ -411,6 +413,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
         currentMemberId: getCurrentUserMember()?.id,
         taskContext,
         sessionContext,
+        liveDay,
         workspaceContext,
         changeCard,
         onWorkspace,
@@ -446,7 +449,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
         else void openThread(next.entityType, next.entityId, next.onThread)
       }
     }
-  }, [surface, resolveAction, onPlanSaved, onWorkspace, workspaceContext, messages, onMutate, taskContext, sessionContext, getCurrentUserMember, persistTurn, turnObserver, resetSession, newThread, openThread, startFreshThread])
+  }, [surface, resolveAction, onPlanSaved, onWorkspace, workspaceContext, messages, onMutate, taskContext, sessionContext, liveDay, getCurrentUserMember, persistTurn, turnObserver, resetSession, newThread, openThread, startFreshThread])
 
   const sendMessage = useCallback(async (text: string, attachment?: ChatAttachment, opts?: { turnId?: string; retry?: boolean }) => (await sendTurn(text, attachment, opts))?.text, [sendTurn])
 

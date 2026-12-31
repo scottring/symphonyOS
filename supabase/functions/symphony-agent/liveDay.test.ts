@@ -1,0 +1,112 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { CANVAS_WRITE_TOOLS } from './canvasEvents'
+import { changeSetFromInput } from './changeSet'
+import { LIVE_DAY_TOOLS, liveDayBackground, liveDayFrom, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
+
+type Row = Record<string, unknown>
+/** Enough of the query builder for these reads; records what was asked. */
+function fakeDb(rows: Row[]) {
+  const asked: [string, ...unknown[]][] = []
+  const like = (v: unknown, p: string) => new RegExp(`^${p.split('%').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'i').test(String(v ?? ''))
+  const from = () => {
+    let out = rows
+    const q: Record<string, unknown> = {
+      select: () => q, order: () => q,
+      eq: (c: string, v: unknown) => { asked.push(['eq', c, v]); out = out.filter((r) => r[c] === v); return q },
+      in: (c: string, v: unknown[]) => { out = out.filter((r) => v.includes(r[c])); return q },
+      ilike: (c: string, v: string) => { out = out.filter((r) => like(r[c], v)); return q },
+      or: (f: string) => { const parts = f.split(',').map((p) => /^(\w+)\.(like|eq)\.(.*)$/.exec(p)!); out = out.filter((r) => parts.some(([, c, o, v]) => (o === 'eq' ? r[c] === v : like(r[c], v)))); return q },
+      limit: (n: number) => { out = out.slice(0, n); return q },
+      then: (go: (v: unknown) => void) => go({ data: out, error: null }),
+    }
+    return q
+  }
+  return { db: { from }, asked }
+}
+const ID = '11111111-2222-4333-8444-555555555555'
+const note = (over: Row): Row => ({ id: ID, user_id: 'me', source: 'vault', updated_at: '2027-01-04T10:00:00Z', ...over })
+
+describe('live day', () => {
+  it('only a real date, and only on a plain turn', () => {
+    expect(liveDayFrom({ date: '2027-01-05' }, true)).toEqual({ date: '2027-01-05' })
+    expect(liveDayFrom({ date: '2027-01-05' }, false)).toBeNull()
+    expect(liveDayFrom({ date: '2027-02-31' }, true)).toBeNull()
+    expect(liveDayFrom(undefined, true)).toBeNull()
+  })
+  it('offers no tool that writes, and leaves other turns alone', () => {
+    expect([...LIVE_DAY_TOOLS].filter((t) => CANVAS_WRITE_TOOLS.has(t))).toEqual([])
+    expect(LIVE_DAY_TOOLS.has('symphony_remember')).toBe(false)
+    const tools = [{ name: 'symphony_list_tasks' }, { name: 'symphony_create_task' }, { name: 'web_search' }]
+    expect(toolsForLiveDay(tools, true).map((t) => t.name)).toEqual(['symphony_list_tasks', 'symphony_read_note'])
+    expect(toolsForLiveDay(tools, false)).toBe(tools)
+  })
+  it('the handler refuses writes, the web, and appointment moves elsewhere', () => {
+    const src = readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')
+    expect(src).toContain('live && !LIVE_DAY_TOOLS.has(block.name)')
+    expect(src).toContain('if (live) web = []')
+    expect(src).toContain('movesEvents && !live')
+    expect(src).toContain('surface === null && !guide && !direct')
+  })
+  it('knows the person from their own notes only', async () => {
+    const { db } = fakeDb([
+      note({ title: 'Overview', vault_path: 'context/sam-overview.md', content: 'Sam gardens.' }),
+      note({ title: 'Brief', vault_path: 'daily/2027-01-05.md', content: 'Bring the seeds.' }),
+      note({ title: 'Garden plan', vault_path: 'projects/garden.md', content: 'secret detail' }),
+      note({ title: 'Theirs', user_id: 'other', vault_path: 'context/family.md', content: 'not mine' }),
+    ])
+    const text = await liveDayBackground(db, 'me', '2027-01-05', '2027-01-04')
+    expect(text).toContain('Sam gardens.')
+    expect(text).toContain('Bring the seeds.')
+    expect(text).toContain('Garden plan')
+    expect(text).not.toContain('secret detail')
+    expect(text).not.toContain('not mine')
+    expect(await liveDayBackground(fakeDb([]).db, 'me', '2027-01-05', '2027-01-05')).toBe('')
+  })
+  it('a failed read of the notes never stops the talk', async () => {
+    expect(await liveDayBackground({ from: () => { throw new Error('down') } }, 'me', '2027-01-05', '2027-01-05')).toBe('')
+  })
+})
+
+describe('readNote', () => {
+  it('reads by title, in parts, and cites it', async () => {
+    const { db } = fakeDb([note({ title: 'Garden', vault_path: 'projects/garden.md', content: 'a'.repeat(12_000) + 'END' })])
+    const cited: { id: string; title: string }[] = []
+    const first = await readNote(db, { title: 'garden' }, cited)
+    expect(first).toContain('from=12000')
+    expect(await readNote(db, { note_id: ID, from: 12_000 }, [])).toMatch(/END$/)
+    expect(cited[0]).toMatchObject({ id: ID, title: 'Garden' })
+  })
+  it('asks which when several fit, and says when none does', async () => {
+    const { db } = fakeDb([note({ title: 'Trip A' }), note({ id: ID.replace('1', '2'), title: 'Trip B' })])
+    expect(await readNote(db, { title: 'Trip' }, [])).toContain('More than one')
+    expect(await readNote(db, { title: 'Nope' }, [])).toContain('No note called')
+    expect(await readNote(db, {}, [])).toMatch(/^Error/)
+  })
+})
+
+describe('event_move and minutes', () => {
+  const event = { id: ID, user_id: 'me', google_event_id: 'g2', calendar_id: 'cal', title: 'Tax call', start_time: '2027-01-05T19:00:00Z', end_time: '2027-01-05T19:45:00Z', all_day: false }
+  const draft = (o: Row) => {
+    const r = changeSetFromInput({ title: 'Day', ops: [{ op: 'event_move', title: 'x', event_id: ID, date: '2027-01-05', time: '11:00', ...o }] }, 'k')
+    if ('error' in r) throw new Error(r.error)
+    return r.set
+  }
+  it('fills in the real appointment', async () => {
+    const r = await resolveEventMoves(fakeDb([event]).db, 'me', draft({}), 'America/New_York')
+    expect('set' in r && r.set.ops[0]).toMatchObject({ title: 'Tax call', eventId: 'g2', calendarId: 'cal', seen: '2027-01-05T19:00:00.000Z', seenEnd: '2027-01-05T19:45:00.000Z' })
+  })
+  it('refuses someone else’s, an all-day one, and one already there', async () => {
+    const go = (e: Row, o: Row = {}) => resolveEventMoves(fakeDb([{ ...event, ...e }]).db, 'me', draft(o), 'America/New_York')
+    expect(await go({ user_id: 'other' })).toHaveProperty('error')
+    expect(await go({ all_day: true })).toHaveProperty('error')
+    expect(await go({}, { time: '14:00' })).toHaveProperty('error')
+    expect(await go({}, { time: '14:00', minutes: 30 })).toHaveProperty('set')
+  })
+  it('checks minutes', () => {
+    const add = (o: Row) => changeSetFromInput({ title: 'Day', ops: [{ op: 'add', title: 'Guitar', date: '2027-01-05', ...o }] }, 'k')
+    expect(add({ time: '11:00', minutes: 60 })).toMatchObject({ set: { ops: [{ minutes: 60 }] } })
+    expect(add({ minutes: 60 })).toHaveProperty('error')
+    expect(add({ time: '11:00', minutes: 2 })).toHaveProperty('error')
+  })
+})

@@ -39,6 +39,7 @@ export default function TodaySample() {
       comingUp={today ? [{ id: 'task-3', title: 'Library books due', when: new Date(at(9).getTime() + 86_400_000), isAllDay: true }] : []}
       sentence={null}
       peopleOf={i => members.filter(m => i.owners?.includes(m.id))}
+      onTalkThrough={() => { location.href = '/live-day-preview' }}
       onDateChange={d => { setDetail(undefined); setDate(d) }} onSelect={setDetail} onOpenTask={setDetail}
       onToggleDone={i => setDone(ids => ids.includes(i.id) ? ids.filter(id => id !== i.id) : [...ids, i.id])} />
     {detail && <dialog open style={{ position: 'fixed', top: '25%', zIndex: 20, padding: 28, background: 'white', margin: 'auto', borderRadius: 16 }}>

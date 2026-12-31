@@ -10,6 +10,7 @@ import { useEffect, useMemo } from 'react'
 import { useGuidedSessionRegistration, type GuidedSessionRegistration } from '@/contexts/GuidedSessionContext'
 import { useConversationWalk } from '@/components/canvas/conversationWalk'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
+import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { PictureSky } from '@/components/today-picture/PictureSky'
 import { AssistantLaunchProvider, useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 
@@ -785,5 +786,34 @@ describe('The picture Today (2026-12-04)', () => {
   it('keeps the usual chrome on pages that are not pictures', () => {
     renderAt('/routines')
     expect(screen.getByRole('button', { name: 'Chat' })).toBeInTheDocument()
+  })
+})
+
+// Talking through a day (2026-12-31): the page draws the conversation itself.
+describe('a day open for talking', () => {
+  beforeEach(() => { localStorage.clear(); todayLook.picture = true; mobileState.isMobile = false })
+  afterEach(() => { todayLook.picture = false; mobileState.isMobile = false })
+  function Page() {
+    const talk = useLiveTalk()
+    return talk ? <button type="button" onClick={() => talk.send('Move pickup')}>talk here</button> : <p>plain day</p>
+  }
+
+  it('gives the page the conversation and tells Symphony which day', () => {
+    assistantState.sendMessage.mockClear()
+    renderAt('/today?live=1&date=2027-01-05', <Page />)
+    fireEvent.click(screen.getByText('talk here'))
+    expect(assistantState.sendMessage).toHaveBeenCalledWith('Move pickup')
+    expect(assistantState.options?.liveDay).toEqual({ date: '2027-01-05' })
+    expect(screen.queryByLabelText('Message Symphony')).toBeNull()
+  })
+  it('clears the phone dock out of the way, and only then', () => {
+    mobileState.isMobile = true
+    const live = renderAt('/today?live=1', <Page />)
+    expect(screen.queryByRole('navigation', { name: 'Main' })).toBeNull()
+    live.unmount()
+    renderAt('/today', <Page />)
+    expect(screen.getByText('plain day')).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
+    expect(assistantState.options?.liveDay).toBeUndefined()
   })
 })
