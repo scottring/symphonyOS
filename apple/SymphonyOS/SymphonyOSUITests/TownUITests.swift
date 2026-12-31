@@ -17,9 +17,11 @@ final class TownUITests: XCTestCase {
         app.buttons["Who does it"].tap()
         app.buttons["Iris"].tap()
         XCTAssertTrue(app.staticTexts["Iris will do it: Renew the passport"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["With other people"].waitForExistence(timeout: 5))      // off your list, still in sight
+        XCTAssertTrue(app.staticTexts["To do, 3"].waitForExistence(timeout: 5))                 // off your list,
+        XCTAssertTrue(app.staticTexts["With other people, 2"].waitForExistence(timeout: 5))    // still in sight
         app.buttons["Undo"].tap()
-        XCTAssertTrue(app.staticTexts["With other people"].waitForNonExistence(timeout: 5))
+        // Back on your list. (Mia's own item stays under "With other people".)
+        XCTAssertTrue(app.staticTexts["To do, 4"].waitForExistence(timeout: 5))
     }
 
     func testWhatYouHandOverIsInLater() {
