@@ -185,8 +185,14 @@
   max-width: 23cqw;
   line-height: 1.25;
 }
-.sc-hit:is(:hover, :focus-visible) {
-  z-index: 2;
+/* Signs sit above every building's click area, not just their own: Creative's
+   sign stands in front of Home. Never lift the button itself. */
+.sc-hit span {
+  z-index: 1;
+}
+.sc-hit b {
+  z-index: 3;
+  pointer-events: none;
 }
 .sc-hit:is(:hover, :focus-visible) b {
   display: block;
@@ -649,8 +655,26 @@
 }
 @media (min-width: 741px) and (min-aspect-ratio: 3/2) {
   .sc-land {
-    margin-top: clamp(-7%, calc(50dvh - 36.5vw), -3.4%);
-    margin-bottom: clamp(-9%, calc(50dvh - 36.5vw), -1%);
+    margin-top: clamp(-7%, min(50dvh - 36.5vw, 100dvh - 68.3vw), -3.4%);
+    margin-bottom: clamp(-4.6%, calc(50dvh - 36.5vw), -1%);
+  }
+  /* A very wide window narrows the picture rather than cutting off Creative;
+     the same scene, blurred, fills the sides. */
+  .sc-campus {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+  }
+  .sc-campus::before {
+    content: '';
+    position: absolute;
+    inset: -40px;
+    z-index: -1;
+    background: url('/town/wall-off.jpg') center / cover;
+    filter: blur(24px);
+  }
+  .sc-canvas {
+    width: min(100%, 163dvh);
   }
   .sc-find {
     bottom: auto;
