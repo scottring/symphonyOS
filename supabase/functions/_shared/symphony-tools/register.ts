@@ -18,6 +18,7 @@ import { registerRoutineTools, routinesDueOn, ROUTINE_TOOL_NAMES } from './routi
 import { describePattern } from '../repeatRule.ts'
 import { PLACE_IDS, PLACES_LINE, namedPlaces, type TownMapRow } from '../townPlaces.ts'
 import { remember, REMEMBER_TITLE } from '../remember.ts'
+import { SEARCH_POOL, anyWordFilter, rankTasks, searchTerms } from '../wordSearch.ts'
 
 /** Every tool, in registration order. */
 export const SYMPHONY_TOOL_NAMES = [
@@ -212,7 +213,7 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
     - The Later list: bucket="someday", completed=false
     - What hangs in one room: place="kitchen"
 
-  Let-go (archived) items are left out unless include_let_go is true or you search by title.`,
+  Let-go (archived) items are left out unless include_let_go is true or you search.`,
     {
       bucket: z.enum(BUCKETS).optional(),
       include_let_go: z.boolean().default(false).describe('Include let-go (archived) items'),
@@ -222,11 +223,14 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       project_id: z.string().optional(),
       place: PLACE.optional(),
       scheduled_for: z.string().optional().describe('Filter timed tasks by date (YYYY-MM-DD)'),
-      search: z.string().optional().describe('Search task titles (case-insensitive)'),
+      search: z.string().optional().describe('Any words from the title or notes; best matches first'),
       limit: z.number().default(50).describe('Max results (default 50)'),
     },
     async (params) => {
-      let query = supabase.from('tasks').select('*').order('scheduled_for', { ascending: true, nullsFirst: false })
+      const terms = searchTerms(params.search ?? '')
+      let query = supabase.from('tasks').select('*')
+      // A search is ranked after the read, so it reads every match, newest first.
+      query = terms.length ? query.order('updated_at', { ascending: false }) : query.order('scheduled_for', { ascending: true, nullsFirst: false })
 
       if (params.bucket === 'someday') query = query.in('bucket', LATER)
       else if (params.bucket) query = query.eq('bucket', params.bucket)
@@ -235,8 +239,8 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
       if (params.completed !== undefined) query = query.eq('completed', params.completed)
       if (params.is_waiting !== undefined) query = query.eq('is_waiting', params.is_waiting)
       if (params.project_id) query = query.eq('project_id', params.project_id)
-      if (params.search) query = query.ilike('title', `%${params.search}%`)
-      // Let go is off every list; a title search still finds it.
+      if (terms.length) query = query.or(anyWordFilter(terms, ['title', 'notes']))
+      // Let go is off every list; a search still finds it.
       else if (!params.include_let_go) query = query.is('dismissed_at', null)
       if (params.scheduled_for) {
         // The household's day, not the UTC one: a 9pm task stays on its day.
@@ -244,12 +248,12 @@ export function registerSymphonyTools(server: McpServer, ctx: ToolContext): void
         query = query.gte('scheduled_for', start).lt('scheduled_for', end)
       }
 
-      query = query.limit(params.limit)
+      query = query.limit(terms.length ? SEARCH_POOL : params.limit)
 
       const { data, error } = await query
       if (error) return { content: [{ type: 'text' as const, text: `Error: ${error.message}` }] }
 
-      const tasks = (data || []).map(fromDbTask)
+      const tasks = rankTasks(data || [], params.search ?? '').slice(0, params.limit).map(fromDbTask)
       return { content: [{ type: 'text' as const, text: `${tasks.length} tasks:\n${JSON.stringify(tasks, null, 2)}` }] }
     }
   )

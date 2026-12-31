@@ -5,7 +5,7 @@ import { onboardingCardAllowed } from './onboardingMode.ts'
 import { activitySetFromInput } from './onboardingActivities.ts'
 import { AiUsageError, guardedAiFetch } from '../_shared/aiUsage.ts'
 import { placesRow, reviveIfPlaced } from '../_shared/letGoRow.ts'
-import { listTasksQuery } from './listTasks.ts'
+import { listTasks } from './listTasks.ts'
 import { ACCOUNT_GROUNDING_RULES, ASSISTANT_PERSONALITY, RESULT_LANGUAGE_RULES } from '../_shared/assistantExperience.ts'
 import { SHOW_TOOL, showSteps } from './showOnPage.ts'
 import { contactFieldError, mergeLinks } from './prep.ts'
@@ -40,7 +40,7 @@ import {
 import { EVERYDAY_TALK_RULES, HARD_RULES, SESSION_SPINE_PREAMBLE, WEEKLY_PLANNING_SCRIPT } from '../_shared/sessionScripts.ts'
 import { normalizeSchedule, etOffsetMinutes, APP_TZ, localDayBounds, localToday } from './schedule.ts'
 import { TASK_STATUS_PROPERTIES, orderWrites, taskStatusPatch } from './taskStatus.ts'
-import { noteKeyword } from './notesQuery.ts'
+import { type NoteHit, mergeHits, searchNotesByWords } from '../_shared/wordSearch.ts'
 import { DELETE_CALENDAR_EVENT_TOOL, MOVE_CALENDAR_EVENT_TOOL, RECURRENCE_DESCRIPTION_NOTE, RECURRENCE_SCHEMA_PROPERTIES, UPDATE_CALENDAR_EVENT_TOOL, deleteCalendarEvent, moveCalendarEvent, recurrenceLines, updateCalendarEvent } from './calendarTools.ts'
 import { STORED_MEAL_SLOTS, type MealSlot, getMeals, resolveDate, setMeal } from './meals.ts'
 import { HOUSEHOLD_TOOLS, runHouseholdTool, syncGroceriesForDate } from './householdTools.ts'
@@ -247,7 +247,7 @@ const TOOLS = [
   {name:'symphony_show_workspace',description:'Show a requested Symphony planning page. Available only with workspace context; changes the view, not data.',input_schema:{type:'object',properties:{page:{type:'string',enum:['today','week','later','inbox','routines','meals']},date:{type:'string',description:'Optional YYYY-MM-DD'}},required:['page']}},
   {
     name: 'symphony_list_tasks',
-    description: 'List tasks (max 50). Filter by bucket, context, completed, is_waiting, scheduled_for (YYYY-MM-DD, the person\'s day), or search (title substring). order_by "list" returns them in the order the Week list and Today\'s sheet show (sort_order). Rows include started_at, is_waiting/waiting_for, owed_to, needed_on and due_on. Items the user let go are left out unless you search.',
+    description: 'List tasks (max 50). Filter by bucket, context, completed, is_waiting, scheduled_for (YYYY-MM-DD, the person\'s day), or search (any words from the title or notes, best matches first; a whole question works). order_by "list" returns them in the order the Week list and Today\'s sheet show (sort_order). Rows include started_at, is_waiting/waiting_for, owed_to, needed_on and due_on. Items the user let go are left out unless you search.',
     input_schema: {
       type: 'object',
       properties: {
@@ -790,9 +790,8 @@ async function runTool(
       }
       case 'symphony_list_tasks': {
         // Let-go rows are left out unless searching (listTasks.ts).
-        const { data, error } = await listTasksQuery(db, input)
-        if (error) throw error
-        return `${(data || []).length} tasks:\n${JSON.stringify(data, null, 2)}`
+        const tasks = await listTasks(db, input)
+        return `${tasks.length} tasks:\n${JSON.stringify(tasks, null, 2)}`
       }
       case 'symphony_create_task': {
         const { id: _id, scheduled_for, is_all_day, bucket: rawBucket, ...rest } = input as Record<string, unknown>
@@ -1240,30 +1239,22 @@ async function runTool(
         const query = typeof input.query === 'string' ? input.query.trim() : ''
         if (!query) return 'Error: query is required'
         const limit = Math.min(typeof input.limit === 'number' ? input.limit : 6, 12)
-        const embedding = await embedQuery(query, paidFetch)
-
-        type NoteHit = { id: string; title: string | null; content: string | null; vault_path: string | null; context: string | null; similarity?: number }
-        let hits: NoteHit[] = []
-        if (embedding) {
+        // By words and by meaning, together. Words alone must be enough: a note
+        // may have no embedding yet, and the provider may refuse the query's.
+        const byMeaning = async (): Promise<NoteHit[]> => {
+          const embedding = await embedQuery(query, paidFetch)
+          if (!embedding) return []
           // Semantic search via the existing pgvector RPC (auth.uid()-scoped).
           const { data, error } = await db.rpc('search_notes_semantic', {
             query_embedding: embedding,
             match_threshold: 0.3,
             match_count: limit,
           })
-          if (error) throw error
-          hits = (data as NoteHit[]) ?? []
+          if (error) { console.error('search_notes_semantic failed:', error); return [] }
+          return (data as NoteHit[]) ?? []
         }
-        // Fallback: no embedding (missing key) or nothing cleared the threshold —
-        // keyword search so the assistant still finds obviously-relevant notes.
-        if (hits.length === 0) {
-          const { data, error } = await db.from('notes')
-            .select('id, title, content, vault_path, context')
-            .or(`title.ilike.%${noteKeyword(query)}%,content.ilike.%${noteKeyword(query)}%`)
-            .limit(limit)
-          if (error) throw error
-          hits = (data as NoteHit[]) ?? []
-        }
+        const [words, meaning] = await Promise.all([searchNotesByWords(db, query, limit), byMeaning()])
+        const hits = mergeHits(words, meaning, limit)
         if (hits.length === 0) return `No notes found for "${query}".`
 
         // Surface each hit to the client as a clickable chip (opens in-app).

@@ -1,4 +1,4 @@
-// The keyword fallback of symphony_search_notes (AI audit, 2026-11-11).
+// A title typed by the model, for symphony_read_note's near match (liveDay.ts).
 
 /** A plain-words query made safe inside a PostgREST or() filter: its commas,
  *  parentheses, dots, quotes and wildcards are filter syntax, so a natural

@@ -5,7 +5,7 @@ import { listTasksQuery } from './listTasks.ts'
 function fakeDb() {
   const calls: [string, ...unknown[]][] = []
   const q: Record<string, (...a: unknown[]) => unknown> = {}
-  for (const m of ['select', 'order', 'eq', 'is', 'ilike', 'gte', 'lte', 'lt', 'limit']) {
+  for (const m of ['select', 'order', 'eq', 'is', 'or', 'gte', 'lte', 'lt', 'limit']) {
     q[m] = (...a: unknown[]) => { calls.push([m, ...a]); return q }
   }
   return { calls, db: { from: () => q } }
@@ -18,10 +18,10 @@ describe('symphony_list_tasks — let go is off every list (final review)', () =
     expect(calls).toContainEqual(['is', 'dismissed_at', null])
     expect(calls).toContainEqual(['eq', 'bucket', 'week'])
   })
-  it('a title search still finds them', () => {
+  it('a search still finds them, in titles and notes', () => {
     const { calls, db } = fakeDb()
     listTasksQuery(db, { search: 'vacation' })
-    expect(calls).toContainEqual(['ilike', 'title', '%vacation%'])
+    expect(calls).toContainEqual(['or', 'title.ilike.%vacation%,notes.ilike.%vacation%'])
     expect(calls.some(([m, col]) => m === 'is' && col === 'dismissed_at')).toBe(false)
   })
 })

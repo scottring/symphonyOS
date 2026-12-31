@@ -4,6 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { PAINTED, townMap } from '../../../../src/lib/town/places.ts'
 import { TOWN_PLACES, mapLine, namedPlaces } from '../townPlaces.ts'
+import { TASKS, searchDb } from '../searchTestDb.ts'
 import { registerSymphonyTools, SYMPHONY_TOOL_NAMES, type ToolContext } from './register.ts'
 
 // A recording stand-in for the supabase client: every query chain is kept as
@@ -117,6 +118,15 @@ describe('registerSymphonyTools', () => {
     const shown = recordingDb()
     await (await connect({ db: shown.db, userId: 'u-1' })).callTool({ name: 'symphony_list_tasks', arguments: { include_let_go: true } })
     expect(shown.chains[0].calls).not.toContainEqual(['is', 'dismissed_at', null])
+  })
+
+  it('list_tasks finds a task by separate words, in its title or notes (2026-12-31)', async () => {
+    const client = await connect({ db: searchDb({ tasks: TASKS }) as never, userId: 'u-1' })
+    const res = await client.callTool({ name: 'symphony_list_tasks', arguments: { search: 'where are the Bo profile drafts?' } })
+    const text = (res.content as { text: string }[])[0].text
+    const found = JSON.parse(text.slice(text.indexOf('['))) as { id: string }[]
+    expect(found[0]?.id).toBe('t-draft')
+    expect(found.map((t) => t.id)).not.toContain('t-unrelated')
   })
 
   it('daily summary leaves let-go items out of today, inbox, waiting and overdue', async () => {
