@@ -6,6 +6,7 @@ import { usePanel } from './usePanel'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Briefcase,
+  Palette,
   ChevronRight,
   GraduationCap,
   HeartPulse,
@@ -33,6 +34,7 @@ const icons: Record<string, LucideIcon> = {
   clinic: HeartPulse,
   bank: Landmark,
   park: Trees,
+  creative: Palette,
   home: House,
   stacks: Briefcase,
   shops: ShoppingBag,
@@ -46,6 +48,7 @@ const resources: Record<string, string[]> = {
   stacks: ['Notes', '/notes'],
   clinic: ['Routines', '/routines'],
   park: ['This week', '/week'],
+  creative: ['Notes', '/notes'],
 }
 
 type Move = (id: string, from: string | null, to: string | null) => Promise<void>
@@ -263,7 +266,7 @@ export function CampusMap({
     if (selection === 'search') search('')
   }
   const count = places.filter((p) => p.active).length
-  const number = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'][count]
+  const number = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'][count]
   const headline = !count
     ? 'Your campus'
     : count === 1

@@ -1,5 +1,5 @@
 // The town is a map of a mind: each building is a part of life, and its rooms
-// are the things in it that need doing (`tasks.place`). Nine buildings are
+// are the things in it that need doing (`tasks.place`). Ten buildings are
 // painted; what they are called, and which are on, is each household's choice
 // (`TownChoices`). The same rooms as the app's TownPlaces.swift, which the
 // test holds this to.
@@ -45,9 +45,15 @@ export const PAINTED: readonly TownBuilding[] = [
     { id: 'ins', name: 'Insurance', light: [1020, 317, 74, 42], inside: [390, 300, 170, 104] },
   ] },
   { id: 'park', name: 'Outdoors', outline: [48, 376, 291, 122], rooms: [
-    { id: 'music', name: 'Music', light: [52, 378, 80, 102], inside: [61, 171, 167, 209] },
     { id: 'out', name: 'Outings', light: [138, 397, 89, 100], inside: [260, 203, 211, 199] },
     { id: 'rink', name: 'Ice rink', light: [227, 397, 112, 100], inside: [471, 203, 266, 199] },
+  ] },
+  // Scott, 2026-12-31. Music moved here from Outdoors, keeping its id and tasks.
+  { id: 'creative', name: 'Creative', outline: [707, 621, 177, 116], rooms: [
+    { id: 'music', name: 'Music', light: [720, 644, 74, 41], inside: [164, 173, 212, 118] },
+    { id: 'read', name: 'Reading', light: [797, 644, 74, 41], inside: [385, 173, 212, 118] },
+    { id: 'write', name: 'Writing', light: [720, 688, 74, 43], inside: [164, 299, 212, 122] },
+    { id: 'make', name: 'Making', light: [797, 688, 74, 43], inside: [385, 299, 212, 122] },
   ] },
   { id: 'home', name: 'Home', outline: [340, 404, 564, 236], rooms: [
     { id: 'bed', name: 'Bedroom', light: [425, 446, 76, 54], inside: [137, 132, 114, 76] },

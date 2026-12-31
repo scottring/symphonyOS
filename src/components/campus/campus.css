@@ -485,6 +485,9 @@
   .sc-sky p {
     font-size: 1.5cqw;
   }
+}
+/* Search sits in the sky: Creative stands on the front lawn. */
+@media (min-width: 741px) and (min-aspect-ratio: 5/4) {
   .sc-find {
     top: 1.35cqw;
     right: 8cqw;
@@ -551,8 +554,12 @@
     visibility: hidden;
   }
   .sc-find {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    transform: none;
+    margin: 12px auto;
     width: 90%;
-    bottom: 3%;
     padding: 10px 16px;
     font-size: 15px;
   }
@@ -638,9 +645,6 @@
     right: max(2.3cqw, env(safe-area-inset-right));
     top: max(1.6cqw, env(safe-area-inset-top));
     min-width: 44px;
-  }
-  .sc-find {
-    bottom: max(5%, env(safe-area-inset-bottom));
   }
 }
 @media (min-width: 741px) and (min-aspect-ratio: 3/2) {

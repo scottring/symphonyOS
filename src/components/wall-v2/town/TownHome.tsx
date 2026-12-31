@@ -5,7 +5,7 @@ import { isMeal, planTime, calendarSlot } from '@/lib/wall/activity/kitchenDay'
 // Household completion and undo stay in the existing task controls.
 import { FamilyBoard } from './FamilyBoard'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { BatteryCharging, CookingPot, WashingMachine, Wind, Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
+import { BatteryCharging, CookingPot, WashingMachine, Wind, Briefcase, ChevronRight, Flame, GraduationCap, HeartPulse, House, Landmark, Palette, Plane, ShoppingBag, TramFront, Trees, Users, type LucideIcon } from 'lucide-react'
 import type { FamilyMember } from '@/types/family'
 import { type Box, type TownBuilding } from '@/lib/town/places'
 import { useTown } from '@/hooks/useTown'
@@ -29,10 +29,10 @@ const boxCss = ([x, y, w, h]: Box): CSSProperties => ({ left: px(x), top: px(y),
 
 /** Each building's mark, the same as the apps': the name shows while a finger
  *  is on it (icons, with the full names on hover). */
-const ICON: Record<string, LucideIcon> = { station: TramFront, friends: Users, school: GraduationCap, clinic: HeartPulse, bank: Landmark, park: Trees, home: House, stacks: Briefcase, shops: ShoppingBag }
+const ICON: Record<string, LucideIcon> = { station: TramFront, friends: Users, school: GraduationCap, clinic: HeartPulse, bank: Landmark, park: Trees, creative: Palette, home: House, stacks: Briefcase, shops: ShoppingBag }
 
 /** Where each sign sits, in the picture's own units: over its roof. */
-const SIGN: Record<string, [number, number]> = { station: [150, 216], friends: [477, 196], school: [717, 168], bank: [1032, 196], clinic: [1010, 360], park: [235, 372], home: [598, 394], stacks: [1050, 498], shops: [182, 500] }
+const SIGN: Record<string, [number, number]> = { station: [150, 216], friends: [477, 196], school: [717, 168], bank: [1032, 196], clinic: [1010, 360], park: [235, 372], creative: [796, 612], home: [598, 394], stacks: [1050, 498], shops: [182, 500] }
 
 function sign(b: TownBuilding, notes: TownNote[], due: number, bad: boolean, dinner: string | null, todo: number): { text: string | null; hot: boolean; badge: string | null } {
   if (b.id === 'school') return due ? { text: `${due} to do`, hot: true, badge: String(due) } : bad ? { text: 'No digest', hot: true, badge: '!' } : { text: 'All done', hot: false, badge: null }

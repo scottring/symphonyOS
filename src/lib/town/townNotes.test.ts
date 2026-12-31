@@ -15,16 +15,23 @@ describe('the town', () => {
     expect(notes.filter(onKitchenWall).map(n => n.id)).toEqual(['travel'])
   })
 
+  it('gives Creative its four rooms, with Music moved from Outdoors', () => {
+    expect(PAINTED.find((b) => b.id === 'creative')?.rooms.map((r) => r.name)).toEqual(['Music', 'Reading', 'Writing', 'Making'])
+    expect(placeLabel('music')).toBe('Creative, Music')
+    expect(PAINTED.find((b) => b.id === 'park')?.rooms.map((r) => r.id)).toEqual(['out', 'rink'])
+  })
   it('has the same rooms, names and boxes as the app', () => {
     const swift = readFileSync('apple/SymphonyOS/SymphonyOS/Town/Core/TownPlaces.swift', 'utf8')
     const theirs = [...swift.matchAll(/\("(\w+)", "([^"]+)", (\[[^\]]+\]), (\[[^\]]+\])\)/g)].map((m) => [m[1], m[2], JSON.parse(m[3]), JSON.parse(m[4])])
-    expect(PAINTED.flatMap((b) => b.rooms.map((r) => [r.id, r.name, [...r.light], [...r.inside]]))).toEqual(theirs)
+    // The Creative building (2026-12-31) isn't in the iPhone app yet: Music is still Outdoors there.
+    const web = PAINTED.filter((b) => b.id !== 'creative').flatMap((b) => b.rooms.map((r) => [r.id, r.name, [...r.light], [...r.inside]]))
+    expect(web).toEqual(theirs.filter(([id]) => id !== 'music'))
     expect(theirs).toHaveLength(47)
   })
-  it('has 47 rooms, each named once and in the shape the database takes', () => {
+  it('has 50 rooms, each named once and in the shape the database takes', () => {
     const ids = PAINTED.flatMap((b) => b.rooms.map((r) => r.id))
-    expect(new Set(ids).size).toBe(47)
-    expect(ids).toHaveLength(47)
+    expect(new Set(ids).size).toBe(50)
+    expect(ids).toHaveLength(50)
     expect(ids.filter((id) => !/^[a-z]{2,12}$/.test(id))).toEqual([])
   })
   it('lights a room for today and this week, not for later or an old slip today', () => {
