@@ -379,3 +379,39 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-swatch { height: calc(76 * var(--p)); border-radius: 999px; border: calc(5 * var(--p)) solid #fff; box-shadow: 0 0 0 calc(3 * var(--p)) var(--kk-line); }
 .kk-swatch[aria-pressed="true"] { box-shadow: 0 0 0 calc(6 * var(--p)) var(--kid, #333); transform: scale(1.06); }
 .kid-kiosk button:disabled.kk-swatch, .kid-kiosk .kk-light button:disabled { opacity: .45; }
+
+/* "My day" (2026-12-31): now, next, tomorrow and the minutes earned. */
+.kk-day { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(18 * var(--p)); }
+.kk-day-now { flex: none; padding: calc(26 * var(--p)) calc(30 * var(--p)); border-radius: calc(32 * var(--p)); background: var(--kid); color: #fff; box-shadow: 0 calc(8 * var(--p)) 0 var(--kid-shadow); }
+.kk-day-now p { font-size: calc(26 * var(--p)); }
+.kid-kiosk .kk-day-now h2 { margin: calc(4 * var(--p)) 0 calc(6 * var(--p)); font: 700 calc(58 * var(--p)) / 1.05 var(--kk-round); overflow-wrap: break-word; text-wrap: balance; }
+.kk-day-next { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: calc(6 * var(--p)) calc(28 * var(--p)); border-radius: calc(32 * var(--p)); background: #fff; box-shadow: var(--kk-lift); }
+.kk-day-next li { display: flex; align-items: baseline; gap: calc(18 * var(--p)); padding: calc(13 * var(--p)) 0; border-bottom: calc(2 * var(--p)) solid var(--kk-line); }
+.kk-day-next li:last-child { border-bottom: 0; }
+.kk-day-next span { flex: none; width: calc(170 * var(--p)); font-size: calc(24 * var(--p)); color: var(--kk-muted); }
+.kk-day-next b { flex: 1; min-width: 0; font: 600 calc(29 * var(--p)) / 1.15 var(--kk-round); overflow-wrap: break-word; }
+.kk-day-next .is-first span, .kk-day-next .is-tomorrow span { color: var(--kid); }
+.kk-day-next .is-first b { font-size: calc(38 * var(--p)); }
+.kk-day-earned { flex: none; margin-top: auto; padding: calc(14 * var(--p)) calc(28 * var(--p)); border-radius: calc(28 * var(--p)); background: #fff3cf; color: #5c3b00; }
+.kk-day-earned p { display: flex; align-items: center; gap: calc(16 * var(--p)); min-height: calc(46 * var(--p)); font-size: calc(24 * var(--p)); }
+.kk-day-earned p > span:first-child { flex: none; }
+.kk-day-earned b { margin-left: auto; flex: none; font: 700 calc(34 * var(--p)) var(--kk-round); }
+.kk-bricks { display: flex; flex-wrap: wrap; gap: calc(7 * var(--p)); min-width: 0; }
+.kk-bricks i { position: relative; width: calc(32 * var(--p)); height: calc(20 * var(--p)); margin-top: calc(6 * var(--p)); border-radius: calc(3 * var(--p)); background: #d8432b; }
+.kk-bricks i::before { content: ''; position: absolute; left: 14%; right: 14%; top: calc(-5 * var(--p)); height: calc(5 * var(--p)); background: linear-gradient(90deg, #d8432b 38%, transparent 38% 62%, #d8432b 62%); }
+.kk-tab.is-day[aria-pressed="false"] > svg { color: var(--kid); }
+.kid-kiosk .kk-tab.is-day[aria-pressed="true"] { background: var(--kid); color: #fff; box-shadow: 0 calc(6 * var(--p)) 0 var(--kid-shadow); }
+@media (orientation: portrait) {
+  .kk-tabs.is-four { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(10 * var(--p)); }
+  .kk-tabs.is-four .kk-tab-name { font-size: calc(21 * var(--p)); }
+}
+/* On its side: the tabs keep the left column and the day takes the rest
+   (.kk-main lends its children to the grid here). */
+@media (orientation: landscape) {
+  .kid-kiosk .kk-day { grid-column: 1 / -1; grid-row: 2 / span 2; }
+  .kid-kiosk.has-tabs .kk-day { grid-column: 2; }
+  .kid-kiosk.has-tabs .kk-tabs.on-day { grid-row: 2 / span 2; align-self: start; padding-top: calc(4 * var(--p)); }
+  .kid-kiosk .kk-day-now { padding: calc(20 * var(--p)) calc(30 * var(--p)); }
+  .kid-kiosk .kk-day-now h2 { font-size: calc(52 * var(--p)); }
+  .kk-day-next li { padding: calc(9 * var(--p)) 0; }
+}

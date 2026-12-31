@@ -351,3 +351,29 @@ describe('Dry or wet', () => {
   })
 
 })
+
+describe('My day', () => {
+  const plan = {
+    day: '2026-12-10', earnsFor: '2026-12-11', tomorrow: 'Home all day', marks: { ball: 20 as const },
+    blocks: [{ id: 'ball', start: '17:00', what: 'Throw the ball', goal: '', earns: true }, { id: 'book', start: '19:00', what: 'Game or book', goal: 'I pick something calm.', earns: true }, { id: 'bed', start: '20:00', what: 'Bed', goal: '', earns: false }],
+  }
+  it('leads on a day a grown-up started: now, next, tomorrow and the minutes', () => {
+    render(view({ day: { plan, today: 0 } }))
+    const mine = screen.getByRole('region', { name: 'My day' })
+    for (const words of ['Now, until 8:00', 'Game or book', 'Next, 8:00', 'Bed', 'Tomorrow', 'Home all day', 'Screen time for tomorrow', '20 min']) expect(mine).toHaveTextContent(words)
+    expect(within(mine).queryByRole('button')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /Going to sleep/ }))
+    expect(screen.getByRole('region', { name: 'Going to sleep' })).toBeInTheDocument()
+  })
+  it('gives way to go-to-sleep at bed', () => {
+    const late = new Date(2026, 11, 10, 20, 1)
+    render(view({ now: late, day: { plan, today: 0 } }))
+    expect(screen.getByRole('region', { name: 'Going to sleep' })).toBeInTheDocument()
+  })
+  it('minutes saved the evening before show without taking over', () => {
+    render(view({ day: { plan: null, today: 40 } }))
+    expect(screen.getByRole('region', { name: 'Going to sleep' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'My day' }))
+    expect(screen.getByRole('region', { name: 'My day' })).toHaveTextContent('Screen time today40 min')
+  })
+})

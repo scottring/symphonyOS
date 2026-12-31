@@ -14,6 +14,7 @@ export const MORE_GROUPS: [string, MoreDestination[]][] = [
   ]],
   ['Organize', [{ label: 'Routines', route: '/routines' }]],
   ['Home', [
+    { label: 'Kids’ day', route: '/family/day' },
     { label: 'Meals', route: '/meals/plan' },
     { label: 'Meal shelf', route: '/meals/shelf' },
     { label: 'Lists', route: '/lists' },

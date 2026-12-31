@@ -1,0 +1,66 @@
+// Disposable local PostgreSQL check for migration 20261231170000_kid_days.sql.
+//
+// Run: node scripts/test-kid-days.mjs --pg-bin /opt/homebrew/opt/postgresql@17/bin
+//
+// A throwaway cluster on a private socket with stub auth and a minimal schema;
+// never contacts a remote database. Proves who may read and write a kid's day.
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import assert from 'node:assert/strict'
+
+const flag = process.argv.indexOf('--pg-bin')
+if (flag < 0 || !process.argv[flag + 1]) throw new Error('Pass --pg-bin pointing to local initdb, pg_ctl and psql binaries.')
+const bin = process.argv[flag + 1]
+const root = mkdtempSync(join(tmpdir(), 'kid-days-'))
+const cluster = join(root, 'cluster')
+const sql = (text) => execFileSync(join(bin, 'psql'), ['-h', root, '-p', '55452', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1', '-X', '-q', '-t', '-A', '-c', text], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
+const file = (name) => readFileSync(new URL(`../supabase/migrations/${name}`, import.meta.url), 'utf8')
+const id = (n) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
+const [DAD, MOM, OTHER, WALL, KTAB, ETAB, H1, H2, KALEB, ELLA, THEIRS] = [1, 2, 3, 4, 5, 6, 11, 12, 21, 22, 23].map(id)
+const as = (user, text) => sql(`set role authenticated; set request.jwt.claim.sub = '${user}'; ${text}`)
+const refused = (user, text) => { try { as(user, text) } catch (e) { assert.match(String(e.stderr), /row-level security|permission denied|violates/); return } assert.fail(`should be refused: ${text}`) }
+const plan = (owner, kid, day = '2027-01-02') => `insert into public.kid_days(user_id, family_member_id, day, blocks, earns_for) values ('${owner}','${kid}','${day}','[]','${day}')`
+const mark = (owner, kid, block, m) => `insert into public.kid_day_marks(user_id, family_member_id, day, block_id, minutes) values ('${owner}','${kid}','2027-01-02','${block}',${m})`
+let n = 0, up = false
+const check = (name, run) => { run(); n++; console.log(`PASS ${name}`) }
+try {
+  execFileSync(join(bin, 'initdb'), ['-D', cluster, '-U', 'postgres', '--auth=trust', '--no-locale'], { stdio: 'ignore' })
+  execFileSync(join(bin, 'pg_ctl'), ['-D', cluster, '-l', join(root, 'log'), '-o', `-k ${root} -h '' -p 55452`, '-w', 'start'], { stdio: 'ignore' })
+  up = true
+  sql(`create role anon; create role authenticated; create schema auth; grant usage on schema auth, public to anon, authenticated;
+    create table auth.users(id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    create table public.household_members(household_id uuid, user_id uuid, role text, status text default 'active');
+    create table public.household_displays(user_id uuid, family_member_id uuid, revoked_at timestamptz);
+    create table public.family_members(id uuid primary key, user_id uuid not null);
+    grant select on public.family_members to authenticated;
+    create function public.is_display() returns boolean language sql stable security definer as $$ select exists(select 1 from public.household_members where user_id = auth.uid() and role = 'display' and status = 'active') $$;
+    create function public.my_household_user_ids() returns setof uuid language sql stable security definer as $$ select auth.uid() union select b.user_id from public.household_members a join public.household_members b using (household_id) where a.user_id = auth.uid() and a.status = 'active' and b.status = 'active' $$;
+    create function public.my_display_member() returns uuid language sql stable security definer as $$ select family_member_id from public.household_displays where user_id = auth.uid() and revoked_at is null and public.is_display() limit 1 $$;
+    insert into auth.users values ('${DAD}'),('${MOM}'),('${OTHER}'),('${WALL}'),('${KTAB}'),('${ETAB}');
+    insert into public.household_members values ('${H1}','${DAD}','owner'),('${H1}','${MOM}','member'),('${H2}','${OTHER}','owner'),('${H1}','${WALL}','display'),('${H1}','${KTAB}','display'),('${H1}','${ETAB}','display');
+    insert into public.household_displays values ('${WALL}',null,null),('${KTAB}','${KALEB}',null),('${ETAB}','${ELLA}',null);
+    insert into public.family_members values ('${KALEB}','${DAD}'),('${ELLA}','${DAD}'),('${THEIRS}','${OTHER}');`)
+  const up1 = file('20261231170000_kid_days.sql')
+  sql(up1); sql(up1)
+  check('applies, and applies again', () => {})
+  check('either grown-up starts a day and marks an hour', () => { as(DAD, plan(DAD, KALEB)); as(MOM, mark(DAD, KALEB, 'a', 20)); as(MOM, `update public.kid_days set tomorrow = 'Home' where family_member_id = '${KALEB}'`); assert.equal(as(DAD, 'select tomorrow from public.kid_days'), 'Home') })
+  check('saving a changed plan keeps the marks', () => { as(DAD, `${plan(DAD, KALEB)} on conflict (family_member_id, day) do update set blocks = excluded.blocks`); assert.equal(as(DAD, 'select minutes from public.kid_day_marks'), '20') })
+  check('the kid’s own tablet reads the day', () => assert.equal(as(KTAB, 'select (select count(*) from public.kid_days) + (select count(*) from public.kid_day_marks)'), '2'))
+  check('the kid’s own tablet can’t change it', () => {
+    refused(KTAB, mark(DAD, KALEB, 'b', 20)); refused(KTAB, plan(DAD, KALEB, '2027-01-03'))
+    as(KTAB, 'update public.kid_day_marks set minutes = 0'); as(KTAB, 'delete from public.kid_days'); assert.equal(as(DAD, 'select minutes from public.kid_day_marks'), '20')
+  })
+  for (const [who, u] of [['the kitchen wall', WALL], ['another kid’s tablet', ETAB], ['another household', OTHER]]) check(`${who} sees nothing`, () => assert.equal(as(u, 'select (select count(*) from public.kid_days) + (select count(*) from public.kid_day_marks)'), '0'))
+  check('an unpaired tablet stops seeing it', () => { sql(`update public.household_displays set revoked_at = now() where user_id = '${KTAB}'`); assert.equal(as(KTAB, 'select count(*) from public.kid_days'), '0') })
+  check('another household can’t write, nor point a row at our kid', () => { refused(OTHER, plan(DAD, KALEB, '2027-01-04')); refused(OTHER, plan(OTHER, KALEB, '2027-01-04')); refused(DAD, plan(DAD, THEIRS)); refused(OTHER, mark(OTHER, KALEB, 'z', 20)) })
+  check('only 0, 10 or 20', () => refused(DAD, mark(DAD, KALEB, 'c', 60)))
+  check('signed out sees nothing', () => assert.throws(() => sql('set role anon; select * from public.kid_days')))
+  check('rolls back', () => { sql(file('rollback/20261231170000_kid_days.down.sql')); assert.equal(sql("select to_regclass('public.kid_days') is null"), 't') })
+  console.log(`${n} checks passed`)
+} finally {
+  if (up) execFileSync(join(bin, 'pg_ctl'), ['-D', cluster, '-m', 'immediate', 'stop'], { stdio: 'ignore' })
+  rmSync(root, { recursive: true, force: true })
+}

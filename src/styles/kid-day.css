@@ -1,0 +1,57 @@
+/* A kid's day for the grown-ups (KidDayPlanner). One column, made for a phone. */
+.kd-page { --jade: #096755; --ink: #142f39; --soft: #49616a; --rule: #e2e6e2; max-width: 640px; margin: 0 auto; padding: 20px 16px calc(28px + env(safe-area-inset-bottom)); color: var(--ink); background: #fffdf7; min-height: 100%; border-radius: 20px; }
+.kd-page h1 { margin: 0 0 14px; font: 500 34px/1.1 var(--font-family-display); color: inherit; }
+.kd-page h2 { margin: 0 0 12px; font: 600 23px/1.2 var(--font-family-display); color: inherit; }
+.kd-page p { margin: 0; font-size: 16px; }
+.kd-page button { font: 600 16px/1.25 var(--font-family-sans); min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--jade); padding: 8px 14px; cursor: pointer; }
+.kd-page button:disabled { opacity: .5; cursor: default; }
+.kd-page :is(button, input, textarea, select):focus-visible { outline: 3px solid #ce7a26; outline-offset: 2px; }
+.kd-page input:not([type='checkbox']), .kd-page select { min-width: 0; width: 100%; min-height: 44px; font: 400 16px/1.3 var(--font-family-sans); color: inherit; background: #fff; border: 1px solid #b9c9c3; border-radius: 10px; padding: 8px 10px; }
+
+.kd-days { display: flex; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 16px; background: #edf2ee; }
+.kd-page .kd-days button { flex: 1; }
+.kd-page .kd-days button[aria-pressed='true'] { background: #fff; color: var(--ink); box-shadow: 0 1px 4px #2c413926; opacity: 1; }
+
+.kd-start { display: grid; gap: 10px; margin-top: 20px; }
+.kd-page .kd-start button { display: grid; gap: 3px; text-align: left; padding: 15px 17px; border: 1px solid var(--rule); border-radius: 16px; background: #fff; }
+.kd-start b { font-size: 18px; }
+.kd-start span { font-weight: 400; color: var(--soft); }
+
+.kd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kd-head p b { font-size: 22px; }
+.kd-head p span { color: var(--soft); }
+.kd-head button { display: inline-flex; align-items: center; gap: 6px; }
+.kd-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.kd-rows li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px 10px; padding: 13px 10px; border-top: 1px solid var(--rule); }
+.kd-rows li.is-now { background: #e6f2ec; border-radius: 14px; border-color: transparent; }
+.kd-rows li.is-changed { box-shadow: inset 4px 0 0 #ce7a26; }
+.kd-time { font-weight: 700; font-size: 16px; line-height: 1.5; color: var(--jade); font-variant-numeric: tabular-nums; }
+.kd-time em { display: block; font-style: normal; font-size: 13px; }
+.kd-what b { display: block; font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+.kd-what span, .kd-meaning { font-size: 15px; color: var(--soft); }
+.kd-marks { grid-column: 2; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+.kd-page .kd-marks button { min-height: 52px; font-size: 19px; background: #fff; border: 1.5px solid #b9c9c3; color: var(--ink); }
+.kd-page .kd-marks button[aria-pressed='true'] { background: var(--jade); border-color: var(--jade); color: #fff; }
+.kd-meaning { grid-column: 2; }
+.kd-edit { grid-column: 1 / -1; display: grid; grid-template-columns: 122px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.kd-edit .is-wide { grid-column: 1 / -1; }
+.kd-edit button { padding: 0; display: grid; place-items: center; color: #8a3b0c; }
+.kd-page .kd-edit button { color: #8a3b0c; }
+.kd-edit label { display: flex; align-items: center; gap: 9px; min-height: 36px; font-size: 16px; }
+.kd-edit input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--jade); }
+.kd-page .kd-add { display: inline-flex; align-items: center; gap: 6px; }
+.kd-tomorrow { display: grid; gap: 10px; padding: 14px 10px; border-top: 1px solid var(--rule); font-size: 16px; }
+.kd-tomorrow p b { margin-right: 6px; color: var(--jade); }
+.kd-tomorrow p span { color: var(--soft); }
+.kd-tomorrow label { display: grid; gap: 5px; font-weight: 600; }
+
+.kd-foot { position: sticky; bottom: 0; display: grid; gap: 8px; margin: 0 -16px; padding: 12px 16px; background: #fffdf7; border-top: 1px solid var(--rule); }
+.kd-page .kd-problem { color: #8a3b0c; }
+.kd-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.kd-page .kd-actions .is-main { flex: 1 0 auto; min-height: 50px; background: var(--jade); color: #fff; }
+.kd-foot form { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; border: 1px solid #b9c9c3; border-radius: 18px; padding: 5px; background: #fff; }
+.kd-foot textarea { border: 0; background: none; resize: none; field-sizing: content; max-height: 120px; font: 400 17px/1.35 var(--font-family-sans); color: inherit; padding: 8px; border-radius: 12px; }
+.kd-page :is(.kd-mic, .kd-send) { width: 46px; height: 46px; padding: 0; display: grid; place-items: center; border-radius: 50%; }
+.kd-page .kd-mic { background: #eef3f0; }
+.kd-page .kd-mic[aria-pressed='true'] { background: #b3261e; color: #fff; }
+.kd-page .kd-send { background: var(--jade); color: #fff; }

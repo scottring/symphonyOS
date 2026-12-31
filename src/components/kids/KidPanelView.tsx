@@ -21,6 +21,9 @@
 //     with its own confetti and cheers, and finishing the list opens a joke.
 //   * A kid with private steps can tap their badge to hide them when friends
 //     are here; holding it brings them back. The route hides them.
+//   * On a day a grown-up has started (Scott, 2026-12-31): "My day" leads the
+//     tabs, with what is now, what is next and tomorrow (KidDayBoard). This
+//     brings "next" back for those days only.
 //   * The way out for grown-ups is hidden in the clock: hold it, then answer a
 //     sum.
 //
@@ -29,7 +32,7 @@
 
 import { createElement, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, EyeOff, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
+  ArrowUp, Backpack, Bed, BellRing, BookOpen, Calculator, CalendarDays, EyeOff, ChevronLeft, ChevronRight, Droplets, Footprints, GlassWater, Hand, HandPlatter,
   Lightbulb, ListChecks, Power, Moon, Sun, Music, PawPrint, Pencil, Pill, Puzzle, Shirt, ShoppingBasket, ShowerHead, Smile, Sparkles, Sunrise, Toilet, ToyBrick,
   Trash2, Utensils, Wind, type LucideIcon,
 } from 'lucide-react'
@@ -37,6 +40,8 @@ import { clockLabel, type KidCheckSection, type KidRoutine, type KidRoutineKind,
 import { stepIcon, type StepIcon } from '@/lib/kids/stepIcon'
 import { jokeFor, themeFor, type KidJoke, type KidTheme } from '@/lib/kids/kidSurprise'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
+import { dayLeads, type KidDay } from '@/lib/kids/kidDay'
+import { KidDayBoard } from './KidDayBoard'
 import { KidLightsSheet } from './KidLightsSheet'
 
 export interface KidPanelMember { id: string; name: string; color: string }
@@ -51,8 +56,11 @@ export interface KidPanelViewProps {
   /** The preview opens a sheet or a close-up for its screenshot. */
   initialSheet?: 'grownups' | 'lights' | null
   initialCloseUp?: string | null
+  /** The day a grown-up started for today (null: none, but minutes were saved
+   *  for today), and today's screen time. Absent: no "My day". */
+  day?: { plan: KidDay | null; today: number } | null
   /** The preview opens on a list other than the time of day's. */
-  initialPick?: KidRoutineKind | null
+  initialPick?: KidRoutineKind | 'day' | null
   /** Leaving kid mode: a grown-up holds the clock and answers a question.
    *  `note` says what leaving does here. Absent: no way out from the screen. */
   exit?: { note: string; onExit: () => void | Promise<void> }
@@ -239,7 +247,7 @@ function AllLightsButton({ room }: { room: KidRoomLights }) {
   )
 }
 
-export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, exit, lights = null, privacy = null }: KidPanelViewProps) {
+export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, day = null, exit, lights = null, privacy = null }: KidPanelViewProps) {
   const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
   const palette = {
     ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
@@ -248,14 +256,16 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
 
   // The routine on screen: the one for the time of day until the kid picks
   // the other; back to the time of day's one when that changes (noon).
-  const [picked, setPicked] = useState<KidRoutineKind | null>(initialPick)
-  const showing = useRef(routines.showing)
+  const [picked, setPicked] = useState<KidRoutineKind | 'day' | null>(initialPick)
+  const leads: KidRoutineKind | 'day' | null = day && (dayLeads(day.plan, now) || !routines.showing) ? 'day' : routines.showing
+  const showing = useRef(leads)
   useEffect(() => {
-    if (showing.current === routines.showing) return
-    showing.current = routines.showing
+    if (showing.current === leads) return
+    showing.current = leads
     setPicked(null)
-  }, [routines.showing])
-  const kind = picked && routines[picked] ? picked : routines.showing
+  }, [leads])
+  const onDay = !!day && (picked ?? leads) === 'day'
+  const kind = picked && picked !== 'day' && routines[picked] ? picked : routines.showing
   const routine = kind ? routines[kind] : null
 
   const theme = themeFor(member.id, now)
@@ -299,7 +309,8 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
   const clock = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M$/i, '')
   const closeStep = routine && closeUp ? routine.steps.find((s) => s.key === closeUp) ?? null : null
   const tabs = KINDS.filter((k) => routines[k])
-  const tabbed = tabs.length > 1
+  const tabCount = tabs.length + (day ? 1 : 0)
+  const tabbed = tabCount > 1
 
   return (
     <div className={`kid-kiosk${tabbed ? ' has-tabs' : ''}`} style={palette}>
@@ -333,7 +344,7 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
       </header>
 
       <main className="kk-main">
-        {routine ? (
+        {onDay ? <KidDayBoard day={day!.plan} today={day!.today} now={now} /> : routine ? (
           <RoutineList routine={routine} theme={theme} joke={jokeFor(member.id, now, routine.kind)} onTick={tick} onNight={night} onOpen={(s) => setCloseUp(s.key)} />
         ) : (
           <section className="kk-none">
@@ -345,13 +356,19 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
       </main>
 
       {tabbed && (
-        <nav className={`kk-tabs${tabs.length > 2 ? ' is-three' : ''}`} aria-label="My routines">
+        <nav className={`kk-tabs${tabCount > 2 ? ' is-three' : ''}${tabCount > 3 ? ' is-four' : ''}${onDay ? ' on-day' : ''}`} aria-label="My routines">
+          {day && (
+            <button type="button" className="kk-tab is-day" aria-pressed={onDay} onClick={() => { setPicked('day'); setCloseUp(null) }}>
+              <CalendarDays aria-hidden="true" />
+              <span className="kk-tab-name">My day</span>
+            </button>
+          )}
           {tabs.map((k) => {
             const r = routines[k]!
             const Icon = ROUTINE_ICONS[k]
             const all = r.doneCount === r.steps.length
             return (
-              <button key={k} type="button" className={`kk-tab is-${k}`} aria-pressed={kind === k} onClick={() => { setPicked(k); setCloseUp(null) }}>
+              <button key={k} type="button" className={`kk-tab is-${k}`} aria-pressed={!onDay && kind === k} onClick={() => { setPicked(k); setCloseUp(null) }}>
                 <Icon aria-hidden="true" />
                 <span className="kk-tab-name">{ROUTINE_NAMES[k]}</span>
                 <span className="kk-tab-count">{all ? <Star /> : null}{r.doneCount}/{r.steps.length}</span>

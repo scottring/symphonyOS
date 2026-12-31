@@ -24,6 +24,8 @@ import { displaySetTaskDone, isDisplayUser } from '@/lib/display/displayWrites'
 import { buildMemberDayModel, type KidRow, type MemberDayModel } from '@/lib/wall/kidDayModel'
 import { buildKidRoutines, type KidStep, type NightMark } from '@/lib/kids/kidPanelModel'
 import { localYmd, useKidNight } from '@/lib/kids/kidNights'
+import { minutesFor } from '@/lib/kids/kidDay'
+import { useKidDays } from '@/lib/kids/useKidDay'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
 import { useKidRoomLights } from '@/hooks/useKidRoomLights'
@@ -146,6 +148,15 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
   const night = useKidNight(memberId, today)
   const everything = useMemo(() => (model && member ? buildKidRoutines(withTicks(model, ticks), member.id, new Date(minute * 60_000), { nightMark: night.mark }) : null), [model, member, ticks, minute, night.mark])
 
+  // The day a grown-up started, if there is one: read every 20 seconds, so a
+  // change on a phone reaches the tablet while they are still talking about it.
+  const { days } = useKidDays(memberId, today, 1, 20_000)
+  const day = useMemo(() => {
+    const plan = days.find((d) => d.day === today && d.blocks.length > 0) ?? null
+    const minutes = minutesFor(today, days)
+    return plan || minutes > 0 ? { plan, today: minutes } : null
+  }, [days, today])
+
   // Private steps (pee, pull-ups, the pee alarm) stay out of sight during the
   // day and when guests may be here.
   const todayItems = useMemo(() => Object.values((wall.days.find((d) => d.isToday) ?? wall.days[0])?.items ?? {}).flat(), [wall.days])
@@ -210,6 +221,7 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
     <KidPanelView
       member={{ id: member.id, name: member.name, color: member.color }}
       routines={routines}
+      day={day}
       now={now}
       onToggle={onToggle}
       onNight={onNight}

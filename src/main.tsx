@@ -131,6 +131,7 @@ const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').
 // (e2e/kiosk/kiosk-overflow.spec.ts).
 const TodaySample = import.meta.env.DEV ? lazy(() => import('./components/today-picture/TodaySample')) : null
 const LiveDaySample = import.meta.env.DEV ? lazy(() => import('./components/today-picture/LiveDaySample')) : null
+const KidDaySample = import.meta.env.DEV ? lazy(() => import('./components/family/KidDaySample')) : null
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
 const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
 const KidKiosk = lazy(() => Promise.all([import('./components/kids/KidKioskRoute'), import('./styles/wall')]).then(([m]) => m))
@@ -215,6 +216,7 @@ createRoot(document.getElementById('root')!).render(
               {/* Dev only: every approved kiosk board with fixed data — no reads,
                   writes or calls — for design review screenshots. */}
               {LiveDaySample && <Route path="/live-day-preview" element={<Suspense fallback={null}><LiveDaySample /></Suspense>} />}
+              {KidDaySample && <Route path="/kid-day-preview" element={<Suspense fallback={null}><KidDaySample /></Suspense>} />}
               {TodaySample && <Route path="/today-preview" element={<Suspense fallback={null}><TodaySample /></Suspense>} />}
               {import.meta.env.DEV && <Route path="/kiosk-preview" element={<Suspense fallback={null}><KioskScenePreview /></Suspense>} />}
               {import.meta.env.DEV && <Route path="/kiosk-sheets-preview" element={<Suspense fallback={null}><KioskSheetsPreview /></Suspense>} />}

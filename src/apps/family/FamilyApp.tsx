@@ -3,11 +3,13 @@ import { useFamilyMembers } from '@/hooks/useFamilyMembers'
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks'
 import { useProjects } from '@/hooks/useProjects'
 import { MemberView } from '@/components/family/MemberView'
+import { KidDayPage } from '@/components/family/KidDayPage'
 import { LoadingFallback } from '@/components/layout/LoadingFallback'
 
 /**
  * Family member surface, mounted by the Shell at /family/*. The inner <Routes>
  * match segments relative to /family (the parent route ends in /*):
+ *   day          -> KidDayPage (a kid's hour-by-hour day, ?kid=)
  *   :memberId    -> MemberView
  *
  * Mirrors the legacy ViewRouter `family-member` branch. Data comes from the same
@@ -53,6 +55,7 @@ function FamilyMemberDetail() {
 export function FamilyApp() {
   return (
     <Routes>
+      <Route path="day" element={<KidDayPage />} />
       <Route path=":memberId" element={<FamilyMemberDetail />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

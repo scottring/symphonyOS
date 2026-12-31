@@ -12,6 +12,7 @@ import { contactFieldError, mergeLinks } from './prep.ts'
 import { IDEMPOTENT_CREATES, PROPOSE_TOOL, proposalItems, stableRowId, toolOutcome } from './canvasEvents.ts'
 import { dayTableLine } from './dayTable.ts'
 import { PROPOSE_CHANGES_TOOL, changeCardNote, changeSetFromInput, resolveRefs } from './changeSet.ts'
+import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
 import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
@@ -1507,6 +1508,20 @@ Deno.serve(async (req) => {
     const reply = res?.ok ? await res.json().catch(() => null) : null
     const place = placeFromReply(reply, q.places)
     return json({ place, name: place ? q.places[place] : null, sharing: sharingFromReply(reply, place) })
+  }
+  // mode:'kid_day': a grown-up changes a kid's hour-by-hour day by saying so
+  // (kidDayTalk.ts). Reads and writes nothing; the page keeps the draft.
+  if (body.mode === 'kid_day') {
+    if (surface !== null) return json({ error: 'Not on a display' }, 403)
+    const ask = kidDayAsk(body)
+    if (!ask) return json({ error: 'A day and something said are required' }, 400)
+    const res = await paidFetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify(kidDayRequest(ask, MODEL)),
+    }).catch(() => null)
+    const drawn = res?.ok ? kidDayFromReply(await res.json().catch(() => null)) : null
+    return drawn ? json(drawn) : json({ error: 'No day came back' }, 502)
   }
   // Every tool reads and writes through this client. On the wall it is fenced
   // to the household's family layer; elsewhere it IS the user's client.
