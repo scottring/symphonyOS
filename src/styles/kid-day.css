@@ -20,7 +20,9 @@
 .kd-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .kd-head p b { font-size: 22px; }
 .kd-head p span { color: var(--soft); }
-.kd-head button { display: inline-flex; align-items: center; gap: 6px; }
+.kd-page .kd-head button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 6px; white-space: nowrap; }
+.kd-page .kd-head svg { width: 17px; height: 17px; }
+.kd-page svg { flex: none; }
 .kd-rows { list-style: none; margin: 8px 0 0; padding: 0; }
 .kd-rows li { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 4px 10px; padding: 13px 10px; border-top: 1px solid var(--rule); }
 .kd-rows li.is-now { background: #e6f2ec; border-radius: 14px; border-color: transparent; }
@@ -33,7 +35,10 @@
 .kd-page .kd-marks button { min-height: 52px; font-size: 19px; background: #fff; border: 1.5px solid #b9c9c3; color: var(--ink); }
 .kd-page .kd-marks button[aria-pressed='true'] { background: var(--jade); border-color: var(--jade); color: #fff; }
 .kd-meaning { grid-column: 2; }
-.kd-edit { grid-column: 1 / -1; display: grid; grid-template-columns: 122px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.kd-edit { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+.kd-page .kd-edit input[type='time'] { width: 160px; }
+.kd-edit input[type='text'] { grid-column: 1 / -1; }
+.kd-edit button { grid-area: 1 / 2; }
 .kd-edit .is-wide { grid-column: 1 / -1; }
 .kd-edit button { padding: 0; display: grid; place-items: center; color: #8a3b0c; }
 .kd-page .kd-edit button { color: #8a3b0c; }
@@ -55,3 +60,5 @@
 .kd-page .kd-mic { background: #eef3f0; }
 .kd-page .kd-mic[aria-pressed='true'] { background: #b3261e; color: #fff; }
 .kd-page .kd-send { background: var(--jade); color: #fff; }
+/* On a phone the page scrolls on under Symphony's own bar: keep that sliver plain. */
+@media (max-width: 768px) { .kd-foot { box-shadow: 0 84px 0 #fffdf7; } }

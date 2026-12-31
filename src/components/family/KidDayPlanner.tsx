@@ -50,7 +50,7 @@ export function KidDayPlanner({ name, today, now, day, onDay, saved, last, carri
   const isToday = day === today
   const clock = hhmm(now)
   const at = shown && isToday ? dayAt(shown.blocks, now) : null
-  const changed = useMemo(() => (draft ? changedBlocks(base ?? { blocks: [], tomorrow: '', earnsFor: day, marks: {} }, draft) : new Set<string>()), [draft, base, day])
+  const changed = useMemo(() => (draft && base ? changedBlocks(base, draft) : new Set<string>()), [draft, base])
   const tomorrow = addDays(day, 1)
 
   const push = (next: KidDayDraft) => {
@@ -208,7 +208,7 @@ export function KidDayPlanner({ name, today, now, day, onDay, saved, last, carri
             )}
             <form onSubmit={(e) => void say(e)}>
               <label htmlFor="kd-say" className="sr-only">Tell Symphony what to change</label>
-              <textarea id="kd-say" rows={1} value={words} placeholder={isToday ? `${name}’s home at 5:30, push it back` : 'Swap reading and lunch'} onChange={(e) => setWords(e.target.value)}
+              <textarea id="kd-say" rows={1} value={words} placeholder={isToday ? 'Home at 5:30, push it back' : 'Swap reading and lunch'} onChange={(e) => setWords(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void say(e) } }} />
               <DictationMicButton className="kd-mic" title="Speak" onTranscript={(t) => setWords((w) => (w ? `${w} ${t}` : t))} />
               <button type="submit" className="kd-send" aria-label="Send" disabled={!words.trim() || !!busy}><ArrowUp size={20} aria-hidden="true" /></button>

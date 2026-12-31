@@ -32,9 +32,10 @@ export default function KidDaySample() {
     reply: 'Dinner and your game move 15 minutes later. Bed stays at 8.', tomorrow: d.tomorrow, earns_for: 'tomorrow',
     blocks: d.blocks.map((b) => (b.start > '17:20' && b.what !== 'Bed' ? { ...b, start: b.start.replace(':00', ':15') } : b)),
   })
-  return <div className="kd-page"><h1>Liam’s day</h1><KidDayPlanner key={day} name="Liam" today="2027-01-02" now={now} day={day} onDay={setDay} saved={here}
+  // Framed as the app's own phone shell frames a page (ShellLayout).
+  return <div className="h-screen flex overflow-hidden"><div className="relative flex-1 overflow-auto overflow-x-hidden" style={{ paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><h1>Liam’s day</h1><KidDayPlanner key={day} name="Liam" today="2027-01-02" now={now} day={day} onDay={setDay} saved={here}
     last={q.get('empty') ? { day: '2027-01-01', earnsFor: '2027-01-01', tomorrow: '', marks: {}, blocks: [{ id: 'x', start: '09:00', what: 'Sledding', goal: '', earns: true }] } : null} carried={0}
     onSave={async (d) => { setSaved({ day, ...d }); return true }}
     onMark={async (id, m) => { if (here) { const marks = { ...here.marks }; if (m === null) delete marks[id]; else marks[id] = m; setSaved({ ...here, marks }) } return true }}
-    onTalk={talk} /></div>
+    onTalk={talk} /></div></div></div>
 }
