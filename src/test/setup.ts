@@ -169,6 +169,7 @@ vi.mock('@/lib/today/todayLook', async (importOriginal) => {
   return {
     ...real,
     readTodayLook,
+    readDayLook: readTodayLook,
     isPicturePage: (pathname: string) => real.PICTURE_PATHS.includes(pathname) && readTodayLook() === 'picture',
     isPictureToday: (pathname: string) => pathname === '/today' && readTodayLook() === 'picture',
   }

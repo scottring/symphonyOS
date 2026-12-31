@@ -28,11 +28,15 @@ export default function TodaySample() {
     item('task-3', 'Return the library books', []),
     item('task-4', 'Practice guitar', ['Alex']),
     item('task-5', 'Pack lunches for tomorrow', ['Sam']),
+    item('task-6', 'Call the dentist about Tuesday', ['Alex']),
+    item('task-7', 'Send the club newsletter draft', ['Alex']),
   ] : []
   return <>
     <div style={{ textAlign: 'center', fontSize: 13, background: '#173d42', color: 'white', padding: 4 }}>Preview · Sample data</div>
     <TodayPicture sample userId="sample-web" members={members} meId="Alex" viewedDate={date} isToday={today} now={at(7)}
-      specials={[]} otherAllDay={[]} dinner={null} dayItems={timed} todo={todo} comingUp={[]}
+      specials={today ? [{ eventId: 'event-3', who: 'Mia', special: 'Music' }] : []} otherAllDay={[]}
+      dinner={{ title: 'Pasta with Garlic Bread', href: '/today-preview' }} dayItems={timed} todo={todo}
+      comingUp={today ? [{ id: 'task-3', title: 'Library books due', when: new Date(at(9).getTime() + 86_400_000), isAllDay: true }] : []}
       sentence={null}
       peopleOf={i => members.filter(m => i.owners?.includes(m.id))}
       onDateChange={d => { setDetail(undefined); setDate(d) }} onSelect={setDetail} onOpenTask={setDetail}

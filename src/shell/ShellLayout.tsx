@@ -701,7 +701,7 @@ function ShellLayoutInner({ children }: Props) {
           // ⌘K add box as the shortcut. Phones add
           // through the dock's + (and the capture bar) instead.
           // The Tell Symphony bar carries the + where it shows (2026-11-11).
-          showFab={!isMobile && !dockedBar}
+          showFab={!isMobile && !dockedBar && !(pictureToday && location.pathname === '/today')}
           rightInset={isMobile ? 0 : paneWidth}
           onAdd={tracked(chrome.onQuickAdd)}
           onAddRich={tracked(chrome.onQuickAddRich)}

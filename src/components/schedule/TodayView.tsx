@@ -1405,6 +1405,11 @@ export function TodayView({
               </ul>
             )
 
+  const carriedList = <TodayCarriedRoutines carried={carriedRoutines.carried} today={nowForDisplay}
+    onDone={(c) => { void canvasActivity.run(`Done: “${c.routine.name}”`, () => carriedRoutines.done(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
+    onSkip={(c) => { void canvasActivity.run(`Skip “${c.routine.name}” this time`, () => carriedRoutines.skip(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
+    onOpen={(id) => handleSelectItem(`routine-${id}`)} />
+
   if (picture) {
     // The kids' specials as badges; other all-day things by name.
     const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
@@ -1420,6 +1425,9 @@ export function TodayView({
         isToday={data.isToday}
         now={nowForDisplay}
         sentence={statusLine}
+        calendarState={calendarLoading ? 'loading' : calendarConnected && !calendarError ? 'ready' : 'down'}
+        notices={<>{data.isToday && <NeedsYourOK />}<CalendarReconnectBanner /></>}
+        carried={carriedList}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         schoolOff={data.schoolOff}
         checkSchoolPickup={!showSchoolRoutines && !!noSchoolReason(events, viewedDate)}
@@ -1784,10 +1792,7 @@ export function TodayView({
               </div>
             )}
           </ForTodayDropZone>
-          <TodayCarriedRoutines carried={carriedRoutines.carried} today={nowForDisplay}
-            onDone={(c) => { void canvasActivity.run(`Done: “${c.routine.name}”`, () => carriedRoutines.done(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
-            onSkip={(c) => { void canvasActivity.run(`Skip “${c.routine.name}” this time`, () => carriedRoutines.skip(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
-            onOpen={(id) => handleSelectItem(`routine-${id}`)} />
+          {carriedList}
           {!listDay && <TodayRoutineChecklist
             items={routineSplit.checklist}
             heading={data.isToday ? 'Routines today' : 'Routines this day'}

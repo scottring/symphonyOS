@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import type { TimelineItem } from '@/types/timeline'
@@ -54,8 +54,8 @@ describe('TodayPicture', () => {
     setup({ members: [iris, ella], meId: iris.id, sentence: null })
     await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), iris.id)
     expect(screen.queryByText(breakfast.title)).toBeNull()
-    expect(screen.getByRole('link', { name: /4:00 PM · Grampappa/ })).toHaveAttribute('href', '#tp-day')
-    expect(screen.getByText('Grampappa')).toBeVisible()
+    expect(screen.getByText('Up next · 4:00 PM')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Grampappa' })).toBeVisible()
     await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), ella.id)
     expect(screen.getByText(breakfast.title)).toBeVisible()
   })
@@ -133,7 +133,7 @@ describe('TodayPicture', () => {
 
   it('draws the day as stops in time order, each with its context', () => {
     setup()
-    const stops = within(screen.getByRole('region', { name: 'On the calendar' })).getAllByRole('listitem')
+    const stops = within(screen.getByRole('region', { name: 'On the calendar' })).getAllByRole('listitem').filter((s) => !s.textContent?.includes('Ella has'))
     expect(stops.map((s) => s.textContent)).toEqual([
       expect.stringContaining('Grampappa'),
       expect.stringContaining('Flight to Boston'),
@@ -148,8 +148,31 @@ describe('TodayPicture', () => {
 
   it('says the day in one sentence under the date', () => {
     setup()
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Friday, 4 December')
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Friday, December 4')
     expect(screen.getByText('Grampappa at 4, then the rest of the day is open.')).toBeInTheDocument()
+  })
+
+  it('names what is under way, then says the plans are over', () => {
+    setup({ sentence: null, now: day(16, 30) })
+    expect(screen.getByText('Now · Until 8:00 PM')).toBeVisible()
+    cleanup()
+    setup({ sentence: null, now: day(21) })
+    expect(screen.getByText('No more plans')).toBeVisible()
+    cleanup()
+    setup({ sentence: null, dayItems: [] })
+    expect(screen.getByText('No plans')).toBeVisible()
+  })
+
+  it('never calls a day clear when the calendar could not be read', () => {
+    setup({ sentence: null, dayItems: [], calendarState: 'down' })
+    expect(screen.getAllByText('Can’t reach the calendar right now')).toHaveLength(2)
+    expect(screen.queryByText('No plans')).toBeNull()
+  })
+
+  it('leaves the clock to today', () => {
+    setup({ isToday: false, sentence: null })
+    expect(document.querySelector('.tk-clock')).toBeNull()
+    expect(screen.getByText('First · 4:00 PM')).toBeVisible()
   })
 
   it('explains a school break once and restores only the viewed day', async () => {
@@ -167,14 +190,14 @@ describe('TodayPicture', () => {
     expect(screen.getByRole('link', { name: /Snack-plate dinner/ })).toHaveAttribute('href', '/meals/plan')
   })
 
-  it('ticks and opens, and offers no way to add', async () => {
+  it('ticks and opens, with one bar to talk or add', async () => {
     const props = setup()
     await userEvent.click(screen.getByRole('button', { name: 'Mark Fundations Unit 4 retest — study done' }))
     expect(props.onToggleDone).toHaveBeenCalledWith(homework)
     expect(screen.queryByText('Undo')).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: /Grampappa, 4:00 PM/ }))
     expect(props.onSelect).toHaveBeenCalledWith('event-g')
-    expect(screen.queryByRole('button', { name: /add/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('form', { name: 'Talk to Symphony' })).toBeInTheDocument()
     expect(screen.queryByText(/tell Claude/)).toBeNull()
   })
 

@@ -1,7 +1,6 @@
-import { KindIcon } from '@/components/schedule/KindIcon'
 import { useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Palette, Dumbbell, Music, BookOpen, Utensils, Star } from 'lucide-react'
+import { Utensils } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import type { FamilyMember, FamilyMemberColor } from '@/types/family'
 import { FAMILY_COLORS } from '@/types/family'
@@ -16,9 +15,14 @@ import { WeatherChip } from '@/components/schedule/WeatherChip'
 import { TodayListsLine } from '@/components/schedule/TodayListsLine'
 import { comingUpWhen } from '@/components/schedule/TodayComingUp'
 import { overlapsOf } from '@/components/schedule/TodayAgenda'
-import { PictureSky } from './PictureSky'
+import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
+import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
+import { requestQuickAdd } from '@/lib/quickAddSignal'
+import { TellSymphonyBar } from '@/shell/TellSymphonyBar'
+import { PictureBar } from './PictureSky'
 import { TodayWork } from './TodayWork'
 import '@/styles/today-picture.css'
+import '@/styles/today-kiosk.css'
 
 export interface PictureSpecial { eventId: string; who: string; special: string }
 
@@ -33,6 +37,12 @@ export interface TodayPictureProps {
   /** The day in one sentence (daySentence.ts). */
   email?: ReactNode
   sentence: ReactNode
+  /** Whether the calendar could be read: a failed read is never a clear day. */
+  calendarState?: 'ready' | 'loading' | 'down'
+  /** What needs an answer first: approvals, a calendar to reconnect. */
+  notices?: ReactNode
+  /** Routines kept until they're done, from an earlier day. */
+  carried?: ReactNode
   checkSchoolPickup?: boolean
   schoolOff?: import('@/lib/today/types').TodayData['schoolOff']
   onShowSchool?: (show: boolean) => void
@@ -72,16 +82,6 @@ export function Person({ member }: { member: FamilyMember }) {
   return <span className={`tp-person ${c.bg} ${c.text}`}>{member.name.split(' ')[0]}</span>
 }
 
-/** A drawn badge for a kid's special, by what it is. */
-function specialIcon(special: string) {
-  const s = special.toLowerCase()
-  if (/art/.test(s)) return Palette
-  if (/pe|gym|sport/.test(s)) return Dumbbell
-  if (/music|band|chorus/.test(s)) return Music
-  if (/library|read/.test(s)) return BookOpen
-  return Star
-}
-
 function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect }: {
   item: TimelineItem; start: Date; end: Date; hasEnd: boolean; people: FamilyMember[]
   overlap?: { minutes: number; with: string }; past: boolean
@@ -107,8 +107,17 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect }:
   )
 }
 
+/**
+ * Today, laid out like the kitchen wall (KitchenFocus; Scott, 2026-12-31:
+ * "look pretty much exactly like the kiosk, with the calendar in the right
+ * strip and content/tasks/other important information in the main viewport
+ * on the left"). The park with the clock, what's next and the day's work on
+ * it; a paper strip with the calendar, what's coming and dinner.
+ */
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, peopleOf, whoOf, onSelect, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, calendarState = 'ready', peopleOf, whoOf, onSelect, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { openAssistant } = useAssistantLauncher()
+  const { showScenery } = useSceneryPreferences()
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
@@ -116,108 +125,99 @@ export function TodayPicture(props: TodayPictureProps) {
   const events = entries.filter(e => e.item.type === 'event')
   const timed = entries.filter(e => e.item.type !== 'event')
 
-  const next = events.find(e => !isToday || e.end > now)
-  const lead = sentence ?? (next && <a className="tp-appointment" href="#tp-day">
-    {isToday && next.start <= now ? 'Now' : formatTimeLong(next.start)} · {displayTitle(next.item.title)} ↓
-  </a>)
+  const next = events.find(e => !isToday || (e.end > now && !e.item.completed && !e.item.skipped))
+  const under = !!next && isToday && next.start <= now
   const weekday = viewedDate.toLocaleDateString('en-US', { weekday: 'long' })
-  const dateWords = viewedDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
-  const hasHomeRow = !!props.schoolOff || specials.length > 0 || otherAllDay.length > 0 || !!dinner
+  const dateWords = viewedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
+  const dayName = isToday ? 'Today' : weekday
+  const label = !next ? dayName
+    : under ? `Now${next.hasEnd ? ` · Until ${formatTimeLong(next.end)}` : ''}`
+    : `${isToday ? 'Up next' : 'First'} · ${formatTimeLong(next.start)}`
+  const quiet = calendarState === 'down' ? 'Can’t reach the calendar right now'
+    : calendarState === 'loading' || loading ? 'Loading your day…'
+    : null
+  const headline = next ? displayTitle(next.item.title) : quiet ?? (events.length ? 'No more plans' : 'No plans')
+  const clock = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(/\s/)
 
   return (
-    <div className="tp-page tp-today" data-testid="today-picture">
-      <PictureSky page="today" label={`${weekday} ${dateWords}`} inboxCount={inboxCount}
-        eyebrow={<>{isToday ? 'Today' : weekday}{isToday && !props.sample && <> · <WeatherChip now={now} /></>}</>}
-        title={<>{weekday}, {dateWords}</>}
-        sentence={props.email ? <>{lead} {props.email}</> : lead}
-        step={{
+    <div className="tp-page tp-today tk" data-testid="today-picture">
+      <main className={`tk-scene${showScenery ? ' has-photo' : ''}`} aria-label={`${weekday}, ${dateWords}`}>
+        <PictureBar page="today" inboxCount={inboxCount} step={{
           prevLabel: 'Previous day', nextLabel: 'Next day',
           onPrev: () => onDateChange(shiftDay(viewedDate, -1)), onNext: () => onDateChange(shiftDay(viewedDate, 1)),
           back: isToday ? undefined : { label: 'Today', onBack: () => onDateChange(new Date()) },
         }} />
-
-      <div className="tp-sheet">
-        <div className="tp-daily">
+        <header className="tk-head">
+          <div>
+            {isToday && <div className="tk-clock">{clock[0]}<small>{clock[1]}</small></div>}
+            <h1 className="tk-date">{weekday}, {dateWords}</h1>
+          </div>
+          {isToday && !props.sample && <div className="tk-weather"><WeatherChip now={now} /></div>}
+        </header>
+        <div className="tk-focus">
+          <div className="tk-label">{sentence ? dayName : label}</div>
+          {sentence
+            ? <p className="tk-headline">{sentence}</p>
+            : next
+              ? <button type="button" className="tk-headline" onClick={() => onSelect(next.item.id)}>{headline}</button>
+              : <p className="tk-headline">{headline}</p>}
+          {!sentence && next?.item.location && <p className="tk-detail">{next.item.location}</p>}
+          {props.email && <p className="tk-detail">{props.email}</p>}
+        </div>
+        {props.notices && <div className="tk-notices">{props.notices}</div>}
+        <div className="tk-list">
           <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
-          <section aria-labelledby="tp-day" className="tp-calendar">
-            <h2 id="tp-day" tabIndex={-1} className="tp-h2">On the calendar</h2>
-            {events.length === 0
-              ? <p className="tp-quiet">{loading ? 'Loading your day…' : 'No timed appointments.'}</p>
-              : <ol className="tp-stops">
-                {events.map((e) => (
-                  <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
-                    people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
-                    past={isToday && e.end.getTime() < now.getTime()} onSelect={onSelect} />
-                ))}
-              </ol>}
-          </section>
+          {props.carried}
         </div>
-        <div className="tp-lower">
-          {hasHomeRow && (
-            <section aria-labelledby="tp-home">
-              <h2 id="tp-home" className="tp-h2">At school and home</h2>
-              <ul className="tp-badges">
-                {specials.map((s) => {
-                  const Icon = specialIcon(s.special)
-                  return (
-                    <li key={`${s.eventId}-${s.who}`}>
-                      <button type="button" className="tp-badge" onClick={() => onSelect(s.eventId)}>
-                        <span className="tp-badge-disc is-school"><Icon size={22} aria-hidden="true" /></span>
-                        <span><span className="tp-badge-title">{s.who} has {s.special}</span><span className="tp-badge-sub">Special today</span></span>
-                      </button>
-                    </li>
-                  )
-                })}
-                {otherAllDay.map((ev) => (
-                  <li key={ev.id}>
-                    <button type="button" className="tp-badge" onClick={() => onSelect(ev.id)}>
-                      <span className="tp-badge-disc"><KindIcon title={ev.title} size={22} /></span>
-                      <span><span className="tp-badge-title">{displayTitle(ev.title)}</span><span className="tp-badge-sub">All day</span></span>
-                    </button>
-                  </li>
-                ))}
-                {dinner && (
-                  <li>
-                    <Link to={dinner.href} className="tp-badge">
-                      <span className="tp-badge-disc is-dinner"><Utensils size={22} aria-hidden="true" /></span>
-                      <span><span className="tp-badge-title">{dinner.title}</span><span className="tp-badge-sub">Dinner · from the meal plan</span></span>
-                    </Link>
-                  </li>
-                )}
-              </ul>
-              {props.schoolOff && props.onShowSchool && (
-                <div className="tp-school-exception">
-                  <span>{!otherAllDay.some(e => e.title === props.schoolOff?.reason) && props.schoolOff.reason + ' · '}
-                    {props.schoolOff.shown ? 'Showing the usual school day.' : 'School routines and specials are off.'}</span>
-                  <button type="button" onClick={() => props.onShowSchool?.(!props.schoolOff?.shown)}>
-                    {props.schoolOff.shown ? 'Use break schedule' : 'Show for this day'}
-                  </button>
-                </div>
-              )}
-            </section>
+        <div className="tk-talk">
+          <TellSymphonyBar onSend={(message) => openAssistant({ message, autoSend: true })} onAdd={requestQuickAdd} />
+        </div>
+      </main>
+
+      <aside className="tk-side" aria-label="Calendar and dinner">
+        <section aria-label="On the calendar" className="tk-cal">
+          <h2 id="tp-day">{dayName}</h2>
+          {(otherAllDay.length > 0 || specials.length > 0) && <ul className="tk-allday">
+            {otherAllDay.map((ev) => <li key={ev.id}><button type="button" onClick={() => onSelect(ev.id)}>{displayTitle(ev.title)}</button></li>)}
+            {specials.map((s) => <li key={`${s.eventId}-${s.who}`}><button type="button" onClick={() => onSelect(s.eventId)}>{s.who} has {s.special}</button></li>)}
+          </ul>}
+          {props.schoolOff && props.onShowSchool && (
+            <div className="tk-school">
+              <span>{!otherAllDay.some(e => e.title === props.schoolOff?.reason) && props.schoolOff.reason + ' · '}
+                {props.schoolOff.shown ? 'Showing the usual school day.' : 'School routines are off.'}</span>{' '}
+              <button type="button" onClick={() => props.onShowSchool?.(!props.schoolOff?.shown)}>
+                {props.schoolOff.shown ? 'Use break schedule' : 'Show for this day'}
+              </button>
+            </div>
           )}
-
-          <section aria-labelledby="tp-next">
-            <h2 id="tp-next" className="tp-h2">Coming up</h2>
-            {comingUp.length === 0
-              ? <p className="tp-quiet">Nothing dated this week.</p>
-              : (
-                <ul className="tp-next">
-                  {comingUp.slice(0, 5).map((c, i) => (
-                    <li key={c.id ?? `${c.title}-${i}`}>
-                      <span className="tp-next-when">{comingUpWhen(c)}</span>
-                      {c.id
-                        ? <button type="button" onClick={() => onOpenTask(c.id!)}>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</button>
-                        : <span>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</span>}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            <div className="tp-lists"><TodayListsLine /></div>
-          </section>
-        </div>
-
-      </div>
+          {events.length === 0
+            ? <p className="tk-quiet">{quiet ?? 'No timed appointments'}</p>
+            : <ol className="tk-events">
+              {events.map((e) => (
+                <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
+                  people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
+                  past={isToday && e.end.getTime() < now.getTime()} onSelect={onSelect} />
+              ))}
+            </ol>}
+        </section>
+        {comingUp.length > 0 && <section aria-labelledby="tp-next" className="tk-coming">
+          <h3 id="tp-next">Coming up</h3>
+          <ul>
+            {comingUp.slice(0, 4).map((c, i) => {
+              const words = <>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</>
+              return <li key={c.id ?? `${c.title}-${i}`}>
+                <span>{comingUpWhen(c)}</span>
+                {c.id ? <button type="button" onClick={() => onOpenTask(c.id!)}>{words}</button> : <b>{words}</b>}
+              </li>
+            })}
+          </ul>
+        </section>}
+        <div className="tk-lists"><TodayListsLine /></div>
+        {dinner && <Link to={dinner.href} className="tk-meal">
+          <span><Utensils aria-hidden="true" />{isToday ? 'Tonight' : 'Dinner'}</span>
+          <b>{dinner.title}</b>
+        </Link>}
+      </aside>
     </div>
   )
 }

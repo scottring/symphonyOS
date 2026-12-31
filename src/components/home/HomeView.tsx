@@ -1,4 +1,4 @@
-import { readTodayLook } from '@/lib/today/todayLook'
+import { readDayLook, readTodayLook } from '@/lib/today/todayLook'
 import { keepsWeekView } from '@/lib/week/keepsWeekView'
 import { currentWeekCleanup, weekRangeFromParams, weekStartParam } from '@/lib/week/weekStartParam'
 import { useWeekRollover } from '@/hooks/useWeekRollover'
@@ -574,7 +574,7 @@ export function HomeView({
     // Today view uses TodayView — it reads most props from context
     return (
       <TodayView
-        picture={readTodayLook() === 'picture'}
+        picture={readDayLook() === 'picture'}
         headerControls={<HomeChromeControls className="flex" />}
         afterSchedule={todayAfterSchedule}
         tasks={filteredTasks}

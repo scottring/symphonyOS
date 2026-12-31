@@ -731,11 +731,11 @@ describe('The picture Today (2026-12-04)', () => {
   beforeEach(() => { mobileState.isMobile = false; selectionState.selection = null; todayLook.picture = true })
   afterEach(() => { todayLook.picture = false })
 
-  it('drops the top bar and the chat pane on /today and keeps the round +', () => {
+  it('drops the top bar and the chat pane on /today; its own bar replaces the round +', () => {
     renderAt('/today')
     expect(screen.queryByRole('button', { name: 'Chat' })).not.toBeInTheDocument()
     expect(screen.queryByRole('region', { name: /Chat with/ })).not.toBeInTheDocument()
-    expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'true')
+    expect(screen.getByTestId('quick-capture')).toHaveAttribute('data-fab', 'false')
     expect(screen.getByTestId('app-content')).toBeInTheDocument()
   })
 

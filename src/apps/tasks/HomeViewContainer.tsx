@@ -4,7 +4,7 @@ import {TripMorning} from '@/components/today-picture/TripMorning'
 import {packingNavigation, travelDayPath} from '@/components/today-picture/tripNavigation'
 import {nycTrip} from '@/components/today-picture/nycTrip'
 import { previousPackingList } from '@/lib/packing/rows'
-import { readTodayLook } from '@/lib/today/todayLook';
+import { readDayLook } from '@/lib/today/todayLook';
 import { AlongsideDay } from '@/components/plan/constellation/AlongsideDay';
 // src/apps/tasks/HomeViewContainer.tsx
 //
@@ -949,7 +949,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
           ?plan=1, steps the week aside. The workspace shell stays: swapping
           it for a bare fragment remounted the day page, which lost its way
           back (walk, 2026-11-01). */}
-      <AlongsideDayBridge onSelect={id=>handleSelectItem(`task-${id}`)} enabled={searchParams.get('view') === 'alongside' && readTodayLook() !== 'picture'} stepAside={fixedView !== 'week' && searchParams.get('review') === '1'} tasks={tasks} date={viewedDate} update={gated.updateTask} complete={toggleTask} addStep={addSubtask} removeStep={deleteTask} loading={tasksLoading} error={tasksLoadFailed} retry={retryTasks} weekView={fixedView === 'week'}>
+      <AlongsideDayBridge onSelect={id=>handleSelectItem(`task-${id}`)} enabled={searchParams.get('view') === 'alongside' && readDayLook() !== 'picture'} stepAside={fixedView !== 'week' && searchParams.get('review') === '1'} tasks={tasks} date={viewedDate} update={gated.updateTask} complete={toggleTask} addStep={addSubtask} removeStep={deleteTask} loading={tasksLoading} error={tasksLoadFailed} retry={retryTasks} weekView={fixedView === 'week'}>
       <HomeView
         registerUndo={undo.pushAction}
         // The week reminder is Today's, below its schedule (2026-09-22): a
