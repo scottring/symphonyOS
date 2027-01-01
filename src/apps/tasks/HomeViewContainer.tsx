@@ -28,7 +28,8 @@ import { dayEventSpan, rangeEventSpan } from '@/lib/weekHelpers';
 import { densitySourcesFor, type DensitySources } from '@/lib/planning/dayDensity';
 import { makeEventMover } from '@/lib/calendar/moveEvent';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
-import { localYmd, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config';
+import { localYmd, parseLocalYmd, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config';
+import { stretchFrom } from '@/lib/today/stretch';
 import { parseRoutineTimelineId } from '@/lib/today/doseExpansion';
 import { groupItems, addToGroup, removeFromGroup, ungroupTasks } from '@/lib/today/groupTasks';
 import { useConvertTaskToProject } from '@/hooks/useConvertTaskToProject';
@@ -335,18 +336,23 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
     if (!weekSessionOpen) return span;
     return { start: new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() - 7), end: span.end };
   }, [weekSessionOpen]);
+  // Several days open for talking read all of theirs, not only the viewed one.
+  const stretch = fixedView === 'week' || searchParams.get('live') !== '1' ? null : stretchFrom(searchParams.get('from'), searchParams.get('to'));
+  const [stretchFirst, stretchLast] = [stretch?.from, stretch?.to];
   const refetchViewedDayEvents = useCallback(async () => {
     if (!isConnected) return;
     const span = fixedView === 'week'
       // Two weeks, not one: the grid may draw any run of up to seven days
       // starting in the viewed week (a weekend, a custom Thu–Wed).
       ? weekEventSpan(viewedDate)
+      : stretchFirst && stretchLast
+      ? { start: dayEventSpan(parseLocalYmd(stretchFirst)).start, end: dayEventSpan(parseLocalYmd(stretchLast)).end }
       // The same window Home asks for, so moving between them shares a read.
       : dayEventSpan(viewedDate);
     setEventsRange(null);
     await fetchEvents(span.start, span.end);
     setEventsRange({ start: span.start.getTime(), end: span.end.getTime() });
-  }, [isConnected, viewedDate, fetchEvents, fixedView, weekEventSpan]);
+  }, [isConnected, viewedDate, fetchEvents, fixedView, weekEventSpan, stretchFirst, stretchLast]);
 
   /**
    * What each source can honestly say about the range in view.

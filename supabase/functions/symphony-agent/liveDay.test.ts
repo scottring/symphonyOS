@@ -126,3 +126,40 @@ describe('event_move and minutes', () => {
     expect(add({ time: '11:00', minutes: 2 })).toHaveProperty('error')
   })
 })
+
+describe('several days', () => {
+  const trip = { date: '2027-02-12', to: '2027-02-14' }
+  it('takes two to fourteen days, and never quietly becomes one', () => {
+    expect(liveDayFrom(trip, true)).toEqual(trip)
+    expect(liveDayFrom({ ...trip, to: '2027-02-25' }, true)).not.toBeNull()
+    for (const to of ['2027-02-26', '2027-02-12', '2027-02-11', '2027-02-30', 5]) expect(liveDayFrom({ ...trip, to }, true)).toBeNull()
+  })
+  it('names every day with its date, and a one-day talk is as it was', () => {
+    const text = liveDayPrefix(trip, '')
+    expect(text).toContain('Friday, February 12 = 2027-02-12; Saturday, February 13 = 2027-02-13; Sunday, February 14 = 2027-02-14')
+    expect(text).not.toContain('The day on screen')
+    expect(liveDayPrefix({ date: '2027-02-12' }, '')).not.toMatch(/Weekend|ends_on/)
+    expect(liveDayPrefix({ date: '2027-02-12', spans: true }, '')).toContain('press Weekend or Longer')
+  })
+  it('a trip over several days is one add, only in this view', () => {
+    const add = (o: Row, stretch = true) => changeSetFromInput({ title: 'Days', ops: [{ op: 'add', title: 'Cabin', date: '2027-02-12', ends_on: '2027-02-14', ...o }] }, 'k', { stretch })
+    expect(add({})).toMatchObject({ set: { ops: [{ date: '2027-02-12', endsOn: '2027-02-14' }] } })
+    expect(add({}, false)).toHaveProperty('error')
+    expect(add({ time: '10:00' })).toHaveProperty('error')
+    expect(add({ ends_on: '2027-02-12' })).toHaveProperty('error')
+  })
+  it('reads each day’s notes, and a saved trip only when it falls on these days', async () => {
+    const plan = { first: '2027-02-13', last: '2027-02-16', title: 'Lake cabin' }
+    const rows = [note({ title: 'Prep', vault_path: 'daily/2027-02-13-prep.md', content: 'Bring boots.' }), { user_id: 'me', source: 'x', plan }, { user_id: 'other', plan: { ...plan, title: 'Not mine' } }]
+    const text = await liveDayBackground(fakeDb(rows).db, 'me', trip.date, '2027-02-10', trip.to)
+    expect(text).toContain('Bring boots.')
+    expect(await liveDayBackground(fakeDb([rows[1]]).db, 'me', trip.date, '2027-02-10', trip.to)).toContain('Lake cabin')
+    expect(await liveDayBackground(fakeDb([rows[1]]).db, 'me', '2027-03-01', '2027-02-10', '2027-03-03')).toBe('')
+    expect(await liveDayBackground(fakeDb([rows[2]]).db, 'me', trip.date, '2027-02-10', trip.to)).toBe('')
+  })
+  it('the handler leaves a kid’s waiting changes alone here', () => {
+    const src = readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')
+    expect(src).toContain('kids === null && Array.isArray(body.changeCard?.kids)')
+    expect(src).toContain('stretch: !!live?.to')
+  })
+})

@@ -391,7 +391,7 @@ describe('the guide places items without ties', () => {
     expect('error' in changeSetFromInput({ ops: [{ op: 'add', title: 'Call' }] }, 'k', { guide: true })).toBe(false)
   })
   it('index.ts parses guided cards with ties refused, and no link tool exists', () => {
-    expect(SRC).toMatch(/changeSetFromInput\)\(block\.input \?\? \{\}, String\(block\.id \?\? crypto\.randomUUID\(\)\), \{ guide: !!guide, kids: !!kidsNow \}\)/)
+    expect(SRC).toMatch(/changeSetFromInput\)\(block\.input \?\? \{\}, String\(block\.id \?\? crypto\.randomUUID\(\)\), \{ guide: !!guide, kids: !!kidsNow, stretch: !!live\?\.to \}\)/)
     expect(guideToolAllowed('symphony_link_plan_item', withLines)).toBe(false)
     expect(SRC).not.toContain('symphony_link_plan_item')
   })

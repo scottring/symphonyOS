@@ -49,6 +49,8 @@ export interface ApplyDeps extends Partial<MoreApplyDeps> {
     category?: TaskCategory; neededOn?: Date
     /** add with a time and a length, in minutes. */
     estimatedDuration?: number
+    /** add over several days: the last one. */
+    endsOn?: Date
   }) => Promise<string | undefined>
   deleteTask: (id: string) => Promise<unknown>
   /** The planned week's start, for an add with no day (plannedWeekStart). */
@@ -643,7 +645,7 @@ export async function applyChangeSet(card: ChangeSet, given: ApplyDeps): Promise
             ? { ...(op.school === 'bring' ? {} : { category: op.school === 'homework' ? 'homework' as const : 'paper' as const }), neededOn: localDay(op.date!) }
             : {}
           const options = when
-            ? { isAllDay: !op.time, bucket: 'timed' as const, ...(op.time && op.minutes ? { estimatedDuration: op.minutes } : {}), ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed, ...school }
+            ? { isAllDay: !op.time, bucket: 'timed' as const, ...(op.time && op.minutes ? { estimatedDuration: op.minutes } : {}), ...(op.endsOn && !op.time ? { endsOn: localDay(op.endsOn) } : {}), ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed, ...school }
             : { bucket: 'week' as const, weekStart: deps.weekStart, ...who, ...(op.goalId && !deps.inSession ? { sourceId: op.goalId } : {}), ...filed }
           const id = await deps.addTask(op.title, when, options)
           if (!id) return fail()

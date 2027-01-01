@@ -1744,12 +1744,14 @@ Deno.serve(async (req) => {
   const ownWaiting = body.changeCard?.state === 'pending' && Array.isArray(body.changeCard.ops) && body.changeCard.ops.some((o: { op?: unknown } | null) => typeof o?.op === 'string' && !o.op.startsWith('kid_'))
   if (live) {
     const [background, kids] = await Promise.all([
-      liveDayBackground(db, user.id, live.date, today),
+      liveDayBackground(db, user.id, live.date, today, live.to),
       live.kids ? readKids(db, today, `${part('hour').replace('24', '00')}:${part('minute')}`).catch((e) => { console.error('live kids read failed:', (e as Error).message); return undefined }) : null,
     ])
     datePrefix += liveDayPrefix(live, background)
     kidsNow = kids ?? null
     if (kidsNow) { kidsWaiting = pendingKids(body.changeCard, today); datePrefix += kidsPrefix(kidsNow, kidsWaiting) }
+    // Several days never show a kid's day, so a draft holding one is not replaced from here.
+    else if (kids === null && Array.isArray(body.changeCard?.kids) && body.changeCard.kids.length && body.changeCard.state === 'pending') { kidsUnread = true; datePrefix += `\n(The draft already holds changes to a kid's day, which this view can't show. Nothing can be drafted until they press Save or Start over: say that.)` }
     else if (kids === undefined) { kidsUnread = Array.isArray(body.changeCard?.kids) && body.changeCard.kids.length > 0; datePrefix += `\n(The kids' days could not be read just now, so they can't be changed in this reply. If asked about them, say so and to try again in a minute.)` }
   }
   // What became of the last change card (the history holds words, not tool calls).
@@ -1862,12 +1864,12 @@ Deno.serve(async (req) => {
               } else if (block.name === PROPOSE_CHANGES_TOOL.name) {
                 // A change card: validated and resolved through the person's own
                 // RLS-scoped reads, streamed to the page, never written here.
-                const parsed = (surface==='onboarding_activity'?activitySetFromInput:changeSetFromInput)(block.input ?? {}, String(block.id ?? crypto.randomUUID()), { guide: !!guide, kids: !!kidsNow })
+                const parsed = (surface==='onboarding_activity'?activitySetFromInput:changeSetFromInput)(block.input ?? {}, String(block.id ?? crypto.randomUUID()), { guide: !!guide, kids: !!kidsNow, stretch: !!live?.to })
                 // Also what was waiting: the kids' part stays on the draft by itself.
                 const kidPart = kidsNow ? kidChanges(block.input?.kids, block.input?.drop_kid_changes === true ? [] : kidsWaiting, kidsNow) : { changes: [] }
                 if ('error' in parsed) result = JSON.stringify({ error: parsed.error })
                 else if ('error' in kidPart) result = JSON.stringify({ error: kidPart.error })
-                else if (kidsUnread) result = JSON.stringify({ error: 'The draft holds changes to a kid\'s day and those could not be read just now, so the draft stays as it is. Say so and to try again in a minute.' })
+                else if (kidsUnread) result = JSON.stringify({ error: 'The draft holds changes to a kid\'s day and those could not be read here just now, so the draft stays as it is. Say so, and that they can save it, start over, or try again in a minute.' })
                 else if (kidsNow && ownWaiting && block.input?.ops == null) result = JSON.stringify({ error: 'The parent\'s own changes are still pending: resend them in ops, or ops: [] if they took them all back.' })
                 else if (!parsed.set.ops.length && !kidPart.changes.length) result = JSON.stringify({ error: 'Nothing would change. If they took everything back, tell them to press Start over; otherwise send what changes.' })
                 else if (surface === 'onboarding' && routineTimeEvidenceError(block.input?.ops, parsed.set.ops, incoming)) result = JSON.stringify({error:routineTimeEvidenceError(block.input?.ops, parsed.set.ops, incoming)})

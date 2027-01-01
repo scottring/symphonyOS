@@ -803,8 +803,13 @@ describe('a day open for talking', () => {
     renderAt('/today?live=1&date=2027-01-05', <Page />)
     fireEvent.click(screen.getByText('talk here'))
     expect(assistantState.sendMessage).toHaveBeenCalledWith('Move pickup')
-    expect(assistantState.options?.liveDay).toEqual({ date: '2027-01-05', cancels: true, kids: true })
+    expect(assistantState.options?.liveDay).toEqual({ date: '2027-01-05', cancels: true, kids: true, spans: true })
     expect(screen.queryByLabelText('Message Symphony')).toBeNull()
+  })
+  it('tells Symphony the whole stretch when several days are open', () => {
+    renderAt('/today?live=1&from=2027-02-12&to=2027-02-14', <Page />)
+    expect(screen.getByText('talk here')).toBeInTheDocument()
+    expect(assistantState.options?.liveDay).toEqual({ date: '2027-02-12', to: '2027-02-14', cancels: true })
   })
   it('clears the phone dock out of the way, and only then', () => {
     mobileState.isMobile = true

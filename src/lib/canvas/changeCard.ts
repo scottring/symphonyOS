@@ -62,6 +62,8 @@ export interface ChangeOp {
   title: string
   /** YYYY-MM-DD. For routine_skip/move/who: the occurrence's own day. */
   date?: string
+  /** add with a date and no time: YYYY-MM-DD, the last day of something that runs over several (a trip). */
+  endsOn?: string
   /** add: a school item, written where the wall looks for it — homework (due
    *  that day), bring (in the bag that day), paper (to return by that day). */
   school?: 'homework' | 'bring' | 'paper'
@@ -240,7 +242,7 @@ export interface ChangeCardNote {
   draft?: ChangeSet
   state: 'pending' | 'approved' | 'dismissed'
   title: string
-  ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string; eventId?: string; routineId?: string; toDate?: string; minutes?: number }[]
+  ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string; eventId?: string; routineId?: string; toDate?: string; endsOn?: string; minutes?: number }[]
   /** Kid changes still waiting, whole: Symphony keeps them on the draft by itself. */
   kids?: KidChange[]
   /** ISO time the card reached this state. */
@@ -248,7 +250,7 @@ export interface ChangeCardNote {
 }
 
 export function changeCardNote(set: ChangeSet, state: ChangeCardNote['state'], now = new Date()): ChangeCardNote {
-  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), ...(state === 'pending' && set.ops.some((op) => op.kid) ? { kids: set.ops.flatMap((op) => (op.kid ? [op.kid] : [])) } : {}), at: now.toISOString() }
+  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.endsOn ? {endsOn:op.endsOn} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), ...(state === 'pending' && set.ops.some((op) => op.kid) ? { kids: set.ops.flatMap((op) => (op.kid ? [op.kid] : [])) } : {}), at: now.toISOString() }
 }
 
 /** Tasks with their steps (and Today-group members) laid out flat. The app
@@ -356,7 +358,7 @@ export function opRow(op: ChangeOp, today: Date): { kind: RowKind; title: string
     case 'kid_day': case 'kid_deal': case 'kid_outcome': case 'kid_note':
       return { kind: 'CHANGE', title: op.title, where: op.kid ? kidLines(op.kid).join(' · ') : '' }
     case 'unplace': return { kind: 'MOVE', title: op.title, where: '→ Sometime this week' }
-    case 'add': return { kind: 'ADD', title: op.title, where: inArea(op, op.date ? dayWords(op, today) : 'No day yet') }
+    case 'add': return { kind: 'ADD', title: op.title, where: inArea(op, op.date ? `${dayWords(op, today)}${op.endsOn ? ` to ${dayAndDate(op.endsOn)}` : ''}` : 'No day yet') }
     case 'someday': return { kind: 'LATER', title: op.title, where: '→ Someday' }
     case 'assign': return { kind: 'WHO', title: op.title, where: `→ ${op.assigneeName ?? 'someone'}` }
     case 'done': return { kind: 'DONE', title: op.title, where: '→ Done' }

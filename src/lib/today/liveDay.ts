@@ -82,7 +82,9 @@ function opFor(item: TimelineItem, ops: readonly ChangeOp[], ymd: string): Chang
 /** Where an op puts its thing: this day (with or without a time), or off it. */
 function landing(op: ChangeOp, ymd: string): { on: boolean; time?: string } | null {
   switch (op.op) {
-    case 'place': case 'add': case 'event_move': return { on: op.date === ymd, ...(op.time ? { time: op.time } : {}) }
+    case 'add': if (op.endsOn && op.date) return { on: op.date <= ymd && ymd <= op.endsOn }
+      return { on: op.date === ymd, ...(op.time ? { time: op.time } : {}) }
+    case 'place': case 'event_move': return { on: op.date === ymd, ...(op.time ? { time: op.time } : {}) }
     case 'routine_move': return { on: op.toDate === ymd, ...(op.time ? { time: op.time } : {}) }
     case 'unplace': case 'someday': case 'talk': case 'routine_skip': case 'event_cancel': return { on: false }
     default: return null
@@ -97,15 +99,17 @@ export interface LiveDayInput {
   todo: readonly TimelineItem[]
   set: ChangeSet | null
   whoOf?: (item: TimelineItem) => readonly string[]
-  /** Where new things stood in the draft before this one, by addKey. */
+  /** Where new things stood in the draft before this one (addTimes). */
   before?: ReadonlyMap<string, string>
   /** The kids' days as saved, and whether to draw all of each. */
   kids?: readonly LiveKidDay[]
   allKids?: boolean
   today?: string
+  /** Talking through several days: a thing moved here, as it stands on its own day. */
+  elsewhere?: (op: ChangeOp) => { item: TimelineItem; from: Date } | undefined
 }
 
-export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], allKids = false, today }: LiveDayInput): LiveDay {
+export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], allKids = false, today, elsewhere }: LiveDayInput): LiveDay {
   const ymd = localYmd(day)
   const ops = set?.ops ?? []
   const shown = new Set<string>()
@@ -163,13 +167,18 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     const start = to.time ? at(ymd, to.time) : null
     const isNew = op.op === 'add'
     const key = op.taskId ? `task-${op.taskId}` : op.routineId ? `routine-${op.routineId}` : op.eventId ? `event-${op.eventId}` : addKey(op.title)
-    const was = isNew ? before?.get(key) : undefined
+    const was = isNew ? before?.get(`${key}|${ymd}`) : undefined
+    const from = isNew ? undefined : elsewhere?.(op)
     const tag = isNew
       ? was && op.time && was !== op.time ? `Moved from ${formatTimeLong(at(ymd, was))}` : 'New'
-      : 'Moved to this day'
+      : from ? `Moved from ${from.from.toLocaleDateString('en-US', { weekday: 'long' })}` : 'Moved to this day'
     const type = op.routineId ? 'routine' : op.eventId ? 'event' : 'task'
-    put({ id: key, type, title: op.title, startTime: start, endTime: null, completed: false, context: op.context } as TimelineItem,
-      key, start, start && op.minutes ? new Date(start.getTime() + op.minutes * 60_000) : null, tag, isNew ? undefined : key)
+    const old = from?.item
+    const length = op.minutes ? op.minutes * 60_000 : old?.startTime && old.endTime ? old.endTime.getTime() - old.startTime.getTime() : 0
+    // A daily routine moved here stands beside this day's own one.
+    const place = seen.has(old?.id ?? key) ? `${key}-moved` : key
+    put(old ? { ...old, id: place === key ? old.id : place } : { id: key, type, title: op.title, startTime: start, endTime: null, completed: false, context: op.context } as TimelineItem,
+      place, start, start && length > 0 ? new Date(start.getTime() + length) : null, tag, isNew ? undefined : old?.id ?? key)
   }
 
   // Clashes are judged on the day as drafted, not as saved.
@@ -219,5 +228,5 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
 
 /** Where this draft's new things stand, for the next draft's "Moved from". */
 export function addTimes(set: ChangeSet | null): Map<string, string> {
-  return new Map((set?.ops ?? []).flatMap((o) => (o.op === 'add' && o.time ? [[addKey(o.title), o.time] as const] : [])))
+  return new Map((set?.ops ?? []).flatMap((o) => (o.op === 'add' && o.time ? [[`${addKey(o.title)}|${o.date}`, o.time] as const] : [])))
 }

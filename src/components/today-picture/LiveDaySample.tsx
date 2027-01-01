@@ -9,6 +9,7 @@ import { DayPrepCard } from './DayPrepCard'
 import { CardActions } from './CardActions'
 import { SampleActions, sampleOriginal } from './sampleActions'
 import { LiveDay } from './LiveDay'
+import { sampleStretch } from './sampleStretch'
 
 const day = new Date(2027, 0, 5), YMD = '2027-01-05'
 const at = (h: number, m = 0) => new Date(2027, 0, 5, h, m)
@@ -42,18 +43,20 @@ const steps: { say: string; ops: Omit<ChangeOp, 'key'>[] }[] = [
   { say: 'The call is at 3:00 now, and the books have a time.', ops: [pickup, guitar('12:45'), { op: 'event_move', title: 'Call with Robin about taxes', eventId: 'g2', date: YMD, time: '15:00' }, { op: 'place', title: 'Return the library books', taskId: 't1', date: YMD, time: '10:45' }] },
 ]
 
-function Sample({ family }: { family: boolean }) {
+type Days = keyof typeof sampleStretch
+function Sample({ family, days }: { family: boolean; days?: Days }) {
+  const several = days && sampleStretch[days]
   const { setChangeSet } = useCanvasActivity()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay kids={family ? [liam] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)
       setTimeout(() => {
-        const script = family ? kidSteps : steps
+        const script = several?.steps ?? (family ? kidSteps : steps)
         const s = script[n.current++ % script.length]
         setChangeSet({ key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) })
         add('assistant', s.say); setBusy(false)
@@ -62,9 +65,9 @@ function Sample({ family }: { family: boolean }) {
 }
 
 /** Development only: invented people, scripted replies, nothing saved. */
-export default function LiveDaySample({ family = false }: { family?: boolean }) {
+export default function LiveDaySample({ family = false, days }: { family?: boolean; days?: Days }) {
   const snapshot = useMemo(() => ({ tasks: [], goals: [], routines: [] }), [])
   const no = async () => undefined
   return <CanvasActivityProvider snapshot={snapshot} writers={{ deleteTask: no, updateTask: no, deleteGoal: no, updateGoal: no }} refetch={no}
-    applyChanges={async () => ({ ok: true, ids: [], undo: async () => true })}><Sample family={family} /></CanvasActivityProvider>
+    applyChanges={async () => ({ ok: true, ids: [], undo: async () => true })}><Sample family={family} days={days} /></CanvasActivityProvider>
 }

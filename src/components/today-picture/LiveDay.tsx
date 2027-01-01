@@ -10,15 +10,18 @@ import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
-import { addTimes, buildLiveDay, type LiveCard } from '@/lib/today/liveDay'
+import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
+import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
 import { kidLine, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
 import { localYmd } from '@/lib/cadence/config'
 import { useHandsFree } from '@/hooks/useHandsFree'
-import { roomCrop } from '@/lib/today/roomPicture'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { ChatMessage } from '@/components/chat/ChatMessage'
+import { Card } from './LiveCards'
+import { hotDay, RangeSwitch, StretchDays } from './StretchDays'
 import { DictationMicButton } from '@/components/common/DictationMicButton'
 import '@/styles/live-day.css'
+import '@/styles/live-stretch.css'
 
 export interface LiveDayProps {
   viewedDate: Date
@@ -35,46 +38,25 @@ export interface LiveDayProps {
   actionsFor?: (item: TimelineItem) => ReactNode
   /** The kids, with their day as saved (useLiveKids). */
   kids?: readonly LiveKidDay[]
-  onSelect: (id: string) => void
+  /** Several days instead of one: a weekend, a trip (stretch.ts). */
+  several?: { stretch: Stretch; saved: readonly SavedDay[] }
+  /** Plan these days together, or one day again. Absent = one day only. */
+  onRange?: (to: Stretch | { day: string }) => void
+  onSelect: (id: string, ymd?: string) => void
   onDateChange: (date: Date) => void
   onClose: () => void
   talk: LiveTalk
 }
 
 const STARTERS = ['What does the day look like?', 'Help me fit something in', 'What can wait?']
+const WEEKEND_STARTERS = ['What’s already planned?', 'Give me one idea for the open time', 'Keep one evening quiet']
+const LONGER_STARTERS = ['What’s already planned?', 'We’re going away', 'What needs doing before then?']
+const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
-
-function Picture({ room }: { room: string }) {
-  const c = roomCrop(room)
-  return <span className="ld-pic" aria-hidden="true">
-    <img src={c.src} alt="" style={{ ['--w' as string]: `${100 / c.w}%`, transform: `translate(-${c.cx * 100}%, -${c.cy * 100}%)` }} />
-  </span>
-}
-
-function Card({ card, actions, onSelect }: { card: LiveCard; actions?: ReactNode; onSelect: (id: string) => void }) {
-  const words = <>
-      <span className="ld-title">{card.title}</span>
-      {card.detail && <span className="ld-detail">{card.detail}</span>}
-      {card.tag && <span className="ld-tag">{card.tag}</span>}
-  </>
-  const cls = `ld-card${card.small ? ' is-small' : ''}`
-  return <li data-key={card.key} className={`ld-row${card.kid ? ' is-kid' : ''}${card.tone ? ` is-${card.tone}` : ''}${card.done ? ' is-done' : ''}`}>
-    <span className="ld-time">{formatTimeLong(card.start)}</span>
-    <div className={cls}>
-      {!card.small && <Picture room={card.room} />}
-      <div className="ld-text">
-        {card.itemId
-          ? <button type="button" className="ld-open" onClick={() => onSelect(card.itemId!)}>{words}</button>
-          : words}
-        {actions}
-      </div>
-    </div>
-  </li>
-}
 
 const NO_KIDS: readonly LiveKidDay[] = []
 
-export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
+export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
 
   // Each version of the draft, so Undo steps back one change at a time.
@@ -87,6 +69,24 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
   const [allKids, setAllKids] = useState(false)
   const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before, kids, allKids, today: localYmd(new Date()) }), [viewedDate, items, todo, changeSet, whoOf, before, kids, allKids])
+  const stretch = several?.stretch
+  const savedDays = several?.saved ?? NONE
+  const today = localYmd(new Date())
+  const view = useMemo(() => (stretch ? buildStretch({ stretch, saved: savedDays, set: changeSet, whoOf, before, today }) : null), [stretch, savedDays, changeSet, whoOf, before, today])
+  const wasView = useMemo(() => (stretch && changeSet ? buildStretch({ stretch, saved: savedDays, set: earlier ?? null, whoOf, today }) : null), [stretch, savedDays, changeSet, earlier, whoOf, today])
+  const changedDay = view && wasView ? hotDay(view, wasView) : undefined
+  const mode = !stretch ? 'day' : isWeekend(stretch) ? 'weekend' : 'longer'
+  const names = stretch ? stretchWords(stretch, today) : null
+  const noun = mode === 'day' ? 'day' : mode === 'weekend' ? 'weekend' : 'days'
+  const page = (by: number) => {
+    if (!stretch) { onDateChange(shift(viewedDate, by)); return }
+    const days = by * (mode === 'weekend' ? 7 : lengthOf(stretch))
+    // A weekend already begun starts today; the next one is whole.
+    onRange?.(mode === 'weekend' ? { from: shiftYmd(stretch.to, days - 2), to: shiftYmd(stretch.to, days) } : { from: shiftYmd(stretch.from, days), to: shiftYmd(stretch.to, days) })
+  }
+  const firstDay = stretch?.from ?? localYmd(viewedDate)
+  const also = view ? view.also : day.also
+  const kidNotes = view ? view.kids : day.kids
   const planned = kids.flatMap((k) => (k.plan ? [{ name: k.name, line: kidLine(k.plan, isToday ? new Date() : null) }] : []))
 
   const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
@@ -140,10 +140,12 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   useEffect(() => {
     if (!draftKey) return
     const box = scroller.current
-    const card = hot.current
+    const card = hot.current ?? box?.querySelector<HTMLElement>(`[data-ymd="${changedDay}"] .is-changed`)
     if (!card || !box?.scrollTo) return
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    box.scrollTo({ top: Math.max(0, card.offsetTop + (list.current?.offsetTop ?? 0) - box.clientHeight / 2 + 60), behavior: calm ? 'auto' : 'smooth' })
+    const top = card.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    box.scrollTo({ top: Math.max(0, top - box.clientHeight / 2 + 60), behavior: calm ? 'auto' : 'smooth' })
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once per draft
   }, [draftKey])
 
   const [words, setWords] = useState('')
@@ -169,20 +171,20 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   return (
     <div className="ld" data-testid="live-day">
       <div className="ld-grid">
-      <main className="ld-day" ref={scroller} aria-label="The day">
+      <main className="ld-day" ref={scroller} aria-label={stretch ? 'The days' : 'The day'}>
         <header className="ld-hero">
           <img src="/town/in-park.jpg" alt="" />
           <div className="ld-hero-bar">
             <button type="button" onClick={onClose}><ChevronLeft size={20} aria-hidden="true" />Today page</button>
             <span>
-              <button type="button" onClick={() => onDateChange(shift(viewedDate, -1))} disabled={!!changeSet} aria-label="Previous day"><ChevronLeft size={20} aria-hidden="true" /></button>
-              <button type="button" onClick={() => onDateChange(shift(viewedDate, 1))} disabled={!!changeSet} aria-label="Next day"><ChevronRight size={20} aria-hidden="true" /></button>
+              <button type="button" onClick={() => page(-1)} disabled={!!changeSet} aria-label={`Previous ${noun}`}><ChevronLeft size={20} aria-hidden="true" /></button>
+              <button type="button" onClick={() => page(1)} disabled={!!changeSet} aria-label={`Next ${noun}`}><ChevronRight size={20} aria-hidden="true" /></button>
             </span>
           </div>
           <div className="ld-hero-words">
             <span>
-              <p>{viewedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}{isToday ? ' · Today' : ''}</p>
-              <h1>{viewedDate.toLocaleDateString('en-US', { weekday: 'long' })}</h1>
+              <p>{names?.dates ?? `${viewedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}${isToday ? ' · Today' : ''}`}</p>
+              <h1>{names?.title ?? viewedDate.toLocaleDateString('en-US', { weekday: 'long' })}</h1>
             </span>
             <span className={`ld-state${saved ? ' is-saved' : ''}`} role="status">{state}</span>
           </div>
@@ -193,7 +195,12 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           <button type="button" onClick={() => setPutAway(answer!.id)}>Done</button>
         </section>}
         <div className="ld-body">
+          {onRange && <RangeSwitch mode={mode} from={stretch?.from} to={stretch?.to} locked={!!changeSet}
+            onDay={() => onRange({ day: firstDay })} onWeekend={() => onRange(weekendOf(firstDay, today))} onLonger={() => onRange({ from: firstDay, to: shiftYmd(firstDay, 6) })}
+            onDates={(from, to) => { const next = stretchFrom(from, to) ?? (from !== stretch?.from && stretchFrom(from, shiftYmd(from, lengthOf(stretch!) - 1))); if (next) onRange(next) }} />}
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
+          {view && <StretchDays view={view} hot={changedDay} draft={changeSet?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
+          {!view && <>
           {prep}
           {planned.length > 0 && <div className="ld-kids">
             <p>{planned.map((k) => <span key={k.name}><b>{k.name}’s day</b> {k.line}</span>)}</p>
@@ -212,16 +219,17 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
               {l.tag ? <span className="ld-tag">{l.tag}</span> : <div className="ld-side">{actions(l.itemId, false)}</div>}
             </li>)}</ul>
           </section>}
-          {day.kids.map((k) => <section key={k.key} className="ld-loose ld-kidnote" aria-label={k.title}>
+          </>}
+          {kidNotes.map((k) => <section key={k.key} className="ld-loose ld-kidnote" aria-label={k.title}>
             <h2>{k.title}</h2>
             <ul>{k.lines.map((l) => <li key={l}>{l}</li>)}</ul>
             {k.hidden && <p>Only for you. They never see this.</p>}
           </section>)}
-          {day.also.length > 0 && <section className="ld-loose" aria-label="Also changing">
+          {also.length > 0 && <section className="ld-loose" aria-label="Also changing">
             <h2>Also changing</h2>
-            <ul>{day.also.map((a) => <li key={a.key} className="is-changed"><span>{a.title}</span><span className="ld-tag">{a.where}</span></li>)}</ul>
+            <ul>{also.map((a) => <li key={a.key} className="is-changed"><span>{a.title}</span><span className="ld-tag">{a.where}</span></li>)}</ul>
           </section>}
-          {dinner && <p className="ld-dinner"><b>Dinner</b> {dinner}</p>}
+          {!view && dinner && <p className="ld-dinner"><b>Dinner</b> {dinner}</p>}
         </div>
       </main>
 
@@ -230,17 +238,17 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           {said.length > 0 && <button type="button" onClick={talk.fresh} disabled={talk.busy}>New talk</button>}</header>
         <div className="ld-words" ref={talkBox} aria-live="polite">
           {said.length === 0 && !talk.busy && <div className="ld-start">
-            <p>Tell me about the day. It changes as we talk, and nothing is saved until you say so.</p>
-            {STARTERS.map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
+            <p>{mode === 'day' ? 'Tell me about the day. It changes' : mode === 'weekend' ? 'Tell me what you’d like the weekend to be. It changes' : 'Tell me about these days: a trip, a break, or just time off. They change'} as we talk, and nothing is saved until you say so.</p>
+            {(mode === 'day' ? STARTERS : mode === 'weekend' ? WEEKEND_STARTERS : LONGER_STARTERS).map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
           </div>}
           {said.map((m) => <ChatMessage key={m.id} message={m} onSourceClick={talk.onSourceClick} />)}
           {talk.busy && <p className="ld-wait" role="status">Thinking…</p>}
-          {talk.error && !talk.busy && <p className="ld-error" role="alert">That didn’t go through. Your day is unchanged; try saying it again.</p>}
+          {talk.error && !talk.busy && <p className="ld-error" role="alert">That didn’t go through. Nothing has changed; try saying it again.</p>}
         </div>
         <footer>
           {changeSet?.message && <p className="ld-error" role="alert">{changeSet.message}</p>}
           {(changeSet || (saved && receipt?.undoable)) && <div className="ld-actions">
-            {changeSet && <button type="button" className="ld-save" disabled={!canSave} onClick={() => void approveChangeSet()}>{saving ? 'Saving…' : changeSet.recoverable ? 'Check save' : 'Save the day'}</button>}
+            {changeSet && <button type="button" className="ld-save" disabled={!canSave} onClick={() => void approveChangeSet()}>{saving ? 'Saving…' : changeSet.recoverable ? 'Check save' : `Save the ${noun}`}</button>}
             <button type="button" onClick={stepBack} disabled={saving || talk.busy}>Undo</button>
             {changeSet && <button type="button" onClick={dismissChangeSet} disabled={saving || talk.busy}><X size={16} aria-hidden="true" />Start over</button>}
           </div>}

@@ -2,6 +2,7 @@ import { isPicturePage } from '@/lib/today/todayLook';
 import { applyWithCalendar } from '@/lib/canvas/calendarMoves';
 import { applyWithKids } from '@/lib/canvas/kidChanges';
 import { liveDayAt, LiveTalkProvider } from '@/contexts/LiveTalkContext';
+import { liveStretchAt } from '@/lib/today/stretch';
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { eventItemKey } from '@/types/timeline';
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
@@ -298,7 +299,10 @@ function ShellLayoutInner({ children }: Props) {
   // Talking through one day as pictures (/today?live=1): the page draws the
   // conversation beside the day, and every change waits on the draft.
   const liveDate = liveDayAt(location.pathname, location.search, localYmd(new Date()));
-  const liveDay = useMemo(() => (liveDate ? { date: liveDate, cancels: true, kids: true } : undefined), [liveDate]);
+  // Several days, or one. A kid's hour-by-hour day is only on the one-day page.
+  const stretch = liveStretchAt(location.pathname, location.search);
+  const [liveFrom, liveTo] = [stretch?.from ?? liveDate, stretch?.to];
+  const liveDay = useMemo(() => (!liveFrom ? undefined : liveTo ? { date: liveFrom, to: liveTo, cancels: true } : { date: liveFrom, cancels: true, kids: true, spans: true }), [liveFrom, liveTo]);
   const live = !!liveDay;
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
   const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {

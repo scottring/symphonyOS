@@ -184,3 +184,24 @@ describe('HomeViewContainer — the Week session reads last week’s events too'
     expect(await fetchedFrom('/week?review=1&date=2026-10-21')).toBe('2026-10-11')
   })
 })
+
+describe('HomeViewContainer — several days open for talking', () => {
+  const was = { connected: s.calendar.isConnected, fetch: s.calendar.fetchEvents }
+  afterEach(() => {
+    s.calendar.isConnected = was.connected; s.calendar.fetchEvents = was.fetch
+    window.history.replaceState({}, '', '/')
+  })
+  it('reads the calendar for all of them, and for one day otherwise', async () => {
+    const span = async (url: string) => {
+      const fetchEvents = vi.fn(async () => undefined)
+      s.calendar.isConnected = true; s.calendar.fetchEvents = fetchEvents
+      window.history.replaceState({}, '', url)
+      const view = render(<HomeViewContainer />)
+      await act(async () => {})
+      view.unmount()
+      return (fetchEvents.mock.calls.at(-1) as unknown as [Date, Date]).map(localYmd)
+    }
+    expect(await span('/today?live=1&from=2027-02-12&to=2027-02-14')).toEqual(['2027-02-12', '2027-02-15'])
+    expect(await span('/today?date=2027-02-13&from=2027-02-12&to=2027-02-14')).toEqual(['2027-02-13', '2027-02-14'])
+  })
+})

@@ -66,6 +66,8 @@ export interface ChangeOp {
   title: string
   /** YYYY-MM-DD. For routine_skip/move/who: the occurrence's own day. */
   date?: string
+  /** add with a date and no time: the last day of something that runs over several. */
+  endsOn?: string
   /** add: a school item, so the wall shows it where it looks: homework (due
    *  that day), bring (goes in the bag that day) or paper (to sign and return
    *  by that day). Needs a date. */
@@ -230,7 +232,7 @@ const DAYS_ERROR = "days must be a non-empty list of 'sun', 'mon', 'tue', 'wed',
 
 /** In a guided session (`guide`) an item is placed by list, period, life area
  *  and day, never under another item: goal_id and parent_id are refused. */
-export function changeSetFromInput(input: Record<string, unknown>, key: string, opts: { guide?: boolean; /** Kid changes come too: no ops is fine. */ kids?: boolean } = {}): { set: ChangeSet } | { error: string } {
+export function changeSetFromInput(input: Record<string, unknown>, key: string, opts: { guide?: boolean; /** Kid changes come too: no ops is fine. */ kids?: boolean; /** Several days are open for talking: an add may run over them. */ stretch?: boolean } = {}): { set: ChangeSet } | { error: string } {
   const raw = Array.isArray(input.ops) ? input.ops : opts.kids && input.ops == null ? [] : null
   if (!raw || (!raw.length && !opts.kids)) return { error: 'Provide at least one op' }
   if (raw.length > MAX_OPS) return { error: `Propose at most ${MAX_OPS} changes at a time` }
@@ -324,6 +326,13 @@ export function changeSetFromInput(input: Record<string, unknown>, key: string, 
       const time = realTime(o.time)
       if (!time) return { error: `Op ${i + 1}: time must be HH:MM (24-hour)` }
       base.time = time
+    }
+    if (o.ends_on !== undefined && o.ends_on !== null) {
+      // Only that view can draw and save it; elsewhere it would quietly become one day.
+      if (!opts.stretch) return { error: `Op ${i + 1}: ends_on is only for when several days are on screen. Leave it out.` }
+      const last = realDate(o.ends_on)
+      if (op !== 'add' || !base.date || base.time || !last || last <= base.date) return { error: `Op ${i + 1}: ends_on is for an add with a date and no time: the last day, after date` }
+      base.endsOn = last
     }
     if (o.school !== undefined && o.school !== null) {
       if (op !== 'add') return { error: `Op ${i + 1}: school is for an add only` }
@@ -750,7 +759,7 @@ export function changeCardNote(raw: unknown): string {
   const ops = (Array.isArray(c.ops) ? c.ops : []).slice(0, MAX_OPS).flatMap((o) => {
     if (!o || typeof o !== 'object') return []
     const r = o as Record<string, unknown>
-    return [{ op: str(r.op, 16), title: str(r.title, 300), where: str(r.where, 60), ...(typeof r.taskId === 'string' ? {taskId:str(r.taskId, 40)} : {}), ...(typeof r.date === 'string' ? {date:str(r.date, 10)} : {}), ...(typeof r.time === 'string' ? {time:str(r.time, 5)} : {}), ...(typeof r.question === 'string' ? {question:str(r.question, MAX_QUESTION)} : {}), ...(typeof r.eventId === 'string' ? {event_id:str(r.eventId, 200)} : {}), ...(typeof r.routineId === 'string' ? {routine_id:str(r.routineId, 40)} : {}), ...(typeof r.toDate === 'string' ? {to_date:str(r.toDate, 10)} : {}), ...(typeof r.minutes === 'number' ? {minutes:r.minutes} : {}) }]
+    return [{ op: str(r.op, 16), title: str(r.title, 300), where: str(r.where, 60), ...(typeof r.taskId === 'string' ? {taskId:str(r.taskId, 40)} : {}), ...(typeof r.date === 'string' ? {date:str(r.date, 10)} : {}), ...(typeof r.endsOn === 'string' ? {endsOn:str(r.endsOn, 10)} : {}), ...(typeof r.time === 'string' ? {time:str(r.time, 5)} : {}), ...(typeof r.question === 'string' ? {question:str(r.question, MAX_QUESTION)} : {}), ...(typeof r.eventId === 'string' ? {event_id:str(r.eventId, 200)} : {}), ...(typeof r.routineId === 'string' ? {routine_id:str(r.routineId, 40)} : {}), ...(typeof r.toDate === 'string' ? {to_date:str(r.toDate, 10)} : {}), ...(typeof r.minutes === 'number' ? {minutes:r.minutes} : {}) }]
   })
   const asked = ops.some((o) => 'question' in o)
   const draft = c.state === 'pending' && c.draft && typeof c.draft === 'object' ? c.draft as Record<string, unknown> : undefined
@@ -789,6 +798,7 @@ export const PROPOSE_CHANGES_TOOL = {
             name: { type: 'string', description: 'routine_add: the name; routine_change: a new name' },
             date: { type: 'string', description: 'YYYY-MM-DD: place; optional for add; routine_skip/move/who: the occurrence\'s day' },
             school: { type: 'string', enum: [...SCHOOL_KINDS], description: 'add, for a child\'s school item (needs date): homework = work or a test to prepare for, dated the day it is due; bring = something to take to school, dated the day it goes in the bag; paper = a form to sign and return, dated the day it is due back. Leave it off events (field trips, early dismissal, picture day) and everything else.' },
+            ends_on: { type: 'string', description: 'add, only when told several days are on screen: YYYY-MM-DD, the last day of something that fills several days (a trip). Needs date, and no time.' },
             to_date: { type: 'string', description: 'routine_move: YYYY-MM-DD the occurrence moves to' },
             time_source: { type: 'string', description: 'Onboarding routine_add only: short verbatim user clause naming this routine and its exact clock. Omit for flexible times.' },
           time: { type: ['string', 'null'], description: 'HH:MM 24-hour (optional: place, add, routine_move, routine_add; routine_change: null means any time of day)' },

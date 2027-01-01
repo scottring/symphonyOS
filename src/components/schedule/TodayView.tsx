@@ -88,6 +88,9 @@ import { SetupAskCard } from '@/components/setup/SetupAskCard'
 import { canActOn } from '@/lib/today/cardActions'
 import { CardActions } from '@/components/today-picture/CardActions'
 import { LiveDay } from '@/components/today-picture/LiveDay'
+import { LiveStretch } from '@/components/today-picture/LiveStretch'
+import { stretchFrom, type Stretch } from '@/lib/today/stretch'
+import { calendarDinner } from '@/lib/today/savedDays'
 import { useLiveKids } from '@/hooks/useLiveKids'
 import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { TodayPicture } from '@/components/today-picture/TodayPicture'
@@ -473,13 +476,10 @@ export function TodayView({
   const plannedDinners = usePlannedDinners(viewedDate, 1)
   const planned = plannedDinners.get(localYmd(viewedDate))
   const viewedKey = localYmd(viewedDate)
-  const calendarDinner = planned ? null : events.find((e) => {
-    const start = e.start_time ?? e.startTime
-    return /^dinner\s*[—:–-]\s*/i.test(e.title ?? '') && !!start && localYmd(new Date(start)) === viewedKey
-  })
+  const fromCalendar = planned ? null : calendarDinner(events, viewedKey)
   const dinner = planned
     ? { title: planned.title, href: plannedMealHref(planned) }
-    : calendarDinner ? { title: (calendarDinner.title ?? '').replace(/^dinner\s*[—:–-]\s*/i, '').trim(), href: '/meals/plan' } : null
+    : fromCalendar !== null ? { title: fromCalendar, href: '/meals/plan' } : null
   const dinnerLink = dinner && (
     <Link to={dinner.href} className="today-dinner" title={dinner.href.startsWith('/meals/cook') ? 'Open the recipe' : 'Open the meal plan'}>
       Dinner · {dinner.title}
@@ -856,10 +856,18 @@ export function TodayView({
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const liveTalk = useLiveTalk()
-  const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk)
+  // Several days at once: a weekend, a trip, a school break (stretch.ts).
+  const stretch = liveTalk && dayParams.get('live') === '1' ? stretchFrom(dayParams.get('from'), dayParams.get('to')) : null
+  const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk && !stretch)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(picture ? userId : null, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
-  const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
+  const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else for (const k of ['live', 'from', 'to']) next.delete(k); return next })
+  const setRange = (to: Stretch | { day: string }) => setDayParams((prev) => {
+    const next = new URLSearchParams(prev)
+    if ('day' in to) { next.delete('from'); next.delete('to'); next.set('date', to.day) }
+    else { next.set('from', to.from); next.set('to', to.to) }
+    return next
+  })
   // A prepared line taken to the conversation: said once the day is open for talking.
   const [prepAsk, setPrepAsk] = useState<string | null>(null)
   useEffect(() => {
@@ -1440,6 +1448,15 @@ export function TodayView({
     onAdd: ctx.onCreateTaskParsed && (async (title) => (await ctx.onCreateTaskParsed!({ title, scheduledFor: data.isToday ? null : viewedDate, isAllDay: true })) !== false),
   } : undefined
 
+  const calendarNote = calendarLoading || (stretch && calendarFetching) ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null
+  if (picture && liveTalk && stretch) {
+    return (
+      <LiveStretch key={stretch.from} stretch={stretch} base={todayInput} allRoutines={allRoutines ?? routines} talk={liveTalk} calendarNote={calendarNote} whoOf={whoOf} onRange={setRange}
+        // The details open on that day, so a tick or a skip there lands on it.
+        onSelect={(id, ymd) => { if (ymd) setDayParams((prev) => { const next = new URLSearchParams(prev); next.set('date', ymd); return next }, { replace: true }); handleSelectItem(id) }}
+        onDateChange={onDateChange} onClose={() => setLive(false)} />
+    )
+  }
   if (picture && liveTalk) {
     // The day as saved: LiveDay applies the draft itself, so what moves is drawn moving.
     const sections: DaySection[] = ['allday', 'unscheduled']
@@ -1449,7 +1466,7 @@ export function TodayView({
         todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
         dinner={dinner?.title}
         prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
-        calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
+        calendarNote={calendarNote} onRange={setRange}
         kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
   }
