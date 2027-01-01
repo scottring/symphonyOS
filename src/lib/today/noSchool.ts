@@ -14,23 +14,14 @@
 import type { Routine } from '@/types/actionable'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import { eventDays } from '@/lib/week/journalSpread'
-import { parseSpecials } from './specials'
+import { isNoSchoolTitle, parseSpecials } from '../../../supabase/functions/_shared/noSchool'
 import { localYmd } from '@/lib/cadence/config'
-
-/** "No school", "Schools closed", "No classes", a teacher work or
- *  professional-development day. An event merely named for a holiday
- *  ("Election Day") is not enough: plenty of holidays have school. */
-const NO_SCHOOL = /\bno\s+school\b|\bschools?\s+(?:is\s+|are\s+)?closed\b|\bno\s+classes\b|\b(?:teacher|staff)\s+(?:work|planning|professional(?:\s+development)?)\s+day\b|\bprofessional\s+development\s+day\b|\bschool\s+holiday\b/i
-
-// Require explicit school context. A family vacation, break camp, or the
-// first day back must not silently cancel a pickup.
-const SCHOOL_BREAK = /^(?:school\s+(?:(?:winter|fall|autumn|spring|summer|holiday|thanksgiving|mid[- ]?winter)\s+)?(?:break|vacation)|(?:winter|fall|spring|summer)\s+school\s+break)$/i
 
 /** The calendar entry that makes `day` a no-school day, or null. */
 export function noSchoolReason(events: readonly CalendarEvent[], day: Date): string | null {
   const key = localYmd(day)
   for (const e of events) {
-    if (!NO_SCHOOL.test(e.title ?? '') && !SCHOOL_BREAK.test(e.title?.trim() ?? '')) continue
+    if (!isNoSchoolTitle(e.title)) continue
     // All-day entries only (a timed "no school assembly" is not the day).
     const span = eventDays(e)
     if (span?.allDay && span.first <= key && key <= span.last) return e.title.trim()
@@ -50,6 +41,16 @@ export function schoolAwareDayEvents(events: readonly CalendarEvent[], day: Date
       if (span?.allDay) return event.title.trim() === reason && span.first <= key && key <= span.last
     }
     return localYmd(new Date(start)) === key
+  })
+}
+
+/** A range of days (the week) without the specials of its no-school days. */
+export function withoutClosedDaySpecials(events: CalendarEvent[]): CalendarEvent[] {
+  if (!events.some((e) => isNoSchoolTitle(e.title))) return events
+  return events.filter((event) => {
+    if (!parseSpecials(event.title ?? '')) return true
+    const first = eventDays(event)?.first
+    return !first || !noSchoolReason(events, new Date(`${first}T12:00:00`))
   })
 }
 

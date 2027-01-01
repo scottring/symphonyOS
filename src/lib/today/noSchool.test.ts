@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isSchoolRoutine, noSchoolReason, schoolRoutinesOff } from './noSchool'
+import { isSchoolRoutine, noSchoolReason, schoolRoutinesOff, withoutClosedDaySpecials } from './noSchool'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 
 const tue = new Date(2026, 10, 3, 9, 0)
@@ -71,4 +71,14 @@ it('flags only the school leg of a break-day task and respects the date override
   for (const title of ['Skating', 'Pick up kids from school camp', 'Pick up school supplies', 'Walk home']) {
     expect(pickupConflict(events, { ...task, title }, false)).toBe(false)
   }
+})
+
+describe('withoutClosedDaySpecials', () => {
+  it('drops specials inside the break and keeps the first day back', () => {
+    const brk = allDay('School Winter Break', '2026-12-23', '2027-01-04')
+    const tueBefore = allDay('Specials — Ella: Library · Kaleb: Art', '2026-12-22', '2026-12-23')
+    const thuOff = allDay('Specials — Ella: PE · Kaleb: Music', '2026-12-31', '2027-01-01')
+    const monBack = allDay('Specials — Ella: Visual Art · Kaleb: PE', '2027-01-04', '2027-01-05')
+    expect(withoutClosedDaySpecials([brk, tueBefore, thuOff, monBack])).toEqual([brk, tueBefore, monBack])
+  })
 })

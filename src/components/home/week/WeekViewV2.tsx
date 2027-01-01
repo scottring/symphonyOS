@@ -74,6 +74,7 @@ import { weekRhythm, rhythmLines } from '@/lib/week/weekRhythm'
 import { densityDescription } from '@/lib/planning/dayDensity'
 import { dayFreeWindows, formatFree } from '@/lib/week/dayShape'
 import { parseSpecials } from '@/lib/today/specials'
+import { withoutClosedDaySpecials } from '@/lib/today/noSchool'
 import { unhomedRoutines } from '@/lib/week/unhomedRoutines'
 import { buildShelf, type ShelfGroup } from '@/components/canvas/week/weekShelf'
 import { WeekCanvas, type CanvasDay, type CanvasDayItem, type WeekCanvasWriters, type WeekLaterSheet } from '@/components/canvas/week/WeekCanvas'
@@ -192,7 +193,7 @@ const weekIsCurrentFor = (anchor: Date) => sameDay(anchor, weekStartAnchor(new D
 export function WeekViewV2(props: WeekViewV2Props) {
   const {
     tasks: listedTasks,
-    events,
+    events: givenEvents,
     sources,
     routines,
     weekStart,
@@ -219,6 +220,8 @@ export function WeekViewV2(props: WeekViewV2Props) {
   // A step planned for a week or given a day is week work, even when it is
   // a subtask still nested under its line (spec 2026-10-19).
   const tasks = useMemo(() => withPlacedSubtasks(listedTasks), [listedTasks])
+  // No school, no specials — as on Today and the wall (lib/today/noSchool.ts).
+  const events = useMemo(() => withoutClosedDaySpecials(givenEvents), [givenEvents])
 
   // Create-gesture wiring
   const navigate = useNavigate()
