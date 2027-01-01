@@ -22,7 +22,7 @@ const items = [
   item({ id: 'event-g3', type: 'event', title: 'Skating lessons', location: 'City rink', startTime: at(17), endTime: at(18), assignedTo: 'Mia' }),
   item({ id: 'routine-r1', type: 'routine', title: 'Leave for school pickup', startTime: at(17, 15), assignedTo: 'Mia', originalRoutine: { id: 'r1' } as TimelineItem['originalRoutine'] }),
 ]
-const todo = [item({ id: 'task-t1', type: 'task', title: 'Return the library books' })]
+const todo = [item({ id: 'task-t1', type: 'task', title: 'Return the library books' }), item({ id: 'task-t2', type: 'task', title: 'Talk with Robin about the spring camp forms, then answer the office' }), item({ id: 'task-t3', type: 'task', title: 'Order new skate laces', completed: true })]
 const pickup = { op: 'routine_move', title: 'Leave for school pickup', routineId: 'r1', date: YMD, toDate: YMD, time: '16:15' } as const
 const guitar = (time: string) => ({ op: 'add', title: 'Guitar', date: YMD, time, minutes: 60 }) as const
 // Liam's day, and what talking changes in it.
@@ -57,8 +57,10 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
+  const [ticked, setTicked] = useState<string[]>([])
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam, mia] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam, mia] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+    onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)

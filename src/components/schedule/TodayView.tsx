@@ -1471,7 +1471,7 @@ export function TodayView({
         dinner={dinner?.title}
         prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
         calendarNote={calendarNote} onRange={setRange}
-        kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
+        kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onToggleDone={toggleDayItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
   }
 

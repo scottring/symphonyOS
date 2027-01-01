@@ -21,6 +21,18 @@ const say = async (text: string, reply: RegExp) => {
 const row = (title: string) => within(screen.getByLabelText('The day')).getByText(title).closest('li')!
 
 describe('LiveDay', () => {
+  it('ticks things off under Any time, in place (Scott, 2027-01-01)', async () => {
+    render(<LiveDaySample />)
+    const list = screen.getByRole('region', { name: 'Any time' })
+    const order = () => within(list).getAllByRole('listitem').map((li) => li.textContent?.slice(0, 12))
+    const was = order()
+    expect(within(list).getByText('Order new skate laces').closest('li')).toHaveClass('is-done')
+    await userEvent.click(within(list).getByRole('button', { name: 'Mark Return the library books done' }))
+    expect(within(list).getByText('Return the library books').closest('li')).toHaveClass('is-done')
+    expect(order()).toEqual(was)
+    await userEvent.click(within(list).getByRole('button', { name: 'Mark Return the library books not done' }))
+    expect(within(list).getByText('Return the library books').closest('li')).not.toHaveClass('is-done')
+  })
   it('marks late work with the day it was for, on today only', () => {
     const today = new Date(2027, 0, 1), t = { id: 'l1', title: 'Return the cake stand', completed: false, scheduledFor: new Date(2026, 11, 21) }
     const todo = [{ id: 'task-l1', type: 'task', title: t.title, startTime: null, endTime: null, completed: false, originalTask: t } as unknown as TimelineItem]
