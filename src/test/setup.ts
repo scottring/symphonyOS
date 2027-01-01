@@ -29,6 +29,8 @@ vi.mock('@/lib/supabase', () => {
       limit: () => chain,
       select: () => chain,
       single: () => Promise.resolve({ data: data[0] || null, error }),
+      // Missing, it failed a release by timing alone (the day prep's read, 2027-01-01).
+      maybeSingle: () => Promise.resolve({ data: data[0] || null, error }),
       // Intermediate chains are awaitable too (e.g. .eq().order().limit())
       then: (resolve: (v: { data: any[]; error: any }) => void) => resolve({ data, error }),
     }
