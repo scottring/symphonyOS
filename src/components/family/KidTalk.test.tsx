@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDLE_MS, PAUSE_MS, STUCK_MS } from '@/hooks/useHandsFree'
 import { NO_DRAFT, type TalkSaved } from '@/lib/kids/kidTalk'
-import { KidTalk, type KidTalkProps } from './KidTalk'
+import { ASK_MS, KidTalk, type KidTalkProps } from './KidTalk'
 
 class Rec {
   static all: Rec[] = []
@@ -89,4 +89,10 @@ it('gives the words back when it could not be reached', async () => {
   show({ onAsk: vi.fn().mockResolvedValue(null) })
   fireEvent.click(screen.getByRole('button', { name: 'He’s melting down.' })); await wait(0)
   expect((screen.getByLabelText('Or type to Symphony') as HTMLTextAreaElement).value).toBe('He’s melting down.')
+})
+it('stops waiting for an answer that never comes', async () => {
+  show({ onAsk: vi.fn(() => new Promise(() => {})) })
+  fireEvent.click(screen.getByRole('button', { name: 'He’s melting down.' })); await wait(ASK_MS)
+  expect(screen.getByRole('alert').textContent).toMatch(/didn’t go through/)
+  expect(screen.queryByText('Thinking…')).toBeNull()
 })

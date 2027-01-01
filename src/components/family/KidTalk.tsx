@@ -20,6 +20,8 @@ export interface KidTalkProps {
 }
 
 const EXAMPLES = { morning: ['Help me plan today.', 'He’s up early and already asking for screens.'], day: ['He did great at lunch.', 'We’re running half an hour late.', 'He’s melting down.'], evening: ['Here’s how today went.', 'We need a deal for tonight.'] }
+/** A whole new day takes about 20 seconds; past this, say so rather than think forever. */
+export const ASK_MS = 60_000
 const FAILED = 'That didn’t go through. Nothing changed; say it again or tap Send.'
 
 export function KidTalk({ name, now, saved, onAsk, onSave }: KidTalkProps) {
@@ -49,7 +51,9 @@ export function KidTalk({ name, now, saved, onAsk, onSave }: KidTalkProps) {
     setBusy('ask'); setProblem(null)
     const before = at.current.talk
     keep([...before, { role: 'user', content: said }], at.current.draft)
-    const raw = await onAsk(at.current.talk, at.current.draft).catch(() => null)
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const raw = await Promise.race([onAsk(at.current.talk, at.current.draft).catch(() => null), new Promise<null>((r) => { timer = setTimeout(() => r(null), ASK_MS) })])
+    clearTimeout(timer)
     const got = applyTalk(raw, at.current.draft, at.current.saved)
     if (!got) { keep(before, at.current.draft); setWords((w) => (w ? `${said} ${w}` : said)); setProblem(FAILED) }
     else {
