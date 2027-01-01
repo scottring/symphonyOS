@@ -33,6 +33,11 @@ export default function TodaySample() {
     item('task-5', 'Pack lunches for tomorrow', ['Sam']),
     item('task-6', 'Call the dentist about Tuesday', ['Alex']),
     item('task-7', 'Send the club newsletter draft', ['Alex']),
+    ...([['late-1', 'Answer the piano teacher about spring lessons', 1, true], ['late-2', 'Return the borrowed cake stand', 2], ['late-3', 'Take the coats to the cleaner', 4],
+      ['late-4', 'Look at the camp forms together', 6, true], ['late-5', 'Order new skate laces', 9], ['late-6', 'Thank-you note for the coach', 11]] as const).map(([id, title, ago, due]) => {
+      const was = new Date(at(0).getTime() - ago * 86_400_000), i = item(id, title, ['Alex'])
+      return { ...i, originalTask: { ...i.originalTask, id, title, completed: i.completed, ...(due ? { dueOn: was } : { scheduledFor: was }) } } as TimelineItem
+    }),
   ] : []
   return <SampleActions members={members}>
     <div style={{ textAlign: 'center', fontSize: 13, background: '#173d42', color: 'white', padding: 4 }}>Preview · Sample data</div>

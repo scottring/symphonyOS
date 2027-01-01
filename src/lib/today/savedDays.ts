@@ -7,6 +7,7 @@ import type { DaySection } from '@/lib/timeUtils'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import { localYmd, parseLocalYmd } from '@/lib/cadence/config'
 import { computeTodayData } from './computeTodayData'
+import { lateItems, lateSince } from './late'
 import { deferredInRoutineIds } from './deferredRoutines'
 import { splitDayRoutines } from './dayRoutines'
 import { routinesForViewedDate } from './routinesForDate'
@@ -40,17 +41,22 @@ export function savedDays({ days, base, instances, allRoutines, routinesOn, dinn
     const viewedDate = parseLocalYmd(ymd)
     const dateInstances = instancesOn(instances, ymd)
     const off = new Set(dateInstances.flatMap((i) => (i.entity_type === 'calendar_event' && (i.status === 'skipped' || i.status === 'deferred') ? [i.entity_id] : [])))
-    const { grouped } = computeTodayData({
+    const data = computeTodayData({
       ...base, viewedDate, dateInstances,
       events: base.events.filter((e) => !off.has(e.google_event_id || e.id)),
       routines: routinesForViewedDate(routinesOn(viewedDate), allRoutines, dateInstances, viewedDate),
     })
+    const { grouped } = data
     const split = splitDayRoutines(TIMED.flatMap((s) => grouped[s] ?? []), { placed: deferredInRoutineIds(dateInstances, viewedDate) })
     const allday = grouped.allday ?? []
+    const listed = [...allday, ...(grouped.unscheduled ?? [])].filter((i) => i.type !== 'event' && !i.isSubtask)
+      // Due on a later day of the stretch: it stands there, not here too.
+      .filter((i) => { const t = i.originalTask; return !(t?.dueOn && !t.completed && !lateSince(t, viewedDate) && localYmd(t.dueOn) > ymd && days.includes(localYmd(t.dueOn)) && !(t.scheduledFor && localYmd(t.scheduledFor) === ymd)) })
     return {
       ymd,
       items: [...split.grid, ...split.quiet].filter((i) => !i.originalRoutine?.background),
-      todo: [...allday, ...(grouped.unscheduled ?? [])].filter((i) => i.type !== 'event' && !i.isSubtask),
+      // Late work is on today alone: both pools are empty on any other day.
+      todo: [...listed, ...lateItems(data, listed).filter((i) => !i.completed)],
       allDay: allday.filter((i) => i.type === 'event' && !parseSpecials(i.title) && !DINNER.test(i.title)).map((i) => ({ id: i.id, title: i.title })),
       dinner: dinners.get(ymd)?.title ?? calendarDinner(base.events, ymd),
     }

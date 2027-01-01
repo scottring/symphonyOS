@@ -16,14 +16,21 @@ export function daysUntil(due: Date, viewed: Date): number {
   return dayNumber(due) - dayNumber(viewed)
 }
 
-/** On the viewed day's To do: open and due within the lead days (or overdue,
- *  looking at today or later), or ticked off on that very day. */
-export function isDueSoon(task: Pick<Task, 'dueOn' | 'completed' | 'completedAt'>, viewed: Date): boolean {
+/** On the viewed day's To do: open and due within the lead days (or overdue),
+ *  or ticked off on that very day. A task planned for a day still to come waits
+ *  for that day, and a day ahead holds only what is due on it: every late task
+ *  used to repeat on every day to come (Scott, 2027-01-01). */
+export function isDueSoon(task: Pick<Task, 'dueOn' | 'completed' | 'completedAt' | 'scheduledFor'> & Partial<Pick<Task, 'bucket' | 'updatedAt'>>, viewed: Date, now: Date = new Date()): boolean {
   if (!task.dueOn) return false
   const days = daysUntil(task.dueOn, viewed)
   if (task.completed) {
     return !!task.completedAt && daysUntil(task.completedAt, viewed) === 0 && days <= DUE_LEAD_DAYS
   }
+  const planned = task.scheduledFor
+  // Put on Later after its date had passed: that was the answer.
+  if (task.bucket === 'someday' && !planned && task.updatedAt && days < 0 && daysUntil(task.dueOn, task.updatedAt) < 0) return false
+  if (daysUntil(viewed, now) > 0) return days === 0 && !(planned && daysUntil(planned, now) >= 0)
+  if (planned && daysUntil(planned, viewed) > 0) return false
   return days <= DUE_LEAD_DAYS
 }
 

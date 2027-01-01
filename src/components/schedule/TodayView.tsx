@@ -97,6 +97,7 @@ import { TodayPicture } from '@/components/today-picture/TodayPicture'
 import { TodayRoutineChecklist } from './TodayRoutineChecklist'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
 import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
+import { lateItems } from '@/lib/today/late'
 import { useHideForToday } from '@/components/routine/useHideForToday'
 import { splitDayRoutines, quietBands } from '@/lib/today/dayRoutines'
 import { deferredInRoutineIds } from '@/lib/today/deferredRoutines'
@@ -1449,6 +1450,9 @@ export function TodayView({
   } : undefined
 
   const calendarNote = calendarLoading || (stretch && calendarFetching) ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null
+  // Late work stays on today's list until it is done, moved or let go.
+  const withLate = (list: TimelineItem[]) => [...list, ...lateItems(data, [...list, ...agendaItems]).filter(notHidden)]
+
   if (picture && liveTalk && stretch) {
     return (
       <LiveStretch key={stretch.from} stretch={stretch} base={todayInput} allRoutines={allRoutines ?? routines} talk={liveTalk} calendarNote={calendarNote} whoOf={whoOf} onRange={setRange}
@@ -1463,7 +1467,7 @@ export function TodayView({
     return (
       <LiveDay talk={liveTalk} viewedDate={viewedDate} isToday={data.isToday}
         items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
-        todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
+        todo={withLate(sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask))}
         dinner={dinner?.title}
         prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
         calendarNote={calendarNote} onRange={setRange}
@@ -1499,7 +1503,7 @@ export function TodayView({
         dinner={dinner}
         // Background routines (the quiet bands) are the day's texture, not stops.
         dayItems={agendaItems.filter((i) => !i.originalRoutine?.background)}
-        todo={[...pictureTodo, ...finished]}
+        todo={withLate([...pictureTodo, ...finished])}
         comingUp={comingUpItems}
         loading={loading}
         peopleOf={item => peopleIdsOf(item).flatMap(id => familyMembers.find(m => m.id === id) ?? [])}

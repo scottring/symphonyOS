@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import LiveDaySample from './LiveDaySample'
+import type { ComponentProps } from 'react'
+import type { TimelineItem } from '@/types/timeline'
+import { LiveDay } from './LiveDay'
 import { liveDayAt } from '@/contexts/LiveTalkContext'
 
 vi.mock('@/hooks/useTranscription', () => ({ useTranscription: () => ({ isSupported: false, isTranscribing: false, transcript: [], startTranscription: () => {}, stopTranscription: () => {} }) }))
@@ -9,6 +12,7 @@ vi.mock('@/hooks/useTranscription', () => ({ useTranscription: () => ({ isSuppor
 const mic = vi.hoisted(() => ({ hear: (_: string) => {}, start: vi.fn() }))
 vi.mock('@/hooks/useHandsFree', () => ({ useHandsFree: (hear: (w: string) => void) => { mic.hear = hear; return { supported: true, listening: true, live: '', problem: null, start: mic.start, stop: () => {} } } }))
 
+type LiveDayProps = ComponentProps<typeof LiveDay>
 const say = async (text: string, reply: RegExp) => {
   fireEvent.change(screen.getByLabelText('Talk to Symphony'), { target: { value: text } })
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
@@ -17,6 +21,17 @@ const say = async (text: string, reply: RegExp) => {
 const row = (title: string) => within(screen.getByLabelText('The day')).getByText(title).closest('li')!
 
 describe('LiveDay', () => {
+  it('marks late work with the day it was for, on today only', () => {
+    const today = new Date(2027, 0, 1), t = { id: 'l1', title: 'Return the cake stand', completed: false, scheduledFor: new Date(2026, 11, 21) }
+    const todo = [{ id: 'task-l1', type: 'task', title: t.title, startTime: null, endTime: null, completed: false, originalTask: t } as unknown as TimelineItem]
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const props = { talk, viewedDate: today, items: [], todo, actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    const { rerender } = render(<LiveDay {...props} isToday />)
+    expect(screen.getByText('From Mon, Dec 21')).toBeVisible()
+    rerender(<LiveDay {...props} isToday={false} />)
+    expect(screen.queryByText('From Mon, Dec 21')).toBeNull()
+  })
+
   it('redraws as they talk, steps back one change, and saves only when told', async () => {
     render(<LiveDaySample />)
     expect(screen.getByRole('status')).toHaveTextContent('As planned now')

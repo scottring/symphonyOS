@@ -50,6 +50,22 @@ function setup(over: Partial<TodayPictureProps> = {}) {
 }
 
 describe('TodayPicture', () => {
+  // Scott, 2027-01-01: unfinished work left Today and sat unseen in the Inbox.
+  it('keeps late work on Today, marked with its day, and folds the rest in plain sight', async () => {
+    const late = (n: number) => item({ id: `task-l${n}`, type: 'task', title: `Late thing ${n}`, originalTask: { id: `l${n}`, title: `Late thing ${n}`, scheduledFor: new Date(2026, 11, 4 - n) } as TimelineItem['originalTask'] })
+    const props = setup({ todo: [homework, ...[1, 2, 3, 4, 5, 6, 7].map(late)] })
+    const section = screen.getByRole('region', { name: /^Late/ })
+    expect(within(section).getByRole('heading')).toHaveTextContent('Late 7')
+    expect(within(section).getByText('From Thu, Dec 3')).toBeVisible()
+    expect(within(section).getByText('2 more late')).toBeVisible()
+    expect(within(section).queryByText(homework.title)).toBeNull()
+    await userEvent.click(within(section).getByRole('button', { name: 'Mark Late thing 1 done' }))
+    expect(props.onToggleDone).toHaveBeenCalledWith(expect.objectContaining({ id: 'task-l1' }))
+    cleanup()
+    setup({ isToday: false, todo: [late(1)] })
+    expect(screen.queryByRole('region', { name: /^Late/ })).toBeNull()
+  })
+
   it('filters only responsibilities and keeps the next calendar stop within reach', async () => {
     setup({ members: [iris, ella], meId: iris.id, sentence: null })
     await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), iris.id)

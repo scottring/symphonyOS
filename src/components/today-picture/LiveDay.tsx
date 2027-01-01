@@ -4,6 +4,7 @@
 // day drawn as pictures on the left, the conversation on the right, and the
 // pictures move as the draft changes. Nothing is saved until Save.
 
+import { lateWords } from '@/lib/today/late'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUp, ChevronLeft, ChevronRight, Mic, Square, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
@@ -92,6 +93,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const planned = kids.flatMap((k) => (k.plan ? [{ name: k.name, line: kidLine(k.plan, isToday ? new Date() : null) }] : []))
 
   const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
+  const lateOf = (id: string) => { const t = isToday ? byId.get(id)?.originalTask : undefined; return t && !t.completed ? lateWords(t, viewedDate) : null }
   const actions = (id: string | undefined, drafted: boolean) => {
     const item = id && !drafted ? byId.get(id) : undefined
     return item && actionsFor?.(item)
@@ -220,7 +222,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           {day.loose.length > 0 && <section className="ld-loose" aria-label="Any time">
             <h2>Any time</h2>
             <ul>{day.loose.map((l) => <li key={l.key} className={`${l.tag ? 'is-changed' : ''}${l.done ? ' is-done' : ''}`}>
-              {l.itemId ? <button type="button" onClick={() => onSelect(l.itemId!)}>{l.title}</button> : <span>{l.title}</span>}
+              {l.itemId ? <button type="button" onClick={() => onSelect(l.itemId!)}>{l.title}{!l.tag && lateOf(l.itemId) && <small className="tp-late" style={{ display: 'block' }}>{lateOf(l.itemId)}</small>}</button> : <span>{l.title}</span>}
               {l.tag ? <span className="ld-tag">{l.tag}</span> : <div className="ld-side">{actions(l.itemId, false)}</div>}
             </li>)}</ul>
           </section>}

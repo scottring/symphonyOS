@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { ActionableInstance, Routine } from '@/types/actionable'
 import type { Task } from '@/types/task'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
@@ -34,5 +34,20 @@ describe('savedDays', () => {
     ])
     expect([fri, sat, sun].map((d) => titles(d, 'routine').length)).toEqual([1, 0, 1])
     expect(titles(sat, 'event')).toEqual([])
+  })
+  it('each to-do stands on one day: late work on today alone, the rest where it is due', () => {
+    vi.useFakeTimers(); vi.setSystemTime(new Date(2027, 1, 12, 9))
+    try {
+      const undated = { bucket: 'week', scheduledFor: undefined } as Partial<Task>
+      const tasks = [
+        task('late', 'Answer the piano teacher', { ...undated, dueOn: new Date(2027, 1, 2) }),
+        task('slipped', 'Return the cake stand', { scheduledFor: new Date(2027, 1, 1) }),
+        task('sun', 'Sign the form', { ...undated, dueOn: new Date(2027, 1, 14) }),
+        task('mon', 'Pay for camp', { ...undated, dueOn: new Date(2027, 1, 15) }),
+        task('sat', 'Buy skates', { scheduledFor: new Date(2027, 1, 13), dueOn: new Date(2027, 1, 14) }),
+      ]
+      const days = savedDays({ days: ['2027-02-12', '2027-02-13', '2027-02-14'], base: { ...base, tasks }, instances: [], allRoutines: [], routinesOn: () => [], dinners: new Map() })
+      expect(days.map((d) => d.todo.map((t) => t.title).sort())).toEqual([['Answer the piano teacher', 'Pay for camp', 'Return the cake stand'], ['Buy skates'], ['Sign the form']])
+    } finally { vi.useRealTimers() }
   })
 })

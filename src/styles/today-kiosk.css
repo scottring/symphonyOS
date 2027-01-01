@@ -74,7 +74,8 @@
 .tk .tp-work-bar :is(button, select), .tk .tp-restore button, .tk .tp-hide, .tk .tp-undo, .tk .tp-skipped, .tk .tp-finished summary { color: #fff; }
 .tk .tp-work-bar select { background: #ffffff24; }
 .tk .tp-work-bar option { color: #16232b; }
-.tk .tp-work-bar .tp-gap, .tk .tp-owner.is-open { color: var(--gold); }
+.tk .tp-work-bar .tp-gap, .tk .tp-owner.is-open, .tk .tp-late { color: var(--gold); }
+.tk .tp-late-work h3 { color: #fff; }
 .tk .tp-work .tp-todo li, .tk .tp-restore { border-top-color: #ffffff3d; padding: 6px 0; }
 .tk .tp-work .tp-todo li:first-child { border-top: 0; }
 .tk .tp-todo li.is-dragging { background: #0d3448; }
