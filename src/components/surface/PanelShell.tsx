@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 
 /**
  * Hairline rules with even vertical padding, and no padding at the ends. Applied
@@ -51,6 +52,7 @@ export function PanelShell({
   innerRef,
   children,
 }: PanelShellProps) {
+  const { openAssistant } = useAssistantLauncher()
   const zones: ReactNode[] = [identity, act, classify, details, related, footer]
 
   return (
@@ -81,6 +83,8 @@ export function PanelShell({
           </div>
         ),
       )}
+      {/* The conversation already knows which item is open. */}
+      <div><button type="button" className="dt-ask" onClick={() => openAssistant()}>Ask Symphony about this</button></div>
       {children}
     </article>
   )

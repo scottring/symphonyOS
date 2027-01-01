@@ -31,7 +31,7 @@ describe('PanelHeader', () => {
   it('calls onClose when close button is clicked', async () => {
     const onClose = vi.fn()
     const { user } = render(<PanelHeader title="x" onTitleChange={vi.fn()} onClose={onClose} />)
-    await user.click(screen.getByLabelText('Close'))
+    await user.click(screen.getByLabelText('Close details'))
     expect(onClose).toHaveBeenCalledOnce()
   })
 })

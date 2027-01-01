@@ -1,6 +1,4 @@
 import { relativeWeekend, weekendPlacement, weekendLabel } from '@/lib/planning/weekend';
-import { PhonePaneSwitch } from '@/shell/PhonePaneSwitch';
-import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext';
 // src/apps/tasks/TaskDetailPanel.tsx
 //
 // The Shell's global detail panel for the Tasks app. Driven by the URL
@@ -37,6 +35,7 @@ import { useGatedTaskActions } from '@/hooks/useGatedTaskActions';
 import { useContacts } from '@/hooks/useContacts';
 import { useProjects } from '@/hooks/useProjects';
 import { TaskTimingMenu } from '@/components/plan/TaskTimingMenu';
+import { hasTiming, taskTiming } from '@/lib/planning/taskTiming';
 import { DueByControl } from '@/components/plan/DueByControl';
 import { weekStartAnchor, readCadenceConfig } from '@/lib/cadence/config';
 import { useGoogleCalendar, CalendarReconnectError, type GoogleCalendarInfo, type CalendarEvent } from '@/hooks/useGoogleCalendar';
@@ -118,7 +117,6 @@ export function shouldDismissPanel(target: HTMLElement | null, panelEl: HTMLElem
  */
 function PanelChrome({ children }: { children: React.ReactNode }) {
   const { clearSelection } = useSelection();
-  const { openAssistant } = useAssistantLauncher();
   const panelRef = useRef<HTMLElement>(null);
   // Desktop draws inside the shared Details/AI column; while the AI pane is
   // in front the panel stays mounted (edits kept) but must not take Escape.
@@ -167,8 +165,6 @@ function PanelChrome({ children }: { children: React.ReactNode }) {
       role={fullScreen ? 'dialog' : undefined}
       aria-modal={fullScreen ? true : undefined}
     >
-      {/* Phone: the same Details | AI switch as the desktop column. */}
-      {fullScreen && <PhonePaneSwitch active="details" onChange={(pane) => { if (pane === 'ai') openAssistant(); }} />}
       {children}
     </aside>
   );
@@ -295,14 +291,16 @@ function TaskPanelBody({ id }: { id: string }) {
       onToggleComplete={() => toggleTask(task.id)}
       timingControl={(
         <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-          <TaskTimingMenu
+          {/* The chips say today, tomorrow and this week; this says the rest,
+              and holds the hour. */}
+          {hasTiming(taskTiming(task)) && <TaskTimingMenu
             task={task}
             onUpdateTask={gated.updateTask}
             // The task's OWN period, never the clock's: an October step opened
             // in September must offer October's weeks (the S2-17 class).
             periodStart={task.weekStart ?? task.monthStart ?? task.scheduledFor ?? new Date()}
             fallbackWeekStart={task.weekStart ?? weekStartAnchor(task.monthStart ?? task.scheduledFor ?? new Date(), readCadenceConfig().weekStartsOn)}
-          />
+          />}
           {/* Done by a date ("return by Mon 16"): Today shows it three days
               before (Scott, 2026-11-13). */}
           {!task.parentTaskId && <DueByControl task={task} onUpdateTask={gated.updateTask} />}

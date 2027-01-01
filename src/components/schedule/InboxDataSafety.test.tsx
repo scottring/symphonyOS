@@ -84,7 +84,7 @@ describe('Inbox data safety', () => {
   it('an Expired delete also waits for the Undo window', async () => {
     const lapsed = capture('e1', 'Renew library card', { bucket: 'timed', scheduledFor: new Date(Date.now() - 5 * 86_400_000) })
     const { actions } = renderInbox([lapsed])
-    fireEvent.click(screen.getByRole('button', { name: /Expired/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Never got done/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Renew library card"' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument())
     expect(actions.onDeleteTask).not.toHaveBeenCalled()
@@ -95,14 +95,14 @@ describe('Inbox data safety', () => {
   it('says the filters hide captures instead of claiming Inbox zero', () => {
     localStorage.setItem('symphony-layers', JSON.stringify(['work']))
     renderInbox([capture('t1', 'Personal errand')])
-    expect(screen.queryByText('Inbox zero')).not.toBeInTheDocument()
+    expect(screen.queryByText('All sorted')).not.toBeInTheDocument()
     expect(screen.getByText('Nothing matches these filters')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Show everything' }))
     expect(screen.getByText('Personal errand')).toBeInTheDocument()
   })
 
-  it('still says Inbox zero when there is truly nothing', () => {
+  it('says all sorted when there is truly nothing', () => {
     renderInbox([])
-    expect(screen.getByText('Inbox zero')).toBeInTheDocument()
+    expect(screen.getByText('All sorted')).toBeInTheDocument()
   })
 })

@@ -28,7 +28,6 @@ import { PanelFacts } from './sections/PanelFacts'
 import { foldedClick } from './sections/PanelActions'
 import { AreaChips, WhenChips, WhoChips } from './sections/PanelChips'
 import { taskSourceLine } from '@/lib/taskSource'
-import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { PanelReach } from './sections/PanelReach'
 import { PanelMightBeRelevant } from './sections/PanelMightBeRelevant'
 import { PanelFooter } from './sections/PanelFooter'
@@ -160,7 +159,6 @@ interface TapContextPanelProps {
 
 export function TapContextPanel(props: TapContextPanelProps) {
   const { task, allTasks, createdByName } = props
-  const { openAssistant } = useAssistantLauncher()
 
   const [showDirections, setShowDirections] = useState(false)
   const [assistOpen, setAssistOpen] = useState(props.autoOpenDiscussion === true)
@@ -252,13 +250,15 @@ export function TapContextPanel(props: TapContextPanelProps) {
   const dayLoads = useDayLoads({ tasks: allTasks, enabled: true })
 
   const phone = task.phoneNumber || linked.contact?.phone || linked.project?.phoneNumber
+  // A contact's number is said as the contact; the task's own is said as itself.
+  const callWhom = !task.phoneNumber && linked.contact?.phone ? linked.contact.name : phone
   const hasGroup = (task.subtasks?.length ?? 0) > 0
 
   // What you do with it is two buttons: call, when there is a number, and
   // done. Everything else is in the ••• on the picture, except what is on
   // right now (waiting, needed today, something said), which shows.
   const others: PanelAction[] = [
-    ...(phone ? [{ id: 'text', label: `Text ${phone}`, href: `sms:${phone.replace(/[^\d+]/g, '')}` }] : []),
+    ...(phone ? [{ id: 'text', label: `Text ${callWhom}`, href: `sms:${phone.replace(/[^\d+]/g, '')}` }] : []),
     ...(task.location
       ? [{
           id: 'directions',
@@ -337,7 +337,7 @@ export function TapContextPanel(props: TapContextPanelProps) {
             )}
           />
           <div className="dt-main">
-            {phone && <a className="dt-go" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call {phone}</a>}
+            {phone && <a className="dt-go" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call {callWhom}</a>}
             <button type="button" className={phone || task.completed ? undefined : 'dt-go'} onClick={props.onToggleComplete}>
               {task.completed ? 'Not done after all' : 'Mark done'}
             </button>
@@ -577,14 +577,11 @@ export function TapContextPanel(props: TapContextPanelProps) {
         </>
       }
       footer={
-        <>
-        <button type="button" className="dt-ask" onClick={() => openAssistant()}>Ask Symphony about this</button>
         <PanelFooter
           createdAt={task.createdAt}
           updatedAt={task.updatedAt}
           createdByName={createdByName}
         />
-        </>
       }
     >
       {assistOpen && (

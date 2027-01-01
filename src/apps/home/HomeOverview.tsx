@@ -45,9 +45,9 @@ export function HomeOverview() {
 
   if (!home) {
     return (
-      <div className="py-6 px-6 md:px-10 lg:px-14 max-w-2xl mr-auto">
-        <h1 className="mb-4 font-display text-3xl text-neutral-900">Home</h1>
-        <div className="border-y border-neutral-200 py-6">
+      <div className={PAGE_COLUMN_WIDE}>
+        <MastheadCard variant="page" title="House" motif="house" />
+        <div className="py-2">
           <p className="mb-4 text-[15px] text-neutral-700">You don't have a home set up yet.</p>
           <button
             className="btn-primary"

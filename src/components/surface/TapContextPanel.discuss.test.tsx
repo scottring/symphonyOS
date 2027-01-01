@@ -56,11 +56,18 @@ function renderPanel(task: ReturnType<typeof createMockTask>) {
   />)
 }
 
+/** It lives in the ••• on the picture. */
+function openDiscussion() {
+  fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+}
+
 describe('TapContextPanel Discuss action', () => {
   beforeEach(() => { vi.clearAllMocks() })
 
   it('labels the action Discuss', () => {
     renderPanel(createMockTask({ title: 'Book the dentist' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }))
     expect(screen.getByRole('button', { name: 'Discussion' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Help me plan' })).toBeNull()
   })
@@ -68,7 +75,7 @@ describe('TapContextPanel Discuss action', () => {
   it('passes compound scope for a family task', () => {
     const task = createMockTask({ id: 't1', title: 'Book the dentist', context: 'family' })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     expect(drawerProps).toHaveBeenCalledWith(expect.objectContaining({
       discuss: { type: 'task', id: 't1', title: 'Book the dentist', scope: 'compound' },
     }))
@@ -79,7 +86,7 @@ describe('TapContextPanel Discuss action', () => {
       id: 't2', title: 'Renew passport', context: 'personal', assignedTo: 'm-self',
     })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     expect(drawerProps).toHaveBeenCalledWith(expect.objectContaining({
       discuss: expect.objectContaining({ scope: 'individual' }),
     }))
@@ -90,7 +97,7 @@ describe('TapContextPanel Discuss action', () => {
       id: 't3', title: 'Call the plumber', context: 'personal', assignedTo: 'm-iris',
     })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     expect(drawerProps).toHaveBeenCalledWith(expect.objectContaining({
       discuss: expect.objectContaining({ scope: 'couple' }),
     }))
@@ -105,7 +112,7 @@ describe('TapContextPanel Discuss action', () => {
   it('offers the move on a task tagged Family', () => {
     const task = createMockTask({ id: 't4', title: 'Renew passport', context: 'family', assignedTo: 'm-self' })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     lastDrawerProps().onShare?.()
     expect(handlers.onContextChange).toHaveBeenCalledWith('family')
   })
@@ -113,7 +120,7 @@ describe('TapContextPanel Discuss action', () => {
   it('offers the move on an untagged task', () => {
     const task = createMockTask({ id: 't5', title: 'Renew passport', context: null, assignedTo: 'm-self' })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     lastDrawerProps().onShare?.()
     expect(handlers.onContextChange).toHaveBeenCalledWith('family')
   })
@@ -121,7 +128,7 @@ describe('TapContextPanel Discuss action', () => {
   it('makes NO offer on a Personal task — its domain is not ours to change', () => {
     const task = createMockTask({ id: 't6', title: 'Renew passport', context: 'personal', assignedTo: 'm-self' })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     expect(lastDrawerProps().onShare).toBeUndefined()
     expect(handlers.onContextChange).not.toHaveBeenCalled()
   })
@@ -129,7 +136,7 @@ describe('TapContextPanel Discuss action', () => {
   it('makes NO offer on a Work task', () => {
     const task = createMockTask({ id: 't7', title: 'Renew passport', context: 'work', assignedTo: 'm-self' })
     renderPanel(task)
-    fireEvent.click(screen.getByRole('button', { name: 'Discussion' }))
+    openDiscussion()
     expect(lastDrawerProps().onShare).toBeUndefined()
   })
 })

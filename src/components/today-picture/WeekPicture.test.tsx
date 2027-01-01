@@ -61,14 +61,12 @@ describe('WeekPicture', () => {
     expect(screen.queryByRole('button', { name: 'Mark Boxing done' })).not.toBeInTheDocument()
   })
 
-  it('keeps the week list, the Inbox and the week arrows', async () => {
+  it('keeps the week list and the week arrows', async () => {
     const props = setup()
     await userEvent.click(screen.getByRole('button', { name: 'Mark Book the dentist done' }))
     expect(props.onToggleTask).toHaveBeenCalled()
-    expect(screen.getByRole('link', { name: 'Inbox, 2 items' })).toHaveAttribute('href', '/inbox')
     await userEvent.click(screen.getByRole('button', { name: 'Next week' }))
     expect(props.onNext).toHaveBeenCalled()
-    expect(screen.getByRole('link', { name: 'Week' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText('To change anything, tell Claude.')).toBeInTheDocument()
   })
 

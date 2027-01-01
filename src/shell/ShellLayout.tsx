@@ -252,7 +252,7 @@ function ShellLayoutInner({ children }: Props) {
   const chrome = useShellChrome();
 
   // The selected item opens Details in the right column.
-  const { selection, clearSelection } = useSelection();
+  const { selection } = useSelection();
 
   // Mobile/UI chrome state
   const [quickAddOpen, setQuickAddOpen] = useState(false);

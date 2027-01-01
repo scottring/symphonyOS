@@ -336,14 +336,13 @@ describe('InboxView masthead', () => {
     renderInbox()
     const card = screen.getByTestId('masthead-card')
     expect(within(card).getByRole('heading', { level: 1, name: 'Inbox' })).toBeInTheDocument()
-    expect(within(card).getByText(/1 item to triage/)).toBeInTheDocument()
-    expect(within(card).queryByRole('button', { name: 'Select' })).toBeNull()
+    expect(within(card).getByText(/1 to sort\. Say when/)).toBeInTheDocument()
   })
 
-  it('puts Select and List / Focus on "To sort", the list they act on', () => {
+  it('keeps Select and List / Focus with the heading, above the list they act on', () => {
     renderInbox()
-    const sort = screen.getByRole('region', { name: 'To sort' })
-    expect(within(sort).getByRole('heading', { level: 2, name: 'To sort' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'To sort' })).toBeInTheDocument()
+    const sort = screen.getByTestId('masthead-card')
     expect(within(sort).getByRole('button', { name: 'Select' })).toBeInTheDocument()
     expect(within(sort).getByRole('button', { name: /Focus/ })).toBeInTheDocument()
   })

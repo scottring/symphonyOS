@@ -93,9 +93,8 @@ describe('TapContextPanel', () => {
       contacts={[contact]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
       {...baseHandlers}
     />)
-    // Named in "What you'll need" (with Call) and in the People section.
-    expect(screen.getAllByText('Dr. Smith').length).toBeGreaterThan(0)
-    expect(screen.getByRole('link', { name: 'Call Dr. Smith' })).toHaveAttribute('href', 'tel:5550107')
+    // The big button and the People section both reach them.
+    for (const call of screen.getAllByRole('link', { name: 'Call Dr. Smith' })) expect(call).toHaveAttribute('href', 'tel:5550107')
     expect(screen.getAllByText(/555-0107/).length).toBeGreaterThan(0)
   })
 
@@ -121,7 +120,7 @@ describe('TapContextPanel', () => {
       contacts={[]} projects={[project]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
       {...baseHandlers}
     />)
-    const tel = document.querySelector('a[href="tel:555-8890"]')
+    const tel = document.querySelector('a[href="tel:5558890"]')
     expect(tel).not.toBeNull()
   })
 
@@ -190,9 +189,8 @@ describe('TapContextPanel', () => {
       onContextChange={onContextChange}
       onAssigneesChange={vi.fn()}
     />)
-    // Open the ContextPicker trigger, then click the 'Personal' option
-    fireEvent.click(screen.getByRole('button', { name: /space/i }))
-    fireEvent.click(screen.getByRole('button', { name: /personal/i }))
+    expect(screen.getByRole('button', { name: 'Work' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Personal' }))
     expect(onContextChange).toHaveBeenCalledWith('personal')
   })
 
@@ -254,8 +252,8 @@ describe('TapContextPanel', () => {
     expect(screen.queryByText(/^Photos & files$/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/add a subtask/i)).not.toBeInTheDocument()
 
-    // Every one of them is still one tap away, from "What you'll need".
-    for (const name of ['+ Place', '+ Note', '+ File', '+ Supplies or steps', '+ Link', '+ Contact']) {
+    // Every one of them is still one tap away, in the Add row.
+    for (const name of ['Add place', 'Add note', 'Add photo or file', 'Add steps', 'Add link', 'Add contact']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument()
     }
     // The bottom Add row keeps only how to reach someone.
@@ -270,9 +268,9 @@ describe('TapContextPanel', () => {
       contacts={[]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
       {...baseHandlers}
     />)
-    await user.click(screen.getByRole('button', { name: '+ Note' }))
+    await user.click(screen.getByRole('button', { name: 'Add note' }))
     expect(await screen.findByText(/add notes/i)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '+ Note' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add note' })).not.toBeInTheDocument()
   })
 
   it('shows a field as a real section, and no chip, when it already has content', () => {
@@ -283,7 +281,7 @@ describe('TapContextPanel', () => {
       {...baseHandlers}
     />)
     expect(screen.getAllByText(/measurements are 30x40/i).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: '+ Note' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add note' })).not.toBeInTheDocument()
   })
 
   // ── Phone and email: how to reach whoever the task requires ───────────────
@@ -295,8 +293,8 @@ describe('TapContextPanel', () => {
       contacts={[]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
       {...baseHandlers}
     />)
-    expect(screen.getByRole('button', { name: '+ Phone' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '+ Email' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add phone' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add email' })).toBeInTheDocument()
   })
 
   it('shows a stored number in the Phone section without a second call link', () => {
@@ -306,7 +304,7 @@ describe('TapContextPanel', () => {
       contacts={[]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
       {...baseHandlers}
     />)
-    // The action bar and "What you'll need" carry the call; the Phone section
+    // The big button carries the call; the Phone section
     // is the editor, so the number appears there as text, not another tel: link.
     const editor = screen.getByRole('button', { name: 'Remove phone' }).closest('section')!
     expect(editor.querySelector('a[href^="tel:"]')).toBeNull()
@@ -336,15 +334,31 @@ describe('TapContextPanel', () => {
       {...baseHandlers}
       onPhoneChange={onPhoneChange}
     />)
-    await user.click(screen.getByRole('button', { name: '+ Phone' }))
+    await user.click(screen.getByRole('button', { name: 'Add phone' }))
     await user.type(screen.getByLabelText('Phone'), '413-555-0142')
     await user.tab()
     expect(onPhoneChange).toHaveBeenCalledWith('413-555-0142')
   })
 
+  // The approved details (2027-01-01): When, Who and Area in plain sight.
+  it('says when in one tap, and fills in what is chosen', () => {
+    const onReschedule = vi.fn()
+    const task = createMockTask({ title: 'bare', bucket: 'timed', scheduledFor: new Date(), isAllDay: true })
+    render(<TapContextPanel
+      task={task}
+      contacts={[]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task]}
+      {...baseHandlers} onReschedule={onReschedule}
+    />)
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(screen.getByRole('button', { name: 'Today' }))
+    expect(onReschedule).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Tomorrow' }))
+    expect(onReschedule).toHaveBeenCalledWith('tomorrow')
+  })
+
   // ── Prepared to act: "What you'll need" ──────────────────────────────────
 
-  it('leads the details with what you will need, and reads the plan above without copying it', () => {
+  it('reads the plan above without copying it', () => {
     const milestone = createMockTask({ id: 'm1', title: 'Classroom ready', links: [{ url: 'https://supplies.test', title: 'Supply list' }] })
     const task = createMockTask({ id: 'w1', title: 'Shop for class supplies', sourceId: 'm1' })
     render(<TapContextPanel
@@ -352,8 +366,6 @@ describe('TapContextPanel', () => {
       contacts={[]} projects={[]} events={[]} familyMembers={[]} siblingTaskCandidates={[]} allTasks={[task, milestone]}
       {...baseHandlers}
     />)
-    const prep = screen.getByRole('region', { name: 'What you’ll need' })
-    expect(prep).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Open Supply list' })).toHaveAttribute('href', 'https://supplies.test')
     expect(screen.getByRole('group', { name: 'From Classroom ready' })).toBeInTheDocument()
     expect(task.links ?? []).toHaveLength(0)

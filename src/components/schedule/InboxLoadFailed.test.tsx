@@ -29,15 +29,15 @@ describe('Inbox — a failed load is not Inbox zero', () => {
     const notice = screen.getByRole('alert')
     expect(notice).toHaveTextContent('Your Inbox didn’t load.')
     expect(notice).toHaveTextContent('Your captures are safe — this is a connection problem.')
-    expect(screen.queryByText('Inbox zero')).toBeNull()
+    expect(screen.queryByText('All sorted')).toBeNull()
     expect(screen.queryByText('All clear — nothing to triage')).toBeNull()
     fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }))
     expect(onRetryLoad).toHaveBeenCalledOnce()
   })
 
-  it('an Inbox that loaded empty is still Inbox zero', () => {
+  it('an Inbox that loaded empty says all sorted', () => {
     renderInbox({ loadFailed: false, onRetryLoad: vi.fn() })
-    expect(screen.getByText('Inbox zero')).toBeInTheDocument()
+    expect(screen.getByText('All sorted')).toBeInTheDocument()
     expect(screen.getByText('Nothing is waiting for a decision.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   })

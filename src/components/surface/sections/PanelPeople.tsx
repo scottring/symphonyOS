@@ -68,6 +68,13 @@ export function PanelPeople({
           </span>
         </button>
       )}
+      {contact && (contact.phone || contact.email) && (
+        <div className="dt-reach">
+          {contact.phone && <a href={`tel:${contact.phone.replace(/[^\d+]/g, '')}`} aria-label={`Call ${contact.name}`}>Call</a>}
+          {contact.phone && <a href={`sms:${contact.phone.replace(/[^\d+]/g, '')}`} aria-label={`Message ${contact.name}`}>Message</a>}
+          {contact.email && <a href={`mailto:${contact.email}`} aria-label={`Email ${contact.name}`}>Email</a>}
+        </div>
+      )}
     </PanelSection>
   )
 }

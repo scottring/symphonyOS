@@ -121,6 +121,7 @@
 .one-look { background: var(--ol-paper); }
 .one-look.is-plain { --ol-park: var(--ol-navy); }
 .one-look[data-surface='scene'] [data-explain-root] { background: var(--ol-park); }
+@media (min-width: 768px) { .one-look[data-surface='scene'] [data-explain-root] { background-attachment: fixed; } }
 .one-look .desktop-workspace-nav {
   position: sticky; top: 0; z-index: 20; width: 100%; max-width: none; padding: 14px clamp(20px, 3.4vw, 56px);
   background: var(--ol-park) !important; background-attachment: fixed !important; border: 0; box-shadow: none !important;
@@ -128,6 +129,8 @@
 .one-look .desktop-workspace-page { padding-top: 0; }
 /* ---- A heading on the park, the page on paper below ---- */
 .one-look .desktop-workspace { overflow-x: clip; }
+/* One thing scrolls, the page itself, so the park can run edge to edge. */
+.one-look[data-surface='paper'] .desktop-workspace-page .h-full.overflow-auto { height: auto; overflow: visible; }
 .one-look[data-surface='paper'] :is(.daybook-masthead, .ol-heading) {
   position: relative; isolation: isolate; z-index: 1; margin: 0 0 26px; border: 0; color: #fff; text-shadow: 0 2px 10px #0009;
   --color-neutral-950: #fff; --color-neutral-900: #fff; --color-neutral-800: #fff; --color-neutral-700: #e4ecef; --color-neutral-600: #e4ecef;
@@ -222,18 +225,19 @@
   .one-look { --ol-park: linear-gradient(#041726d9, #041726e8 30%, #041726f2), url('/kitchen-park.webp') center top / auto 100vh no-repeat var(--ol-navy); }
   .one-look .inbox-page { padding-inline: 16px; }
   .one-look[data-surface='paper'] :is(.daybook-masthead, .ol-heading)::before { background-attachment: scroll; background-size: auto, cover; inset-block-start: -60px; }
-  .one-look .inbox-triage > button, .one-look .inbox-triage > span:not([aria-hidden]) > button { padding-inline: 13px; }
+  .one-look .inbox-triage > button, .one-look .inbox-triage > span:not([aria-hidden]) > button { padding-inline: 11px; }
+  .one-look .inbox-row > :last-child:not(.inbox-row-title) { gap: 4px; margin-left: 46px; width: calc(100% - 46px); }
 }
 
 .one-look[data-surface='scene'] .phone-capture-bar::before, .one-look[data-surface='scene'] .phone-capture-bar::after { display: none; }
 
 /* ---- Details: a strip of the wall's paper down the right side ---- */
 @media (min-width: 768px) {
-  .connected-workspace .side-column {
+  aside.side-column.side-column.side-column {
     top: 0; bottom: 0; right: 0; width: 420px !important; border-radius: 0; border: 0; background: var(--ol-paper); box-shadow: -10px 0 40px #0005;
     --color-bg-elevated: var(--ol-paper); --color-bg-panel: var(--ol-paper);
   }
-  .connected-workspace .side-column .bg-white { background-color: #fff; }
+  aside.side-column.side-column .bg-white { background-color: #fff; }
 }
 /* Today's own strip holds the calendar; the details take its place. */
 @media (min-width: 861px) {
@@ -246,7 +250,7 @@
 .dt-pic { position: relative; display: flex; justify-content: space-between; align-items: flex-start; height: clamp(110px, 18vh, 170px); margin: 0 -26px 16px; padding: 12px; }
 .dt-pic-art { position: absolute; inset: 0; overflow: hidden; background: #d9c6a5; }
 .dt-pic-art img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: 0 0; }
-.dt-pic > button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 48px; height: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 24px; background: #fffffff2; color: var(--ol-ink); font: 600 16px/1.2 var(--font-family-sans); box-shadow: 0 2px 8px #0003; cursor: pointer; }
+.panel-shell .dt-pic > button.dt-close.dt-close, .panel-shell .dt-pic > button[aria-haspopup][aria-haspopup] { position: relative; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 48px; height: 44px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 24px; background: #fffffff2; color: var(--ol-ink); font: 600 16px/1.2 var(--font-family-sans); box-shadow: 0 2px 8px #0003; cursor: pointer; }
 .dt-pic > button:hover { background: #fff; }
 .dt-pic > button svg { width: 20px; height: 20px; }
 .dt-close-phone { display: none; }
@@ -263,12 +267,16 @@
 .panel-shell .panel-facts :is(dt, dd) { padding: 9px 0; border-top: 1px solid var(--ol-rule); min-height: 62px; }
 .panel-shell .panel-facts dt { align-items: center; align-self: stretch; max-height: 62px; margin-right: -10px; font-size: 16px; font-weight: 700; color: var(--ol-soft); }
 .panel-shell .panel-facts dd { gap: 6px; font-size: 16px; color: var(--ol-ink); }
-.dt-chip, .panel-facts [data-fact='when'] dd > span > button, .panel-facts [data-fact='when'] dd > div:not(.dt-timing) > button, .panel-facts [data-fact='when'] dd > button, .prep-add button {
+.dt-chip, .panel-facts [data-fact='when'] dd > :is(span, div:not(.dt-timing)) > button, .prep-add button {
   display: inline-flex; align-items: center; min-height: 44px; padding: 0 13px; border: 1px solid #b9b2a4; border-radius: 22px; background: none; color: var(--ol-ink); font: 500 16px/1.2 var(--font-family-sans); white-space: nowrap; cursor: pointer;
 }
 :is(.dt-chip, .prep-add button):hover { border-color: var(--ol-green); background: #fff; }
-.dt-chip[aria-pressed='true'] { border-color: var(--ol-green); background: var(--ol-green); color: #fff; font-weight: 600; }
+.panel-shell .panel-facts .dt-chip[aria-pressed='true'][aria-pressed] { border-color: var(--ol-green); background: var(--ol-green); color: #fff; font-weight: 600; }
 .dt-timing { width: 100%; font-size: 15px; color: var(--ol-soft); }
+.dt-timing :is(button, label, input) { font-size: 15px; }
+.dt-timing input { min-height: 36px; border-radius: 10px; }
+/* A part with nothing to say leaves no rule behind it. */
+.panel-shell > div:not(:has(> :not(:empty))) { display: none; }
 .panel-shell .prep-add { display: grid; grid-template-columns: 62px minmax(0, 1fr); gap: 0 10px; margin: 0; }
 .prep-add > span { font-size: 16px; font-weight: 700; line-height: 44px; color: var(--ol-soft); }
 .prep-add > div { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -282,3 +290,21 @@
   .dt-close-wide { display: none; } .dt-close-phone { display: inline; }
   [data-testid='task-detail-panel'] .panel-shell { padding-inline: 20px; }
 }
+
+/* ---- Small leftovers, so every page reads the same ---- */
+.one-look[data-surface='paper'] .daybook-masthead .learn-cue { background: #ffffff26; color: #fff; }
+.one-look[data-surface='paper'] .h-full > h1:first-child { font-family: var(--font-family-display); }
+/* Rows of things to do: big enough to read and to tap. */
+
+.one-look .kd-page { background: none; }
+:root:has(.am-bar) .sc-travel { background: var(--ol-paper, #fff9ef); }
+.sc-travel .sc-menu { margin-inline: calc(50% - 50vw); padding: 12px clamp(20px, 3.4vw, 56px); margin-top: 0; border-radius: 0; background: var(--ol-park); }
+.onboarding-page { background: #fff9ef; }
+.onboarding-page::before { content: ''; display: block; height: 92px; margin: -36px -24px 24px; background: var(--ol-park); background-size: auto, cover; background-position: 0 0, center 40%; }
+.one-look { --color-bg-base: var(--ol-paper); }
+.am-bar:has(.am-panel) { z-index: 45; }
+.one-look .tp-page .triage-title { font-size: 17px; }
+.one-look .tp-page li > div { align-items: center; }
+.one-look .tp-page li [data-testid='triage-actions'] button, .one-look .tp-page li > div > span:last-child > button { min-height: 40px; padding-inline: 12px; border-radius: 20px; font-size: 15px; }
+.dt-reach { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.dt-reach a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 22px; background: #e6efe9; color: var(--ol-green); font: 700 16px/1.2 var(--font-family-sans); text-decoration: none; }

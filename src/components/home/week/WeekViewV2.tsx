@@ -1,5 +1,4 @@
 import { WeekPicture } from '@/components/today-picture/WeekPicture'
-import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useMemo, useState, useCallback, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { usePeriodReview } from '@/hooks/usePeriodReview'

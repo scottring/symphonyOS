@@ -11,20 +11,9 @@ const { PlanNavigation, usePlanDestination } = await import('./PlanNavigation')
 afterEach(cleanup)
 
 describe('PlanNavigation', () => {
-  it('runs Today, Week, Later on desktop, the page shown marked', () => {
-    for (const [path, name] of [['/today', 'Today'], ['/week?start=2026-10-03', 'Week'], ['/later', 'Later']] as const) {
-      render(<MemoryRouter initialEntries={[path]}><PlanNavigation /></MemoryRouter>)
-      const links = [...screen.getByRole('navigation', { name: 'Pages' }).querySelectorAll('a')]
-      expect(links.map((a) => a.textContent)).toEqual(['Today', 'Week', 'Later'])
-      expect(links.map((a) => a.getAttribute('href'))).toEqual(['/today?view=alongside', '/week?view=alongside', '/later?workspace=1'])
-      expect(links.filter((a) => a.getAttribute('aria-current') === 'page').map((a) => a.textContent)).toEqual([name])
-      cleanup()
-    }
-  })
-
-  it('marks none on a page that is none of them', () => {
-    render(<MemoryRouter initialEntries={['/routines']}><PlanNavigation /></MemoryRouter>)
-    expect(screen.getByRole('navigation', { name: 'Pages' }).querySelector('[aria-current]')).toBeNull()
+  it('leaves the pages to the one menu on a computer', () => {
+    const { container } = render(<MemoryRouter initialEntries={['/week']}><PlanNavigation /></MemoryRouter>)
+    expect(container).toBeEmptyDOMElement()
   })
 
   it('switches pages on a phone from the title menu', () => {

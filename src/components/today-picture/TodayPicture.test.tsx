@@ -233,18 +233,6 @@ describe('TodayPicture', () => {
     expect(props.onDateChange).toHaveBeenCalled()
   })
 
-  it('shows the Inbox in the sky bar with what is waiting in it', () => {
-    setup({ inboxCount: 3 })
-    const inbox = screen.getByRole('link', { name: 'Inbox, 3 items' })
-    expect(inbox).toHaveAttribute('href', '/inbox')
-    expect(inbox).toHaveTextContent('3')
-  })
-
-  it('shows the Inbox button without a count when it is empty', () => {
-    setup({ inboxCount: 0 })
-    expect(screen.getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/inbox')
-  })
-
   it('offers a grip on the to-dos that keep an order, and not on routines', () => {
     const tidy = item({ id: 'routine-tidy', type: 'routine', title: 'Tidy' })
     const milk = item({ id: 'task-milk', type: 'task', title: 'Milk' })
@@ -257,22 +245,6 @@ describe('TodayPicture', () => {
     setup({ canMoveTodo: () => true, onMoveTodo: vi.fn() })
     expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument()
   })
-})
-
-it('exposes Campus, Travel and chat and lets the menu close without leaving Today', async () => {
-  setup()
-  expect(within(screen.getByRole('navigation', {name:'Pages'})).getAllByRole('link').map(a=>a.textContent)).toEqual(['Today','Week','Later','Campus'])
-  const trigger = screen.getByLabelText('More pages')
-  await userEvent.click(trigger)
-  expect(screen.getByRole('link', {name:'Campus'})).toHaveAttribute('href','/campus')
-  expect(screen.getByRole('link', {name:'Travel'})).toHaveAttribute('href','/travel')
-  expect(screen.getByRole('button', {name:'Chat with Symphony'})).toBeVisible()
-  await userEvent.keyboard('{Escape}')
-  expect(trigger.closest('details')).not.toHaveAttribute('open')
-  expect(trigger).toHaveFocus()
-  await userEvent.click(trigger)
-  await userEvent.click(screen.getByRole('button', {name:'Chat with Symphony'}))
-  expect(trigger.closest('details')).not.toHaveAttribute('open')
 })
 
 it('keeps a conflicting pickup editable alongside the separate activity', async () => {

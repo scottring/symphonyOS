@@ -1,4 +1,3 @@
-import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useAlongsideWorkspace } from '@/components/plan/constellation/AlongsideContext'
 import { publishViewedDay } from '@/lib/viewedDaySignal'
 import { AppMenuContext } from '@/components/layout/appMenuContext'
