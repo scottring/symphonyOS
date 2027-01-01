@@ -137,3 +137,11 @@
 .kd-say form { grid-template-columns: minmax(0, 1fr) auto; }
 @keyframes kd-hear { 50% { box-shadow: 0 0 0 9px #b3261e2e; } }
 @media (prefers-reduced-motion: reduce) { .kd-page .kd-bigmic[aria-pressed='true'] { animation: none; } }
+
+/* Inside the iPhone app: the app's own bar names the page, the page fills the
+   screen, and the microphone stays at the bottom. */
+.kd-app .kd-page { display: flex; flex-direction: column; min-height: 100dvh; padding-top: 8px; padding-bottom: 0; border-radius: 0; }
+.kd-app .kd-page > h1 { display: none; }
+.kd-app .kd-page :has(.kd-foot):not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+.kd-app .kd-foot { margin-top: auto; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.kd-app { background: #fffdf7; }

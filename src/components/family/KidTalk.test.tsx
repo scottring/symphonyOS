@@ -52,6 +52,13 @@ describe('KidTalk, hands-free', () => {
     await act(async () => answer({ reply: 'Nice.' }))
     expect(vi.mocked(p.onAsk).mock.calls[1][0].at(-1)?.content).toBe('and he got dressed')
   })
+  it('takes the iPhone app’s words after an ordinary pause', async () => {
+    vi.stubGlobal('SpeechRecognition', Object.assign(Rec, { symphonyApp: true }))
+    const p = show(); open()
+    Rec.last.hear('he is melting down', false); await wait(PAUSE_MS)
+    expect(p.onAsk).toHaveBeenCalledOnce()
+    delete (Rec as { symphonyApp?: boolean }).symphonyApp
+  })
   it('sends words a browser never finishes, once', async () => {
     const p = show(); open()
     Rec.last.hear('he is melting down', false); await wait(STUCK_MS)

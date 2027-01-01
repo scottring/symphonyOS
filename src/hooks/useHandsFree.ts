@@ -15,6 +15,11 @@ export const IDLE_MS = 180_000
 /** Said alone, these end listening and go nowhere. */
 export const isStop = (words: string) => /^\s*(?:ok(?:ay)?,?\s+)?(?:stop listening|stop talking|that'?s all(?: for now)?|we'?re done)[.!]*\s*$/i.test(words)
 
+/** The iPhone app does the listening itself and hands the page the same kind of
+ *  recognizer (KidsDaySpeech.swift). Its words never turn "final", and they can
+ *  be taken without closing the microphone, so an ordinary pause is enough. */
+export const inPhoneApp = () => typeof window !== 'undefined' && (window.SpeechRecognition as { symphonyApp?: boolean } | undefined)?.symphonyApp === true
+
 type Recognizer = InstanceType<NonNullable<Window['SpeechRecognition']>>
 export type HandsFreeProblem = 'blocked' | 'failed' | 'idle' | null
 
@@ -66,7 +71,7 @@ export function useHandsFree(onSay: (words: string) => void) {
       part.current = interim
       setLive(`${done.current} ${interim}`.trim())
       clearTimeout(pause.current)
-      pause.current = setTimeout(send, interim ? STUCK_MS : PAUSE_MS)
+      pause.current = setTimeout(send, interim && !inPhoneApp() ? STUCK_MS : PAUSE_MS)
       quiet()
     }
     let fails = 0

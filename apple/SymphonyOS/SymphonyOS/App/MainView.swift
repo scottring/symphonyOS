@@ -913,6 +913,15 @@ struct MoreView: View {
 
     var body: some View {
         List {
+            #if os(iOS)
+            if appState.edition == .full {
+            Section {
+                NavigationLink { KidsDayView() } label: { Label("Kids’ day", systemImage: "sun.max") }
+            }
+            .listRowBackground(Color.bgElevated)
+            }
+            #endif
+
             if [Feature.projects, .lists, .contacts].contains(where: { appState.edition.allows($0) }) {
             Section {
                 // Routines moved to the dock; Projects moved here from it.

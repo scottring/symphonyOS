@@ -191,9 +191,7 @@ final class Dictation {
             }
             try session.setActive(true, options: .notifyOthersOnDeactivation)
 
-            let request = SFSpeechAudioBufferRecognitionRequest()
-            request.shouldReportPartialResults = true
-            if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+            let request = Self.request(for: recognizer)
             self.request = request
 
             Self.feed(engine.inputNode, into: request)
@@ -202,13 +200,7 @@ final class Dictation {
             isListening = true
             watchForInterruptions()
 
-            task = Self.listen(recognizer, to: request) { [weak self] words, done in
-                Task { @MainActor in
-                    guard let self, self.attempt == mine else { return }
-                    if let words { self.hear(words) }
-                    if done { self.end() }
-                }
-            }
+            recognize(recognizer, request, attempt: mine)
         } catch {
             problem = "Couldn't start listening — type it instead."
             stop()
@@ -220,12 +212,46 @@ final class Dictation {
         #endif
     }
 
+    /// The words so far were taken: listen on from here with an empty transcript, the microphone
+    /// never closing, so the next words are not clipped (Kids' day). Nothing when not listening.
+    func nextTurn() {
+        #if os(iOS)
+        guard isListening, let recognizer else { return }
+        attempt += 1
+        let old = (request, task)
+        let next = Self.request(for: recognizer)
+        request = next
+        Self.feed(engine.inputNode, into: next)
+        old.0?.endAudio()
+        old.1?.cancel()
+        transcript = ""
+        recognize(recognizer, next, attempt: attempt)
+        #endif
+    }
+
     private func hear(_ words: String) {
         transcript = words
         onWords?(words)
     }
 
     #if os(iOS)
+    private static func request(for recognizer: SFSpeechRecognizer) -> SFSpeechAudioBufferRecognitionRequest {
+        let request = SFSpeechAudioBufferRecognitionRequest()
+        request.shouldReportPartialResults = true
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        return request
+    }
+
+    private func recognize(_ recognizer: SFSpeechRecognizer, _ request: SFSpeechAudioBufferRecognitionRequest, attempt mine: Int) {
+        task = Self.listen(recognizer, to: request) { [weak self] words, done in
+            Task { @MainActor in
+                guard let self, self.attempt == mine else { return }
+                if let words { self.hear(words) }
+                if done { self.end() }
+            }
+        }
+    }
+
     /// The microphone's buffers, on the audio thread, into the request.
     nonisolated private static func feed(_ input: AVAudioInputNode, into request: SFSpeechAudioBufferRecognitionRequest) {
         let format = input.outputFormat(forBus: 0)

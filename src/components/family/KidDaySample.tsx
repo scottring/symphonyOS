@@ -10,7 +10,8 @@ import { KidTalk } from './KidTalk'
 import { NO_DRAFT } from '@/lib/kids/kidTalk'
 import '@/styles/kid-kiosk.css'
 
-/** Development only: the phone (?as=phone) or the tablet, on fixed data. What's
+/** Development only: the phone (?as=phone), inside the
+ *  iPhone app (?as=app) or the tablet, on fixed data. What's
  *  said here moves everything still to come by 15 minutes; nothing is saved. */
 export default function KidDaySample() {
   const q = new URLSearchParams(window.location.search)
@@ -39,7 +40,8 @@ export default function KidDaySample() {
   const patch = (id: string, p: Partial<KidDeal>) => { setDeals((all) => all.map((d) => (d.id === id ? { ...d, ...p } : d))); return Promise.resolve(true) }
   const credits = dealCredits(deals)
   const everyDay = [...(here ? [here] : []), ...past]
-  if (q.get('as') !== 'phone') {
+  const inApp = q.get('as') === 'app'
+  if (q.get('as') !== 'phone' && !inApp) {
     const routine = (kind: 'wake' | 'sleep' | 'check') => ({ kind, id: kind, title: kind, time: null, doneCount: 0, steps: [] })
     return <KidPanelView member={{ id: 'kid', name: 'Liam', color: 'green' }} now={now} onToggle={() => {}}
       routines={{ wake: routine('wake'), sleep: routine('sleep'), check: q.get('tabs') ? routine('check') : null, showing: 'sleep' }}
@@ -51,7 +53,7 @@ export default function KidDaySample() {
     blocks: d.blocks.map((b) => (b.start > '17:20' && b.what !== 'Bed' ? { ...b, start: b.start.replace(':00', ':15') } : b)),
   })
   // Framed as the app's own phone shell frames a page (ShellLayout).
-  return <div className="h-screen flex overflow-hidden"><div className="relative flex-1 overflow-auto overflow-x-hidden" style={{ paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><h1>Liam’s day</h1><KidDayViews view={view} onView={setView} />
+  return <div className={inApp ? 'kd-app' : 'h-screen flex overflow-hidden'}><div className={inApp ? undefined : 'relative flex-1 overflow-auto overflow-x-hidden'} style={inApp ? undefined : { paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><h1>Liam’s day</h1><KidDayViews view={view} onView={setView} />
     {view === 'talk' && <KidTalk name="Liam" now={now} saved={{ today: '2027-01-02', days: everyDay, deals }} onSave={async (d) => { const x = d.days['2027-01-02']; if (x) setSaved({ day: '2027-01-02', ...x }); return NO_DRAFT }}
       onAsk={async (t, d) => (/^(yes|looks good)/i.test(t.at(-1)?.content ?? '') ? { reply: 'Sending it.', save: true } : /melting/i.test(t.at(-1)?.content ?? '')
         ? { reply: 'Get low, stay close, and leave the plan alone for now. Talk again once his body is calm.', say_to_child: 'I’m here. You don’t have to talk. Dinner can wait.' }

@@ -698,6 +698,9 @@ struct TownMore: View {
     var body: some View {
         @Bindable var state = appState
         List {
+            #if os(iOS)
+            if full { Section { NavigationLink { KidsDayView() } label: { Label("Kids’ day", systemImage: "sun.max") } } }
+            #endif
             Section {
                 NavigationLink { TownMapEditor() } label: { Label("Your map", systemImage: "map") }
                 NavigationLink { TownShare() } label: { Label("Share your map", systemImage: "person.2.badge.plus") }

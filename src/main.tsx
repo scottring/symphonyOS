@@ -136,6 +136,7 @@ const PersonalSetupSample = import.meta.env.DEV ? lazy(() => import('./component
 const KidDaySample = import.meta.env.DEV ? lazy(() => import('./components/family/KidDaySample')) : null
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
 const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
+const KidDayPage = lazyWithRetry(() => import('./components/family/KidDayPage').then((m) => ({ default: m.KidDayPage })))
 const KidKiosk = lazy(() => Promise.all([import('./components/kids/KidKioskRoute'), import('./styles/wall')]).then(([m]) => m))
 const OAuthConsentPage = lazy(() => import('./pages/OAuthConsentPage').then((m) => ({ default: m.OAuthConsentPage })))
 
@@ -249,6 +250,10 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/settings/*" element={cutoverShell} />
               <Route path="/history/*" element={cutoverShell} />
               <Route path="/lists/*" element={cutoverShell} />
+              {/* Kids' day with nothing around it: the iPhone app shows this page
+                  inside itself, signed in as whoever is signed in there
+                  (apple/…/Views/KidsDay/KidsDayView.swift). */}
+              <Route path="/app/kids-day" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><div className="kd-app"><KidDayPage /></div></Suspense></EditionGate>}</AuthGate>} />
               <Route path="/quick-add" element={<Suspense fallback={null}><QuickAddPage /></Suspense>} />
               <Route path="/capture" element={<Suspense fallback={null}><CapturePage /></Suspense>} />
               <Route path="/join/:token" element={<Suspense fallback={null}><JoinHousehold /></Suspense>} />

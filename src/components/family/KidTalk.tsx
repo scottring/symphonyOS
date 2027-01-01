@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowUp, Mic, Square } from 'lucide-react'
-import { useHandsFree } from '@/hooks/useHandsFree'
+import { inPhoneApp, useHandsFree } from '@/hooks/useHandsFree'
 import { addDays, blockClock, changedBlocks, sortBlocks } from '@/lib/kids/kidDay'
 import { OUTCOME_NAMES } from '@/lib/kids/kidDeals'
 import { NO_DRAFT, applyTalk, isEmpty, savedDraft, type TalkDraft, type TalkSaved, type TalkTurn } from '@/lib/kids/kidTalk'
@@ -78,7 +78,7 @@ export function KidTalk({ name, now, saved, onAsk, onSave }: KidTalkProps) {
   const h = now.getHours()
   const waiting = !isEmpty(draft)
   const forTablet = Object.keys(draft.days).length > 0 || !!draft.deal
-  const micNote = mic.problem === 'blocked' ? 'The microphone is off for Symphony. Allow it in the browser’s settings for this site, or type.'
+  const micNote = mic.problem === 'blocked' ? `The microphone is off for Symphony. Allow it in ${inPhoneApp() ? 'Settings, Apps, Symphony' : 'the browser’s settings for this site'}, or type.`
     : mic.problem === 'failed' ? 'The microphone stopped. Tap to try again, or type.' : mic.problem === 'idle' ? 'Stopped listening after a few quiet minutes.' : null
 
   return (
