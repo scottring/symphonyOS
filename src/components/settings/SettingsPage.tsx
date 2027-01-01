@@ -13,6 +13,7 @@ import { PlanningRhythmSettings } from './PlanningRhythmSettings'
 import { SchoolMailCard } from './SchoolMailCard'
 import { SchoolFeedsCard } from './SchoolFeedsCard'
 import { DisplaysSection } from './DisplaysSection'
+import { PersonalSetupRows } from './PersonalSetupRow'
 import { SignOutSection } from './SignOutSection'
 import type { FamilyMember } from '@/types/family'
 
@@ -99,7 +100,7 @@ export function SettingsPage({
   onBack,
   onFamilyMembersChanged,
 }: SettingsPageProps) {
-  const { members, addMember, updateMember, deleteMember } = useFamilyMembers()
+  const { members, addMember, updateMember, deleteMember, currentUserId } = useFamilyMembers()
   const { invitations, createInvitation, deleteInvitation } = useHouseholdInvitations()
   const [activeTab, setActiveTab] = useState<Tab>(() => new URLSearchParams(window.location.search).get('tab') === 'calendar' ? 'calendar' : 'general')
 
@@ -353,6 +354,8 @@ export function SettingsPage({
               <p className="text-sm text-neutral-500 mb-6">
                 Add family members to assign tasks, routines, and events. People don't need an account to be assignees.
               </p>
+
+              <PersonalSetupRows me={currentUserId} others={members} />
 
               {/* Main user */}
               {mainUser && (

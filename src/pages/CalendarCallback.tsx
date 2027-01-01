@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '@/lib/supabase'
+import { takeCalendarReturn } from '@/lib/personalSetup'
 import { callbackFunctionFor, providerFromOAuthState, providerLabel } from '@/lib/calendarProviders'
 
 export function CalendarCallback() {
@@ -52,7 +53,7 @@ export function CalendarCallback() {
         // manual refresh — the connection silently "won't stick" and every
         // surface keeps showing the Connect prompt. A hard reload remounts the
         // provider, which re-checks and flips isConnected=true.
-        window.location.replace('/settings?tab=calendar&connected=1')
+        window.location.replace(takeCalendarReturn() ?? '/settings?tab=calendar&connected=1')
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Unknown error')
       }
@@ -68,10 +69,10 @@ export function CalendarCallback() {
           <h1 className="text-lg font-semibold text-red-600 mb-2">Connection Failed</h1>
           <p className="text-neutral-600 mb-4">{error}</p>
           <button
-            onClick={() => navigate('/settings?tab=calendar')}
+            onClick={() => navigate(takeCalendarReturn() ?? '/settings?tab=calendar')}
             className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
           >
-            Back to Calendar settings
+            Go back
           </button>
         </div>
       </div>

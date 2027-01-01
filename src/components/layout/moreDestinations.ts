@@ -21,6 +21,7 @@ export const MORE_GROUPS: [string, MoreDestination[]][] = [
     { label: 'House', route: '/home' },
   ]],
   ['Reference', [
+    { label: 'Your setup', route: '/setup/you' },
     { label: 'Getting started', route: '/getting-started' },
     { label: 'Discussions', route: '/discussions' },
     // The 5pm email, kept (2026-11-03): it kept getting lost in Gmail.

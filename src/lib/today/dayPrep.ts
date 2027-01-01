@@ -14,6 +14,8 @@ export interface DayPrep {
   sections: { name: PrepSection; lines: string[] }[]
   /** When it was written, in the writer's own clock. */
   prepared: Date | null
+  /** Who wrote it: Hermes in the vault, or Symphony for a person without one. */
+  by?: 'Hermes' | 'Symphony'
 }
 
 const MAX_LINES = 4
@@ -45,4 +47,20 @@ export function parseDayPrep(body: string | null | undefined, front: Record<stri
   if (!day && !sections.length) return null
   const at2 = /^(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)/.exec(field('prepared'))
   return { day, sections, prepared: at2 ? new Date(+at2[1], +at2[2] - 1, +at2[3], +at2[4], +at2[5]) : null }
+}
+
+/** A person's own prepared day (day_preps), or null when it isn't one. */
+export function ownDayPrep(row: unknown): DayPrep | null {
+  const r = row as { body?: { day?: unknown; sections?: unknown }; prepared_at?: unknown } | null | undefined
+  const text = (v: unknown) => (typeof v === 'string' ? clean(v) : '')
+  const day = text(r?.body?.day)
+  if (!day) return null
+  const given = Array.isArray(r?.body?.sections) ? r.body.sections as { name?: unknown; lines?: unknown }[] : []
+  const sections = PREP_SECTIONS.flatMap((name) => {
+    const found = given.find((s) => typeof s?.name === 'string' && plain(s.name) === plain(name))
+    const lines = Array.isArray(found?.lines) ? found.lines.map(text).filter(Boolean).slice(0, MAX_LINES) : []
+    return lines.length ? [{ name, lines }] : []
+  })
+  const at = typeof r?.prepared_at === 'string' ? new Date(r.prepared_at) : null
+  return { day, sections, prepared: at && !Number.isNaN(at.getTime()) ? at : null, by: 'Symphony' }
 }

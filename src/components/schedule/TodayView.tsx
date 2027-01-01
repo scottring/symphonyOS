@@ -83,6 +83,8 @@ import { TodayDayScale, type DayScaleHandle } from './TodayDayScale'
 import { TodayAgenda } from './TodayAgenda'
 import { DayPrepCard } from '@/components/today-picture/DayPrepCard'
 import { useDayPrep } from '@/hooks/useDayPrep'
+import { useTodayOpensOn } from '@/hooks/useTodayOpensOn'
+import { SetupAskCard } from '@/components/setup/SetupAskCard'
 import { canActOn } from '@/lib/today/cardActions'
 import { CardActions } from '@/components/today-picture/CardActions'
 import { LiveDay } from '@/components/today-picture/LiveDay'
@@ -853,7 +855,8 @@ export function TodayView({
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const liveTalk = useLiveTalk()
-  const dayPrep = useDayPrep(picture ? userId : null, viewedDate)
+  const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(picture ? userId : null, viewedDate, !calendarLoading && !calendarFetching)
+  useTodayOpensOn(userId, meId)
   const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
   const preview: TodayPreview = useMemo(() => todayPreview(changeSet, viewedDate), [changeSet, viewedDate])
   // Viewing another day: "Tomorrow"/"Yesterday" reads better than repeating the
@@ -1429,7 +1432,7 @@ export function TodayView({
         items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
         todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
         dinner={dinner?.title}
-        prep={dayPrep && <DayPrepCard prep={dayPrep} open />}
+        prep={dayPrep && <DayPrepCard prep={dayPrep} open again={prepAgain} working={prepWorking} />}
         calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
         whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
@@ -1451,9 +1454,9 @@ export function TodayView({
         now={nowForDisplay}
         sentence={statusLine}
         calendarState={calendarLoading ? 'loading' : calendarConnected && !calendarError ? 'ready' : 'down'}
-        notices={<>{data.isToday && <NeedsYourOK />}<CalendarReconnectBanner /></>}
+        notices={<>{data.isToday && <SetupAskCard userId={userId} members={familyMembers} />}{data.isToday && <NeedsYourOK />}<CalendarReconnectBanner /></>}
         carried={carriedList}
-        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} />}
+        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} again={prepAgain} working={prepWorking} />}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         schoolOff={data.schoolOff}
         checkSchoolPickup={!showSchoolRoutines && !!noSchoolReason(events, viewedDate)}

@@ -119,6 +119,7 @@ import { ErrorBoundary } from './components/ErrorBoundary'
 // Seen once, or only on their own address.
 const Campus = lazyWithRetry(() => import('./components/campus/Campus'))
 const OnboardingFlow = lazyWithRetry(() => import('./components/setup/OnboardingFlow').then((m) => ({ default: m.OnboardingFlow })))
+const PersonalSetupPage = lazyWithRetry(() => import('./components/setup/PersonalSetupPage').then((m) => ({ default: m.PersonalSetupPage })))
 const CalendarCallback = lazyWithRetry(() => import('./pages/CalendarCallback').then((m) => ({ default: m.CalendarCallback })))
 const JoinHousehold = lazyWithRetry(() => import('./components/JoinHousehold').then((m) => ({ default: m.JoinHousehold })))
 // Quick-capture window for the Mac shell (desktop/): a frameless Tauri window
@@ -131,6 +132,7 @@ const PhonePaperPage = lazy(() => import('./components/capture/PhonePaperPage').
 // (e2e/kiosk/kiosk-overflow.spec.ts).
 const TodaySample = import.meta.env.DEV ? lazy(() => import('./components/today-picture/TodaySample')) : null
 const LiveDaySample = import.meta.env.DEV ? lazy(() => import('./components/today-picture/LiveDaySample')) : null
+const PersonalSetupSample = import.meta.env.DEV ? lazy(() => import('./components/setup/PersonalSetupSample')) : null
 const KidDaySample = import.meta.env.DEV ? lazy(() => import('./components/family/KidDaySample')) : null
 const KioskScenePreview = lazy(() => import('./components/wall-v2/activity/KioskScenePreviewRoute'))
 const KioskSheetsPreview = lazy(() => import('./components/wall-v2/KioskSheetsPreviewRoute'))
@@ -181,6 +183,8 @@ createRoot(document.getElementById('root')!).render(
             <Routes>
               <Route path="/campus" element={campusScreen} />
               <Route path="/travel" element={campusScreen} />
+              <Route path="/setup/you" element={<AuthGate>{({ user, signOut }) => user.is_anonymous ? <Navigate to="/today" replace /> :
+                <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><PersonalSetupPage key={user.id} userId={user.id} /></Suspense></EditionGate>}</AuthGate>} />
               <Route path="/getting-started" element={<AuthGate>{({ user, signOut }) => <EditionGate key={user.id} user={user} signOut={signOut}><Suspense fallback={null}><OnboardingFlow key={user.id} user={user} /></Suspense></EditionGate>}</AuthGate>} />
               {/* /, /today, /inbox, /task/:id are served by the Shell via the
                   /* catch-all below (explicit routes here win by specificity). */}
@@ -216,6 +220,7 @@ createRoot(document.getElementById('root')!).render(
               {/* Dev only: every approved kiosk board with fixed data — no reads,
                   writes or calls — for design review screenshots. */}
               {LiveDaySample && <Route path="/live-day-preview" element={<Suspense fallback={null}><LiveDaySample /></Suspense>} />}
+              {PersonalSetupSample && <Route path="/setup-preview" element={<Suspense fallback={null}><PersonalSetupSample /></Suspense>} />}
               {KidDaySample && <Route path="/kid-day-preview" element={<Suspense fallback={null}><KidDaySample /></Suspense>} />}
               {TodaySample && <Route path="/today-preview" element={<Suspense fallback={null}><TodaySample /></Suspense>} />}
               {import.meta.env.DEV && <Route path="/kiosk-preview" element={<Suspense fallback={null}><KioskScenePreview /></Suspense>} />}

@@ -17,3 +17,5 @@
 .tk-prep { flex: none; max-height: 42%; overflow-y: auto; margin-top: 14px; border-radius: 18px; }
 .tk-prep .dp { background: #fffdf7; border: 0; }
 .ld-body > .dp { margin-bottom: 18px; }
+.dp .dp-again { min-height: 44px; padding: 8px 0; border: 0; background: none; color: #096755; font: 600 15px/1.2 var(--font-family-sans); text-decoration: underline; text-underline-offset: 3px; }
+.dp .dp-again:focus-visible { outline: 3px solid #ce7a26; outline-offset: 2px; }

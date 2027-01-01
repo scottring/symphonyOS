@@ -132,7 +132,7 @@ export function local(iso: string): { date: string; time: string } {
 const ymd = (iso: string | null) => (iso ? local(iso).date : null)
 const hhmm = (iso: string, allDay: boolean | null) => (allDay ? null : local(iso).time)
 /** An all-day calendar event's dates are calendar dates, not instants. */
-const eventDay = (iso: string, allDay: boolean | null) => (allDay ? iso.slice(0, 10) : local(iso).date)
+export const eventDay = (iso: string, allDay: boolean | null) => (allDay ? iso.slice(0, 10) : local(iso).date)
 
 /** This week's occurrence exceptions, by routine id. A move to midnight is a
  *  move to that day with no time (how reschedule stores a day-only move). */

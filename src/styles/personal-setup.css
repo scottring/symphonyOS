@@ -1,0 +1,38 @@
+/* Make Symphony yours (PersonalSetupPage.tsx), on the getting-started page's own look. */
+.ps .onboarding-wrap { max-width: 660px; }
+.ps .onboarding-header { margin-bottom: 24px; }
+.ps-private { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 12px; background: #edf6f0; color: #1f5241; }
+.ps-private svg { flex: none; margin-top: 3px; }
+.ps-parts { list-style: none; margin: 18px 0 24px; padding: 0; }
+.ps-parts li + li { border-top: 1px solid #e0e7e6; }
+.ps-parts button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 10px 4px; border: 0; background: none; text-align: left; color: inherit; }
+.ps-parts button:hover .ps-go { text-decoration: underline; }
+.ps button:focus-visible, .ps a:focus-visible, .ps :is(input, textarea):focus-visible { outline: 3px solid #ce7a26; outline-offset: 2px; border-radius: 8px; }
+.ps-mark { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px dashed #8aa0a0; }
+.ps-mark.is-filled { border: 0; background: #24705a; color: #fff; }
+.ps-name { flex: 1; min-width: 0; }
+.ps-name b { display: block; font-size: 17px; font-weight: 600; }
+.ps-name span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #52666b; font-size: 15px; }
+.ps-go { flex: none; color: #245b70; font-size: 15px; font-weight: 600; }
+.ps-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin-top: 22px; }
+.ps-actions a { display: inline-flex; align-items: center; }
+.ps-q { display: block; margin: 0 0 22px; padding: 0; border: 0; min-width: 0; }
+.ps-q b, .ps-q legend { display: block; font-size: 17px; font-weight: 600; }
+.ps-q > span { display: block; color: #52666b; font-size: 15px; }
+.ps-q :is(input, textarea) { display: block; width: 100%; margin-top: 8px; padding: 11px 13px; border: 1px solid #a9bcbd; border-radius: 10px; background: #fff; color: inherit; font: 400 17px/1.45 var(--font-family-sans); }
+.ps-q textarea { resize: vertical; field-sizing: content; min-height: 74px; }
+.ps .onboarding-choices { margin: 12px 0 0; }
+.ps .onboarding-choices button { width: 100%; height: 100%; min-height: 64px; font-size: 17px; font-weight: 600; }
+.ps .onboarding-choices button span { font-weight: 400; font-size: 15px; margin-top: 2px; }
+.ps .ps-three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ps-facts { list-style: disc; margin: 0; padding-left: 22px; }
+.ps-facts li { padding: 4px 0; line-height: 1.5; }
+@media (max-width: 600px) { .ps .ps-three { grid-template-columns: 1fr; } .ps-actions .btn-primary { width: 100%; } }
+
+/* Asked to fill it in: one card at the top of Today. */
+.ps-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 18px; border: 1px solid #dfe5e0; border-radius: 18px; background: #fff; color: #142f39; font: 400 16px/1.45 var(--font-family-sans); }
+.ps-ask > span { flex: 1 1 240px; }
+.ps-ask b { display: block; }
+.ps-ask :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 12px; background: none; color: #096755; font: 600 16px/1.2 var(--font-family-sans); }
+.ps-ask a { background: #096755; color: #fff; }
+.ps-ask :is(a, button):focus-visible { outline: 3px solid #ce7a26; outline-offset: 2px; }
