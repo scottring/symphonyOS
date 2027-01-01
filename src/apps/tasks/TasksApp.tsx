@@ -15,15 +15,8 @@ import { LaterPage } from './LaterPage';
 const InboxViewContainer = lazyPrefetched(() => import('./InboxViewContainer').then((m) => ({ default: m.InboxViewContainer })));
 
 // TasksApp is the index app at `/` (after the P4.8 cutover). Its inner
-// Routes handle both:
-// - the cutover paths: `/`, `/today`, `/inbox`, `/task/:taskId`
-// - the legacy parallel paths under `/tasks-new/*` (kept for old links):
-//   `tasks-new`, `tasks-new/today`,
-//   `tasks-new/inbox`, `tasks-new/task/:taskId`
-//
-// Both branches use the same containers (HomeViewContainer, InboxViewContainer,
-// TaskViewRoute), so behavior is identical. The /tasks-new/* paths stay so old
-// links still open.
+// Routes cover `/`, `/today`, `/week`, `/inbox`, `/later` and `/task/:taskId`;
+// old `/tasks-new/*` links land on those pages.
 
 export function TasksApp() {
   // HomeHeader (rendered by HomeView) consumes AppShellChrome. The Today AI
@@ -62,10 +55,9 @@ export function TasksApp() {
                 open on them is on Later, and old links land there. */}
             {['someday', 'month', 'season', 'year', 'goals/*'].map((path) => <Route key={path} path={path} element={<Navigate to="/later" replace />} />)}
             {['overview', 'guide'].map((path) => <Route key={path} path={path} element={<Navigate to="/today" replace />} />)}
-            {/* Legacy parallel paths (always available; planned to remove in P5) */}
-            <Route path="tasks-new" element={<Navigate to="/tasks-new/today" replace />} />
-            <Route path="tasks-new/today" element={<HomeViewContainer key="today" />} />
-            <Route path="tasks-new/inbox" element={<Suspense fallback={null}><InboxViewContainer /></Suspense>} />
+            {/* Old links only: each lands on the page itself. */}
+            {['tasks-new', 'tasks-new/today'].map((path) => <Route key={path} path={path} element={<Navigate to="/today" replace />} />)}
+            <Route path="tasks-new/inbox" element={<Navigate to="/inbox" replace />} />
             <Route path="tasks-new/task/:taskId" element={<TaskViewRoute />} />
             </Routes>
           </NotesProvider>

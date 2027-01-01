@@ -34,12 +34,6 @@ vi.mock('@/hooks/useGoogleCalendar', () => ({
     fetchCalendarList: vi.fn(async () => []), defaultCalendarId: null, setDefaultCalendarId: vi.fn(),
   }),
 }))
-vi.mock('@/hooks/useTimelineInsert', () => ({
-  useTimelineInsert: () => ({ handlePick: vi.fn(), noteComposer: null, closeNoteComposer: vi.fn() }),
-}))
-
-
-
 const day = new Date(2027, 1, 10)
 const task = (id: string, title: string, d: number, h: number) => createMockTask({ id, title, bucket: 'timed', isAllDay: false, scheduledFor: new Date(2027, 1, d, h) })
 const tasks = [task('a', 'Fix the sled', 13, 10), task('b', 'Bake bread', 14, 15), task('c', 'Pay the plumber', 10, 9)]
@@ -51,7 +45,7 @@ describe('a weekend open for talking', () => {
   it('reads each day, opens a thing on its own day, and goes back to one day', () => {
     const onSelectItem = vi.fn()
     render(<LiveTalkProvider value={talk}><ScheduleActionsProvider value={{ onToggleTask: vi.fn(), onUpdateTask: vi.fn(), onPushTask: vi.fn(), projects: [], contacts: [], familyMembers: [], lists: [] } as never}>
-      <TodayView picture tasks={tasks} events={[]} routines={[]} dateInstances={[]} selectedItemId={null} onSelectItem={onSelectItem} onToggleTask={vi.fn()} onCompleteRoutine={vi.fn()} onCompleteEvent={vi.fn()} loading={false} viewedDate={day} onDateChange={vi.fn()} projects={[]} />
+      <TodayView tasks={tasks} events={[]} routines={[]} dateInstances={[]} onSelectItem={onSelectItem} onToggleTask={vi.fn()} onCompleteRoutine={vi.fn()} loading={false} viewedDate={day} onDateChange={vi.fn()} />
     </ScheduleActionsProvider></LiveTalkProvider>)
     const on = (name: RegExp) => within(screen.getByRole('region', { name }))
     expect(on(/^Saturday/).getByText('Fix the sled')).toBeInTheDocument()

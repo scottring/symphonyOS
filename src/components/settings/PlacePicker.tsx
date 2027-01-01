@@ -8,11 +8,9 @@
 import { PLACES, type PlaceId } from '@/config/places'
 import { usePlace } from '@/hooks/usePlace'
 import { backgroundArt } from '@/components/place/panoramas'
-import { nextAutomaticChange, useSceneryPreferences, type SceneryLightingChoice, type SceneryScene } from '@/hooks/useSceneryPreferences'
+import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import { SectionHeading } from '@/components/layout/SectionHeading'
-import { readTodayLook } from '@/lib/today/todayLook'
 
-const LIGHTING_LABEL = { 'daytime': 'Daytime', 'dusk-dawn': 'Dusk / Dawn', 'nighttime': 'Nighttime' } as const
 
 export function PlacePicker({ compact = false, onPick }: {
   compact?: boolean
@@ -20,8 +18,7 @@ export function PlacePicker({ compact = false, onPick }: {
   onPick?: (place: PlaceId) => void
 } = {}) {
   const { place, setPlace } = usePlace()
-  const { showScenery, setShowScenery, sceneryLighting, lightingChoice, setSceneryLighting, sceneryBackground, sceneryScene, setSceneryScene } = useSceneryPreferences()
-  const next = lightingChoice === 'auto' ? nextAutomaticChange() : null
+  const { showScenery, setShowScenery, sceneryLighting, sceneryBackground } = useSceneryPreferences()
 
   const grid = (
     <div className="place-theme-grid">
@@ -60,7 +57,7 @@ export function PlacePicker({ compact = false, onPick }: {
 
   // One look (2027-01-01): every page stands on the same park, so the older
   // landscapes, their lighting and where they stand have nothing left to set.
-  if (readTodayLook() === 'picture') return (
+  return (
     <section>
       <SectionHeading>Look</SectionHeading>
       <div className="place-display-options">
@@ -78,50 +75,6 @@ export function PlacePicker({ compact = false, onPick }: {
           </button>
         ))}
       </div>
-    </section>
-  )
-
-  return (
-    <section>
-      <SectionHeading>Your place</SectionHeading>
-      <p className="text-sm text-neutral-500 mb-6">
-        Your place is Symphony's theme: its scenery and sky, and the accent colour on
-        selected tabs, buttons and links. It applies instantly and follows you
-        across devices.
-      </p>
-
-      <div className="place-display-options">
-        <label className="place-scenery-setting">
-          <input type="checkbox" checked={showScenery} onChange={e => setShowScenery(e.target.checked)} />
-          <span><strong>Show scenery</strong><small>Turn off for more content space. Your theme colours stay.</small></span>
-        </label>
-        <div className="flex flex-wrap items-center gap-4">
-        {/* Faint behind the page (the default), or the full scene in front at
-            the foot of the window. */}
-        <label className="place-art-setting">Scene
-          <select value={sceneryScene} onChange={e => setSceneryScene(e.target.value as SceneryScene)}>
-            <option value="faint">Faint, behind the page</option>
-            <option value="full">Full, at the foot of the page</option>
-          </select>
-        </label>
-        <label className="place-art-setting">Lighting
-          <select value={lightingChoice} onChange={e => setSceneryLighting(e.target.value as SceneryLightingChoice)}>
-            <option value="auto">Automatic</option>
-            <option value="daytime">Daytime</option>
-            <option value="dusk-dawn">Dusk / Dawn</option>
-            <option value="nighttime">Nighttime</option>
-          </select>
-        </label>
-        </div>
-      </div>
-      <p className="text-xs text-neutral-500 mb-4">
-        {lightingChoice === 'auto' && (
-          <>Automatic follows sunrise and sunset: now {LIGHTING_LABEL[sceneryLighting]}
-            {next ? `, changing at ${new Date(next).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : ''}. </>
-        )}
-        Scenery visibility, scene, background and lighting are saved on this device; choose the background from the mountain at the foot of the page. Short windows always get the faint scene.
-      </p>
-      {grid}
     </section>
   )
 }

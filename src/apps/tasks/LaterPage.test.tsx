@@ -106,7 +106,7 @@ describe('LaterPage', () => {
 
   it('a one-tap delete waits out an Undo window, and Undo keeps the task', async () => {
     render(<LaterPage />)
-    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    fireEvent.click(within(screen.getByText('Learn the cello').closest('li')!).getByRole('button', { name: /More/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Learn the cello"' }))
     expect(screen.queryByText('Learn the cello')).not.toBeInTheDocument()
     expect(hook.deleteTask).not.toHaveBeenCalled()
@@ -117,7 +117,7 @@ describe('LaterPage', () => {
 
   it('deletes for real once the Undo toast is dismissed', () => {
     render(<LaterPage />)
-    fireEvent.click(screen.getByRole('button', { name: /More/ }))
+    fireEvent.click(within(screen.getByText('Learn the cello').closest('li')!).getByRole('button', { name: /More/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Delete "Learn the cello"' }))
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
     expect(hook.deleteTask).toHaveBeenCalledWith('s1')

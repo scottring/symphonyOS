@@ -16,12 +16,9 @@ import { useDomain } from '@/hooks/useDomain'
 import { useAssigneeFilter } from '@/hooks/useAssigneeFilter'
 import { planPeopleLens } from '@/lib/planning/peopleLens'
 import { filterTasksForLayers } from '@/lib/today/domainFilter'
-import { readTodayLook } from '@/lib/today/todayLook'
 import { laterSections } from '@/lib/town/later'
 import { placeLabel } from '@/lib/town/places'
 import { loadTown, useTown } from '@/hooks/useTown'
-import { MastheadCard } from '@/components/layout/MastheadCard'
-import { PAGE_COLUMN } from '@/components/layout/pageLayout'
 import { PictureSky } from '@/components/today-picture/PictureSky'
 import { useSelection } from '@/shell/providers/SelectionProvider'
 import { TriageRow, applyTriageVerdict, type Verdict } from '@/components/schedule/TriageRow'
@@ -107,20 +104,10 @@ export function LaterPage() {
     </>
   )
 
-  if (readTodayLook() === 'picture') {
-    return (
-      <div className="tp-page" data-testid="later-page">
-        <PictureSky label="Later" title="Later" sentence="Everything that isn’t today or this week." />
-        <div className="tp-sheet">{list}</div>
-      </div>
-    )
-  }
   return (
-    <div className="h-full overflow-auto" data-testid="later-page">
-      <div className={PAGE_COLUMN}>
-        <MastheadCard variant="page" title="Later" motif="history" subline="Everything that isn’t today or this week." />
-        <div className="mt-4">{list}</div>
-      </div>
+    <div className="tp-page" data-testid="later-page">
+      <PictureSky label="Later" title="Later" sentence="Everything that isn’t today or this week." />
+      <div className="tp-sheet">{list}</div>
     </div>
   )
 }

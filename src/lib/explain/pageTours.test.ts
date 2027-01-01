@@ -20,36 +20,18 @@ const titles = () => tourFor('week').map((s) => s.title)
 describe('page-written tours', () => {
   it('shows only the parts on screen, each note on the part it is about', () => {
     document.body.innerHTML = `<div data-explain-root>
-      <div data-explain="page-title">Oct 10 – 16</div>
-      <span data-explain="still-to-place">Still to place · Show</span>
-      <section aria-label="Still to place" hidden>shelf</section>
-      <section aria-label="The days">days</section>
+      <section aria-labelledby="d"><h2 id="d">The days</h2></section>
+      <section aria-labelledby="l" hidden><h2 id="l">This week's list</h2></section>
     </div>`
-    const steps = tourFor('week')
-    expect(steps.map((s) => s.targets)).toEqual([['page-title'], ['region:The days'], ['still-to-place']])
-    expect(steps[2].title).toBe('Sometime this week')
-    expect(titles()).not.toContain('The shelf')
+    expect(tourFor('week').map((s) => s.targets)).toEqual([['region:The days']])
+    document.querySelector('[hidden]')!.removeAttribute('hidden')
+    expect(titles()).toEqual(['The days', 'This week’s list'])
   })
 
-  // Calm pass 2 (2026-10-18): the header is one fact line, "Plan this week"
-  // and a ⋯ menu. The sentence and "Help me plan the rest of my week" left
-  // the page; free time and weather are off until turned on under ⋯.
-  it('describes the week as it is now: the days, the fact line, No day yet, Plan this week, the ⋯ menu', () => {
-    document.body.innerHTML = `<div data-explain-root>
-      <div data-explain="page-title">Oct 10 – 16</div>
-      <p data-explain="week-facts">3 done last week · Review</p>
-      <span data-explain="still-to-place">No day yet</span>
-      <button data-explain="plan-chip">Plan the week</button>
-      <button data-explain="week-options">⋯</button>
-      <section aria-label="The days">days</section>
-    </div>`
-    const steps = tourFor('week')
-    expect(steps.map((s) => s.targets[0])).toEqual(['page-title', 'region:The days', 'still-to-place', 'plan-chip', 'week-options'])
-    const words = [PAGE_GUIDES.week, ...(PAGE_TOURS.week ?? []).map((p) => p.text)].join(' ')
-    for (const gone of [/eight steps/i, /Show opens/, /Days and Hours/, /Still to place/, /planning session/i, /Help me plan/, /happy with this week/, /sentence/i]) expect(words).not.toMatch(gone)
-    expect(PAGE_GUIDES.week).toMatch(/"Calendar clear"[^.]*off until/)
-    expect(PAGE_GUIDES.week).toContain('Plan this week')
-    expect(PAGE_GUIDES.week).toContain('⋯')
+  // 2027-01-01: the older Today and Week are gone; nothing describes them.
+  it('never describes a part of the older Today or Week', () => {
+    const words = ['week', 'today'].flatMap((p) => [PAGE_GUIDES[p], ...PAGE_TOURS[p].map((t) => t.text)]).join(' ')
+    for (const gone of [/classic/i, /drag/i, /deck/i, /Plan this week/, /⋯/, /Calendar clear/, /press F/, /hours are still open/, /Show opens/]) expect(words).not.toMatch(gone)
   })
 
   it('nothing it explains is a goal, or a Month, Season or Year page', () => {
@@ -60,7 +42,7 @@ describe('page-written tours', () => {
 
   it('never shows the same part twice, and a page without a tour gets none', () => {
     document.body.innerHTML = `<div data-explain-root><div data-explain="page-title">Oct</div><div data-explain="page-title">Oct again</div></div>`
-    expect(tourFor('week').map((s) => s.title)).toEqual(['This week'])
+    expect(tourFor('inbox').map((s) => s.title)).toEqual(['Inbox'])
     document.body.innerHTML = '<div data-explain-root><section aria-label="Inbox">captures</section></div>'
     expect(tourFor('inbox')).toEqual([])
   })

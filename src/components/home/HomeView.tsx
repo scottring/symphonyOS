@@ -1,61 +1,35 @@
-import { readDayLook, readTodayLook } from '@/lib/today/todayLook'
 import { keepsWeekView } from '@/lib/week/keepsWeekView'
 import { currentWeekCleanup, weekRangeFromParams, weekStartParam } from '@/lib/week/weekStartParam'
 import { useWeekRollover } from '@/hooks/useWeekRollover'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { Suspense, useState, useMemo, useCallback, useEffect, useRef, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { Suspense, useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useCadenceConfig, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config'
-import { HomeChromeControls } from './HomeChromeControls'
 import type { HomeViewType } from '@/types/homeView'
 import type { Task } from '@/types/task'
-import type { DensitySources } from '@/lib/planning/dayDensity'
 import type { Project } from '@/types/project'
 import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import type { Routine, ActionableInstance } from '@/types/actionable'
 import { useScheduleActionsContext } from '@/contexts/ScheduleActionsContext'
-import { filterEventsForLayers, filterRoutinesForLayers, filterTasksForLayers, filterByLayers } from '@/lib/today/domainFilter'
+import { filterEventsForLayers, filterTasksForLayers } from '@/lib/today/domainFilter'
 import { dedupeCalendarEvents } from '@/lib/calendar/dedupeEvents'
 import { domainById } from '@/lib/domains'
 import { useHomeView } from '@/hooks/useHomeView'
-import { useMobile } from '@/hooks/useMobile'
 import { useUndo } from '@/hooks/useUndo'
 import { useDomain } from '@/hooks/useDomain'
 import { useAssigneeFilter } from '@/hooks/useAssigneeFilter'
 import { makeAssigneeFilter } from '@/lib/today/assigneeFilter'
-import { lazyPrefetched, lazyWithRetry } from '@/lib/lazyWithRetry'
+import { lazyPrefetched } from '@/lib/lazyWithRetry'
 
 // Today is the page people open; the others come just after it.
 const WeekViewV2 = lazyPrefetched(() => import('./week/WeekViewV2').then((m) => ({ default: m.WeekViewV2 })))
-const CascadingRiverView = lazyPrefetched(() => import('./CascadingRiverView').then((m) => ({ default: m.CascadingRiverView })))
-const WeekView = lazyWithRetry(() => import('./WeekView').then((m) => ({ default: m.WeekView })))
-const MonthView = lazyWithRetry(() => import('./MonthView').then((m) => ({ default: m.MonthView })))
 
-const WEEK_V2_FLAG = 'symphony-week-v2'
-function isWeekV2Enabled(): boolean {
-  if (typeof window === 'undefined') return false
-  // Default ON. Users can opt out by running in the browser console:
-  //   localStorage.setItem('symphony-week-v2', 'off'); location.reload()
-  // Known Phase 4b gaps still to address: undo/toast wiring, prev/next-week
-  // nav arrows, mobile events/routines rendering, DragOverlay block ghost.
-  return localStorage.getItem(WEEK_V2_FLAG) !== 'off'
-}
-import { mondayOfWeek } from '@/lib/workweekHelpers'
 import { findTaskById } from '@/lib/findTaskById'
 import { sundayOfWeek } from '@/lib/weekHelpers'
 import { TodayView } from '@/components/schedule/TodayView'
-import { PAGE_GUTTER_X } from '@/components/layout/pageLayout'
 import { UndoToast } from '@/components/undo/UndoToast'
-import { HomeHeader } from '@/components/home/HomeHeader'
-import { PlanMastheadSlotsContext, WeekMastheadHostContext } from '@/components/plan/v2/planMastheadSlots'
-import { CalendarReconnectBanner } from '@/components/home/CalendarReconnectBanner'
-import { PLANNING_PAGE_CLASS } from '@/components/layout/pageLayout'
 
 interface HomeViewProps {
   tasks: Task[]
-  /** How each source stands for the range in view — handed to the week's day
-   *  tiles so they never draw a day as quiet before they have read it. */
-  densitySources?: DensitySources
   /** Whose day this is — focus (task_focus) is per person. */
   userId?: string | null
   events: CalendarEvent[]
@@ -91,35 +65,26 @@ interface HomeViewProps {
    * earlier, which is one notification.
    */
   registerUndo?: (message: string, undo: () => void) => void
-  /** Today's planning reminder, drawn below its schedule (2026-09-22). */
-  todayAfterSchedule?: ReactNode
 }
 
 export function HomeView({
   tasks,
   userId,
   events,
-  densitySources,
   routines,
   allActiveRoutines,
-  projects,
   dateInstances,
-  selectedItemId,
   onSelectItem,
   loading,
   tasksLoadFailed,
-  onRetryTasks,
   viewedDate,
   onDateChange,
-  bothPanelsOpen,
   fixedView,
   registerUndo,
-  todayAfterSchedule,
 }: HomeViewProps) {
   const ctx = useScheduleActionsContext()
-  const { currentView: hookView, setCurrentView } = useHomeView()
+  const { currentView: hookView } = useHomeView()
   const currentView = fixedView ?? hookView
-  const isMobile = useMobile()
   const { currentAction, pushAction: ownPushAction, executeUndo, dismiss } = useUndo()
   const pushAction = registerUndo ?? ownPushAction
   const { layers, soleDomain } = useDomain()
@@ -133,16 +98,6 @@ export function HomeView({
   const filteredTasks = useMemo(
     () => filterTasksForLayers(tasks, layers),
     [tasks, layers])
-
-  // Neither TodayView nor CascadingRiverView consumes this for visibility any
-  // more — both apply layer scoping themselves via resolveRoutine (rung 4)
-  // against the raw `routines` prop. This memo survives only to feed
-  // `hasUnassignedTasks` below, which wants the checked layers' routines.
-  const filteredRoutines = useMemo(
-    () => filterRoutinesForLayers(routines, layers),
-    [routines, layers])
-
-  const filteredProjects = useMemo(() => filterByLayers(projects, layers), [projects, layers])
 
   // Calendar events are layer-filtered like tasks. An event's context is
   // resolved (manual override → calendar→domain mapping → Unsorted). The
@@ -179,17 +134,7 @@ export function HomeView({
   // explicit choice made after that is stored and wins.
   // The lens is shared with the Today pin (useAssigneeFilter), so both narrow
   // rows and counts identically.
-  const [selectedAssignees, setSelectedAssignees] = useAssigneeFilter()
-
-  const showRiverView = useMemo(() => {
-    const realMemberCount = selectedAssignees.filter(id => id !== 'unassigned').length
-    return realMemberCount >= 2
-  }, [selectedAssignees])
-
-  // Keep the assignee selection across view switches (don't reset to Everyone).
-  const handleViewChange = useCallback((view: typeof currentView) => {
-    setCurrentView(view)
-  }, [setCurrentView])
+  const [selectedAssignees] = useAssigneeFilter()
 
   // The week draws events through the same people filter as Today (an event's
   // people live on its note). Tasks are narrowed inside the week, which also
@@ -209,36 +154,6 @@ export function HomeView({
     return null
   }, [selectedAssignees])
 
-  // Bulk update handler for inbox triage
-  const handleUpdateTasksBulk = useCallback(async (taskIds: string[], updates: Partial<Task>) => {
-    if (!ctx.onUpdateTask) return
-    for (const taskId of taskIds) {
-      ctx.onUpdateTask(taskId, updates)
-    }
-  }, [ctx.onUpdateTask])
-
-  // Check for unassigned tasks/events/routines
-  const hasUnassignedTasks = useMemo(() => {
-    for (const task of filteredTasks) {
-      if (!task.completed && !task.assignedTo && (!task.assignedToAll || task.assignedToAll.length === 0)) {
-        return true
-      }
-    }
-    for (const event of filteredEvents) {
-      const eventId = event.google_event_id || event.id
-      const eventNote = ctx.eventNotesMap?.get(eventId)
-      if (!eventNote?.assignedTo && (!eventNote?.assignedToAll || eventNote.assignedToAll.length === 0)) {
-        return true
-      }
-    }
-    for (const routine of filteredRoutines) {
-      if (!routine.assigned_to && (!routine.assigned_to_all || routine.assigned_to_all.length === 0)) {
-        return true
-      }
-    }
-    return false
-  }, [filteredTasks, filteredEvents, filteredRoutines, ctx.eventNotesMap])
-
   // Week view state. Anchored to the user's "Week starts on" (Settings →
   // Planning Rhythm), which every other week reader already honours through
   // weekStartAnchor — the grid was the one place still hardcoded to Monday
@@ -253,41 +168,10 @@ export function HomeView({
   // time-block overlay's range picker moved here and the overlay went).
   const location = useLocation()
   const [, setSearchParams] = useSearchParams()
-  const rangePreset = new URLSearchParams(location.search).get('range')
-  const startParam = new URLSearchParams(location.search).get('start')
   const [rangeDays, setRangeDays] = useState(7)
-  // Desktop /week folds the week's control row into its masthead (layout
-  // system, 2026-10-01): HomeHeader draws two hosts, WeekV2 portals its plan
-  // status and controls into them. Phones keep the row.
-  const [planSublineHost, setPlanSublineHost] = useState<HTMLElement | null>(null)
-  const [planControlsHost, setPlanControlsHost] = useState<HTMLElement | null>(null)
-  // The week's page, when it offers to hold the masthead (open journal).
-  const [weekMastheadHost, setWeekMastheadHost] = useState<HTMLElement | null>(null)
-  const planSlotsOn = currentView === 'week' && !isMobile
-  const planSlots = useMemo(
-    () => (planSlotsOn && planSublineHost && planControlsHost ? { subline: planSublineHost, controls: planControlsHost } : null),
-    [planSlotsOn, planSublineHost, planControlsHost])
-  // Week is a planning page: it fills the screen up to 1600px of content
-  // (Scott, 2026-10-03).
-  const weekColumn = (currentView === 'week' || currentView === 'workweek') && isWeekV2Enabled()
-    ? ` week-column w-full max-w-[1712px] mx-auto ${PLANNING_PAGE_CLASS}`
-    : ''
-  // Set by goToWeek and onRangeChange: the run they just wrote into the URL is
+  // Set by goToWeek: the run it just wrote into the URL is
   // already on screen, so re-deriving it would only redo what the reader just did.
   const selfWeekNav = useRef(false)
-  // A range picked from the masthead goes into the URL too, or a reload (or
-  // Back from a task) would drop it for the full week. Replace, not push: the
-  // custom start/end inputs fire on every edit, and each is not a place to go
-  // Back to.
-  const onRangeChange = useCallback((range: Date[]) => {
-    setWeekStart(range[0])
-    setRangeDays(range.length)
-    onDateChange(range[0])
-    const next = weekStartParam(fixedView, range.length, location.search, range[0], readCadenceConfig().weekStartsOn, new Date())
-    if (!next) return
-    selfWeekNav.current = true
-    setSearchParams(next, { replace: true })
-  }, [onDateChange, fixedView, location.search, setSearchParams])
   /**
    * Page the week — and put it in the URL (S2-25).
    *
@@ -361,16 +245,6 @@ export function HomeView({
     setRangeDays(7)
   }, [weekStartsOn])
 
-  const [monthStart, setMonthStart] = useState(() => {
-    const today = new Date()
-    return new Date(today.getFullYear(), today.getMonth(), 1)
-  })
-
-  const handleSelectDay = (date: Date) => {
-    onDateChange(date)
-    setCurrentView('today')
-  }
-
   // Wrap callbacks with undo functionality
   const handleToggleTaskWithUndo = useCallback((taskId: string) => {
     // Read the prior state from the FULL task list, not `filteredTasks`:
@@ -399,13 +273,6 @@ export function HomeView({
     })
   }, [tasks, ctx.onToggleTask, ctx.onUpdateTask, pushAction])
 
-  const handleDeleteTaskWithUndo = useCallback((taskId: string) => {
-    if (!ctx.onDeleteTask) return
-    const task = filteredTasks.find(t => t.id === taskId)
-    if (!task) return
-    ctx.onDeleteTask(taskId)
-    pushAction(`Deleted "${task.title}"`, () => {})
-  }, [filteredTasks, ctx.onDeleteTask, pushAction])
 
   // Routines and events have NO wrapper here. `useScheduleActions` awaits the
   // instance write and registers the one named confirmation itself ("Completed
@@ -416,81 +283,7 @@ export function HomeView({
   // nothing, and its Undo has to write the explicit prior state.
 
   const renderContent = () => {
-    if (currentView === 'month') {
-      return (
-        <MonthView
-          tasks={filteredTasks}
-          events={filteredEvents}
-          routines={allActiveRoutines}
-          dateInstances={dateInstances}
-          monthStart={monthStart}
-          onMonthChange={setMonthStart}
-          onSelectDay={handleSelectDay}
-          selectedAssignee={selectedAssigneeForSchedule}
-          layers={layers}
-          eventNotesMap={ctx.eventNotesMap}
-        />
-      )
-    }
-
-    if (currentView === 'workweek') {
-      // Workweek anchors weekStart to Monday (vs. Sunday for 7-day week).
-      // We compute the displayed start locally so it doesn't permanently
-      // shift the underlying weekStart state — switching back to Week keeps
-      // the prior Sunday anchor.
-      const mondayStart = mondayOfWeek(weekStart)
-      return (
-        <>
-          <WeekViewV2
-            tasks={filteredTasks}
-            events={weekEvents}
-            // Unfiltered, for the tiles' universal counts only.
-            densityTasks={tasks}
-            densityEvents={events}
-            sources={densitySources}
-            routines={allActiveRoutines}
-            dateInstances={dateInstances}
-            weekStart={mondayStart}
-            dayCount={5}
-            onWeekChange={(d) => goToWeek(sundayOfWeek(d), d)}
-            selectedAssignee={selectedAssigneeForSchedule}
-            selectedAssignees={selectedAssignees}
-            layers={layers}
-            onSelectItem={onSelectItem}
-            onUpdateTask={ctx.onUpdateTask ?? (() => {})}
-            onUpdateRoutine={ctx.onUpdateRoutine ?? (() => {})}
-            onUpdateEvent={ctx.onUpdateEvent}
-            onPushRoutine={ctx.onPushRoutine}
-            pushAction={pushAction}
-            onReorderTasks={ctx.onReorderTasks}
-            eventNotesMap={ctx.eventNotesMap}
-            eventContextOverrides={ctx.eventContextOverrides}
-            getDomainForCalendar={ctx.getDomainForCalendar}
-            onAssignEventAll={ctx.onAssignEventAll}
-            onUpdateEventContext={ctx.onUpdateEventContext}
-          />
-        </>
-      )
-    }
-
     if (currentView === 'week') {
-      const useV2 = isWeekV2Enabled()
-      if (!useV2) {
-        return (
-          <WeekView
-            tasks={filteredTasks}
-            events={filteredEvents}
-            routines={allActiveRoutines}
-            dateInstances={dateInstances}
-            weekStart={weekStart}
-            onWeekChange={(d) => goToWeek(d)}
-            onSelectDay={handleSelectDay}
-            selectedAssignee={selectedAssigneeForSchedule}
-            layers={layers}
-            eventNotesMap={ctx.eventNotesMap}
-          />
-        )
-      }
       return (
         <>
           <WeekViewV2
@@ -499,7 +292,6 @@ export function HomeView({
             // Unfiltered, for the tiles' universal counts only.
             densityTasks={tasks}
             densityEvents={events}
-            sources={densitySources}
             routines={allActiveRoutines}
             dateInstances={dateInstances}
             weekStart={weekStart}
@@ -523,175 +315,44 @@ export function HomeView({
             getDomainForCalendar={ctx.getDomainForCalendar}
             onAssignEventAll={ctx.onAssignEventAll}
             onUpdateEventContext={ctx.onUpdateEventContext}
-            picture={pictureWeek}
           />
         </>
-      )
-    }
-
-    if (showRiverView) {
-      return (
-        <CascadingRiverView
-          tasks={filteredTasks}
-          events={filteredEvents}
-          // Domain-UNfiltered on purpose, same reasoning as TodayView below:
-          // the river now applies layer scoping itself via resolveRoutine
-          // (rung 4), reading `layers` from useDomain() itself. Passing the
-          // shared `filteredRoutines` memo here would double-filter (harmless,
-          // since both predicates agree) but re-couples this surface to a memo
-          // it no longer needs — pass the raw list so River owns its own rung 4.
-          routines={routines}
-          dateInstances={dateInstances}
-          selectedItemId={selectedItemId}
-          onSelectItem={onSelectItem}
-          onToggleTask={handleToggleTaskWithUndo}
-          onToggleWaiting={ctx.onToggleWaiting}
-          onUpdateTask={ctx.onUpdateTask}
-          onPushTask={ctx.onPushTask}
-          onDeleteTask={handleDeleteTaskWithUndo}
-          viewedDate={viewedDate}
-          onDateChange={onDateChange}
-          contactsMap={ctx.contactsMap}
-          projectsMap={ctx.projectsMap}
-          eventNotesMap={ctx.eventNotesMap}
-          layers={layers}
-          familyMembers={ctx.familyMembers}
-          selectedAssignees={selectedAssignees}
-          onSelectAssignees={setSelectedAssignees}
-          onAssignTask={ctx.onAssignTask}
-          onAssignEvent={ctx.onAssignEvent}
-          onAssignRoutine={ctx.onAssignRoutine}
-          onCompleteRoutine={ctx.onCompleteRoutine}
-          onSkipRoutine={ctx.onSkipRoutine}
-          onPushRoutine={ctx.onPushRoutine}
-          onCompleteEvent={ctx.onCompleteEvent}
-          onSkipEvent={ctx.onSkipEvent}
-          onPushEvent={ctx.onPushEvent}
-        />
       )
     }
 
     // Today view uses TodayView — it reads most props from context
     return (
       <TodayView
-        picture={readDayLook() === 'picture'}
-        headerControls={<HomeChromeControls className="flex" />}
-        afterSchedule={todayAfterSchedule}
         tasks={filteredTasks}
-        // The day tiles count universally — every domain, everyone — so they
-        // are given the unfiltered list rather than the drawn one.
-        densityTasks={tasks}
         userId={userId}
         allRoutines={allActiveRoutines}
         events={filteredEvents}
         // Domain-UNfiltered on purpose: TodayView's own pipeline applies
         // layer scoping via resolveRoutine (rung 4), reading `layers` from
-        // useDomain() itself. CascadingRiverView (above) now does the
-        // same, so `filteredRoutines` below is no longer shared for routine
-        // visibility by either surface — it survives only to compute
-        // `hasUnassignedTasks`.
+        // useDomain() itself.
         routines={routines}
         dateInstances={dateInstances}
-        selectedItemId={selectedItemId}
         onSelectItem={onSelectItem}
         onToggleTask={handleToggleTaskWithUndo}
         onCompleteRoutine={ctx.onCompleteRoutine}
-        onCompleteEvent={ctx.onCompleteEvent}
         loading={loading}
         tasksLoadFailed={tasksLoadFailed}
-        onRetryTasks={onRetryTasks}
         viewedDate={viewedDate}
         onDateChange={onDateChange}
-        projects={filteredProjects}
         selectedAssignees={selectedAssignees}
-        onSelectAssignees={setSelectedAssignees}
-        assigneesWithTasks={ctx.familyMembers}
-        hasUnassignedTasks={hasUnassignedTasks}
-        panelOpen={selectedItemId !== null}
-        bothPanelsOpen={bothPanelsOpen}
-        onClosePanel={() => onSelectItem(null)}
-        onUpdateTasksBulk={handleUpdateTasksBulk}
-        currentHomeView={currentView}
-        onHomeViewChange={handleViewChange}
       />
     )
   }
 
-  const homeHeader = (
-    <HomeHeader
-            currentView={currentView}
-            onViewChange={handleViewChange}
-            viewedDate={viewedDate}
-            onDateChange={onDateChange}
-            weekStart={weekStart}
-            // Week nav must carry `viewedDate` along with the grid: the
-            // container fetches events for the week containing viewedDate,
-            // so a week viewedDate isn't in would render without its events.
-            onWeekChange={(d) => goToWeek(d)}
-            rangeDays={rangeDays}
-            // Only the navigation's bare "Custom range…" asks for the inputs. A
-            // custom run already in the URL (with its start) is restored as
-            // days on screen, not re-opened for editing on every reload.
-            customRangeRequest={rangePreset === 'custom' && !startParam ? location.key : undefined}
-            onRangeChange={onRangeChange}
-            monthStart={monthStart}
-            onMonthChange={setMonthStart}
-            planSlots={planSlotsOn ? { subline: setPlanSublineHost, controls: setPlanControlsHost } : undefined}
-            journal={!!weekMastheadHost && currentView === 'week' && !isMobile}
-          />
-  )
-
-  // The week as a picture, like Today (Scott, 2026-12-04): it draws its own
-  // sky, so the masthead, the notices and the column wrapper step back.
-  const pictureWeek = currentView === 'week' && isWeekV2Enabled() && readTodayLook() === 'picture'
-
   // Subtle domain background tint — only when exactly one real domain is checked.
   const tint = soleDomain ? domainById(soleDomain).bgClass : ''
 
+  // Today and the week each draw their own sky and heading; on desktop the
+  // shell scrolls the page, and a phone keeps this scroller.
   return (
     <div className={`relative flex flex-col h-full transition-colors duration-500 ${tint}`}>
-      {/* Today header is rendered INSIDE the scroll container so it shares
-          the exact same max-w/px column as TodayView's content, keeping the
-          date label and controls left/right-aligned with the task rows.
-          Week/Month headers stay outside the scroll container (full-width). */}
-      {/* Week keeps its masthead on a phone too: it is the only way to step
-          to another week or pick a shorter run there. */}
-      {!pictureWeek && (!isMobile || currentView === 'week') && currentView !== 'today' && !(weekMastheadHost && currentView === 'week' && !isMobile) && (
-        <div className={`${PAGE_GUTTER_X} pt-2${weekColumn}`}>
-{homeHeader}
-        </div>
-      )}
-      {/* Week as an open journal: the masthead on the week's own page. */}
-      {!pictureWeek && weekMastheadHost && currentView === 'week' && !isMobile && createPortal(homeHeader, weekMastheadHost)}
-
-      {/* On desktop the shell scrolls the page; an inner scroller here (one that
-          never scrolls — it grows with its content) made every sticky column
-          inside it, the week's list and the month's calendar, stick to IT and
-          so never stick at all (2026-09-29). Phones keep it for their header. */}
       <div className="flex-1 overflow-y-auto md:overflow-y-visible">
-        {/* Today draws its own masthead inside the day card, and HomeHeader
-            returns null for it — the padded wrapper that used to mount it
-            here was an empty band above the date (2026-09-22). */}
-        {/* Surfaces an expired/revoked calendar connection so the empty event
-            state isn't silent. Wrapper collapses (empty:hidden) when the banner
-            renders null, so it adds no padding while connected. */}
-        {/* Today draws it under its own masthead, so every destination shows
-            the heading first and notices beneath it (one page shape). */}
-        {currentView !== 'today' && !pictureWeek && (
-          <div className={`${PAGE_GUTTER_X} pt-4 empty:hidden`}>
-            <CalendarReconnectBanner />
-          </div>
-        )}
-        {currentView === 'today' || showRiverView || pictureWeek
-          ? <Suspense fallback={null}>{renderContent()}</Suspense>
-          : (
-            // Week/month/workweek draw no column of their own — they used to
-            // start flush against the content edge, 56px left of their own
-            // masthead card. One gutter, one left edge (Scott, 2026-09-07).
-            <div className={`${PAGE_GUTTER_X}${weekColumn}`}>
-              <PlanMastheadSlotsContext.Provider value={planSlots}><WeekMastheadHostContext.Provider value={!isMobile && currentView === 'week' ? setWeekMastheadHost : null}><Suspense fallback={null}>{renderContent()}</Suspense></WeekMastheadHostContext.Provider></PlanMastheadSlotsContext.Provider>
-            </div>
-          )}
+        <Suspense fallback={null}>{renderContent()}</Suspense>
       </div>
 
       {/* Only when nobody above is showing one. Two mounted at once is how a

@@ -65,7 +65,6 @@ import type { KioskHomeV1Props } from './kioskHomeTypes'
 import { greeting } from '@/lib/home/bearings'
 import { KioskWallHome } from './KioskWallHome'
 import { WallDayPath } from './WallDayPath'
-import { readTodayLook } from '@/lib/today/todayLook'
 import { wallHome } from '@/lib/wall/activity/wallBoard'
 import { houseTodo, overviewCalendar, overviewComing, overviewToday } from '@/lib/wall/activity/overview'
 import { schoolOwns, schoolTodo } from '@/lib/wall/school/schoolTodo'
@@ -536,8 +535,6 @@ export function KioskCanvas(p: KioskCanvasProps) {
           onAddMissing={() => { const said = addMissing(); if (said === 'Nothing missing' || said.startsWith('No')) p.flash(said) }}
           onOpenRecipe={p.onOpenRecipe}
           onStartCooking={() => { const said = startCooking(); if (said.startsWith('No')) p.flash(said) }}
-          aside={moreOpen ? morePanel : undefined}
-          talk={talkInSide && !bandMoment ? convo : undefined}
           math={math}
           onOpenMath={(m) => openMath(m.id)}
           onOpenDay={p.agenda && p.onSetDone ? () => { setMoreOpen(false); dispatch({ type: 'OPEN', stage: { kind: 'agenda', view: p.now.getDay() === 0 || p.now.getDay() === 6 ? 'weekend' : 'today' } }) } : undefined}
@@ -734,9 +731,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
     const ampm = /PM$/i.test(p.clock) ? 'pm' : /AM$/i.test(p.clock) ? 'am' : ''
     // The wall as the picture Today: the sky across the
     // top holds the date, the clock, the print and the sun's path; Home's
-    // paper sheet sits below it. A side panel (More, the conversation)
-    // brings back the classic Home.
-    const picture = !paired && stage.kind === 'home' && readTodayLook() === 'picture' && !moreOpen && !(talkInSide && !bandMoment)
+    // paper sheet sits below it. More and the conversation open over it; only
+    // the week being planned takes the whole canvas.
+    const picture = !paired && stage.kind === 'home' && !takeover
     const town = picture && townOn
     const pictureNight = picture && wallHome(v1.pick, wallNow) === 'night'
     const toKitchen = () => {
@@ -820,7 +817,9 @@ export function KioskCanvas(p: KioskCanvasProps) {
             {paired && (moreOpen || stage.kind === 'dinner') ? content :
               <KioskPaged outerClassName="kc-main-inner" resetKey={stage.kind}>{content}</KioskPaged>}
           </main>
-          {!paired && moreOpen && (stage.kind !== 'home' || takeover) && <div className="kw-more-over">{morePanel}</div>}
+          {/* One sheet over the right side, on every screen: More, or Home's conversation. */}
+          {!paired && moreOpen ? <div className="kw-more-over">{morePanel}</div>
+            : talkInSide && !takeover && <div className="kw-more-over is-talk">{convo}</div>}
         </div>
 
         <KioskDock

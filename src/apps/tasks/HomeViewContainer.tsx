@@ -4,8 +4,6 @@ import {TripMorning} from '@/components/today-picture/TripMorning'
 import {packingNavigation, travelDayPath} from '@/components/today-picture/tripNavigation'
 import {nycTrip} from '@/components/today-picture/nycTrip'
 import { previousPackingList } from '@/lib/packing/rows'
-import { readDayLook } from '@/lib/today/todayLook';
-import { AlongsideDay } from '@/components/plan/constellation/AlongsideDay';
 // src/apps/tasks/HomeViewContainer.tsx
 //
 // During P4 the legacy /today path keeps using App.tsx -> ViewRouter -> HomeView
@@ -25,7 +23,6 @@ import { useSupabaseTasks } from '@/hooks/useSupabaseTasks';
 import { useGoogleCalendar, CalendarReconnectError } from '@/hooks/useGoogleCalendar';
 import { showToast } from '@/hooks/useToast';
 import { dayEventSpan, rangeEventSpan } from '@/lib/weekHelpers';
-import { densitySourcesFor, type DensitySources } from '@/lib/planning/dayDensity';
 import { makeEventMover } from '@/lib/calendar/moveEvent';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { localYmd, parseLocalYmd, readCadenceConfig, weekStartAnchor } from '@/lib/cadence/config';
@@ -65,7 +62,6 @@ import { HomeView } from '@/components/home';
 import { useSelection } from '@/shell/providers/SelectionProvider';
 import { useMealEventsForDate } from '@/shell/providers/MealEventsProvider';
 import { FirstWeekCard } from '@/components/schedule/FirstWeekCard';
-import { PlanningNudge } from '@/components/plan/PlanningNudge';
 import { useFirstWeekSignals } from '@/hooks/useFirstWeekSignals';
 import { firstWeekSteps, shouldOpenFirstWeek, paperPlanRequest, FIRST_WEEK_HIDE_KEY, hasSampleIds, readSampleIds, clearSampleIdsRecord, deleteSampleRows } from '@/lib/firstWeek';
 import { getAuthUser } from '@/lib/supabase';
@@ -85,7 +81,7 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
   // when nothing arrived.)
   const tasksLoadFailed = !tasksLoading && !!tasksError && tasks.length === 0;
   const retryTasks = useCallback(() => { void refetch(); }, [refetch]);
-  const { isConnected, events, fetchEvents, updateEvent, createEvent, deleteEvent, removeEventLocal, restoreEventLocal, isLoading: calendarLoading, isFetching: calendarFetching, error: calendarError } = useGoogleCalendar();
+  const { isConnected, events, fetchEvents, updateEvent, createEvent, deleteEvent, removeEventLocal, restoreEventLocal } = useGoogleCalendar();
   // Passing the visible event ids opts in to auto-loading notes (context
   // overrides, assignees, shared-with-family, free) + realtime — without it
   // those persist to the DB but render stale on every fresh window.
@@ -323,19 +319,6 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
   // appointment never reached the client at all). Week nav keeps
   // `viewedDate` inside the shown week (see HomeView's onWeekChange), so
   // the span follows the grid.
-  // Which range the events we HOLD were fetched for. Paging the week leaves
-  // the previous range's events on screen until the new fetch lands, and a
-  // count drawn from them would describe last week (Codex, 2026-09-24).
-  const [eventsRange, setEventsRange] = useState<{ start: number; end: number } | null>(null);
-  // While the Week's guided session is open (?plan=1 or ?review=1, the full
-  // deck), its look back shows the week before the one it plans, with that
-  // week's events: the read reaches back a week further (walk 2026-11-01).
-  const weekSessionOpen = fixedView === 'week' && (searchParams.get('plan') === '1' || searchParams.get('review') === '1');
-  const weekEventSpan = useCallback((d: Date) => {
-    const span = rangeEventSpan(d);
-    if (!weekSessionOpen) return span;
-    return { start: new Date(span.start.getFullYear(), span.start.getMonth(), span.start.getDate() - 7), end: span.end };
-  }, [weekSessionOpen]);
   // Several days open for talking read all of theirs, not only the viewed one.
   const stretch = fixedView === 'week' || searchParams.get('live') !== '1' ? null : stretchFrom(searchParams.get('from'), searchParams.get('to'));
   const [stretchFirst, stretchLast] = [stretch?.from, stretch?.to];
@@ -344,39 +327,20 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
     const span = fixedView === 'week'
       // Two weeks, not one: the grid may draw any run of up to seven days
       // starting in the viewed week (a weekend, a custom Thu–Wed).
-      ? weekEventSpan(viewedDate)
+      ? rangeEventSpan(viewedDate)
       : stretchFirst && stretchLast
       ? { start: dayEventSpan(parseLocalYmd(stretchFirst)).start, end: dayEventSpan(parseLocalYmd(stretchLast)).end }
       // The same window Home asks for, so moving between them shares a read.
       : dayEventSpan(viewedDate);
-    setEventsRange(null);
     await fetchEvents(span.start, span.end);
-    setEventsRange({ start: span.start.getTime(), end: span.end.getTime() });
-  }, [isConnected, viewedDate, fetchEvents, fixedView, weekEventSpan, stretchFirst, stretchLast]);
+  }, [isConnected, viewedDate, fetchEvents, fixedView, rangeEventSpan, stretchFirst, stretchLast]);
 
-  /**
-   * What each source can honestly say about the range in view.
-   *
-   * "Not connected" is not a failure and is never reported as one: there is
-   * simply no calendar to read, and the count is complete without it.
-   */
   const onUpdateEvent = useMemo(() => makeEventMover({
     events,
     updateEvent,
     refetch: refetchViewedDayEvents,
     notify: (message, tone) => showToast(message, tone, 5000),
   }), [events, updateEvent, refetchViewedDayEvents]);
-
-  const densitySources = useMemo<DensitySources>(() => {
-    const span = fixedView === 'week' ? weekEventSpan(viewedDate) : null;
-    return densitySourcesFor({
-      tasksLoading,
-      routinesLoading,
-      calendar: { connected: isConnected, loading: calendarLoading, fetching: calendarFetching, error: calendarError },
-      heldRange: eventsRange,
-      neededRange: span ? { start: span.start.getTime(), end: span.end.getTime() } : null,
-    });
-  }, [fixedView, viewedDate, weekEventSpan, eventsRange, tasksLoading, routinesLoading, isConnected, calendarError, calendarLoading, calendarFetching]);
 
   useEffect(() => {
     void refetchViewedDayEvents();
@@ -949,23 +913,11 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
         </div>
       )}
 
-      {/* Planning the day (Today ?plan=1) is the same page with its week
-          folded beside it (planning as tooltips, 2026-11-04): the session's
-          Pick step opens it. Only the old ?review=1 link, on its way to
-          ?plan=1, steps the week aside. The workspace shell stays: swapping
-          it for a bare fragment remounted the day page, which lost its way
-          back (walk, 2026-11-01). */}
-      <AlongsideDayBridge onSelect={id=>handleSelectItem(`task-${id}`)} enabled={searchParams.get('view') === 'alongside' && readDayLook() !== 'picture'} stepAside={fixedView !== 'week' && searchParams.get('review') === '1'} tasks={tasks} date={viewedDate} update={gated.updateTask} complete={toggleTask} addStep={addSubtask} removeStep={deleteTask} loading={tasksLoading} error={tasksLoadFailed} retry={retryTasks} weekView={fixedView === 'week'}>
       <HomeView
         registerUndo={undo.pushAction}
-        // The week reminder is Today's, below its schedule (2026-09-22): a
-        // quiet line, never a banner above the date. Renders null when there
-        // is nothing to say.
-        todayAfterSchedule={fixedView !== 'week' && firstWeekUid ? <PlanningNudge uid={firstWeekUid} /> : undefined}
         tasks={tasks}
         userId={userId}
         events={filteredEvents}
-        densitySources={densitySources}
         routines={filteredRoutines}
         allActiveRoutines={activeRoutines}
         projects={projects}
@@ -987,7 +939,6 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
         onDateChange={changeViewedDate}
         fixedView={fixedView}
       />
-      </AlongsideDayBridge>
 
       {/* Plan from paper: a real page goes through the conversational review
           (PaperPlanFlow); the bundled sample keeps the quick week-page sheet. */}
@@ -1009,7 +960,6 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
         /></Suspense>
       )}
 
-
       {/* Every action here already registered an undo — this container just
           never rendered the toast, so skipping a routine on Today silently
           offered no way back. Reported after an accidental skip. */}
@@ -1021,5 +971,3 @@ export function HomeViewContainer({ fixedView }: { fixedView?: 'today' | 'week' 
     </ScheduleActionsProvider>
   );
 }
-
-function AlongsideDayBridge({enabled,...props}: React.ComponentProps<typeof AlongsideDay> & {enabled:boolean}) { return enabled ? <AlongsideDay {...props}/> : <>{props.children}</> }

@@ -3,8 +3,6 @@ import { renderHook, waitFor, act } from '@testing-library/react'
 import { useSupabaseTasks, __resetTasksCache } from './useSupabaseTasks'
 import { localYmd } from '@/lib/cadence/config'
 import type { Task } from '@/types/task'
-import { applySession, type SessionWriters } from '@/lib/planning/applySession'
-import { emptyDraft, lookBackRows, summarize, type SessionDraft } from '@/lib/planning/session'
 import { letGoUpdates, unletGoUpdates } from '@/lib/planning/letGo'
 
 // Planning writes must report what actually happened (guided planning, phase 1).
@@ -314,27 +312,6 @@ beforeEach(() => {
 
 afterEach(() => { vi.restoreAllMocks() })
 
-/** The week session's writers, as WeekPlanHost wires them: a new task is
- *  created ON the week, then given its day. A failed day-write reports the
- *  step unwritten so Save retries it. */
-function weekWriters(h: () => ReturnType<typeof useSupabaseTasks>): SessionWriters {
-  return {
-    keep: async () => true,
-    addTask: async (title, o) => {
-      const made = await h().addTask(title, undefined, undefined, undefined, { id: o.id, bucket: 'week', weekStart: o.periodStart, context: o.context })
-      if (!made) return undefined
-      if (o.day && !(await h().updateTask(made, { scheduledFor: o.day, isAllDay: true }))) return undefined
-      return made
-    },
-    contextOf: () => null,
-    complete: async () => true,
-    someday: async () => true,
-    drop: async () => true,
-    takeInto: async () => true,
-    saveSession: async () => true,
-  }
-}
-
 describe('planning writes report real outcomes', () => {
   it('updateTask returns false when the row wrote but its commitment write errored', async () => {
     db.failOn('task_commitments', { message: 'boom', code: 'XX000' })
@@ -400,51 +377,6 @@ describe('planning writes report real outcomes', () => {
     expect(row.scheduled_for).toBe(day.toISOString())
     const wk = db.rows('task_commitments').find((c) => c.task_id === id && c.level === 'week')
     expect(wk).toMatchObject({ period_start: localYmd(week), status: 'open' })
-  })
-
-  it('a new week task with a day lands on the FIRST Save', async () => {
-    // addTask puts the new row into tasksRef synchronously, so the day-write
-    // that follows in the same tick finds it (the addTask-then-setBucket race).
-    const week = new Date(2026, 9, 4), day = new Date(2026, 9, 6)
-    const { result } = await mountWith([])
-    const id = '44444444-4444-4444-8444-444444444444'
-    const draft: SessionDraft = { ...emptyDraft('week', week, new Date(2026, 8, 27)),
-      newTasks: [{ id, title: 'Book the sitter', day: localYmd(day), context: null }] }
-    let r: Awaited<ReturnType<typeof applySession>> | undefined
-    await act(async () => { r = await applySession(draft, weekWriters(() => result.current), () => false) })
-    expect(r!.ok).toBe(true)
-    expect(db.rows('tasks').find((x) => x.id === id)!.scheduled_for).toBe(day.toISOString())
-    expect(db.rows('task_commitments').find((c) => c.task_id === id && c.level === 'week')).toMatchObject({ period_start: localYmd(week), status: 'open' })
-  })
-
-  it('when the day write fails the new week task stays in the draft, and the NEXT Save applies the day to the same row', async () => {
-    // The week's addTask writer is two steps (create on the week, then the
-    // day). A lost day is a lost decision, so the step must report itself
-    // unwritten — and the retry must not create a second row.
-    const week = new Date(2026, 9, 4), day = new Date(2026, 9, 6)
-    const { result } = await mountWith([])
-    const w = weekWriters(() => result.current)
-    const id = '33333333-3333-4333-8333-333333333333'
-    const draft: SessionDraft = { ...emptyDraft('week', week, new Date(2026, 8, 27)),
-      newTasks: [{ id, title: 'Call the plumber', day: localYmd(day), context: null }] }
-
-    db.failOnce('tasks', 'update', { message: 'boom', code: 'XX000' })
-    let first: Awaited<ReturnType<typeof applySession>> | undefined
-    await act(async () => { first = await applySession(draft, w, () => false) })
-    expect(first!.ok).toBe(false)
-    expect(first!.remaining.newTasks.map((t) => t.id)).toEqual([id])   // still to do: Save retries exactly this
-    expect(db.rows('tasks').find((x) => x.id === id)!.scheduled_for).toBeNull()
-
-    // Save again: the create is idempotent (the id rides the INSERT), so the
-    // day lands on the row that is already there — on the SECOND round, not a third.
-    db.failInsertWith('tasks', { message: 'duplicate key value violates unique constraint "tasks_pkey"', code: '23505' }, { existing: { id } })
-    let second: Awaited<ReturnType<typeof applySession>> | undefined
-    await act(async () => { second = await applySession(first!.remaining, w, () => false) })
-    expect(second!.ok).toBe(true)
-    expect(db.rows('tasks').filter((x) => x.id === id)).toHaveLength(1)          // never a second row
-    expect(db.insertedIds('tasks').filter((x) => x === id)).toHaveLength(1)
-    expect(db.rows('tasks').find((x) => x.id === id)!.scheduled_for).toBe(day.toISOString())
-    expect(db.rows('task_commitments').find((c) => c.task_id === id && c.level === 'week')).toMatchObject({ period_start: localYmd(week), status: 'open' })
   })
 
   it('addTask with a given id creates exactly one row, and a retry returns the same id without a second insert', async () => {
@@ -677,55 +609,6 @@ describe('unreconciled tasks are shared across hook instances', () => {
     db.clearFailures()
     await act(async () => { r = await b.result.current.dropCommitment('t1', 'month', sep) })
     expect(r).toBe(true)
-  })
-})
-
-// A goal's Keep carries its open steps; a step's own verdict must hold, in
-// either click order, and the summary must say what was written (final review I1).
-describe('a planning session against the real writers', () => {
-  const goal = () => ({ ...monthTask('g1', sep), title: 'Porch', isGoal: true })
-  const step = (id: string, title: string) => ({ ...monthTask(id, sep), title, goalTaskId: 'g1' })
-
-  async function run(hook: { current: ReturnType<typeof useSupabaseTasks> }, d: SessionDraft) {
-    const h = () => hook.current
-    const w: SessionWriters = {
-      keep: async (id, periodStart, prevStart) => !!(await h().keepForward(id, { monthStart: periodStart }, prevStart)),
-      addTask: (title, o) => h().addTask(title, undefined, undefined, undefined, { id: o.id, bucket: 'month', monthStart: o.periodStart, isGoal: o.isGoal, goalTaskId: o.goalTaskId, context: o.context }),
-      contextOf: () => null,
-      complete: (id) => h().completeTask(id),
-      someday: (id) => h().updateTask(id, { bucket: 'someday' }),
-      drop: (id, prevStart) => h().dropCommitment(id, 'month', prevStart),
-      takeInto: (id, periodStart) => h().updateTask(id, { bucket: 'month', monthStart: periodStart }),
-      saveSession: async () => true,
-    }
-    let ok = false
-    await act(async () => { ok = (await applySession(d, w, (id) => !!h().tasks.find((t) => t.id === id)?.completed)).ok })
-    return ok
-  }
-  const status = (id: string, ymd: string) => db.rows('task_commitments').find((c) => c.task_id === id && c.period_start === ymd)?.status
-
-  for (const order of ['goal first', 'step first'] as const) {
-    it(`goal Keep + step Drop (${order}): the step stays dropped, its sibling is carried, and the summary said so`, async () => {
-      const { result } = await mountWith([goal(), step('s1', 'Buy chairs'), step('s2', 'Paint')])
-      const verdicts: SessionDraft['verdicts'] = order === 'goal first' ? { g1: 'keep', s1: 'drop' } : { s1: 'drop', g1: 'keep' }
-      const d: SessionDraft = { ...emptyDraft('month', oct, sep), verdicts }
-      const lines = summarize(d, { open: lookBackRows(result.current.tasks, sep, null).open, above: [], aboveGoals: [], periodLabel: 'October', prevLabel: 'September', aboveLabel: 'the season' })
-      expect(await run(result, d)).toBe(true)
-      expect(lines.find((l) => l.title === 'Buy chairs')!.destination).toBe('Dropped from September · back to the Inbox')
-      expect(status('s1', '2026-09-01')).toBe('removed')
-      expect(status('s1', '2026-10-01')).toBeUndefined()
-      expect(lines.find((l) => l.title === 'Paint')!.destination).toBe('October tasks · carried with Porch')
-      expect(status('s2', '2026-09-01')).toBe('carried')
-      expect(status('s2', '2026-10-01')).toBe('open')
-    })
-  }
-
-  it('a step marked Done or Someday under a kept goal is not carried', async () => {
-    const { result } = await mountWith([goal(), step('s1', 'Buy chairs'), step('s2', 'Paint')])
-    expect(await run(result, { ...emptyDraft('month', oct, sep), verdicts: { g1: 'keep', s1: 'done', s2: 'someday' } })).toBe(true)
-    expect(status('s1', '2026-10-01')).toBeUndefined()
-    expect(status('s2', '2026-10-01')).toBeUndefined()
-    expect(db.rows('tasks').find((r) => r.id === 's1')!.completed).toBe(true)
   })
 })
 

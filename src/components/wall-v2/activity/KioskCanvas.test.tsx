@@ -38,7 +38,7 @@ import { askWall } from '@/lib/wall/voice/wallVoiceActions'
 
 // These tests describe the classic wall; the illustrated wall (2026-12-04)
 // has its own tests in WallDayPath.test.tsx.
-vi.mock('@/lib/today/todayLook', () => ({ readTodayLook: () => 'classic', writeTodayLook: () => {}, isPictureToday: () => false }))
+
 
 
 const NOW = new Date(2026, 9, 10, 17, 30)
@@ -273,7 +273,7 @@ describe('Kitchen wall v2: the kids’ jobs', () => {
 
   it('Jobs rides the bar after Dinner and opens the board; a Jax card opens its comic; Back returns to the board', () => {
     render(<Harness v1={v1Jobs} />)
-    expect(nav().getAllByRole('button').map((b) => b.textContent)).toEqual(['Dinner', 'Jobs', 'Relish', 'More'])
+    expect(nav().getAllByRole('button').map((b) => b.textContent)).toEqual(['Dinner', 'Jobs', 'More'])
     fireEvent.click(nav().getByRole('button', { name: 'Jobs' }))
     expect(topBand().getByRole('heading', { level: 1 })).toHaveTextContent('Jobs')
     expect(nav().getByRole('button', { name: 'Jobs' })).toHaveAttribute('aria-pressed', 'true')
@@ -310,8 +310,10 @@ describe('Kitchen wall v2: the frame', () => {
     const more = screen.getByRole('region', { name: 'More' })
     expect(within(more).getAllByRole('button').map((b) => b.querySelector('b')?.textContent ?? b.textContent))
       .toEqual(['Done', 'Relish', 'Recipes', 'Call', 'Dark view', 'Voice is off'])
-    // The lead stays, dimmed beside More.
+    // The same Home stays beside it: no older page comes back.
     expect(screen.getByRole('region', { name: 'Today' })).toBeInTheDocument()
+    expect(document.querySelector('.kiosk-canvas')).toHaveClass('is-picture-home')
+    expect(document.querySelector('.kh-home')).toHaveClass('is-picture')
     fireEvent.click(within(more).getByRole('button', { name: 'Done' }))
     expect(screen.queryByRole('region', { name: 'More' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Today' })).toBeInTheDocument()
@@ -319,10 +321,11 @@ describe('Kitchen wall v2: the frame', () => {
 
   // Scott, 2026-11-19: "a Relish section of the kiosk, with dinnertime
   // activities and conversation starters".
-  it('Relish rides the bar after Dinner and opens tonight’s question and the table games', () => {
+  it('Relish opens from More, rides the bar there, and shows tonight’s question and the table games', () => {
     render(<Harness v1={v1Rest} />)
     const nav = () => within(dock().getByRole('navigation', { name: 'Wall' }))
-    fireEvent.click(nav().getByRole('button', { name: 'Relish' }))
+    fireEvent.click(dock().getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Relish/ }))
     expect(topBand().getByRole('heading', { level: 1 })).toHaveTextContent('Relish')
     expect(nav().getByRole('button', { name: 'Relish' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('region', { name: 'Tonight’s question' })).toBeInTheDocument()
@@ -332,7 +335,8 @@ describe('Kitchen wall v2: the frame', () => {
   // Scott, 2026-11-19: run real Relish on the wall, signed in, so games save.
   it('Open Relish runs the real app full screen, with the microphone for Listen', () => {
     render(<Harness v1={v1Rest} />)
-    fireEvent.click(within(dock().getByRole('navigation', { name: 'Wall' })).getByRole('button', { name: 'Relish' }))
+    fireEvent.click(dock().getByRole('button', { name: 'More' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Relish/ }))
     fireEvent.click(screen.getByRole('button', { name: /Open Relish/ }))
     const frame = screen.getByTitle('Relish')
     expect(frame.tagName).toBe('IFRAME')
@@ -363,12 +367,12 @@ describe('Kitchen wall v2: the frame', () => {
   it('Home shows only away from Home: not on a home moment; in More and inside an activity', () => {
     render(<Harness v1={v1Rest} />)
     const navNames = () => within(dock().getByRole('navigation', { name: 'Wall' })).getAllByRole('button').map((b) => b.textContent)
-    // The calm wall's places (2026-11-10) ride the bar on every screen.
-    expect(navNames()).toEqual(['Dinner', 'Relish', 'More'])
+    // Home keeps its bar short; the other places join it inside an activity.
+    expect(navNames()).toEqual(['Dinner', 'More'])
     fireEvent.click(dock().getByRole('button', { name: 'More' }))
-    expect(navNames()).toEqual(['Overview', 'Dinner', 'Relish', 'More'])
+    expect(navNames()).toEqual(['Overview', 'Dinner', 'More'])
     fireEvent.click(dock().getByRole('button', { name: 'Overview' }))
-    expect(navNames()).toEqual(['Dinner', 'Relish', 'More'])
+    expect(navNames()).toEqual(['Dinner', 'More'])
     fireEvent.click(dock().getByRole('button', { name: 'More' }))
     fireEvent.click(screen.getByRole('button', { name: /^Call/ }))
     expect(navNames()).toEqual(['Overview', 'Back', 'Dinner', 'Relish', 'More'])

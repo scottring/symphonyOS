@@ -95,13 +95,6 @@ const ALLOWED = new Map<string, string>([
       'Today and planning" switch. Write path only (Scott, 2026-10-03).',
   ],
   [
-    'components/schedule/TodaySectionList.tsx',
-    "a collection row's \"Remove from Today\" WRITES the flag (it used to " +
-      "write visibility:'reference', which stopped the routine everywhere — a " +
-      'bigger promise than the label makes). Write path only; nothing here ' +
-      'reads a primitive to decide what shows.',
-  ],
-  [
     'components/wall-v2/wallV2Adapter.ts',
     "canHeadline + the hide-daily section sweep make a per-band visibility " +
       'decision (an everyday unpinned routine can drop from the rhythm band ' +

@@ -20,25 +20,17 @@ export interface TourPart {
 
 export const PAGE_TOURS: Record<string, TourPart[]> = {
   week: [
-    { target: 'page-title', title: 'This week', text: 'Week is for doing: this week’s tasks and when they happen.' },
-    { target: 'region:The days', title: 'The days', text: 'The picture of the week. Each day shows its events, the kids’ specials, tasks (circles) and routines (rounded squares), and who carries each; the hours with nothing scheduled show once turned on under ⋯. Tick a task to finish it, drag it to move it, tap it to open it. Days gone by are dimmed.' },
-    { target: 'still-to-place', title: 'Sometime this week', text: 'What is chosen for this week but has no day. Drag one onto a day, or press a phone\'s + to pick its day.' },
-    { target: 'above', title: 'Later', text: 'What has no day and isn’t on this week, folded at the left edge. Open it (tap the edge, drag it, or press F) and put one on this week.' },
-    { target: 'plan-chip', title: 'Plan the week', text: 'Starts planning the week, right on this page: a small note for each step points at the part of the week it is about. Done planning marks the week planned.' },
-    { target: 'week-options', title: 'Week options', text: 'Show free time, weather, done work and the daily routines in each day, all off until turned on; How this page works; Watch the guide.' },
+    { target: 'region:The days', title: 'The days', text: 'A card for each day: its events, its tasks, whose each is, and dinner. Tick a task to finish it; tap anything to open it.' },
+    { target: 'region:This week\'s list', title: 'This week’s list', text: 'Tasks for this week with no day yet. Open one to give it a day, or tell Symphony when.' },
   ],
   today: [
-    { target: 'page-title', title: 'Today', text: 'Today is for doing: what you are doing today, with what you need to do it.' },
-    { target: 'region:The day', title: 'The day', text: 'The day’s hours to scale, with timed things on them and how many hours are still open.' },
-    { target: /^region:To do$/, title: 'To do', text: 'Things for today without a time. Add task adds one; drag one onto the day to give it a time.' },
-    { target: 'this-week', title: 'This week', text: 'This week’s tasks with no day yet. Drag one onto the day, or press +, to plan it for today.' },
-    { target: 'region:Coming up', title: 'Coming up', text: 'The next few dated things after today.' },
+    { target: /^region:To do$/, title: 'To do', text: 'Today’s tasks and routines, with whose each is. Tick one to finish it; the crossed-out eye hides one for today on this device only.' },
+    { target: 'region:On the calendar', title: 'On the calendar', text: 'Calendar events only, with dinner and the kids’ specials.' },
   ],
   later: [
-    { target: 'page-title', title: 'Later', text: 'Everything that isn’t today or this week, in one list. It is for looking; nothing here is counted or chased.' },
-    { target: 'region:New', title: 'New', text: 'Just written down and not placed yet. Do today puts one on today; ⋯ offers Tomorrow, This week and Delete.' },
+    { target: 'region:Not decided yet', title: 'Not decided yet', text: 'Just written down and not placed yet. Do today puts one on today; ⋯ offers Tomorrow, This week and Delete.' },
     { target: 'region:On a date', title: 'On a date', text: 'What has a day further off. It moves to This week by itself when the day comes near.' },
-    { target: 'region:Someday', title: 'Someday', text: 'Set aside until you want it.' },
+    { target: 'region:Later, no date', title: 'Later, no date', text: 'Set aside until you want it.' },
   ],
   // Inbox, Routines and Meals mark only their masthead and a few sections, so
   // their tours are short; the guide (pageGuides.ts) carries the rest.

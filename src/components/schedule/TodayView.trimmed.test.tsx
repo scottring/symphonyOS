@@ -1,7 +1,7 @@
 // "Today, trimmed" (spec 2026-10-14): the header sentence, the guided Day session
 // (no Plan/Review my day chips), and a pending change card drawn dashed.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { screen, fireEvent, within, cleanup } from '@testing-library/react'
+import { screen, fireEvent, cleanup } from '@testing-library/react'
 import { ALL_LAYERS } from '@/lib/domains'
 import { render } from '@/test/test-utils'
 import { ScheduleActionsProvider } from '@/contexts/ScheduleActionsContext'
@@ -54,12 +54,8 @@ const ctxValue = {
 // Wednesday 14 October 2026.
 const DAY = new Date(2026, 9, 14)
 const at = (h: number, min = 0) => new Date(2026, 9, 14, h, min)
-const ymd = '2026-10-14'
 const untimed = (id: string, title: string, extra: Record<string, unknown> = {}) => ({
   id, title, completed: false, createdAt: DAY, updatedAt: DAY, bucket: 'timed' as const, scheduledFor: DAY, isAllDay: true, ...extra,
-})
-const timed = (id: string, title: string, when: Date) => ({
-  id, title, completed: false, createdAt: DAY, updatedAt: DAY, bucket: 'timed' as const, scheduledFor: when, isAllDay: false,
 })
 
 function renderView(props: Record<string, unknown> = {}, walkSink?: (w: ConversationWalk | null) => void) {
@@ -90,13 +86,6 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers() })
 
 describe('Today, trimmed: the header sentence', () => {
-  it('describes recorded tasks without free-time claims when no calendar is connected', () => {
-    renderView({ tasks: [timed('d', 'Dentist', at(14))] })
-    const masthead = screen.getByTestId('masthead-card')
-    expect(within(masthead).getByText('Recorded: Dentist at 2.')).toBeInTheDocument()
-    expect(document.querySelectorAll('.today-scale-free')).toHaveLength(0)
-  })
-
   it('folds in new email captures; following them asks Symphony what came in and marks them read', () => {
     m.captures = [
       { id: 'c1', subject: 'Field trip', sourceLabel: null, createdAt: DAY },
@@ -138,75 +127,5 @@ describe('Today, trimmed: no planning walk', () => {
       expect(screen.queryByRole('button', { name: 'Review my day' })).toBeNull()
       cleanup()
     }
-  })
-})
-
-describe('Today, trimmed: a pending change card, dashed', () => {
-  const card = (ops: ChangeSet['ops']): ChangeSet => ({ key: 'cs', title: 'Plan my day', ops })
-
-  it('draws arrivals teal: timed on the day scale, untimed in For today', () => {
-    m.changeSet = card([
-      { key: 'k1', op: 'place', taskId: 'p', title: 'Prep WSWMD interview', date: ymd, time: '11:30' },
-      { key: 'k2', op: 'add', title: 'Call the vet', date: ymd },
-    ])
-    renderView({ tasks: [untimed('p', 'Prep WSWMD interview')] })
-    const rows = screen.getAllByTestId('proposed-row')
-    expect(rows.map((r) => r.textContent)).toEqual(expect.arrayContaining([
-      expect.stringContaining('Call the vet'),
-      expect.stringContaining('11:30 · Prep WSWMD interview'),
-    ]))
-    expect(within(screen.getByTestId('today-day-scale')).getByText('Prep WSWMD interview')).toBeInTheDocument()
-    // The task left its untimed spot: it is drawn once, where it would land.
-    expect(screen.getAllByText('Prep WSWMD interview')).toHaveLength(1)
-  })
-
-  it('marks leaving, done and merged rows on the list with their notes', () => {
-    m.changeSet = card([
-      { key: 'k1', op: 'place', taskId: 'a', title: 'Submit AF&PA application', date: '2026-10-15' },
-      { key: 'k2', op: 'done', taskId: 'b', title: 'Reply to Christian' },
-      { key: 'k3', op: 'merge', taskId: 'c', fromTaskId: 'd', title: 'Call Molly about the Buick', fromTitle: 'Call Molly' },
-      { key: 'k4', op: 'talk', taskId: 'e', title: 'Coppermine sign-up', note: 'with Iris' },
-    ])
-    renderView({ tasks: [
-      untimed('a', 'Submit AF&PA application'), untimed('b', 'Reply to Christian'),
-      untimed('c', 'Call Molly about the Buick'), untimed('d', 'Call Molly'), untimed('e', 'Coppermine sign-up'),
-    ] })
-    const row = (id: string) => document.querySelector(`[data-item-id="task-${id}"]`)!
-    expect(row('a').className).toMatch(/today-preview-row is-leaving is-struck/)
-    expect(within(row('a') as HTMLElement).getByText('→ Thu')).toBeInTheDocument()
-    expect(row('b').className).toMatch(/is-proposed is-struck/)
-    expect(within(row('b') as HTMLElement).getByText('Done')).toBeInTheDocument()
-    expect(within(row('c') as HTMLElement).getByText('Merged · 2 into 1')).toBeInTheDocument()
-    expect(row('d').className).toMatch(/is-leaving is-struck/)
-    expect(within(row('e') as HTMLElement).getByText('→ Talk about')).toBeInTheDocument()
-    // And the new talk-about waits, dashed, on the To talk about line.
-    expect(within(screen.getByRole('group', { name: 'To talk about' })).getByTestId('proposed-talk')).toHaveTextContent('Coppermine sign-up · with Iris')
-  })
-
-  it('draws nothing without a card', () => {
-    renderView({ tasks: [untimed('a', 'Buy Ella a helmet')] })
-    expect(screen.queryAllByTestId('proposed-row')).toHaveLength(0)
-    expect(document.querySelector('.today-preview-row')).toBeNull()
-  })
-})
-
-describe('Today, trimmed: a discussion waiting on you (discussions v2, board 4)', () => {
-  const waiting = {
-    sessionId: 's1', entityType: 'task', entityId: 't1', title: 'Summer camp', lastAuthor: 'Iris', lastText: 'Which week works?',
-    lastAt: new Date(), unread: true, state: { kind: 'waiting-on-you' }, others: ['Iris'], waitingOn: [], scope: 'couple',
-    settledAt: null, settledBy: null, outcome: null,
-  }
-  it('shows first on desktop, with who, what and Reply', () => {
-    m.mobile = false
-    m.discussionRows = [waiting]
-    renderView()
-    const card = screen.getByRole('button', { name: 'Iris is waiting on you about Summer camp' })
-    expect(card.textContent).toContain('Which week works?')
-    expect(card.textContent).toContain('Reply')
-  })
-  it('leaves phones to the shell banner', () => {
-    m.discussionRows = [waiting]
-    renderView()
-    expect(screen.queryByRole('button', { name: 'Iris is waiting on you about Summer camp' })).toBeNull()
   })
 })

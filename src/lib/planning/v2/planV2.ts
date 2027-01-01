@@ -9,29 +9,6 @@ import type { CalendarEvent } from '@/hooks/useGoogleCalendar'
 import { parseLocalYmd } from '@/lib/cadence/config'
 import { timingRemoval } from '@/lib/planning/planActions'
 
-const SWITCH_KEY = 'symphony-plan-v2'
-
-/**
- * Is the v2 planning page on for this device? It is the default; `?plan=v1`
- * opts a device back to the old pages and `?plan=v2` returns it, both
- * remembered. A build with `VITE_PLAN_V2=false` turns it off everywhere.
- */
-export function planV2Enabled(search: string = typeof location !== 'undefined' ? location.search : ''): boolean {
-  const asked = new URLSearchParams(search).get('plan')
-  try {
-    if (asked === 'v2') localStorage.setItem(SWITCH_KEY, 'on')
-    else if (asked === 'v1') localStorage.setItem(SWITCH_KEY, 'off')
-    const stored = localStorage.getItem(SWITCH_KEY)
-    if (stored === 'on') return true
-    if (stored === 'off') return false
-  } catch { /* storage blocked: fall through to the build default */ }
-  if (asked === 'v2') return true
-  // On for everyone (Scott, 2026-09-29: ship the redesign to the household);
-  // ?plan=v1 still opts a device back to the old pages, and a build with
-  // VITE_PLAN_V2=false turns it off everywhere.
-  return import.meta.env.VITE_PLAN_V2 !== 'false'
-}
-
 /** The people on a row — a legacy single assignee reads as a one-person list. */
 export function assigneesOf(t: Pick<Task, 'assignedToAll' | 'assignedTo'>): string[] {
   return t.assignedToAll ?? (t.assignedTo ? [t.assignedTo] : [])

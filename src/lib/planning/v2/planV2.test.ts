@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { lineFate, lineDropUpdates, endedIn, closeOutCandidates, planV2Enabled } from './planV2'
+import { describe, it, expect } from 'vitest'
+import { lineFate, lineDropUpdates, endedIn, closeOutCandidates } from './planV2'
 import type { Task } from '@/types/task'
 import { planPlacement } from '@/lib/placement/intentions'
 
@@ -38,21 +38,6 @@ describe('endedIn / closeOutCandidates', () => {
     const carried = task({ id: 'e', commitments: [c(SEP, 'carried'), c(OCT, 'open')] })
     expect(endedIn([open, done, gone, carried], 'month', SEP, OCT).map((t) => t.id)).toEqual(['d'])
     expect(closeOutCandidates([open, done, carried], 'month', SEP, OCT).map((t) => t.id)).toEqual(['a'])
-  })
-})
-
-describe('planV2Enabled', () => {
-  beforeEach(() => { localStorage.clear(); vi.unstubAllEnvs() })
-  it('is on by default and remembers ?plan=v1 / ?plan=v2', () => {
-    expect(planV2Enabled('')).toBe(true)
-    expect(planV2Enabled('?plan=v1')).toBe(false)
-    expect(planV2Enabled('')).toBe(false)
-    expect(planV2Enabled('?plan=v2')).toBe(true)
-    expect(planV2Enabled('')).toBe(true)
-  })
-  it('a build with VITE_PLAN_V2=false turns it off', () => {
-    vi.stubEnv('VITE_PLAN_V2', 'false')
-    expect(planV2Enabled('')).toBe(false)
   })
 })
 

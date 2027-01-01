@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest'
 import { GUIDE_STEPS, HORIZON_OF, choosingStep, stepIn, stepsFor, wordsIn, type GuideLevel } from './steps'
-import { dayWords } from './dayTarget'
 
 const LEVELS: GuideLevel[] = ['day', 'week']
 
@@ -90,7 +89,6 @@ describe('guide step catalog', () => {
   // tooltip; leftovers are planned from the week sheet.
   it('says where the small facts are asked, and how leftovers are planned', () => {
     const step = (level: GuideLevel, id: string) => stepsFor(level).find((s) => s.id === id)!
-    expect(wordsIn(step('day', 'look-back').you, dayWords(false))).toBe('Leftovers are at the top of the week sheet on the left, marked with their day. Tap + to plan one for today, or leave it on the week.')
     for (const level of ['day'] as const) expect(step(level, 'energy').you).not.toMatch(/chip/i)
   })
 

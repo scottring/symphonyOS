@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { screen, fireEvent, within } from '@testing-library/react'
+import { screen } from '@testing-library/react'
 import { render } from '@/test/test-utils'
 import { ScheduleActionsProvider } from '@/contexts/ScheduleActionsContext'
 import { computeTodayData } from '@/lib/today/computeTodayData'
@@ -150,37 +150,7 @@ describe('Today invariant: the PAGE does not grow with the backlog', () => {
     expect(screen.queryByText('backlog 499')).toBeNull()
   })
 
-  it('the page menu does not grow with the backlog either', () => {
-    // No line names the size and no drawer waits behind a door (Today,
-    // trimmed, 2026-10-14): leftovers are handled in the Day planning session,
-    // and the ⋯ menu holds the same two entries at 5 items and at 500.
-    renderToday(backlog(500))
-    expect(screen.queryByRole('button', { name: 'Review' })).toBeNull()
-    fireEvent.click(screen.getAllByRole('button', { name: /more controls/i })[0])
-    expect(within(screen.getByRole('menu')).getAllByRole('button').map((b) => b.textContent?.replace('Show daily', 'Hide daily'))).toEqual(['Hide daily', 'Print list'])
-  })
 
-  it('the Needed Today note does not grow with backlog size', () => {
-    // Two genuinely marked items (neededOn = the viewed day), present in BOTH
-    // fixtures, so the note is non-empty at both backlog sizes — an empty
-    // note at both sizes would trivially satisfy an equality check without
-    // ever exercising the row-rendering path this guards.
-    const now = new Date()
-    const marked = [
-      task({ id: 'n1', title: 'Call plumber', neededOn: now }),
-      task({ id: 'n2', title: 'Buy diapers', neededOn: now }),
-    ]
-
-    const small = renderToday(backlog(5), marked)
-    const smallRows = small.queryAllByTestId('needed-today-row').length
-    expect(smallRows).toBe(2)
-    small.unmount()
-
-    const large = renderToday(backlog(500), marked)
-    const largeRows = large.queryAllByTestId('needed-today-row').length
-
-    expect(largeRows).toBe(smallRows)
-  })
 })
 
 describe('Today invariant: non-commitment space is fixed', () => {

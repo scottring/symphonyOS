@@ -1,4 +1,4 @@
-import { isPicturePage, readTodayLook } from '@/lib/today/todayLook';
+import { isPicturePage } from '@/lib/today/todayLook';
 import { applyWithCalendar } from '@/lib/canvas/calendarMoves';
 import { applyWithKids } from '@/lib/canvas/kidChanges';
 import { liveDayAt, LiveTalkProvider } from '@/contexts/LiveTalkContext';
@@ -72,12 +72,9 @@ import { useSelection } from './providers/SelectionProvider';
 import { MOBILE_TAB_BAR_HEIGHT } from './mobileChrome';
 import { SideColumn, SIDE_COLUMN_WIDTH, type SidePane } from './SideColumn';
 import { TellSymphonyBar } from './TellSymphonyBar';
-import { SceneryDial } from './SceneryDial';
 import { PhonePaneSwitch } from './PhonePaneSwitch';
 import { lazyWithRetry } from '@/lib/lazyWithRetry';
 import { useSceneryPreferences } from '@/hooks/useSceneryPreferences';
-import { PlaceScenery } from '@/components/place/PlaceScenery';
-import { planV2Enabled } from '@/lib/planning/v2/planV2';
 import { onQuickAddRequest } from '@/lib/quickAddSignal';
 import { useGlobalQuickAdd } from '@/desktop/useGlobalQuickAdd';
 import type { TaskContext } from '@/types/task';
@@ -136,18 +133,6 @@ function useViewportWidth() {
   return width;
 }
 
-/**
- * Pages that render their own domain/person filters and assistant entry in
- * their masthead. Every other page gets them in the desktop nav — previously
- * any path the old sidebar didn't know (Someday, Notes, Lists, History…)
- * fell through to 'today' and silently lost the domain switcher, even though
- * Someday filters by it.
- */
-/** Pages that carry the print in their heading (HeadingPrint) and so show
- * no landscape at their foot: one picture per page (Scott, 2026-11-13 for
- * Today, 2026-11-14 for every horizon). */
-const PRINT_IN_HEADING_PATHS = ['/today', '/week', '/later']
-const printInHeading = (pathname: string) => PRINT_IN_HEADING_PATHS.includes(pathname)
 
 interface Props {
   children: ReactNode;
@@ -166,9 +151,8 @@ function ShellLayoutInner({ children }: Props) {
   }, [location.pathname, location.search, location.hash, navigate]);
   const connectedView = new URLSearchParams(location.search).get('view');
   const connectedWorkspace = connectedView === 'alongside' || connectedView === 'constellation' || new URLSearchParams(location.search).get('workspace') === '1';
-  // Planning v2 dresses the whole shell (headings, the day numeral) while it
-  // is on for this device (docs/planning/2026-09-28-planning-v2.md).
-  useEffect(() => { document.documentElement.classList.toggle('plan-v2', planV2Enabled()); }, [location.search]);
+  // Planning v2 dresses the whole shell (headings, the day numeral).
+  useEffect(() => { document.documentElement.classList.add('plan-v2'); }, []);
   const isMobile = useMobile();
   const typing = useTextEntryActive();
   const { user, signOut } = useAuth();
@@ -182,15 +166,9 @@ function ShellLayoutInner({ children }: Props) {
   const {config: cadenceConfig} = useCadenceConfig();
 
   const [mobilePlanControls, setMobilePlanControls] = useState<HTMLDivElement | null>(null);
-  // The element that scrolls the page — the content frame, on desktop and
-  // phone alike. Focused controls must clear the scenery foreground.
-  const [pageScroller, setPageScroller] = useState<HTMLDivElement | null>(null);
-  const { showScenery: sceneryOn, sceneryLighting } = useSceneryPreferences();
+  const { showScenery: sceneryOn } = useSceneryPreferences();
   // One look on every page (Scott, 2027-01-01): the kitchen wall's park, with
-  // the page on it or on paper below it. The older landscapes stay with the
-  // classic look until that goes.
-  const oneLook = readTodayLook() === 'picture';
-  const showScenery = sceneryOn && !oneLook;
+  // the page on it or on paper below it.
   // Today, Week, Plan and Routines on desktop have one conversation: the bar
   // docked at the window's foot (approved boards, 2026-10-10). The side pane
   // is for Details there.
@@ -200,9 +178,8 @@ function ShellLayoutInner({ children }: Props) {
   const onInbox = location.pathname === '/inbox' || location.pathname.endsWith('/tasks-new/inbox');
   // The Inbox is a scene like Today: the day's captures on the park itself.
   const surface = pictureToday ? 'own' : onInbox ? 'scene' : 'paper';
-  const dockedBar = !pictureToday && !isMobile && (conversationStripPath(location.pathname) || (oneLook && onInbox));
+  const dockedBar = !pictureToday && !isMobile && (conversationStripPath(location.pathname) || onInbox);
   // Plan's docked bar is the desktop floor the landscape stands on.
-  const sceneryFloor = isMobile ? `calc(${MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))` : undefined;
 
   const references = useReferenceLists();
 
@@ -595,13 +572,9 @@ function ShellLayoutInner({ children }: Props) {
     <AppMenuContext.Provider value={appMenu}>
     <MobilePlanControlsContext.Provider value={mobilePlanControls}>
     <ConversationWalkContext.Provider value={dockedBar ? setWalk : null}>
-    {/* With scenery on, the shell wears the place's sky in the chosen light
-        (index.css, IMMERSIVE SCENERY); page regions marked .scenery-page
-        take its text colours. */}
     <div
-      className={`${connectedWorkspace ? 'connected-workspace ' : ''}${showScenery ? 'scenery-sky ' : ''}${oneLook ? `one-look${sceneryOn ? '' : ' is-plain'} ` : ''}h-screen flex overflow-hidden overflow-x-hidden bg-bg-base w-full max-w-[100vw]`}
-      data-scenery-lighting={showScenery ? sceneryLighting : undefined}
-      data-surface={oneLook ? surface : undefined}
+      className={`${connectedWorkspace ? 'connected-workspace ' : ''}one-look${sceneryOn ? '' : ' is-plain'} h-screen flex overflow-hidden overflow-x-hidden bg-bg-base w-full max-w-[100vw]`}
+      data-surface={surface}
     >
       {/* "New version available — reload" banner: shows when a newer build
           deployed while this tab stayed open (stale-tab guard). */}
@@ -611,10 +584,9 @@ function ShellLayoutInner({ children }: Props) {
       {/* Content frame — uses <div> (not <main>) because individual apps render
           their own <main>. Avoids invalid nested-main HTML. */}
       <div
-        ref={setPageScroller}
         data-explain-root
         inert={phoneChatOpen && isMobile}
-        className={`${showScenery ? 'scenery-scroll' : ''} relative flex-1 overflow-auto overflow-x-hidden ${isMobile ? '' : 'transition-all duration-300 ease-in-out'}`}
+        className={`relative flex-1 overflow-auto overflow-x-hidden ${isMobile ? '' : 'transition-all duration-300 ease-in-out'}`}
         style={
           isMobile
             ? {
@@ -698,14 +670,6 @@ function ShellLayoutInner({ children }: Props) {
                 Today's review closes its own list. */}
           </div>
           </>
-        )}
-        {showScenery && isMobile && !printInHeading(location.pathname) && <div className="scenery-end-clearance" aria-hidden="true" />}
-        {/* The landscape's switch and strength, at the foot on the right (2026-11-11). */}
-        {!isMobile && !oneLook && <SceneryDial right={paneWidth} />}
-        {/* Today and the horizons carry the print in their heading instead
-            (HeadingPrint): one picture per page (Scott, 2026-11-13/14). */}
-        {!oneLook && !printInHeading(location.pathname) && (
-          <PlaceScenery scroller={pageScroller} right={isMobile ? 0 : paneWidth} floor={sceneryFloor} />
         )}
       </div>
 

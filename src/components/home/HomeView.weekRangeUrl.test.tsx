@@ -6,8 +6,9 @@
 // renders the real HomeView, moves the range, then renders again from the
 // URL it left behind: the same thing a reload does.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@/test/test-utils'
+import { render, screen, fireEvent } from '@/test/test-utils'
 import { HomeView } from './HomeView'
+import { ASSIGNEE_FILTER_KEY } from '@/hooks/useAssigneeFilter'
 import { ScheduleActionsProvider } from '@/contexts/ScheduleActionsContext'
 import { AppShellChromeContext } from '@/contexts/AppShellChromeContext'
 import type { ScheduleActionsValue } from '@/contexts/ScheduleActionsContext'
@@ -47,19 +48,18 @@ const baseProps = {
   loading: false,
   viewedDate: WEDNESDAY,
   onDateChange: vi.fn(),
-  fixedView: 'week' as const,
   layers: ALL_LAYERS,
 }
 
 const ctx = { onUpdateTask: vi.fn(async () => true) } as unknown as ScheduleActionsValue
 
 /** Render /week at `url` — a first load or a reload, as far as HomeView can tell. */
-const load = (url: string) => {
+const load = (url: string, fixedView: 'week' | undefined = url.startsWith('/week') ? 'week' : undefined) => {
   window.history.replaceState(null, '', url)
   return render(
     <AppShellChromeContext.Provider value={{ chatOpen: false, onChatOpenChange: vi.fn() }}>
       <ScheduleActionsProvider value={ctx}>
-        <HomeView {...baseProps} />
+        <HomeView {...baseProps} fixedView={fixedView} />
       </ScheduleActionsProvider>
     </AppShellChromeContext.Provider>,
   )
@@ -81,44 +81,47 @@ describe('/week restores the run it was showing', () => {
     window.history.replaceState(null, '', '/')
   })
 
-  // The run's name sits in the title row beside the dates (calm pass 2: no
-  // WEEK eyebrow).
-  const runName = (name: string) => within(screen.getByTestId('masthead-title-nav')).getByText(name)
+  // The week loads on its own, so each page is waited for.
+  const title = (words: string) => screen.findByText((_, el) => el?.tagName === 'H1' && (el.textContent ?? '').includes(words))
 
-  it('a weekend paged forward reopens on the days paged to, not this weekend', () => {
+  it('a weekend paged forward reopens on the days paged to, not this weekend', async () => {
     const view = load('/week?range=weekend')
-    expect(screen.getByRole('heading', { name: 'Sep 26 – 27' })).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Later' }))
-    expect(screen.getByRole('heading', { name: 'Sep 28 – 29' })).toBeInTheDocument()
+    expect(await title('Week of 26 September')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }))
+    expect(await title('Week of 28 September')).toBeInTheDocument()
     reload(view)
-    expect(screen.getByRole('heading', { name: 'Sep 28 – 29' })).toBeInTheDocument()
-    expect(runName('2 days')).toBeInTheDocument()
+    expect(await title('Week of 28 September')).toBeInTheDocument()
   })
 
-  it('a later weekend in the URL opens as that weekend', () => {
-    load('/week?range=weekend&start=2026-10-03&days=2')
-    expect(screen.getByRole('heading', { name: 'Oct 3 – 4' })).toBeInTheDocument()
-    expect(runName('Weekend')).toBeInTheDocument()
-  })
-
-  it('a custom run picked from the inputs reopens as that run, without reopening the inputs', () => {
-    const view = load('/week?range=custom')
-    fireEvent.change(screen.getByLabelText('End'), { target: { value: '2026-09-22' } })
-    expect(runName('3 days')).toBeInTheDocument()
-    expect(new URLSearchParams(window.location.search).get('days')).toBe('3')
-    reload(view)
-    expect(runName('3 days')).toBeInTheDocument()
-    expect(screen.queryByLabelText('End')).not.toBeInTheDocument()
-  })
-
-  it('a custom seven-day run from Thursday stays Thursday-first', () => {
+  it('a later weekend, or a run from Thursday, opens as itself', async () => {
+    const view = load('/week?range=weekend&start=2026-10-03&days=2')
+    expect(await title('Week of 3 October')).toBeInTheDocument()
+    view.unmount()
     load('/week?range=custom&start=2026-10-01&days=7')
-    expect(screen.getByRole('heading', { name: 'Oct 1 – 7' })).toBeInTheDocument()
+    expect(await title('Week of 1 October')).toBeInTheDocument()
   })
 
-  // Unchanged: `start` alone is still the calendar week around it.
-  it('start alone still opens the calendar week', () => {
+  it('start alone still opens the calendar week', async () => {
     load('/week?start=2026-10-01')
-    expect(screen.getByRole('heading', { name: 'Sep 27 – Oct 3' })).toBeInTheDocument()
+    expect(await title('Week of 27 September')).toBeInTheDocument()
+  })
+
+  // 2027-01-01: each of these used to bring back an older page.
+  it('no saved setting, link or people filter brings an older page back', async () => {
+    localStorage.setItem('symphony-today-look', 'classic')
+    localStorage.setItem('symphony-week-v2', 'off')
+    localStorage.setItem('symphony-plan-v2', 'off')
+    localStorage.setItem(ASSIGNEE_FILTER_KEY, JSON.stringify(['ana', 'ben']))
+    for (const url of ['/week', '/week?plan=v1', '/week?plan=1', '/week?review=1']) {
+      const view = load(url)
+      expect(await screen.findByTestId('week-picture')).toBeInTheDocument()
+      view.unmount()
+    }
+    for (const url of ['/today', '/today?plan=v1', '/today?plan=1', '/today?view=alongside']) {
+      const view = load(url)
+      expect(await screen.findByTestId('today-picture')).toBeInTheDocument()
+      view.unmount()
+    }
+    localStorage.clear()
   })
 })

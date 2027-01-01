@@ -286,6 +286,9 @@
 .is-v1 .kw-tile:active { transform: scale(.98); background: var(--kw-sym-tint); border-color: var(--kw-sym); }
 /* Over an activity (cooking, a call…): the right ~45% of the stage. */
 .is-v1 .kw-more-over { position: absolute; z-index: 5; top: 0; bottom: 0; right: calc(64 * var(--p)); width: calc((100% - calc(128 * var(--p))) * .45); padding-left: calc(48 * var(--p)); border-left: 1px solid var(--kw-line); background: var(--kw-bg); display: flex; flex-direction: column; min-height: 0; }
+.is-v1.is-picture-home .kw-more-over { right: calc(72 * var(--p)); background: var(--kq-paper); }
+/* On the town it takes the calendar's column: the town and the clock stay. */
+.is-v1.is-town-home .kw-more-over { right: 0; left: var(--th-w); width: auto; box-sizing: border-box; padding: calc(20 * var(--p)) calc(28 * var(--p)) 0; border-left: 0; }
 
 /* ---- Checklists: the icon is the check circle ---------------------------- */
 .is-v1 .kw-ck-t { display: flex; flex-direction: column; min-width: 0; }

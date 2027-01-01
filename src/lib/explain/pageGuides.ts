@@ -10,28 +10,22 @@ import { collectTargets } from './targets'
 
 export const PAGE_GUIDES: Record<string, string> = {
   week:
-    'Week is for doing: this week\'s tasks and when they happen. ' +
-    'The arrows either side of the dates step to the previous or next week; the dates themselves open shorter runs (a weekend, 3 days, a custom range). ' +
-    'The line under the dates says how many things are done this week and when the week was planned. ' +
-    'The days are the picture of the week: each day column shows its events (in blue), the kids\' specials and two of its tasks with the rest behind "+N more", and who carries each; the week\'s dinners run in one row under the days. ' +
-    'A stay across several days is one bar over those days. Days gone by are dimmed, and this week\'s weekend folds to one line once it is over. ' +
-    'The strip on the left has: Week (what is on this week with no day yet — drag one onto a day), Routines (the routines that run on a day or two of this week, by day; every-day ones are on Today). ' +
-    'On the classic week, Later is folded at the left edge: open it (tap the edge, drag it, or press F) and press a row\'s button to put it on this week. ' +
-    '+ Add to week and + Add to day read what you type the way you would say it ("Dentist for K and E Nov 23 at 9am at Cross Keys"); a date outside this week goes to that date. ' +
-    'Tick a task to finish it, drag it to move it, tap it to open it. ' +
-    'Plan this week opens the deck: everything without a home this week, one card at a time. Finishing it marks the week planned. ' +
-    'Free time (the hours with nothing scheduled, "Calendar clear") and the weather are off until turned on under ⋯, as are done work and the daily routines in each day; each choice is remembered on this device. The ⋯ menu also holds How this page works and Watch the guide. ' +
-    'To plan the week by talking, use Chat.',
+    'Week is for seeing what is on and when. ' +
+    'The path across the top has the week\'s seven days, each with how many things it holds; tap one to go to that day\'s card. The arrows beside the dates step to the previous or next week, and This week comes back. ' +
+    'Under "The days" each day has a card with its events, its tasks, whose each is, and dinner. Routines show only when they are set to show on the week or were given that day. ' +
+    '"This week\'s list" holds the tasks for this week with no day yet. ' +
+    'Tick a task to finish it; tap anything to open it. ' +
+    'To move something, open it, or tell Symphony in Chat.',
   today:
     'Today is for doing: what you are doing today, with what you need to do it. ' +
-    '"The day" shows the day\'s hours with timed things on them and how many hours are still open. ' +
-    '"To do" lists things for today without a time; Add task adds one. ' +
-    '"This week" holds this week\'s tasks that have no day yet; drag one onto the day, or press +, to plan it for today. ' +
-    '"Coming up" shows the next few dated things after today. ' +
+    'The top says what is happening now or next; the arrows beside the date step between days. ' +
+    'Talk through the day opens the day with a conversation beside it, for planning or changing it by talking. ' +
+    '"To do" lists today\'s tasks and routines with whose each is; the Everyone menu narrows it to one person. Tick one to finish it. The crossed-out eye hides one for today on this device only, without changing the work. Late things sit under "Late", and dated work coming soon is folded below. ' +
+    '"On the calendar", at the right, is for calendar events only, with dinner and the kids\' specials. ' +
     'Open any item to see its notes, people, links and places, or to move it to another day.',
   later:
     'Later is the one list of everything that isn\'t today or this week. It is for looking, not doing, and nothing on it is counted or chased. ' +
-    '"New" holds what was just written down and not placed yet, "On a date" what has a day further off, and "Someday" everything else. ' +
+    '"Not decided yet" holds what was just written down and not placed yet, "On a date" what has a day further off, and "Later, no date" everything else. ' +
     'Each row has Do today beside it; its ⋯ menu offers Tomorrow, This week and Delete. Tick one to finish it, tap its title to open it. ' +
     'The search box finds one by its words.',
   inbox:
