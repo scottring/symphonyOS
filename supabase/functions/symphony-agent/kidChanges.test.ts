@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { draftFromTalk } from '@/lib/kids/kidDay'
 import { changeSetFromInput } from './changeSet.ts'
 import { LIVE_KIDS_PROMPT, type KidsNow, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
-import { kidCoachRequest } from './kidCoach.ts'
+import { COMPANY_RULES, HAPPENED_RULES, kidCoachRequest } from './kidCoach.ts'
 import { LIVE_DAY_TOOLS, liveDayFrom } from './liveDay.ts'
 
 const LIAM = '11111111-1111-4111-8111-111111111111', MAYA = '22222222-2222-4222-8222-222222222222', DEAL = '33333333-3333-4333-8333-333333333333'
@@ -36,10 +36,27 @@ describe('kid changes on the live day', () => {
     expect(c.planWas!.blocks[1].start).toBe('17:00')
   })
 
-  it('keeps a marked hour as it was and never lowers its minutes', () => {
+  it('keeps a marked hour and its minutes, and lets its time be put right', () => {
     const [c] = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'a', start: '15:00', what: 'Chores', minutes: 0 }, { id: 'b', minutes: 20 }], remove: ['a'], minutes_for: 'day_after' } }])
     expect(c.plan).toMatchObject({ marks: { a: 10, b: 20 }, earnsFor: T })
-    expect(c.plan!.blocks[0]).toMatchObject({ id: 'a', start: '13:00', what: 'Reading' })
+    expect(c.plan!.blocks[0]).toMatchObject({ id: 'a', start: '15:00', what: 'Reading', goal: 'I do Reading.' })
+  })
+
+  it('puts right a part already over when told what happened, and keeps it through the next turn', () => {
+    const c = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'a', start: '12:15' }, { start: '14:00', what: 'Free time at home', goal: 'I find something to do.', earns: false }] } }])
+    const times = (x: typeof c) => x[0].plan!.blocks.map((b) => `${b.start} ${b.what}`)
+    expect(times(c)).toEqual(['12:15 Reading', '14:00 Free time at home', '17:00 Dinner', '20:00 Bed'])
+    expect(c[0].plan!.marks).toEqual({ a: 10 })
+    expect(times(run([], [pendingItem(c[0], T)]))).toEqual(times(c))
+    for (const says of [LIVE_KIDS_PROMPT, HAPPENED_RULES]) expect(says).toContain('A note alone is never the answer')
+  })
+
+  it('pauses earning while friends are there: nothing to mark, and minutes already given stay', () => {
+    const off = { goal: 'Just fun.', earns: false }
+    const [c] = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'a', ...off }, { id: 'b', ...off, minutes: 20 }] } }])
+    expect(c.plan!.marks).toEqual({ a: 10 })
+    expect(c.plan!.blocks.map((b) => b.earns)).toEqual([true, false, false])
+    for (const says of [LIVE_KIDS_PROMPT, COMPANY_RULES]) expect(says).toContain('pause during a playdate')
   })
 
   it('draws the same day as the Kids\' day page would', () => {

@@ -9,7 +9,7 @@
 // holds the two together.
 
 import type { ChangeOp, ChangeSet } from './changeSet.ts'
-import { COMPANY_RULES, KID_COACH_TOOL, coachFacts } from './kidCoach.ts'
+import { COMPANY_RULES, HAPPENED_RULES, KID_COACH_TOOL, coachFacts } from './kidCoach.ts'
 
 type Row = Record<string, unknown>
 // deno-lint-ignore no-explicit-any
@@ -94,7 +94,8 @@ function withDay(raw: Row, before: KidPlan, day: string, name: string): KidPlan 
     if (sent.has(id)) return { error: `${name}'s day: part ${id} is in the list twice` }
     const start = b.start ?? was?.start, what = str(b.what, 80) || was?.what
     if (typeof start !== 'string' || !HM.test(start) || !what) return { error: id && !was ? `${name}'s day has no part with id ${id}. Use the ids in the facts, or leave id out for a new part.` : `${name}'s day: a new part needs start (HH:MM) and what` }
-    const next: KidPart = was && id in before.marks ? was : {
+    // A marked part keeps its words and minutes; its time can be put right.
+    const next: KidPart = was && id in before.marks ? { ...was, start } : {
       id: was?.id ?? (PART_ID.test(id) ? id : newPartId()), start, what,
       goal: typeof b.goal === 'string' ? str(b.goal, 140) : was?.goal ?? '', earns: typeof b.earns === 'boolean' ? b.earns : was?.earns ?? true,
     }
@@ -325,12 +326,13 @@ export const LIVE_KIDS_PROMPT = `The kids are part of this conversation
 
 A kid's day
 - Asked for a whole day: every part from now until bed, six to fourteen, around the parents' calendar. Something physical or fun early, hard things before screens, the usual bedtime from earlier days.
-- A part can earn 20 minutes (on their own), 10 (a reminder, or tried again) or 0 (a hard hour; the next starts fresh). Set minutes only when the parent says how a part went: a hard start that ended with doing it is 10. If it went badly and they gave no number, leave it unmarked and keep a note; never choose 0 for them. Coming home, screens, free fun with a parent and bed don't earn. Screen parts add up to two hours or less in a day, each says its limit, and none is in the hour before bed unless the parent asks.
+- A part can earn 20 minutes (on their own), 10 (a reminder, or tried again) or 0 (a hard hour; the next starts fresh). Set minutes only when the parent says how a part went: a hard start that ended with doing it is 10. If it went badly and they gave no number, leave it unmarked and keep a note; never choose 0 for them. Coming home, screens, free fun with a parent, time with friends and bed don't earn. Screen parts add up to two hours or less in a day, each says its limit, and none is in the hour before bed unless the parent asks.
 - Minutes earned are never taken away. Never suggest it, even when asked; say what to do instead.
-- Never move or remove a part that is over or has minutes. If pushing back would make bedtime later, shorten something small instead.
+- A new plan never moves or removes a part that is over or has minutes; only hearing what really happened does. If pushing back would make bedtime later, shorten something small instead.
 - A part lasts until the next one starts. When one moves, look at what follows and move or shorten that too, in the same call, so each still has time: a meal gets at least 30 minutes. If something no longer fits before bed, take it off and say so in your reply, so the parent can choose otherwise.
 - Goals are positive, in the child's voice, in short words: what to do, not what to stop. No two parts start at the same time. Times in the tool are 24-hour.
 ${COMPANY_RULES}
+${HAPPENED_RULES}
 
 Deals
 - One situation, one to three promises the child can really control, in their voice. Every limit the parent said is a promise; "worth" or "earns" sets worth, 20 otherwise.
