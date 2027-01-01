@@ -269,3 +269,12 @@ it('keeps a conflicting pickup editable alongside the separate activity', async 
   await userEvent.click(screen.getByRole('button', { name: /Check pickup.*Pick up kids/ }))
   expect(props.onOpenTask).toHaveBeenCalledWith('p')
 })
+
+it('keeps the strip for the calendar: dated work to come folds under the to-do list', async () => {
+  const props = setup({ comingUp: [{ id: 't-9', title: 'Email the camp', when: day(0), isAllDay: true }] })
+  const strip = screen.getByRole('complementary', { name: 'Calendar and dinner' })
+  expect(within(strip).queryByText('Email the camp')).toBeNull()
+  await userEvent.click(screen.getByText('1 coming up'))
+  await userEvent.click(within(screen.getByRole('main')).getByRole('button', { name: 'Email the camp' }))
+  expect(props.onOpenTask).toHaveBeenCalledWith('t-9')
+})

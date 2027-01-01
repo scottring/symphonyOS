@@ -119,7 +119,8 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, actions, on
  * "look pretty much exactly like the kiosk, with the calendar in the right
  * strip and content/tasks/other important information in the main viewport
  * on the left"). The park with the clock, what's next and the day's work on
- * it; a paper strip with the calendar, what's coming and dinner.
+ * it, dated work still to come folded under it; a paper strip with the
+ * calendar and dinner.
  */
 export function TodayPicture(props: TodayPictureProps) {
   const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, calendarState = 'ready', peopleOf, whoOf, onSelect, onOpenTask, onDateChange, inboxCount = 0 } = props
@@ -176,6 +177,19 @@ export function TodayPicture(props: TodayPictureProps) {
         <div className="tk-list">
           {props.prep && <div className="tk-prep">{props.prep}</div>}
           <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
+          {/* Dated work, so it stays with the work: the strip is the calendar's (Scott, 2027-01-01). */}
+          {comingUp.length > 0 && <details className="tp-finished tk-coming" open={comingUp.some((c) => c.pickupConflict) || undefined}>
+            <summary>{comingUp.length} coming up</summary>
+            <ul>
+              {comingUp.map((c, i) => {
+                const words = <>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</>
+                return <li key={c.id ?? `${c.title}-${i}`}>
+                  <span>{comingUpWhen(c)}</span>
+                  {c.id ? <button type="button" onClick={() => onOpenTask(c.id!)}>{words}</button> : <b>{words}</b>}
+                </li>
+              })}
+            </ul>
+          </details>}
           {props.carried}
         </div>
         <div className="tk-talk">
@@ -209,18 +223,6 @@ export function TodayPicture(props: TodayPictureProps) {
               ))}
             </ol>}
         </section>
-        {comingUp.length > 0 && <section aria-labelledby="tp-next" className="tk-coming">
-          <h3 id="tp-next">Coming up</h3>
-          <ul>
-            {comingUp.slice(0, 4).map((c, i) => {
-              const words = <>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</>
-              return <li key={c.id ?? `${c.title}-${i}`}>
-                <span>{comingUpWhen(c)}</span>
-                {c.id ? <button type="button" onClick={() => onOpenTask(c.id!)}>{words}</button> : <b>{words}</b>}
-              </li>
-            })}
-          </ul>
-        </section>}
         <div className="tk-lists"><TodayListsLine /></div>
         {dinner && <Link to={dinner.href} className="tk-meal">
           <span><Utensils aria-hidden="true" />{isToday ? 'Tonight' : 'Dinner'}</span>
