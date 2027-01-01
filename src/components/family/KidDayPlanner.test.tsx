@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { KidDayPlanner, type KidDayPlannerProps } from './KidDayPlanner'
 import type { KidDay } from '@/lib/kids/kidDay'
@@ -12,15 +12,16 @@ const saved: KidDay = {
   ],
 }
 function show(over: Partial<KidDayPlannerProps> = {}) {
-  const p = { onDay: vi.fn(), onSave: vi.fn().mockResolvedValue(true), onMark: vi.fn().mockResolvedValue(true), onTalk: vi.fn(), ...over }
-  render(<KidDayPlanner name="Kaleb" today="2026-12-31" now={NOW} day="2026-12-31" saved={saved} last={null} elsewhere={() => 0} {...p} />)
+  const p = { onDay: vi.fn(), onSave: vi.fn().mockResolvedValue(true), onMark: vi.fn().mockResolvedValue(true), onPlanning: vi.fn(), ...over }
+  render(<KidDayPlanner name="Liam" room="kroom" today="2026-12-31" now={NOW} day="2026-12-31" saved={saved} last={null} elsewhere={() => 0} {...p} />)
   return p
 }
-const say = (words: string) => { fireEvent.change(screen.getByLabelText('Tell Symphony what to change'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })) }
+const early = () => fireEvent.click(screen.getByText('Earlier today'))
 
 describe('KidDayPlanner', () => {
   it('marks an hour in one tap, only once it has started', async () => {
     const p = show()
+    early()
     fireEvent.click(within(screen.getByRole('group', { name: 'Minutes for Throw the ball' })).getByRole('button', { name: /^20/ }))
     await waitFor(() => expect(p.onMark).toHaveBeenCalledWith('ball', 20))
     expect(screen.queryByRole('group', { name: 'Minutes for Book' })).toBeNull()
@@ -29,6 +30,7 @@ describe('KidDayPlanner', () => {
 
   it('a second tap on the same number takes a mis-tap back', async () => {
     const p = show({ saved: { ...saved, marks: { ball: 20 } } })
+    early()
     fireEvent.click(within(screen.getByRole('group', { name: 'Minutes for Throw the ball' })).getByRole('button', { name: /^20/ }))
     await waitFor(() => expect(p.onMark).toHaveBeenCalledWith('ball', null))
   })
@@ -41,24 +43,20 @@ describe('KidDayPlanner', () => {
     await waitFor(() => expect(p.onSave).toHaveBeenCalledWith(expect.objectContaining({ earnsFor: '2027-01-01' }), {}))
   })
 
-  it('draws what was said at once, and saves nothing until Save', async () => {
-    const p = show({ onTalk: vi.fn().mockResolvedValue({ reply: 'Book moved to 7:15.', tomorrow: 'Home all day', earns_for: 'tomorrow', blocks: saved.blocks.map((b) => (b.id === 'book' ? { ...b, start: '19:15' } : b)) }) })
-    say('push the book back 15')
-    expect(await screen.findByText('Book moved to 7:15.')).toBeInTheDocument()
-    expect(screen.getByText('7:15')).toBeInTheDocument()
-    expect(screen.getByText('Home all day')).toBeInTheDocument()
-    expect(p.onSave).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    await waitFor(() => expect(p.onSave).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull())
+  it('opens on now, with what is over and still to mark one tap away', () => {
+    show()
+    expect(screen.getByText('1 to mark')).toBeInTheDocument()
+    expect(screen.getByText('Throw the ball').closest('details')).not.toHaveAttribute('open')
+    expect(screen.getByText('Dinner').closest('details')).toBeNull()
   })
 
-  it('keeps the words and the day when Symphony can’t be reached', async () => {
-    show({ onTalk: vi.fn().mockResolvedValue(null) })
-    say('swap dinner')
-    expect(await screen.findByRole('alert')).toHaveTextContent('unchanged')
-    expect(screen.getByLabelText('Tell Symphony what to change')).toHaveValue('swap dinner')
-    expect(screen.queryByRole('button', { name: 'Save changes' })).toBeNull()
+  it('says when something waits for Save, and can’t be changed while Symphony answers', () => {
+    const p = show()
+    expect(p.onPlanning).toHaveBeenLastCalledWith(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(p.onPlanning).toHaveBeenLastCalledWith(true)
+    cleanup(); show({ locked: true })
+    expect(screen.getByRole('button', { name: 'Change' })).toBeDisabled()
   })
 
   it('keeps the draft when a save fails', async () => {

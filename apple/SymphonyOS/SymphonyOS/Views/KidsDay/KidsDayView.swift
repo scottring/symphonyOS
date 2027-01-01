@@ -8,11 +8,12 @@ import Supabase
 /// (a page inside an app has no speech recognition) and holds the sign-in.
 struct KidsDayView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dismiss) private var dismiss
     @State private var page = KidsDayPage()
 
     var body: some View {
         KidsDayWeb(page: page)
-            .ignoresSafeArea(.container, edges: .bottom)   // the page keeps clear of the home bar itself
+            .ignoresSafeArea(.container, edges: .vertical)   // the picture reaches the top; the page keeps clear of the bars itself
             .background(Color.bgBase)
             .overlay {
                 if let problem = page.problem {
@@ -28,8 +29,18 @@ struct KidsDayView: View {
                     ProgressView("Opening Kids’ day…").frame(maxWidth: .infinity, maxHeight: .infinity).background(Color.bgBase)
                 }
             }
+            // The app's own, so there is always a way back, whatever the page is doing.
+            .overlay(alignment: .topLeading) {
+                Button { dismiss() } label: {
+                    Image(systemName: "chevron.left").font(.title3.weight(.semibold)).foregroundStyle(Color.textPrimary)
+                        .frame(width: 44, height: 44).background(Color.bgElevated, in: .circle)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                .padding(.leading, 14).padding(.top, 17)
+            }
             .navigationTitle("Kids’ day")
-            .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.hidden, for: .navigationBar)
             .task { await page.open() }
             .task { await page.keepSignedIn() }
             .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await page.renew() } } }
@@ -60,7 +71,7 @@ final class KidsDayPage: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #if DEBUG
         if let said = UserDefaults.standard.string(forKey: "KidsDayURL"), let url = URL(string: said) { return url }
         #endif
-        return URL(string: "https://app.symphony-os.com/app/kids-day?view=talk")!
+        return URL(string: "https://app.symphony-os.com/app/kids-day")!
     }()
     private static var host: String { home.host.map { h in home.port.map { "\(h):\($0)" } ?? h } ?? "" }
 

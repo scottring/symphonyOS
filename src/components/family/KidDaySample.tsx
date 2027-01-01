@@ -1,9 +1,9 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { KidPanelView } from '@/components/kids/KidPanelView'
 import { addDays, minutesFor, type KidDay } from '@/lib/kids/kidDay'
 import { dealCredits, historyOf, patternsOf, tabletDeals, type KidDeal } from '@/lib/kids/kidDeals'
-import { KidDayPlanner, type KidDayPlannerProps } from './KidDayPlanner'
-import { DealsDue, KidDayViews } from './KidDayPage'
+import { KidDayPlanner } from './KidDayPlanner'
+import { DealsDue, KidDayHero, KidDayViews, nowLine } from './KidDayPage'
 import { KidDeals } from './KidDeals'
 import { KidHistory } from './KidHistory'
 import { KidTalk } from './KidTalk'
@@ -30,6 +30,9 @@ export default function KidDaySample() {
   })
   const here = saved?.day === day ? saved : null
   const [view, setView] = useState(q.get('view') ?? 'day')
+  const [planning, setPlanning] = useState(false)
+  const [state, setState] = useState({ waiting: 0, busy: false })
+  const onState = useCallback((waiting: number, busy: boolean) => setState({ waiting, busy }), [])
   const [notes, setNotes] = useState<Record<string, string>>({ '2026-12-28': 'Home from an outing and wound up. Throwing the ball first really helped.' })
   const night = (id: string, d: string, over: Partial<KidDeal> = {}): KidDeal => ({ id, day: d, title: 'Staying up late', promises: ['I use up to 30 minutes of screens.', 'After that, I stay in my bed until morning.'], alwaysOk: 'I can always come get a grown-up if I’m sick, my alarm goes off, or I’m still scared after I try my plan.', worth: 20, earnsFor: addDays(d, 1), agreed: true, outcome: 'did', wordsAt: d, ...over })
   const [deals, setDeals] = useState<KidDeal[]>(q.get('deals') === '0' ? [] : [
@@ -48,23 +51,20 @@ export default function KidDaySample() {
       onAgree={(d) => patch(d.id, { agreed: true })}
       day={{ plan: here, today: minutesFor(day, here ? [here] : [], credits), tomorrow: minutesFor(addDays(day, 1), here ? [here] : [], credits), deals: tabletDeals(deals, '2027-01-02') }} />
   }
-  const talk: KidDayPlannerProps['onTalk'] = async (_, d) => ({
-    reply: 'Dinner and your game move 15 minutes later. Bed stays at 8.', tomorrow: d.tomorrow, earns_for: 'tomorrow',
-    blocks: d.blocks.map((b) => (b.start > '17:20' && b.what !== 'Bed' ? { ...b, start: b.start.replace(':00', ':15') } : b)),
-  })
+  const planned = <><DealsDue deals={deals} today="2027-01-02" onClose={(id, outcome) => patch(id, { outcome })} /><KidDayPlanner key={day} name="Liam" room="kroom" today="2027-01-02" now={now} day={day} onDay={setDay} saved={here}
+    last={q.get('empty') ? { day: '2027-01-01', earnsFor: '2027-01-01', tomorrow: '', marks: {}, blocks: [{ id: 'x', start: '09:00', what: 'Sledding', goal: '', earns: true }] } : null} elsewhere={(ymd) => minutesFor(ymd, [], credits)}
+    onSave={async (d) => { setSaved({ day, ...d }); return true }}
+    onMark={async (id, m) => { if (here) { const marks = { ...here.marks }; if (m === null) delete marks[id]; else marks[id] = m; setSaved({ ...here, marks }) } return true }}
+    onPlanning={setPlanning} locked={state.busy} /></>
   // Framed as the app's own phone shell frames a page (ShellLayout).
-  return <div className={inApp ? 'kd-app' : 'h-screen flex overflow-hidden'}><div className={inApp ? undefined : 'relative flex-1 overflow-auto overflow-x-hidden'} style={inApp ? undefined : { paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><h1>Liam’s day</h1><KidDayViews view={view} onView={setView} />
-    {view === 'talk' && <KidTalk name="Liam" now={now} saved={{ today: '2027-01-02', days: everyDay, deals }} onSave={async (d) => { const x = d.days['2027-01-02']; if (x) setSaved({ day: '2027-01-02', ...x }); return NO_DRAFT }}
+  return <div className={inApp ? 'kd-app' : 'h-screen flex overflow-hidden'}><div className={inApp ? undefined : 'relative flex-1 overflow-auto overflow-x-hidden'} style={inApp ? undefined : { paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><KidDayHero name="Liam" room="kroom" line={nowLine(saved, now, state.waiting)}><KidDayViews view={view} onView={setView} /></KidDayHero><div className="kd-body">
+    <div className="kd-day" hidden={view !== 'day'}><KidTalk name="Liam" room="kroom" away={planning || view !== 'day'} onState={onState} now={now} saved={{ today: '2027-01-02', days: everyDay, deals }} onSave={async (d) => { const x = d.days['2027-01-02']; if (x) setSaved({ day: '2027-01-02', ...x }); return NO_DRAFT }}
       onAsk={async (t, d) => (/^(yes|looks good)/i.test(t.at(-1)?.content ?? '') ? { reply: 'Sending it.', save: true } : /melting/i.test(t.at(-1)?.content ?? '')
         ? { reply: 'Get low, stay close, and leave the plan alone for now. Talk again once his body is calm.', say_to_child: 'I’m here. You don’t have to talk. Dinner can wait.' }
-        : { reply: 'I moved dinner and the game half an hour and kept bed at 8:00. Put it on his tablet?', day: { when: 'today', tomorrow: 'Home all day', blocks: (d.days['2027-01-02'] ?? here)?.blocks.map((b) => ({ ...b, start: b.id === 'c' ? '18:30' : b.id === 'd' ? '19:30' : b.start })) ?? [{ start: '18:00', what: 'Dinner', goal: 'I clear my place.', earns: true }] } })} />}
+        : { reply: 'I moved dinner and the game half an hour and kept bed at 8:00. Put it on his tablet?', day: { when: 'today', tomorrow: 'Home all day', blocks: (d.days['2027-01-02'] ?? here)?.blocks.map((b) => ({ ...b, start: b.id === 'c' ? '18:30' : b.id === 'd' ? '19:30' : b.start })) ?? [{ start: '18:00', what: 'Dinner', goal: 'I clear my place.', earns: true }] } })}>{planned}</KidTalk></div>
     {view === 'deals' && <KidDeals name="Liam" today="2027-01-02" deals={deals} onAgree={(d) => patch(d.id, { agreed: true })} onClose={(id, outcome) => patch(id, { outcome })} onRemove={async (id) => { setDeals((a) => a.filter((d) => d.id !== id)); return true }}
       onSave={async (d) => { setDeals((a) => [{ ...d, id: d.id ?? `s${a.length}`, agreed: false, outcome: null, wordsAt: '' }, ...a.filter((x) => x.id !== d.id)]); return true }}
       onTalk={async () => ({ reply: 'Here it is. I kept coming to get you when he’s still scared as always OK.', title: 'New Year’s Eve', promises: ['I use up to 30 minutes of screens.', 'After midnight, I stay in my bed until morning.'], always_ok: 'I can always come get a grown-up if I’m sick, my alarm goes off, or I’m still scared after I try my plan.', worth: 20, when: 'today', minutes_for: 'day_after' })} />}
     {view === 'history' && <KidHistory name="Liam" today="2027-01-02" history={historyOf(everyDay, deals, notes, '2027-01-02')} patterns={patternsOf(everyDay, deals)} onNote={async (d, n) => { setNotes((x) => ({ ...x, [d]: n })); return true }} />}
-    {view === 'day' && <><DealsDue deals={deals} today="2027-01-02" onClose={(id, outcome) => patch(id, { outcome })} /><KidDayPlanner key={day} name="Liam" today="2027-01-02" now={now} day={day} onDay={setDay} saved={here}
-    last={q.get('empty') ? { day: '2027-01-01', earnsFor: '2027-01-01', tomorrow: '', marks: {}, blocks: [{ id: 'x', start: '09:00', what: 'Sledding', goal: '', earns: true }] } : null} elsewhere={(ymd) => minutesFor(ymd, [], credits)}
-    onSave={async (d) => { setSaved({ day, ...d }); return true }}
-    onMark={async (id, m) => { if (here) { const marks = { ...here.marks }; if (m === null) delete marks[id]; else marks[id] = m; setSaved({ ...here, marks }) } return true }}
-    onTalk={talk} /></>}</div></div></div>
+    </div></div></div></div>
 }

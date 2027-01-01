@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IDLE_MS, PAUSE_MS, STUCK_MS } from '@/hooks/useHandsFree'
 import { NO_DRAFT, type TalkSaved } from '@/lib/kids/kidTalk'
@@ -18,7 +18,7 @@ const saved: TalkSaved = { today: '2027-01-02', deals: [], days: [{ day: '2027-0
 const later = { reply: 'Lunch moves to 12:30. Put it on his tablet?', day: { when: 'today', blocks: [{ id: 'a', start: '12:30', what: 'Lunch', goal: '', earns: true }] } }
 function show(over: Partial<KidTalkProps> = {}) {
   const p = { onAsk: vi.fn().mockResolvedValue(later), onSave: vi.fn().mockResolvedValue(NO_DRAFT), ...over }
-  render(<KidTalk name="Liam" now={new Date(2027, 0, 2, 11, 30)} saved={saved} {...p} />)
+  render(<KidTalk name="Liam" room="kroom" now={new Date(2027, 0, 2, 11, 30)} saved={saved} {...p} />)
   return p
 }
 const wait = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
@@ -77,7 +77,7 @@ describe('KidTalk, hands-free', () => {
     expect(p.onAsk).not.toHaveBeenCalled()
   })
   it('closes the microphone when the page goes', () => {
-    const { unmount } = render(<KidTalk name="Liam" now={new Date()} saved={saved} onAsk={vi.fn()} onSave={vi.fn()} />)
+    const { unmount } = render(<KidTalk name="Liam" room="kroom" now={new Date()} saved={saved} onAsk={vi.fn()} onSave={vi.fn()} />)
     open(); unmount()
     expect(Rec.last.abort).toHaveBeenCalled()
   })
@@ -102,4 +102,30 @@ it('stops waiting for an answer that never comes', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'He’s melting down.' })); await wait(ASK_MS)
   expect(screen.getByRole('alert').textContent).toMatch(/didn’t go through/)
   expect(screen.queryByText('Thinking…')).toBeNull()
+})
+
+it('puts words for the kid alone on the screen, then gives the day back', async () => {
+  show({ children: <p>The day</p>, onAsk: vi.fn().mockResolvedValue({ reply: 'Stay close.', say_to_child: 'I’m right here.' }) })
+  expect(screen.getByText('The day').parentElement).toBeVisible()
+  fireEvent.click(screen.getByRole('button', { name: 'He’s melting down.' })); await wait(0)
+  expect(screen.getByRole('heading', { name: 'I’m right here.' })).toBeTruthy()
+  expect(screen.getByText('The day').parentElement).not.toBeVisible()
+  expect(within(screen.getByRole('list', { name: 'Conversation' })).getAllByRole('listitem')).toHaveLength(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the day' }))
+  expect(screen.getByText('The day').parentElement).toBeVisible()
+  expect(screen.queryByRole('heading', { name: 'I’m right here.' })).toBeNull()
+})
+it('shows a drawn change in place of the day, says what it was, and counts it', async () => {
+  const onState = vi.fn()
+  show({ children: <p>The day</p>, onState })
+  fireEvent.click(screen.getByRole('button', { name: 'He’s melting down.' })); await wait(0)
+  expect(screen.getByText('Was Noon')).toBeTruthy()
+  expect(screen.getByText('The day').parentElement).not.toBeVisible()
+  expect(onState).toHaveBeenLastCalledWith(1, false)
+})
+it('closes the microphone when the day is changed by hand', () => {
+  const p = { name: 'Liam', room: 'kroom', now: new Date(), saved, onAsk: vi.fn(), onSave: vi.fn() }
+  const { rerender } = render(<KidTalk {...p} />)
+  open(); rerender(<KidTalk {...p} away />)
+  expect(Rec.last.onend).toBeNull()
 })
