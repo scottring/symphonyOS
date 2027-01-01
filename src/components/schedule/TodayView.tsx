@@ -81,7 +81,7 @@ import { TodaySectionList, findTimelineItem } from './TodaySectionList'
 import { TodayDragProvider } from './TodayDragProvider'
 import { TodayDayScale, type DayScaleHandle } from './TodayDayScale'
 import { TodayAgenda } from './TodayAgenda'
-import { DayPrepCard } from '@/components/today-picture/DayPrepCard'
+import { DayPrepCard, type PrepActions } from '@/components/today-picture/DayPrepCard'
 import { useDayPrep } from '@/hooks/useDayPrep'
 import { useTodayOpensOn } from '@/hooks/useTodayOpensOn'
 import { SetupAskCard } from '@/components/setup/SetupAskCard'
@@ -858,6 +858,13 @@ export function TodayView({
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(picture ? userId : null, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
   const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
+  // A prepared line taken to the conversation: said once the day is open for talking.
+  const [prepAsk, setPrepAsk] = useState<string | null>(null)
+  useEffect(() => {
+    if (!prepAsk || !liveTalk || liveTalk.busy) return
+    const t = setTimeout(() => { setPrepAsk(null); liveTalk.send(prepAsk) }, 0)
+    return () => clearTimeout(t)
+  }, [prepAsk, liveTalk])
   const preview: TodayPreview = useMemo(() => todayPreview(changeSet, viewedDate), [changeSet, viewedDate])
   // Viewing another day: "Tomorrow"/"Yesterday" reads better than repeating the
   // weekday the date line above already shows.
@@ -1424,6 +1431,13 @@ export function TodayView({
 
   const actionsFor = (item: TimelineItem) => canActOn(item) && <CardActions item={item} people={peopleIdsOf(item)} day={viewedDate} onOpen={handleSelectItem} />
 
+  const prepActions: PrepActions | undefined = userId ? {
+    userId, ymd: localYmd(viewedDate), onOpen: handleSelectItem,
+    items: [...agendaItems, ...journal.allDayEvents, ...Object.values(focusWork.active).flatMap((l) => l ?? [])],
+    onTalk: (line) => { setPrepAsk(`From my prep for ${data.isToday ? 'today' : viewedDate.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}: “${line}” Help me with this.`); if (!liveTalk) setLive(true) },
+    onAdd: ctx.onCreateTaskParsed && (async (title) => (await ctx.onCreateTaskParsed!({ title, scheduledFor: data.isToday ? null : viewedDate, isAllDay: true })) !== false),
+  } : undefined
+
   if (picture && liveTalk) {
     // The day as saved: LiveDay applies the draft itself, so what moves is drawn moving.
     const sections: DaySection[] = ['allday', 'unscheduled']
@@ -1432,7 +1446,7 @@ export function TodayView({
         items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
         todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
         dinner={dinner?.title}
-        prep={dayPrep && <DayPrepCard prep={dayPrep} open again={prepAgain} working={prepWorking} />}
+        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
         calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
         whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
@@ -1456,7 +1470,7 @@ export function TodayView({
         calendarState={calendarLoading ? 'loading' : calendarConnected && !calendarError ? 'ready' : 'down'}
         notices={<>{data.isToday && <SetupAskCard userId={userId} members={familyMembers} />}{data.isToday && <NeedsYourOK />}<CalendarReconnectBanner /></>}
         carried={carriedList}
-        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} again={prepAgain} working={prepWorking} />}
+        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} actions={prepActions} again={prepAgain} working={prepWorking} />}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         schoolOff={data.schoolOff}
         checkSchoolPickup={!showSchoolRoutines && !!noSchoolReason(events, viewedDate)}

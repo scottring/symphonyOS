@@ -40,7 +40,7 @@ export default function TodaySample() {
       specials={today ? [{ eventId: 'event-3', who: 'Mia', special: 'Music' }] : []} otherAllDay={[]}
       dinner={{ title: 'Pasta with Garlic Bread', href: '/today-preview' }} dayItems={timed} todo={todo}
       comingUp={today ? [{ id: 'task-3', title: 'Library books due', when: new Date(at(9).getTime() + 86_400_000), isAllDay: true }] : []}
-      sentence={null} prep={today && <DayPrepCard prep={samplePrep} />}
+      sentence={null} prep={today && <DayPrepCard prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample', items: [...timed, ...todo], onOpen: setDetail, onTalk: () => { location.href = '/live-day-preview' }, onAdd: async () => true }} />}
       peopleOf={i => members.filter(m => i.owners?.includes(m.id))}
       actionsFor={i => <CardActions item={i} people={i.owners ?? []} day={date} onOpen={setDetail} />}
       onTalkThrough={() => { location.href = '/live-day-preview' }}

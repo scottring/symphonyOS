@@ -1,21 +1,41 @@
 /* What was prepared for the day (DayPrepCard.tsx). */
 .dp { background: #fff; color: #142f39; border: 1px solid #dfe5e0; border-radius: 18px; font: 400 16px/1.45 var(--font-family-sans); overflow: hidden; }
-.dp summary, .dp-only { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 18px; }
-.dp summary { list-style: none; cursor: pointer; }
-.dp summary::-webkit-details-marker { display: none; }
-.dp summary > div { flex: 1; min-width: 0; }
-.dp summary:focus-visible { outline: 3px solid #ce7a26; outline-offset: -3px; border-radius: 18px; }
+.dp button { font: inherit; color: inherit; border: 0; background: none; text-align: left; cursor: pointer; }
+.dp button:focus-visible { outline: 3px solid #ce7a26; outline-offset: -3px; border-radius: 12px; }
+.dp .dp-head { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 18px; }
+.dp-head > span { flex: 1; min-width: 0; }
+.dp-head > span > span { display: block; }
 .dp b { display: block; font-size: 14px; font-weight: 700; color: #096755; }
-.dp summary svg { flex: none; color: #096755; transition: transform .2s; }
-.dp[open] summary svg { transform: rotate(180deg); }
+.dp-head small { flex: none; font-size: 14px; color: #49616a; }
+.dp-head svg { flex: none; color: #096755; transition: transform .2s; }
+.dp.is-open .dp-head svg { transform: rotate(180deg); }
+.dp.is-open .dp-head { min-height: 44px; }
 .dp-rest { padding: 0 18px 14px; }
-.dp-rest h3 { margin: 8px 0 2px; font: 700 15px/1.3 var(--font-family-sans); }
-.dp-rest ul { list-style: disc; margin: 0; padding-left: 20px; }
-.dp-rest li { padding: 3px 0; overflow-wrap: anywhere; }
+.dp-rest h3 { margin: 8px 0 0; font: 700 15px/1.3 var(--font-family-sans); }
+.dp-rest ul { list-style: none; margin: 0; padding: 0; }
+.dp-plain { padding: 5px 0; overflow-wrap: anywhere; }
+.dp-line { display: flex; align-items: flex-start; margin-left: -11px; }
+.dp-line > div { flex: 1; min-width: 0; }
+.dp .dp-check { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.dp-check span { display: grid; place-items: center; width: 24px; height: 24px; border: 2px solid #5f7a76; border-radius: 50%; }
+.is-done .dp-check span { background: #096755; border-color: #096755; color: #fff; }
+.dp .dp-words { display: block; width: 100%; min-height: 44px; padding: 10px 0; overflow-wrap: anywhere; }
+.dp-words:hover { text-decoration: underline; text-decoration-color: #9db8b0; text-underline-offset: 4px; }
+.is-done .dp-words { color: #5b6f76; text-decoration: line-through; }
+.dp-do { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 10px; }
+.dp-do button, .dp-do > span { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 8px 15px; border-radius: 12px; color: #096755; font-weight: 600; font-size: 15px; }
+.dp .dp-do button { background: #e6f1ec; color: #096755; font-weight: 600; }
+.dp .dp-do button:hover { background: #d6e9e1; }
+.dp-do button:disabled { opacity: .6; cursor: default; }
+.dp-rest .dp-do p { flex-basis: 100%; margin: 0; color: #9b3a1c; }
 .dp-rest .is-quiet, .dp-rest p { color: #49616a; font-size: 14px; }
 .dp-rest p { margin: 10px 0 0; }
-.tk-prep { flex: none; max-height: 42%; overflow-y: auto; margin-top: 14px; border-radius: 18px; }
+/* In the day's own scroll, so an open card never squeezes the to-dos out. */
+.tk-list:has(> .tk-prep) { border-top: 0; }
+.tk-prep { margin-bottom: 14px; }
+.tk-list .dp-check > span { background-color: transparent; }
+.tk-list .is-done .dp-check > span { background-color: #096755; }
 .tk-prep .dp { background: #fffdf7; border: 0; }
 .ld-body > .dp { margin-bottom: 18px; }
-.dp .dp-again { min-height: 44px; padding: 8px 0; border: 0; background: none; color: #096755; font: 600 15px/1.2 var(--font-family-sans); text-decoration: underline; text-underline-offset: 3px; }
-.dp .dp-again:focus-visible { outline: 3px solid #ce7a26; outline-offset: 2px; }
+.dp .dp-again { min-height: 44px; padding: 8px 0; color: #096755; font-weight: 600; font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.dp .is-done .dp-check svg { color: #fff; stroke: #fff; opacity: 1; }

@@ -173,8 +173,8 @@ export function TodayPicture(props: TodayPictureProps) {
           {props.email && <p className="tk-detail">{props.email}</p>}
         </div>
         {props.notices && <div className="tk-notices">{props.notices}</div>}
-        {props.prep && <div className="tk-prep">{props.prep}</div>}
         <div className="tk-list">
+          {props.prep && <div className="tk-prep">{props.prep}</div>}
           <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
           {props.carried}
         </div>

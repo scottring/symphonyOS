@@ -18,7 +18,7 @@ export function sampleOriginal(id: string, title: string): Partial<TimelineItem>
 /** Development only: an invented day's prep. */
 // eslint-disable-next-line react-refresh/only-export-components
 export const samplePrep: DayPrep = { day: 'A full afternoon: leave room between the call and skating.', prepared: new Date(2027, 0, 4, 20, 3), sections: [
-  { name: 'Heads up', lines: ['Skating and school pickup both need someone at 5:15 PM.'] },
+  { name: 'Heads up', lines: ['Skating and school pickup both need someone at 5:15 PM.', 'Call the dentist about Tuesday before they close at 4 PM.'] },
   { name: 'Ready for you', lines: ['The tax papers Robin asked for are in the Taxes note.'] },
   { name: 'Couldn’t check', lines: ['The work calendar did not answer.'] },
 ] }
