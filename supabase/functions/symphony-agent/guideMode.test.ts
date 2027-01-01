@@ -195,7 +195,7 @@ describe('guided turns: reads and the card only', () => {
     expect(guideToolAllowed('symphony_read_week', inboxStep)).toBe(true)
     expect(SRC).toContain('toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide)')
     expect(SRC).toContain('repairingProposal || guide ? [] : web')
-    expect(SRC).toContain('trace.proposalRepairs > 0, web, guide, direct, !!live)')
+    expect(SRC).toContain('trace.proposalRepairs > 0, web, guide, direct, !!live, !!kidsNow)')
     expect(SRC).toMatch(/else if \(guide && !guideToolAllowed\(block\.name, guide\)\) \{\s*\/\/[^\n]*\n\s*result = `Error: \$\{block\.name\} is not available in a guided planning step/)
   })
 })
@@ -391,7 +391,7 @@ describe('the guide places items without ties', () => {
     expect('error' in changeSetFromInput({ ops: [{ op: 'add', title: 'Call' }] }, 'k', { guide: true })).toBe(false)
   })
   it('index.ts parses guided cards with ties refused, and no link tool exists', () => {
-    expect(SRC).toMatch(/changeSetFromInput\)\(block\.input \?\? \{\}, String\(block\.id \?\? crypto\.randomUUID\(\)\), \{ guide: !!guide \}\)/)
+    expect(SRC).toMatch(/changeSetFromInput\)\(block\.input \?\? \{\}, String\(block\.id \?\? crypto\.randomUUID\(\)\), \{ guide: !!guide, kids: !!kidsNow \}\)/)
     expect(guideToolAllowed('symphony_link_plan_item', withLines)).toBe(false)
     expect(SRC).not.toContain('symphony_link_plan_item')
   })

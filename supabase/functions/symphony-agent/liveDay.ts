@@ -43,15 +43,17 @@ export interface LiveDay {
   date: string
   /** This app can take an appointment off the calendar. An older one can't draw or save that. */
   cancels?: boolean
+  /** This app can show and save a kid's day on the same draft (kidChanges.ts). */
+  kids?: boolean
 }
 
 /** The day being talked through, or null when this is any other turn. */
 export function liveDayFrom(raw: unknown, plain: boolean): LiveDay | null {
   if (!plain || !raw || typeof raw !== 'object') return null
-  const { date, cancels } = raw as Record<string, unknown>
+  const { date, cancels, kids } = raw as Record<string, unknown>
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
   const d = new Date(`${date}T12:00:00Z`)
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date ? null : { date, ...(cancels === true ? { cancels: true } : {}) }
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date ? null : { date, ...(cancels === true ? { cancels: true } : {}), ...(kids === true ? { kids: true } : {}) }
 }
 
 export function toolsForLiveDay<T extends { name?: string }>(tools: readonly T[], live: boolean): readonly T[] {

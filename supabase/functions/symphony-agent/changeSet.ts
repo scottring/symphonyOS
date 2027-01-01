@@ -9,6 +9,7 @@
 // stopping a routine is rest. Goals on Month, Season and Year (stage 5, spec
 // 2026-10-14-horizons-talk-first) take plan ops: add, carry, let go, done.
 
+import type { KidChange } from './kidChanges.ts'
 import { PLAN_LEVELS, type PlanLevel, type Seasons, isPeriodStart, nextPeriodStart, periodLabel, periodStartFor, realDate, seasonYears, startsNear } from './readPlan.ts'
 
 export type { PlanLevel } from './readPlan.ts'
@@ -32,7 +33,9 @@ export type LogKind = 'call' | 'visit' | 'message' | 'meeting' | 'note'
 /** An appointment on the person's real calendar, moved with a day's draft.
  *  Only while their live day is open (liveDay.ts): no other page can save it. */
 export type CalendarOpKind = 'event_move' | 'event_cancel'
-export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
+/** A kid's day, a deal, how one went, a note (kidChanges.ts makes them; the model never names them). */
+export type KidOpKind = 'kid_day' | 'kid_deal' | 'kid_outcome' | 'kid_note'
+export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind | KidOpKind
 /** Mirrors src/types/choice.ts. */
 export type OptionStatus = 'considering' | 'contacted' | 'heard_back' | 'ruled_out' | 'chosen'
 export type ColumnKind = 'text' | 'money' | 'date' | 'yesno'
@@ -50,6 +53,8 @@ export interface ChangeOp {
   captureWeekStart?: string
   key: string
   op: ChangeOpKind
+  /** kid_*: the kid, and the exact words to show and save. */
+  kid?: KidChange
   /** place, add, event_move: how long it takes. None = as it was (or no length). */
   minutes?: number
   /** event_move: the appointment on the person's real calendar, and when it ended as read (`seen` is its start). */
@@ -225,9 +230,9 @@ const DAYS_ERROR = "days must be a non-empty list of 'sun', 'mon', 'tue', 'wed',
 
 /** In a guided session (`guide`) an item is placed by list, period, life area
  *  and day, never under another item: goal_id and parent_id are refused. */
-export function changeSetFromInput(input: Record<string, unknown>, key: string, opts: { guide?: boolean } = {}): { set: ChangeSet } | { error: string } {
-  const raw = Array.isArray(input.ops) ? input.ops : null
-  if (!raw || !raw.length) return { error: 'Provide at least one op' }
+export function changeSetFromInput(input: Record<string, unknown>, key: string, opts: { guide?: boolean; /** Kid changes come too: no ops is fine. */ kids?: boolean } = {}): { set: ChangeSet } | { error: string } {
+  const raw = Array.isArray(input.ops) ? input.ops : opts.kids && input.ops == null ? [] : null
+  if (!raw || (!raw.length && !opts.kids)) return { error: 'Provide at least one op' }
   if (raw.length > MAX_OPS) return { error: `Propose at most ${MAX_OPS} changes at a time` }
   let weekStart: string | undefined
   if (input.week_start !== undefined) {

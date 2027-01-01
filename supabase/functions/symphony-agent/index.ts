@@ -15,6 +15,7 @@ import { PROPOSE_CHANGES_TOOL, changeCardNote, changeSetFromInput, resolveRefs }
 import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
 import { kidDealAsk, kidDealFromReply, kidDealRequest } from './kidDealTalk.ts'
 import { kidCoachAsk, kidCoachFromReply, kidCoachRequest, readCoach } from './kidCoach.ts'
+import { type KidsNow, LIVE_KIDS_PROMPT, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
 import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
@@ -1397,6 +1398,7 @@ async function callAnthropic(
   guide: GuideTurnContext | null = null,
   direct = false,
   liveDay = false,
+  liveKids = false,
 ): Promise<{ content: AnthropicBlock[]; stop_reason: string; containerId: string | null }> {
   // Symphony's own tools first (minus the destructive ones once the web has
   // been read), then Anthropic's server-side web tools. The cache breakpoint
@@ -1405,7 +1407,8 @@ async function callAnthropic(
   // Pointing at the page needs a client that sends what is on it.
   // On the wall, only the family-layer tools (wallMode.ts); desktop unchanged.
   // In a guided planning step (guideMode.ts): reads and the change card only, no web.
-  const symphonyTools = toolsForLiveDay(toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct), liveDay).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
+  const dayTools = toolsForLiveDay(toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct), liveDay)
+  const symphonyTools = (liveKids ? withKidsTool(dayTools) : dayTools).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
   const tools: unknown[] = [...symphonyTools, ...(repairingProposal || guide ? [] : web)]
   const res = await paidFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -1417,7 +1420,7 @@ async function callAnthropic(
     body: JSON.stringify({
       model: MODEL,
       ...AGENT_MODELS[MODEL],
-      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + directSection(direct) + (liveDay ? `\n\n${LIVE_DAY_PROMPT}` : '') + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + directSection(direct) + (liveDay ? `\n\n${LIVE_DAY_PROMPT}` : '') + (liveKids ? `\n\n${LIVE_KIDS_PROMPT}` : '') + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
       tools: tools.map((t, i) =>
         i === tools.length - 1
           ? { ...(t as Record<string, unknown>), cache_control: { type: 'ephemeral' } }
@@ -1732,7 +1735,23 @@ Deno.serve(async (req) => {
   }
   // What they told Symphony about themselves: their own assistant only, never a display or setup.
   if (surface === null) datePrefix += aboutBlock((await readPersonalSetup(db, user.id)).about)
-  if (live) datePrefix += liveDayPrefix(live, await liveDayBackground(db, user.id, live.date, today))
+  // The kids' days join the same draft. Not read = not offered: better silent than drawn over.
+  let kidsNow: KidsNow | null = null
+  let kidsWaiting: Record<string, unknown>[] = []
+  // A draft replaces the one on screen: what a reply leaves out is gone, so
+  // these refuse rather than drop a half of it without a word.
+  let kidsUnread = false
+  const ownWaiting = body.changeCard?.state === 'pending' && Array.isArray(body.changeCard.ops) && body.changeCard.ops.some((o: { op?: unknown } | null) => typeof o?.op === 'string' && !o.op.startsWith('kid_'))
+  if (live) {
+    const [background, kids] = await Promise.all([
+      liveDayBackground(db, user.id, live.date, today),
+      live.kids ? readKids(db, today, `${part('hour').replace('24', '00')}:${part('minute')}`).catch((e) => { console.error('live kids read failed:', (e as Error).message); return undefined }) : null,
+    ])
+    datePrefix += liveDayPrefix(live, background)
+    kidsNow = kids ?? null
+    if (kidsNow) { kidsWaiting = pendingKids(body.changeCard, today); datePrefix += kidsPrefix(kidsNow, kidsWaiting) }
+    else if (kids === undefined) { kidsUnread = Array.isArray(body.changeCard?.kids) && body.changeCard.kids.length > 0; datePrefix += `\n(The kids' days could not be read just now, so they can't be changed in this reply. If asked about them, say so and to try again in a minute.)` }
+  }
   // What became of the last change card (the history holds words, not tool calls).
   datePrefix += changeCardNote(body.changeCard)
   if (guided) datePrefix += guidePromptBlock(guided.guide, guided.periodLabel)
@@ -1780,7 +1799,7 @@ Deno.serve(async (req) => {
         let turn = 0
         for (; turn < MAX_TURNS; turn++) {
           const callStarted = Date.now()
-          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct, !!live)
+          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct, !!live, !!kidsNow)
           trace.providerCalls++
           trace.providerMs += Date.now() - callStarted
           const { content, stop_reason } = res
@@ -1843,8 +1862,14 @@ Deno.serve(async (req) => {
               } else if (block.name === PROPOSE_CHANGES_TOOL.name) {
                 // A change card: validated and resolved through the person's own
                 // RLS-scoped reads, streamed to the page, never written here.
-                const parsed = (surface==='onboarding_activity'?activitySetFromInput:changeSetFromInput)(block.input ?? {}, String(block.id ?? crypto.randomUUID()), { guide: !!guide })
+                const parsed = (surface==='onboarding_activity'?activitySetFromInput:changeSetFromInput)(block.input ?? {}, String(block.id ?? crypto.randomUUID()), { guide: !!guide, kids: !!kidsNow })
+                // Also what was waiting: the kids' part stays on the draft by itself.
+                const kidPart = kidsNow ? kidChanges(block.input?.kids, block.input?.drop_kid_changes === true ? [] : kidsWaiting, kidsNow) : { changes: [] }
                 if ('error' in parsed) result = JSON.stringify({ error: parsed.error })
+                else if ('error' in kidPart) result = JSON.stringify({ error: kidPart.error })
+                else if (kidsUnread) result = JSON.stringify({ error: 'The draft holds changes to a kid\'s day and those could not be read just now, so the draft stays as it is. Say so and to try again in a minute.' })
+                else if (kidsNow && ownWaiting && block.input?.ops == null) result = JSON.stringify({ error: 'The parent\'s own changes are still pending: resend them in ops, or ops: [] if they took them all back.' })
+                else if (!parsed.set.ops.length && !kidPart.changes.length) result = JSON.stringify({ error: 'Nothing would change. If they took everything back, tell them to press Start over; otherwise send what changes.' })
                 else if (surface === 'onboarding' && routineTimeEvidenceError(block.input?.ops, parsed.set.ops, incoming)) result = JSON.stringify({error:routineTimeEvidenceError(block.input?.ops, parsed.set.ops, incoming)})
                 else if (surface === 'onboarding' && !onboardingCardAllowed(parsed.set.ops)) result = JSON.stringify({ error: 'During this introduction, draft new routines or display-only changes to existing routines (routine_change with show_on_timeline only). Other changes happen in the main app. Do not turn one-off activities into routines.' })
                 else {
@@ -1882,12 +1907,14 @@ Deno.serve(async (req) => {
                     : tasksRead.error || membersRead.error || routinesRead.error || planRead === null || areasRead.error
                     ? { error: 'Could not read the tasks, routines and goals to check this list. Try again.' }
                     : resolveRefs(parsed.set, (tasksRead.data ?? []).map(t => ({...t, ...(t.scheduled_for ? {placement:{date:local(t.scheduled_for).date, ...(!t.is_all_day ? {time:local(t.scheduled_for).time} : {})}} : {})})), membersRead.data ?? [], routinesRead.data ?? [], planRead, areasRead.data ?? [])
-                  const placed = 'error' in checked || !movesEvents ? checked : await resolveEventMoves(tdb, user.id, checked.set, tz)
+                  const moved = 'error' in checked || !movesEvents ? checked : await resolveEventMoves(tdb, user.id, checked.set, tz)
                   // In a guided step the card keeps to what the step may write.
+                  const placed = 'error' in moved || !kidPart.changes.length ? moved : { set: withKidOps(moved.set, kidPart.changes, today, typeof block.input?.title === 'string' && !!block.input.title.trim()) }
                   const resolved = guide && !('error' in placed) ? stepCard(placed.set, guide) : { ...placed, leftOut: [] as string[] }
                   if ('error' in resolved) result = JSON.stringify({ error: resolved.error })
                   else {
                     send({ type: 'change_set', set: resolved.set })
+                    if (kidsNow) kidsWaiting = kidPart.changes.map((c) => pendingItem(c, today))
                     shown.proposal = { key: resolved.set.key, title: resolved.set.title, ops: resolved.set.ops.length }
                     const leftOut = resolved.leftOut.length ? ` Left off the card because they belong to another step: ${resolved.leftOut.map((t) => `"${t}"`).join(', ')}. Say which step each belongs to; do not propose them again in this step.` : ''
                     result = JSON.stringify({ shown: resolved.set.ops.length, saved: false, note: (wall ? 'Shown as a change card. Nothing is saved until a grown-up approves. Ask your next useful question or say it is ready to approve.' : live ? 'Drawn on the day in front of them, marked Not saved. Say in a few words what changed; do not repeat the list.' : 'Shown as a draft in chat, marked Not saved. The plan is unchanged until the person clicks Save. Do not repeat the list or the review reminder; acknowledge the change or ask your next useful question.') + leftOut })

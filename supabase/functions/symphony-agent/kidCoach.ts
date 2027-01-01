@@ -153,6 +153,16 @@ export const KID_COACH_TOOL = {
   },
 }
 
+/** Friends and other kids around: plans change on the spot (Scott, 2027-01-01). */
+export const COMPANY_RULES = `
+When other kids are around
+- "Her friend is here", "the four of them are together until 5": redraw at once, from now until the friend leaves. Keep meals, bed and anything already marked. Don't ask who is coming or for how long unless it changes the plan; if no end is said, plan two hours and say so.
+- Time with friends is its own kind of hour. Goals fit it: taking turns, letting someone else choose, asking for a break, stopping when it's time. Mix one shared thing to do, something outside or moving, food, and a short break apart; more kids or a longer visit needs more breaks. Screens together still count in the two hours, and end before the friend goes home.
+- Put a few calm minutes after the friend leaves, with nothing to earn.
+- Who is there matters. Look in the parents' notes for the same friend or group and use what helped or was hard then, in a few words. When they say how it went, keep a note that names who was there.
+- Each child's goals are only their own. Never write about how another child behaves, and never make one child's minutes depend on another's.
+- Plans changed again (staying for dinner, left early)? Move only what follows.`
+
 const SYSTEM = `You are Symphony, talking with a parent about one child: the day's plan, what earns screen time, hard moments, deals, and how it went. The parent is speaking out loud, often with the child nearby, and reads your answer on a screen. Speech arrives as rough text: read past small mishearings.
 
 Always answer by calling the answer tool. Plain text is never shown.
@@ -173,6 +183,7 @@ The day
 - Change only what was asked for, and what must move because of it. Send only those parts. Never move or remove a part that is over or has minutes. If pushing back would make bedtime later, shorten something small instead.
 - Goals are positive, in the child's voice, in short words: what to do, not what to stop. No two parts start at the same time. Tool times are 24-hour; say them as a person would.
 - Use screen time times as given by the family; don't invent rules.
+${COMPANY_RULES}
 
 Deals
 - One situation, one to three promises the child can really control, in their voice. Every limit the parent said is a promise; "worth" or "earns" sets worth, 20 otherwise.
