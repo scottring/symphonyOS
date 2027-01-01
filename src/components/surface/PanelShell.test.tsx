@@ -22,10 +22,10 @@ describe('PanelShell', () => {
   })
 
   // The panel also carries a decorative place wash (aria-hidden). It is not a
-  // zone, so the ghost-divider guard counts everything BUT it.
+  // zone, nor is the line that opens the chat, so the ghost-divider guard counts everything BUT them.
   const zoneChildren = (container: HTMLElement) =>
     [...container.querySelector('article')!.children]
-      .filter((el) => el.getAttribute('aria-hidden') !== 'true')
+      .filter((el) => el.getAttribute('aria-hidden') !== 'true' && !el.querySelector('.dt-ask'))
 
   it('renders no wrapper for an omitted zone, so no ghost divider appears', () => {
     const { container } = render(<PanelShell identity={<p>only</p>} />)
