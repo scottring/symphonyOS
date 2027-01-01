@@ -6,6 +6,8 @@ import { KidDayPlanner, type KidDayPlannerProps } from './KidDayPlanner'
 import { DealsDue, KidDayViews } from './KidDayPage'
 import { KidDeals } from './KidDeals'
 import { KidHistory } from './KidHistory'
+import { KidTalk } from './KidTalk'
+import { NO_DRAFT } from '@/lib/kids/kidTalk'
 import '@/styles/kid-kiosk.css'
 
 /** Development only: the phone (?as=phone) or the tablet, on fixed data. What's
@@ -50,6 +52,10 @@ export default function KidDaySample() {
   })
   // Framed as the app's own phone shell frames a page (ShellLayout).
   return <div className="h-screen flex overflow-hidden"><div className="relative flex-1 overflow-auto overflow-x-hidden" style={{ paddingBottom: 'calc(67px + 0.5rem)' }}><div className="kd-page"><h1>Liam’s day</h1><KidDayViews view={view} onView={setView} />
+    {view === 'talk' && <KidTalk name="Liam" now={now} saved={{ today: '2027-01-02', days: everyDay, deals }} onSave={async (d) => { const x = d.days['2027-01-02']; if (x) setSaved({ day: '2027-01-02', ...x }); return NO_DRAFT }}
+      onAsk={async (t, d) => (/^(yes|looks good)/i.test(t.at(-1)?.content ?? '') ? { reply: 'Sending it.', save: true } : /melting/i.test(t.at(-1)?.content ?? '')
+        ? { reply: 'Get low, stay close, and leave the plan alone for now. Talk again once his body is calm.', say_to_child: 'I’m here. You don’t have to talk. Dinner can wait.' }
+        : { reply: 'I moved dinner and the game half an hour and kept bed at 8:00. Put it on his tablet?', day: { when: 'today', tomorrow: 'Home all day', blocks: (d.days['2027-01-02'] ?? here)?.blocks.map((b) => ({ ...b, start: b.id === 'c' ? '18:30' : b.id === 'd' ? '19:30' : b.start })) ?? [{ start: '18:00', what: 'Dinner', goal: 'I clear my place.', earns: true }] } })} />}
     {view === 'deals' && <KidDeals name="Liam" today="2027-01-02" deals={deals} onAgree={(d) => patch(d.id, { agreed: true })} onClose={(id, outcome) => patch(id, { outcome })} onRemove={async (id) => { setDeals((a) => a.filter((d) => d.id !== id)); return true }}
       onSave={async (d) => { setDeals((a) => [{ ...d, id: d.id ?? `s${a.length}`, agreed: false, outcome: null, wordsAt: '' }, ...a.filter((x) => x.id !== d.id)]); return true }}
       onTalk={async () => ({ reply: 'Here it is. I kept coming to get you when he’s still scared as always OK.', title: 'New Year’s Eve', promises: ['I use up to 30 minutes of screens.', 'After midnight, I stay in my bed until morning.'], always_ok: 'I can always come get a grown-up if I’m sick, my alarm goes off, or I’m still scared after I try my plan.', worth: 20, when: 'today', minutes_for: 'day_after' })} />}

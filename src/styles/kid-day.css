@@ -113,3 +113,27 @@
 .kd-page .kd-note-add { justify-self: start; padding: 8px 0; }
 .kd-note-form { display: grid; gap: 8px; }
 .kd-page .kd-note-form .is-main { background: var(--jade); color: #fff; }
+
+/* Talking it through (2027-01-01). */
+.kd-hello { display: grid; gap: 10px; padding: 18px 0 8px; }
+.kd-page .kd-hello h2 { margin: 0; font-size: 28px; }
+.kd-page .kd-hello p { font-size: 17px; color: var(--soft); }
+.kd-hello ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.kd-page .kd-hello li button { background: #edf2ee; text-align: left; font-weight: 500; }
+.kd-turns { list-style: none; margin: 8px 0 18px; padding: 0; display: grid; gap: 14px; font-size: 19px; line-height: 1.45; }
+.kd-turns .is-you { justify-self: end; max-width: 85%; padding: 10px 15px; border-radius: 18px 18px 5px 18px; background: #e6f2ec; font-size: 17px; }
+.kd-turns blockquote { margin: 10px 0 0; padding: 13px 16px; border-radius: 14px; background: #fdf0dd; font-size: 20px; }
+.kd-turns blockquote b { display: block; margin-bottom: 2px; font-size: 14px; color: #8a4a0c; }
+.kd-drawn { display: grid; gap: 16px; margin-bottom: 18px; padding: 16px; border: 2px dashed #b9c9c3; border-radius: 18px; background: #fff; }
+.kd-page .kd-drawn h2 { margin: 0; }
+.kd-drawn .kd-rows li { padding: 10px 4px 10px 10px; }
+.kd-what em { display: block; font-style: normal; font-size: 14px; font-weight: 600; color: var(--jade); }
+.kd-turns li { scroll-margin-top: 16px; }
+.kd-page .kd-live { max-height: 5.6em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font-size: 18px; color: var(--jade); font-weight: 600; }
+.kd-say { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
+.kd-say form:first-child { grid-column: 1 / -1; }
+.kd-page .kd-bigmic { width: 64px; height: 64px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--jade); color: #fff; }
+.kd-page .kd-bigmic[aria-pressed='true'] { background: #b3261e; animation: kd-hear 1.8s ease-in-out infinite; }
+.kd-say form { grid-template-columns: minmax(0, 1fr) auto; }
+@keyframes kd-hear { 50% { box-shadow: 0 0 0 9px #b3261e2e; } }
+@media (prefers-reduced-motion: reduce) { .kd-page .kd-bigmic[aria-pressed='true'] { animation: none; } }

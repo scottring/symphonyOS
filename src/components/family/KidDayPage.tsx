@@ -1,4 +1,5 @@
-// /family/day — a kid's day for the grown-ups: the plan (KidDayPlanner), deals
+// /family/day — a kid's day for the grown-ups: talking it through (KidTalk),
+// the plan (KidDayPlanner), deals
 // (KidDeals) and what has happened (KidHistory). Which kid is in the address
 // (?kid=), else the one opened last on this device; which part too (?view=).
 
@@ -6,6 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { LoadingFallback } from '@/components/layout/LoadingFallback'
 import { useFamilyMembers } from '@/hooks/useFamilyMembers'
+import { useWeather } from '@/hooks/useWeather'
 import { supabase } from '@/lib/supabase'
 import { memberShape } from '@/lib/wall/memberPageModel'
 import { localYmd } from '@/lib/kids/kidNights'
@@ -13,16 +15,18 @@ import { addDays, hhmm, minutesFor, type KidDayDraft, type KidMark } from '@/lib
 import { markKidHour, saveKidDay, useKidDays } from '@/lib/kids/useKidDay'
 import { dealCredits, historyOf, isOverdue, patternsOf, type DealDraft, type DealOutcome, type KidDeal } from '@/lib/kids/kidDeals'
 import { agreeKidDeal, closeKidDeal, removeKidDeal, saveKidDeal, saveKidNote, useKidDeals, useKidNotes } from '@/lib/kids/useKidDeals'
+import { draftForModel, joinNote, saveTalk, type TalkDraft, type TalkTurn } from '@/lib/kids/kidTalk'
 import { KidDayPlanner, type KidDayTalkTurn } from './KidDayPlanner'
 import { DealOutcomes, KidDeals } from './KidDeals'
 import { KidHistory } from './KidHistory'
+import { KidTalk } from './KidTalk'
 
 const LAST_KID = 'kid-day-last'
-const VIEWS = [['day', 'Day'], ['deals', 'Deals'], ['history', 'History']] as const
+const VIEWS = [['talk', 'Talk'], ['day', 'Day'], ['deals', 'Deals'], ['history', 'History']] as const
 /** What the page remembers and the history covers. */
 const BACK = 60
 
-/** Plan, deals or history. */
+/** Talk, plan, deals or history. */
 export function KidDayViews({ view, onView }: { view: string; onView: (v: string) => void }) {
   return <div className="kd-views" role="group" aria-label="What to see">{VIEWS.map(([v, label]) => <button key={v} type="button" aria-pressed={view === v} onClick={() => onView(v)}>{label}</button>)}</div>
 }
@@ -98,6 +102,26 @@ export function KidDayPage() {
     return error ? null : data
   }, [first, today])
 
+  const { weather } = useWeather()
+  const sky = weather ? `${weather.condition}, ${Math.round(weather.currentTemp)}°F now, high ${Math.round(weather.highTemp)}` : ''
+  const saved = useMemo(() => ({ today, days, deals: deals.deals }), [today, days, deals.deals])
+  const onAsk = useCallback(async (talk: TalkTurn[], d: TalkDraft) => {
+    if (!kid) return null
+    const { data, error } = await supabase.functions.invoke('symphony-agent', { body: {
+      mode: 'kid_coach', kid: kid.id, today, now: hhmm(new Date()), weather: sky, draft: draftForModel(d, today), talk: talk.map(({ role, content, say }) => ({ role, content: say ? `${content} (Say: ${say})` : content })),
+    } })
+    return error ? null : data
+  }, [kid, today, sky])
+  const onSaveTalk = useCallback(async (d: TalkDraft) => {
+    if (!kid) return d
+    const left = await saveTalk(d, saved, {
+      day: (ymd, draft, base) => saveKidDay(kid.id, kid.user_id, ymd, draft, base), deal: (x) => saveKidDeal(kid.id, kid.user_id, x), outcome: closeKidDeal,
+      note: (text) => saveKidNote(kid.id, kid.user_id, today, joinNote(notes.notes[today] ?? '', text)),
+    })
+    await Promise.all([refetch(), refetchDeals(), refetchNotes()])
+    return left
+  }, [kid, saved, today, notes.notes, refetch, refetchDeals, refetchNotes])
+
   if (loading) return <LoadingFallback />
   return (
     <div className="kd-page">
@@ -112,6 +136,7 @@ export function KidDayPage() {
       {kid && view === 'day' && <DealsDue deals={deals.deals} today={today} onClose={onCloseDeal} />}
       {kid && view === 'day' && failed && <p className="kd-problem" role="alert">Couldn’t reach the saved day just now. {loaded ? 'This may be out of date.' : <button type="button" onClick={() => void refetch()}>Try again</button>}</p>}
       {/* Kept while another part is open, so a draft isn't lost. */}
+      {kid && loaded && deals.loaded && notes.loaded && <div hidden={view !== 'talk'}><KidTalk key={`t${kid.id}`} name={first} now={now} saved={saved} onAsk={onAsk} onSave={onSaveTalk} /></div>}
       {kid && loaded && (
         <div hidden={view !== 'day'}><KidDayPlanner
           key={`${kid.id}|${day}`} name={first} today={today} now={now} day={day} onDay={(d) => setAhead(d !== today)}

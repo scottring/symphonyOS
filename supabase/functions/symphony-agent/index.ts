@@ -14,6 +14,7 @@ import { dayTableLine } from './dayTable.ts'
 import { PROPOSE_CHANGES_TOOL, changeCardNote, changeSetFromInput, resolveRefs } from './changeSet.ts'
 import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
 import { kidDealAsk, kidDealFromReply, kidDealRequest } from './kidDealTalk.ts'
+import { kidCoachAsk, kidCoachFromReply, kidCoachRequest, readCoach } from './kidCoach.ts'
 import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
@@ -23,7 +24,7 @@ import { POINT_TOOL, pointAt } from './pointing.ts'
 import { planningWeekStart } from './planning.ts'
 import { PLACE_IDS, PLACES_LINE, mapLine, type TownMapRow } from '../_shared/townPlaces.ts'
 import { placeFromReply, sharingFromReply, placeQuestion, type Past } from '../_shared/placeGuess.ts'
-import { readKnown, remember } from '../_shared/remember.ts'
+import { readKnown, readKnownFor, remember } from '../_shared/remember.ts'
 import { aboutBlock, readPersonalSetup } from '../_shared/aboutPerson.ts'
 import { prepDate, prepFromReply, prepRequest } from './dayPrep.ts'
 import { createClient, SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -1528,6 +1529,33 @@ Deno.serve(async (req) => {
       const drawn = day ? kidDayFromReply(reply) : kidDealFromReply(reply)
       if (drawn) return json(drawn)
       console.error(`${mode}: nothing drawn in the reply`, reply?.stop_reason)
+    }
+    return json({ error: 'Nothing came back' }, 502)
+  }
+  // mode:'kid_coach': the spoken conversation about a kid's day (kidCoach.ts).
+  // Looks things up as the caller, writes nothing; the page saves after a yes.
+  if (body.mode === 'kid_coach') {
+    if (surface !== null) return json({ error: 'Not on a display' }, 403)
+    const ask = kidCoachAsk(body)
+    if (!ask) return json({ error: 'Something said is required' }, 400)
+    const tz = await householdTimeZone(db)
+    const [read, known] = await Promise.all([readCoach(db, ask, user.id, tz), readKnownFor(db, user.id).catch(() => '')])
+    if (!read) return json({ error: 'No such child' }, 404)
+    const request = JSON.stringify(kidCoachRequest(ask, read, known, MODEL))
+    for (let n = 0; n < 2; n++) {
+      const res = await paidFetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: request,
+      }).catch(() => null)
+      if (!res?.ok) {
+        console.error('kid_coach: model call failed', res?.status ?? 'no response', res ? (await res.text().catch(() => '')).slice(0, 300) : '')
+        break
+      }
+      const reply = await res.json().catch(() => null)
+      const said = kidCoachFromReply(reply)
+      if (said) return json(said)
+      console.error('kid_coach: nothing usable in the reply', reply?.stop_reason)
     }
     return json({ error: 'Nothing came back' }, 502)
   }
