@@ -26,8 +26,9 @@ import { PanelLocation } from './sections/PanelLocation'
 import type { PrepField } from '@/components/canvas/prep/ReadinessSection'
 import { PanelFacts } from './sections/PanelFacts'
 import { foldedClick } from './sections/PanelActions'
-import { ContextPicker } from '@/components/triage/ContextPicker'
-import { MultiAssigneeDropdown } from '@/components/family'
+import { AreaChips, WhenChips, WhoChips } from './sections/PanelChips'
+import { taskSourceLine } from '@/lib/taskSource'
+import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { PanelReach } from './sections/PanelReach'
 import { PanelMightBeRelevant } from './sections/PanelMightBeRelevant'
 import { PanelFooter } from './sections/PanelFooter'
@@ -159,6 +160,7 @@ interface TapContextPanelProps {
 
 export function TapContextPanel(props: TapContextPanelProps) {
   const { task, allTasks, createdByName } = props
+  const { openAssistant } = useAssistantLauncher()
 
   const [showDirections, setShowDirections] = useState(false)
   const [assistOpen, setAssistOpen] = useState(props.autoOpenDiscussion === true)
@@ -252,19 +254,11 @@ export function TapContextPanel(props: TapContextPanelProps) {
   const phone = task.phoneNumber || linked.contact?.phone || linked.project?.phoneNumber
   const hasGroup = (task.subtasks?.length ?? 0) > 0
 
-  // Fixed order — complete, then how to reach it, then help. The renderer
-  // folds anything past the third into the ⋯. Schedule is not here: it sits
-  // in the When row beside the date it changes.
-  const actions: PanelAction[] = [
-    {
-      id: 'complete',
-      label: task.completed ? 'Completed' : 'Complete',
-      kind: task.completed ? 'completed' : 'primary',
-      onClick: props.onToggleComplete,
-    },
-    // "Call", not the number: the number is listed in What you'll need, and
-    // as the label it pushed the row onto a second line.
-    ...(phone ? [{ id: 'call', label: 'Call', title: phone, icon: 'call' as const, href: `tel:${phone}` }] : []),
+  // What you do with it is two buttons: call, when there is a number, and
+  // done. Everything else is in the ••• on the picture, except what is on
+  // right now (waiting, needed today, something said), which shows.
+  const others: PanelAction[] = [
+    ...(phone ? [{ id: 'text', label: `Text ${phone}`, href: `sms:${phone.replace(/[^\d+]/g, '')}` }] : []),
     ...(task.location
       ? [{
           id: 'directions',
@@ -309,8 +303,8 @@ export function TapContextPanel(props: TapContextPanelProps) {
         }]
       : []),
   ]
-  // The ⋯ holds what the row had no room for, then removing the day — the row
-  // menu's quiet way out — before Pin and Delete.
+  const lit = others.filter((a) => a.pressed || a.dot)
+  // The ••• holds the rest, then removing the day, before Pin and Delete.
   const moreItems = (folded: PanelAction[]) => [
     ...folded.map((a) => ({ id: a.id, label: a.label, onClick: foldedClick(a) })),
     ...(props.onRemoveFromDay
@@ -329,7 +323,26 @@ export function TapContextPanel(props: TapContextPanelProps) {
             title={task.title}
             onTitleChange={props.onTitleChange}
             onClose={props.onClose}
+            about={{ context: task.context, originalTask: task }}
+            source={taskSourceLine(task)}
+            menu={(
+              <PanelMoreMenu
+                items={moreItems(others.filter((a) => !lit.includes(a)))}
+                isPinned={props.isPinned}
+                onTogglePin={props.onTogglePin}
+                onDelete={props.onDelete}
+                onUngroup={hasGroup ? props.onUngroup : undefined}
+                onDeleteGroup={hasGroup ? props.onDeleteGroup : undefined}
+              />
+            )}
           />
+          <div className="dt-main">
+            {phone && <a className="dt-go" href={`tel:${phone.replace(/[^\d+]/g, '')}`}>Call {phone}</a>}
+            <button type="button" className={phone || task.completed ? undefined : 'dt-go'} onClick={props.onToggleComplete}>
+              {task.completed ? 'Not done after all' : 'Mark done'}
+            </button>
+          </div>
+          {lit.length > 0 && <div className="dt-lit"><PanelActions actions={lit} /></div>}
           {/* What the task IS, as labeled rows (detail pane standard,
               2026-10-19). The life area and the people used to sit lower down
               as a bare tag icon and a pair of initials; the date and the goal
@@ -345,14 +358,10 @@ export function TapContextPanel(props: TapContextPanelProps) {
                 // the same fact, so it is no longer a chip in the action row.
                 value: (
                   <>
-                    {props.timingControl}
+                    <WhenChips task={task} onPick={props.onReschedule} />
                     <SchedulePicker
                       trigger="quiet"
-                      // The timing control already names a weekend ("either
-                      // day"); without one, the trigger says it instead.
-                      label={props.timingControl
-                        ? 'Pick a date'
-                        : task.weekendStart && !task.scheduledFor ? weekendLabel(task.weekendStart) : 'Schedule'}
+                      label="Pick a day"
                       flexibleWeekend
                       scheduledFor={task.scheduledFor || undefined}
                       onSchedule={props.onSchedule}
@@ -360,6 +369,9 @@ export function TapContextPanel(props: TapContextPanelProps) {
                       onClearSchedule={props.onClearSchedule}
                       loads={dayLoads}
                     />
+                    {/* The saved when in words, its time, and a due date. */}
+                    {props.timingControl && <div className="dt-timing">{props.timingControl}</div>}
+                    {!props.timingControl && task.weekendStart && !task.scheduledFor && <div className="dt-timing">{weekendLabel(task.weekendStart)}</div>}
                   </>
                 ),
               },
@@ -367,12 +379,10 @@ export function TapContextPanel(props: TapContextPanelProps) {
                 id: 'who',
                 label: 'Who',
                 value: props.familyMembers.length > 0 ? (
-                  <MultiAssigneeDropdown
+                  <WhoChips
                     members={props.familyMembers}
-                    selectedIds={task.assignedToAll ?? (task.assignedTo ? [task.assignedTo] : [])}
-                    onSelect={props.onAssigneesChange}
-                    size="sm"
-                    showNames
+                    selected={task.assignedToAll ?? (task.assignedTo ? [task.assignedTo] : [])}
+                    onChange={props.onAssigneesChange}
                   />
                 ) : null,
               },
@@ -383,7 +393,7 @@ export function TapContextPanel(props: TapContextPanelProps) {
                 // with them, which is the state the August leak lived in.
                 id: 'area',
                 label: 'Area',
-                value: <ContextPicker value={task.context ?? undefined} onChange={props.onContextChange} showLabel />,
+                value: <AreaChips value={task.context} onChange={props.onContextChange} />,
               },
             ]}
           />
@@ -405,21 +415,6 @@ export function TapContextPanel(props: TapContextPanelProps) {
       }
       act={
         <>
-          <PanelActions
-            actions={actions}
-            // One ⋯ for both the folded chips and Pin/Delete — two side by
-            // side read as the same button twice (the event panel's rule).
-            renderOverflow={(folded) => (
-              <PanelMoreMenu
-                items={moreItems(folded)}
-                isPinned={props.isPinned}
-                onTogglePin={props.onTogglePin}
-                onDelete={props.onDelete}
-                onUngroup={hasGroup ? props.onUngroup : undefined}
-                onDeleteGroup={hasGroup ? props.onDeleteGroup : undefined}
-              />
-            )}
-          />
           {waitingOpen && props.onSaveWaiting && (
             <div className="mt-2">
               <WaitingForPopover
@@ -455,20 +450,26 @@ export function TapContextPanel(props: TapContextPanelProps) {
       }
       details={
         <>
-          {/* What you'll need leads the details: every resource the task
-              carries, then one quiet line of what it could carry. */}
-          <ReadinessSection
-            task={task}
-            allTasks={allTasks}
-            goals={props.goals}
-            contacts={props.contacts}
-            files={files}
-            onToggleStep={props.onToggleSubtask}
-            onOpenTask={props.onOpenTask}
-            onDirections={() => { setShowDirections(true); focusField('directions') }}
-            onAdd={addPrep}
-            opened={revealed}
-          />
+          {show('subtask') && (<div data-prep-field="subtask" className="empty:hidden">
+            <PanelSubtasks
+              subtasks={task.subtasks ?? []}
+              onToggleSubtask={props.onToggleSubtask}
+              onAddSubtask={props.onAddSubtask}
+              onOpenSubtask={props.onOpenTask}
+              onRemoveSubtask={props.onRemoveSubtask}
+              onRescheduleSubtask={props.onRescheduleSubtask}
+              onScheduleSubtask={props.onScheduleSubtask}
+            />
+          </div>)}
+          {show('notes') && (<div data-prep-field="notes" className="empty:hidden">
+            <PanelNotes
+              key={task.id}
+              label="Notes"
+              notes={task.notes}
+              onChange={props.onNotesChange}
+              onSaveToVault={props.onSaveNoteToVault}
+            />
+          </div>)}
           {show('phone') && (<div data-prep-field="phone" className="empty:hidden">
             <PanelReach
               kind="phone"
@@ -521,15 +522,6 @@ export function TapContextPanel(props: TapContextPanelProps) {
               />
             </PanelSection>
           )}
-          {show('notes') && (<div data-prep-field="notes" className="empty:hidden">
-            <PanelNotes
-              key={task.id}
-              label="Notes"
-              notes={task.notes}
-              onChange={props.onNotesChange}
-              onSaveToVault={props.onSaveNoteToVault}
-            />
-          </div>)}
           {/* Where this row came from. Only an extracted row carries a capture,
               so the section is absent for everything typed by hand. */}
           {task.captureId && <PanelSource captureId={task.captureId} />}
@@ -548,17 +540,6 @@ export function TapContextPanel(props: TapContextPanelProps) {
             }}
           /></div>
           <PanelConversations taskId={task.id} />
-          {show('subtask') && (<div data-prep-field="subtask" className="empty:hidden">
-            <PanelSubtasks
-              subtasks={task.subtasks ?? []}
-              onToggleSubtask={props.onToggleSubtask}
-              onAddSubtask={props.onAddSubtask}
-              onOpenSubtask={props.onOpenTask}
-              onRemoveSubtask={props.onRemoveSubtask}
-              onRescheduleSubtask={props.onRescheduleSubtask}
-              onScheduleSubtask={props.onScheduleSubtask}
-            />
-          </div>)}
           {/* Only an old goal row can hold comparisons (the database's rule). */}
           {task.isGoal && <PanelChoices task={task} />}
           {show('person') && (<div data-prep-field="person" className="empty:hidden">
@@ -572,6 +553,16 @@ export function TapContextPanel(props: TapContextPanelProps) {
             />
           </div>)}
           {show('link') && <div data-prep-field="link" className="empty:hidden"><PanelLinks links={task.links} onAddLink={props.onAddLink} /></div>}
+          <ReadinessSection
+            task={task}
+            allTasks={allTasks}
+            goals={props.goals}
+            contacts={props.contacts}
+            files={files}
+            onOpenTask={props.onOpenTask}
+            onAdd={addPrep}
+            opened={revealed}
+          />
         </>
       }
       related={
@@ -586,11 +577,14 @@ export function TapContextPanel(props: TapContextPanelProps) {
         </>
       }
       footer={
+        <>
+        <button type="button" className="dt-ask" onClick={() => openAssistant()}>Ask Symphony about this</button>
         <PanelFooter
           createdAt={task.createdAt}
           updatedAt={task.updatedAt}
           createdByName={createdByName}
         />
+        </>
       }
     >
       {assistOpen && (

@@ -1,4 +1,4 @@
-import { PlaceNavigation } from '../layout/PageLinks'
+import { AppMenu } from '../layout/AppMenu'
 import { useState } from 'react'
 import { Sheet } from './Sheet'
 import { TaskPanel, type CampusActions } from './TaskPanel'
@@ -280,10 +280,7 @@ export function CampusMap({
     <main className="sc-base sc-campus sentry-block">
       <div className="sc-canvas">
         <div className="sc-sky">
-          <PlaceNavigation current="campus"/>
-          <Link className="sc-logo" to="/today" aria-label="Symphony home">
-            <img src="/symphony-logo.png" alt="" />
-          </Link>
+          <AppMenu />
           <h1 aria-live="polite">{status || headline}</h1>
           <p>{now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</p>
         </div>

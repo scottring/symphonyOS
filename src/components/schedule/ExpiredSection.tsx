@@ -87,7 +87,7 @@ export function ExpiredSection({
     days === 1 ? 'yesterday' : days < 14 ? `${days} days ago` : `${Math.floor(days / 7)} weeks ago`
 
   return (
-    <section aria-label="Expired" className="home-card inbox-fold">
+    <section aria-label="Never got done" className="home-card inbox-fold">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -95,12 +95,13 @@ export function ExpiredSection({
         className="inbox-fold-head"
       >
         <span className="inbox-icon" aria-hidden="true"><CalendarX2 className="w-4 h-4" /></span>
-        <span className="inbox-fold-title">Expired · {rows.length}</span>
+        <span className="inbox-fold-title">Never got done</span>
         <span className="inbox-fold-sub">
           {open || rows.length === 0
             ? 'dated, then the day passed'
             : `oldest ${ageLabel(rows[rows.length - 1].ageDays)}`}
         </span>
+        <span className="inbox-fold-count">{rows.length}</span>
         <ChevronRight className={`inbox-fold-chevron ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
       </button>
 

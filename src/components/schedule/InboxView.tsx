@@ -5,13 +5,15 @@ import { LoadFailedNotice } from '@/components/common/LoadFailedNotice'
 import { PAGE_COLUMN } from '@/components/layout/pageLayout'
 import { MastheadCard } from '@/components/layout/MastheadCard'
 import { EmptyState } from '@/components/layout/EmptyState'
-import { X, CornerDownRight, CalendarDays, Sun, Inbox as InboxIcon } from 'lucide-react'
+import { X, CornerDownRight, CalendarDays, Sun } from 'lucide-react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import type { Task, TaskContext } from '@/types/task'
 import { mergeCaptureIntoTask } from '@/lib/captureMerge'
 import type { Project } from '@/types/project'
 import { useScheduleActionsContext } from '@/contexts/ScheduleActionsContext'
 import { useAuth } from '@/hooks/useAuth'
+import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
+import { taskSourceLine } from '@/lib/taskSource'
 import { useDomain } from '@/hooks/useDomain'
 import { useInboxMode } from '@/hooks/useInboxMode'
 import { useNotes } from '@/hooks/useNotes'
@@ -103,7 +105,7 @@ interface InboxViewProps {
 }
 
 export function InboxView({
-  tasks: allTasks, selectedItemId: _selectedItemId, onSelectItem,
+  tasks: allTasks, selectedItemId, onSelectItem,
   panelOpen: _panelOpen, onClosePanel: _onClosePanel,
   loading = false,
   loadFailed = false,
@@ -122,6 +124,7 @@ export function InboxView({
   } = useScheduleActionsContext()
   const { notes, addNote, updateNote, deleteNote } = useNotes()
   const { addTask } = useSupabaseTasks()
+  const { openAssistant } = useAssistantLauncher()
   const isMobile = useMobile()
   const { user } = useAuth()
 
@@ -721,6 +724,8 @@ export function InboxView({
           familyMembers={familyMembers}
           quickActions={INBOX_ACTIONS}
           isLeaving={leavingIds.has(task.id)}
+          lineage={taskSourceLine(task)}
+          isCurrent={selectedItemId === `task-${task.id}`}
           onQuickAction={(action) => {
             if (action.kind === 'note') {
               setNotePickerTaskId(task.id)
@@ -787,50 +792,34 @@ export function InboxView({
   return (
     <div className="h-full overflow-y-auto">
       <div className={`${PAGE_COLUMN} inbox-page`}>
-      {/* The same open masthead the rest of the top group wears (Today, This
-          Week, the period pages). No eyebrow — the inbox has no period to step
-          through. Its own controls ride along the foot, as Today's do. */}
+      {/* The captures stand on the park, like Today's work (Scott approved
+          the picture 2027-01-01): the title, one line, then the list. What
+          else the Inbox holds sits on paper below them. */}
+      <div className="inbox-scene">
       <MastheadCard
         variant="page"
         title="Inbox"
-        motif="documents"
         subline={
           totalCount === 0
-            ? (loading ? 'Loading your inbox…' : loadFailed ? 'Didn’t load' : hiddenByFilter ? 'Filtered — nothing in this view' : 'All clear — nothing to triage')
-            : `${totalCount} item${totalCount !== 1 ? 's' : ''} to triage`
+            ? (loading ? 'Loading your inbox…' : loadFailed ? 'Didn’t load' : hiddenByFilter ? 'Filtered: nothing in this view' : 'All sorted.')
+            : `${totalCount} to sort. Say when, and ${totalCount === 1 ? 'it’s' : 'each is'} off this list.`
         }
-        controls={undefined /* area + assistant: the top bar (2026-09-30) */}
-        /* Select and List / Focus ride on "To sort", the list they act on —
-           the masthead is the title and one quiet line, as on Week. */
-      />
-
-      <SupernotePagesSection />
-      <SchoolMailInboxLink />
-
-      <HomeNeedsDetailsSection />
-
-      <RefileStrip rows={refileRows} onFile={(t, context) => onUpdateTask?.(t.id, { context })} />
-
-      {/* "To sort": the captures, in one paper card like Home's (2026-10-18).
-          Focus mode brings its own card, so it sits under the head bare. */}
-      <section aria-labelledby="inbox-sort-h" className="inbox-sort">
-      <div className="inbox-sort-head">
-        <span className="inbox-icon" aria-hidden="true"><InboxIcon className="h-4 w-4" /></span>
-        <h2 id="inbox-sort-h">To sort</h2>
-        {totalCount > 0 && <span className="home-count" aria-hidden="true">{totalCount}</span>}
-        {totalCount > 0 && (
+        aside={totalCount > 0 ? (
           <div className="inbox-sort-tools">
             <button
               type="button"
+              aria-pressed={selectionMode}
               onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-              className={`text-sm font-medium px-2.5 py-1.5 rounded-lg transition-colors ${selectionMode ? 'text-primary-700 bg-primary-50' : 'text-neutral-500 hover:text-neutral-700 hover:bg-neutral-100'}`}
+              className="inbox-tool"
             >
               {selectionMode ? 'Done' : 'Select'}
             </button>
             <InboxModeToggle mode={mode} onChange={setMode} />
           </div>
-        )}
-      </div>
+        ) : undefined}
+      />
+
+      <section aria-label="To sort" className="inbox-sort">
       {totalCount === 0 && loading ? (
         <div className="home-card inbox-sort-card inbox-sort-empty"><EmptyState title="Loading your inbox…" /></div>
       ) : totalCount === 0 && loadFailed && onRetryLoad ? (
@@ -857,7 +846,7 @@ export function InboxView({
         </EmptyState></div>
       ) : totalCount === 0 ? (
         <div className="home-card inbox-sort-card inbox-sort-empty"><EmptyState
-          title="Inbox zero"
+          title="All sorted"
           action={
             <div className="flex flex-wrap items-center">
               <button
@@ -895,7 +884,7 @@ export function InboxView({
           sending={sendingTaskId !== null}
         />
       ) : (
-        <div className="home-card inbox-sort-card inbox-rows">
+        <div className="inbox-rows">
           {inboxTasks.map(renderRow)}
         </div>
       )}
@@ -920,6 +909,14 @@ export function InboxView({
         onDeleteTask={onDeleteTask ? (id) => deleteWithUndo([id], 'Deleted') : undefined}
         onCompleteTask={onToggleTask}
       />
+      </div>
+
+      <div className="inbox-also">
+        <SupernotePagesSection />
+        <SchoolMailInboxLink />
+        <HomeNeedsDetailsSection />
+        <RefileStrip rows={refileRows} onFile={(t, context) => onUpdateTask?.(t.id, { context })} />
+      </div>
 
       {undo && (
         <InboxUndoToast
@@ -934,11 +931,11 @@ export function InboxView({
         />
       )}
 
-      {/* Phone: the floating capture bar (native InboxView). Selecting rows
-          swaps it for the bulk bar. */}
+      {/* Phone: talk to Symphony from here too; + in the dock adds. Selecting
+          rows swaps it for the bulk bar. */}
       {isMobile && selectedTaskIds.size === 0 && (
         <PhoneCaptureBar>
-          <PhoneCaptureField placeholder="Add a task…" onSubmit={(text) => addTask(text)} />
+          <PhoneCaptureField placeholder="Talk to Symphony" onSubmit={(message) => openAssistant({ message, autoSend: true })} />
         </PhoneCaptureBar>
       )}
       </div>

@@ -1,4 +1,4 @@
-import { isPicturePage } from '@/lib/today/todayLook';
+import { isPicturePage, readTodayLook } from '@/lib/today/todayLook';
 import { applyWithCalendar } from '@/lib/canvas/calendarMoves';
 import { applyWithKids } from '@/lib/canvas/kidChanges';
 import { liveDayAt, LiveTalkProvider } from '@/contexts/LiveTalkContext';
@@ -8,7 +8,7 @@ import { eventItemKey } from '@/types/timeline';
 import { createReviewedWriter, applyReviewedChange } from '@/lib/canvas/reviewedChange'
 import { makeChoiceWriters } from '@/lib/choices/applyDeps'
 import {approveWaitingCard, resolveConversationAction} from '@/lib/conversationActions';
-import { connectedDestination, defaultPlanningDestination } from '@/lib/planning/connectedDestination';
+import { defaultPlanningDestination } from '@/lib/planning/connectedDestination';
 import { useCadenceConfig } from '@/lib/cadence/config';
 import { useGoals } from '@/hooks/useGoals';
 import { useAssigneeFilter } from '@/hooks/useAssigneeFilter';
@@ -22,16 +22,16 @@ import { assistantSelection } from './assistantSelection';
 import { PlanNavigation, planPeriodForPath, MobilePlanControlsContext } from '@/components/layout/PlanNavigation';
 import { PhoneBack } from '@/components/layout/BackButton';
 import { requestPlanFromPaper } from '@/lib/planFromPaperSignal';
-import { DesktopNavigation, DesktopControlsContext, DesktopLeadContext, DesktopCenterContext } from '@/components/layout/DesktopNavigation';
+import { AppMenu } from '@/components/layout/AppMenu';
+import { AppMenuContext, type AppMenuValue } from '@/components/layout/appMenuContext';
+import { PhoneDock } from '@/components/layout/PhoneDock';
 import { ReferenceListsProvider, useReferenceLists } from '@/components/reference/ReferenceListsContext';
 import { ReferenceListsDock } from '@/components/reference/ReferenceLists';
 import { pinIsOnPage } from '@/components/reference/periodsOnPage';
 // src/shell/ShellLayout.tsx
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, MoreHorizontal, Plus, Sun, Map, Archive } from 'lucide-react';
 import { useTextEntryActive } from '@/hooks/useKeyboardInset';
-import { MoreSheet } from '@/components/layout/MoreSheet';
 import { QuickCapture } from '@/components/layout/QuickCapture';
 import { NewVersionBanner } from '@/components/layout/NewVersionBanner';
 import { OmniboxResults } from '@/components/omnibox/OmniboxResults';
@@ -50,6 +50,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { setCurrentAccount } from '@/lib/currentAccount';
 import { useMobile } from '@/hooks/useMobile';
 import { useDomain } from '@/hooks/useDomain';
+import { ALL_LAYERS } from '@/lib/domains';
 import { filterInboxTasksForLayers } from '@/lib/today/domainFilter';
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks';
 import { useRoutines } from '@/hooks/useRoutines';
@@ -180,21 +181,26 @@ function ShellLayoutInner({ children }: Props) {
   useHouseholdWeekStart();
   const {config: cadenceConfig} = useCadenceConfig();
 
-  const [desktopControls, setDesktopControls] = useState<HTMLDivElement | null>(null);
-  const [desktopLead, setDesktopLead] = useState<HTMLDivElement | null>(null);
-  const [desktopCenter, setDesktopCenter] = useState<HTMLDivElement | null>(null);
   const [mobilePlanControls, setMobilePlanControls] = useState<HTMLDivElement | null>(null);
   // The element that scrolls the page — the content frame, on desktop and
   // phone alike. Focused controls must clear the scenery foreground.
   const [pageScroller, setPageScroller] = useState<HTMLDivElement | null>(null);
-  const { showScenery, sceneryLighting } = useSceneryPreferences();
+  const { showScenery: sceneryOn, sceneryLighting } = useSceneryPreferences();
+  // One look on every page (Scott, 2027-01-01): the kitchen wall's park, with
+  // the page on it or on paper below it. The older landscapes stay with the
+  // classic look until that goes.
+  const oneLook = readTodayLook() === 'picture';
+  const showScenery = sceneryOn && !oneLook;
   // Today, Week, Plan and Routines on desktop have one conversation: the bar
   // docked at the window's foot (approved boards, 2026-10-10). The side pane
   // is for Details there.
   // Any picture page (Today, Week, Month, Season, Year) draws its own sky and
   // pages line; the shell's navigation, chat and add buttons step back.
   const pictureToday = isPicturePage(location.pathname);
-  const dockedBar = !pictureToday && !isMobile && conversationStripPath(location.pathname);
+  const onInbox = location.pathname === '/inbox' || location.pathname.endsWith('/tasks-new/inbox');
+  // The Inbox is a scene like Today: the day's captures on the park itself.
+  const surface = pictureToday ? 'own' : onInbox ? 'scene' : 'paper';
+  const dockedBar = !pictureToday && !isMobile && (conversationStripPath(location.pathname) || (oneLook && onInbox));
   // Plan's docked bar is the desktop floor the landscape stands on.
   const sceneryFloor = isMobile ? `calc(${MOBILE_TAB_BAR_HEIGHT} + env(safe-area-inset-bottom, 0px))` : undefined;
 
@@ -249,7 +255,6 @@ function ShellLayoutInner({ children }: Props) {
   const { selection, clearSelection } = useSelection();
 
   // Mobile/UI chrome state
-  const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddText, setQuickAddText] = useState('');
   if (!quickAddOpen && quickAddText) setQuickAddText('');
@@ -461,12 +466,22 @@ function ShellLayoutInner({ children }: Props) {
     if (seed && seed.autoSend !== false) void assistant.sendMessage(seed.message);
   }, [launchNonce, isMobile, live, dockedBar, consumeSeed, assistant, showPane, pageGuide]);
 
-  // Closing the More sheet returns focus to its tab, not to <body>.
-  const moreTabRef = useRef<HTMLButtonElement>(null);
-  const closeMoreSheet = useCallback(() => {
-    setMoreSheetOpen(false);
-    moreTabRef.current?.focus();
-  }, []);
+  // The one menu, drawn by the shell, the picture pages and the phone's dock.
+  const filtered = planningPeople.length > 0 || layers.size < ALL_LAYERS.size;
+  const appMenu = useMemo<AppMenuValue>(() => ({
+    inboxCount, discussionsUnread, filtered,
+    onAdd: () => setQuickAddOpen(true),
+    onSearch: () => setQuickAddOpen(true),
+    onChat: () => { if (isMobile) setPhoneChatOpen(true); else showPane('ai'); },
+    onSignOut: isMobile ? undefined : () => { void signOut(); },
+  }), [inboxCount, discussionsUnread, filtered, isMobile, showPane, signOut]);
+  // Add, from a page outside the shell (Campus, Travel).
+  const addOnArrival = !!(location.state as { quickAdd?: boolean } | null)?.quickAdd;
+  useEffect(() => {
+    if (!addOnArrival) return;
+    setQuickAddOpen(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [addOnArrival, location.pathname, location.search, navigate]);
 
   // Pinned lists sit on the LEFT, so they no longer compete with the right
   // column: both stay open while the page keeps a readable width between
@@ -577,17 +592,16 @@ function ShellLayoutInner({ children }: Props) {
     <LearnPageContext.Provider value={screenContext.page}>
     <CanvasBridge onActivity={setCanvasActivity} />
     <LiveTalkProvider value={liveTalk}>
-    <DesktopControlsContext.Provider value={desktopControls}>
-    <DesktopLeadContext.Provider value={desktopLead}>
-    <DesktopCenterContext.Provider value={desktopCenter}>
+    <AppMenuContext.Provider value={appMenu}>
     <MobilePlanControlsContext.Provider value={mobilePlanControls}>
     <ConversationWalkContext.Provider value={dockedBar ? setWalk : null}>
     {/* With scenery on, the shell wears the place's sky in the chosen light
         (index.css, IMMERSIVE SCENERY); page regions marked .scenery-page
         take its text colours. */}
     <div
-      className={`${connectedWorkspace ? 'connected-workspace ' : ''}${showScenery ? 'scenery-sky ' : ''}h-screen flex overflow-hidden overflow-x-hidden bg-bg-base w-full max-w-[100vw]`}
+      className={`${connectedWorkspace ? 'connected-workspace ' : ''}${showScenery ? 'scenery-sky ' : ''}${oneLook ? `one-look${sceneryOn ? '' : ' is-plain'} ` : ''}h-screen flex overflow-hidden overflow-x-hidden bg-bg-base w-full max-w-[100vw]`}
       data-scenery-lighting={showScenery ? sceneryLighting : undefined}
+      data-surface={oneLook ? surface : undefined}
     >
       {/* "New version available — reload" banner: shows when a newer build
           deployed while this tab stayed open (stale-tab guard). */}
@@ -624,7 +638,7 @@ function ShellLayoutInner({ children }: Props) {
             confirm. */}
         {/* Phone Today folds the domain lens into its one Filters control in
             the tab row, so this header row would only repeat it. */}
-        {isMobile && !live && !planPeriodForPath(location.pathname) && (
+        {isMobile && !live && filtered && !planPeriodForPath(location.pathname) && (
           // Rides in the top-right corner, level with the page title, rather
           // than spending a row of its own above it.
           <header
@@ -653,32 +667,7 @@ function ShellLayoutInner({ children }: Props) {
           // the pinned reference lists.
           <>
           <div className={`desktop-workspace relative${referencesVisible ? ' has-references' : ''}`}>
-            {!pictureToday && <div className="desktop-workspace-nav scenery-page">
-        <DesktopNavigation inboxCount={inboxCount} discussionsUnread={discussionsUnread}
-          onSearch={() => setQuickAddOpen(true)} onSignOut={signOut}
-          userName={user?.user_metadata?.name ?? user?.email}
-          paused={referencesPaused} controlsRef={setDesktopControls} leadRef={setDesktopLead} centerRef={setDesktopCenter}
-          // Area and assistant live in the top bar on EVERY page (Scott,
-          // 2026-09-30) — beside Inbox, search and you; pages don't repeat them.
-          auxiliaryControls={(
-          // Plain icons like Inbox, search and you — no circles (Scott,
-          // 2026-09-30); one even gap across the group.
-          <div className="contents">
-            <HeaderPeopleFilter />
-            <DomainSwitcher />
-            {/* On Plan the conversation is the bar at the foot. */}
-            {<button
-              onClick={() => { setAiHidden(aiOpen); setPane('ai'); }}
-              className={`page-navigation-icon${aiOpen ? ' is-on' : ''}`}
-              aria-label="Chat"
-              aria-pressed={aiOpen}
-              title="Chat"
-            >
-              <Sparkles className="w-[17px] h-[17px]" aria-hidden="true" />
-            </button>}
-          </div>
-        )} />
-            </div>}
+            {!pictureToday && <div className="desktop-workspace-nav"><AppMenu /></div>}
             <div className="desktop-workspace-page min-w-0">{!pictureToday && <PlanNavigation paused={referencesPaused} />}
               <SideColumn
                 hasSelection={!!selection}
@@ -686,7 +675,6 @@ function ShellLayoutInner({ children }: Props) {
                 aiLabel="Chat"
                 pane={pane}
                 onPaneChange={showPane}
-                onCloseDetails={clearSelection}
                 onCloseAi={() => pictureToday ? setPictureChat(false) : setAiHidden(true)}
                 ai={chatPane()}
               >
@@ -713,10 +701,10 @@ function ShellLayoutInner({ children }: Props) {
         )}
         {showScenery && isMobile && !printInHeading(location.pathname) && <div className="scenery-end-clearance" aria-hidden="true" />}
         {/* The landscape's switch and strength, at the foot on the right (2026-11-11). */}
-        {!isMobile && <SceneryDial right={paneWidth} />}
+        {!isMobile && !oneLook && <SceneryDial right={paneWidth} />}
         {/* Today and the horizons carry the print in their heading instead
             (HeadingPrint): one picture per page (Scott, 2026-11-13/14). */}
-        {!printInHeading(location.pathname) && (
+        {!oneLook && !printInHeading(location.pathname) && (
           <PlaceScenery scroller={pageScroller} right={isMobile ? 0 : paneWidth} floor={sceneryFloor} />
         )}
       </div>
@@ -724,13 +712,9 @@ function ShellLayoutInner({ children }: Props) {
       {/* QuickCapture FAB — every route */}
       {(
         <QuickCapture
-          // Desktop keeps its round + at the bottom right (Scott, 2026-09-26:
-          // "desktop has ALWAYS had a round circle + button" — it did until
-          // the 2026-09-18 top-navigation redesign hid it). It opens the same
-          // ⌘K add box as the shortcut. Phones add
-          // through the dock's + (and the capture bar) instead.
-          // The Tell Symphony bar carries the + where it shows (2026-11-11).
-          showFab={!isMobile && !dockedBar && !(pictureToday && location.pathname === '/today')}
+          // Add is in the menu on every page (2027-01-01), so there is no
+          // round + of its own.
+          showFab={false}
           rightInset={isMobile ? 0 : paneWidth}
           onAdd={tracked(chrome.onQuickAdd)}
           onAddRich={tracked(chrome.onQuickAddRich)}
@@ -788,69 +772,13 @@ function ShellLayoutInner({ children }: Props) {
         </div>
       )}
 
-      {/* The dock: Today · Week · + · Later · More. While a text field has
-          focus the keyboard owns the bottom edge, so the dock steps aside and
-          the capture bar sits on the keyboard (as on iOS). */}
-      {isMobile && !typing && !live && (
-        <nav className="phone-dock scenery-page" aria-label="Main">
-          <div className="phone-dock-row">
-            <button type="button" className="phone-dock-tab"
-              onClick={() => navigate(connectedDestination('/today', ''))}
-              aria-current={planPeriodForPath(location.pathname) === 'today' ? 'page' : undefined}>
-              <Sun aria-hidden="true" />
-              <span>Today</span>
-            </button>
-            <button type="button" className="phone-dock-tab"
-              onClick={() => navigate(connectedDestination('/week', ''))}
-              aria-current={planPeriodForPath(location.pathname) === 'week' ? 'page' : undefined}>
-              <Map aria-hidden="true" />
-              <span>Week</span>
-            </button>
-            <div className="phone-dock-add-slot">
-              <button type="button" className="phone-dock-add" {...addPressHandlers}
-                onClick={() => { if (addPress.current.fired) { addPress.current.fired = false; return; } setQuickAddOpen(true); }}
-                aria-label={voiceEnabled ? 'Add (press and hold to talk to Symphony)' : 'Add'}>
-                <Plus aria-hidden="true" />
-              </button>
-            </div>
-            <button
-              type="button"
-              className="phone-dock-tab"
-              onClick={() => navigate(connectedDestination('/later', ''))}
-              aria-current={planPeriodForPath(location.pathname) === 'later' ? 'page' : undefined}
-            >
-              <Archive aria-hidden="true" />
-              <span>Later</span>
-            </button>
-            <button
-              type="button"
-              ref={moreTabRef}
-              className="phone-dock-tab"
-              onClick={() => setMoreSheetOpen(true)}
-              aria-haspopup="dialog"
-              aria-expanded={moreSheetOpen}
-              aria-label={`More${inboxCount ? `, ${inboxCount} in Inbox` : ''}`}
-            >
-              <MoreHorizontal aria-hidden="true" />
-              <span>More</span>
-              {inboxCount > 0 && (
-                <span className="phone-dock-badge" aria-hidden="true">{inboxCount > 99 ? '99+' : inboxCount}</span>
-              )}
-            </button>
-          </div>
-        </nav>
-      )}
-
-      {/* MoreSheet — mobile slide-up menu */}
-      {isMobile && (
-        <MoreSheet
-          isOpen={moreSheetOpen}
-          onClose={closeMoreSheet}
-          discussionsUnread={discussionsUnread}
-          inboxCount={inboxCount}
-          // Opens the conversation without sending anything.
-          onAskSymphony={() => { setMoreSheetOpen(false); setPhoneChatOpen(true); }}
-        />
+      {/* The menu on a phone: Today · Week · + · Inbox · More. While a text
+          field has focus the keyboard owns the bottom edge, so the dock steps
+          aside and the capture bar sits on the keyboard (as on iOS). */}
+      {isMobile && !live && (
+        <PhoneDock hidden={typing}
+          addLabel={voiceEnabled ? 'Add (press and hold to talk to Symphony)' : 'Add'}
+          addProps={voiceEnabled ? { ...addPressHandlers, onClick: () => { if (addPress.current.fired) { addPress.current.fired = false; return; } setQuickAddOpen(true); } } : undefined} />
       )}
 
       {activeNoteId && (
@@ -887,9 +815,7 @@ function ShellLayoutInner({ children }: Props) {
     </div>
     </ConversationWalkContext.Provider>
     </MobilePlanControlsContext.Provider>
-    </DesktopCenterContext.Provider>
-    </DesktopLeadContext.Provider>
-    </DesktopControlsContext.Provider>
+    </AppMenuContext.Provider>
     </LiveTalkProvider>
     </LearnPageContext.Provider>
     </PageHelpContext.Provider>

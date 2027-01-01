@@ -65,6 +65,8 @@ interface DenseInboxRowProps {
    *  only the horizons pool renderer (a grid with day/rail drop targets)
    *  opts in. */
   draggable?: boolean
+  /** Its details are open beside the list. */
+  isCurrent?: boolean
   /** 'readonly': show the life area as a small dot (only when set) instead of
    *  the tag picker — the Inbox edits it from its More menu. Default 'picker'. */
   contextControl?: 'picker' | 'readonly'
@@ -96,6 +98,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
   lineage,
   draggable = false,
   contextControl = 'picker',
+  isCurrent = false,
 }: DenseInboxRowProps) {
   const [contextOpen, setContextOpen] = useState(false)
 
@@ -109,6 +112,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
     <div
       data-row
       data-task-id={task.id}
+      data-current={isCurrent || undefined}
       // The library row (layout system, 2026-10-01): no card, no rule between
       // rows — the hover tint marks the one under your hand. The leading
       // controls stand in the margin lane (40px phone / 64px desktop) so the
@@ -117,7 +121,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
       // controls, the controls wrap under the title as one unit. The box
       // bleeds 12px past the column (-mx-3 px-3) so its content sits on it.
       className={`
-        group -mx-3 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border
+        inbox-row group -mx-3 flex flex-wrap items-start gap-x-3 gap-y-2 rounded-xl border
         px-3 py-2.5 transition-colors duration-200
         ${isSelected ? 'bg-primary-50/50 border-primary-100' : 'border-transparent'}
         ${isLeaving ? 'opacity-0 translate-x-2 max-h-0 py-0 my-0 overflow-hidden border-transparent' : 'hover:bg-primary-50/50 hover:border-primary-100'}
@@ -125,7 +129,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
     >
       {/* The margin lane: grip, the leading check and the focus star, set
           against the body edge. Grows rather than overflows if all three show. */}
-      <div className="flex min-w-10 shrink-0 items-start justify-end gap-1 md:min-w-16">
+      <div className="inbox-row-lead flex min-w-10 shrink-0 items-start justify-end gap-1 md:min-w-16">
       {/* Grip handle — the ONLY draggable surface on the row. Drag must not
           hijack clicks on the checkbox/title/popovers/quick actions, so the
           draggable + dragStart attributes live here, not on the row div.
@@ -165,6 +169,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
             onToggleComplete={onToggleComplete}
             onToggleWaiting={handleToggleWaiting}
             contextColor={contextColor}
+            shape="circle"
           />
         )}
       </div>
@@ -193,7 +198,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
       <button
         type="button"
         onClick={onSelect}
-        className={`flex-1 min-w-[11rem] md:min-w-[16rem] text-left text-[16px] leading-snug break-words py-0.5 ${
+        className={`inbox-row-title flex-1 min-w-[11rem] md:min-w-[16rem] text-left text-[16px] leading-snug break-words py-0.5 ${
           task.completed
             ? 'text-neutral-400 line-through'
             : task.isWaiting
@@ -203,7 +208,7 @@ export const DenseInboxRow = memo(function DenseInboxRow({
       >
         {task.title}
         {lineage && (
-          <span className="mt-0.5 block truncate text-[12px] font-normal leading-snug text-neutral-500 no-underline">
+          <span className="inbox-row-source mt-0.5 block truncate text-[12px] font-normal leading-snug text-neutral-500 no-underline">
             {lineage}
           </span>
         )}

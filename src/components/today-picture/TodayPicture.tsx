@@ -19,7 +19,8 @@ import { useAssistantLauncher } from '@/contexts/AssistantLaunchContext'
 import { useSceneryPreferences } from '@/hooks/useSceneryPreferences'
 import { requestQuickAdd } from '@/lib/quickAddSignal'
 import { TellSymphonyBar } from '@/shell/TellSymphonyBar'
-import { PictureBar } from './PictureSky'
+import { AppMenu } from '../layout/AppMenu'
+import { PictureStepper } from './PictureSky'
 import { TodayWork } from './TodayWork'
 import '@/styles/today-picture.css'
 import '@/styles/today-kiosk.css'
@@ -76,7 +77,6 @@ export interface TodayPictureProps {
   /** Open this day as pictures beside a conversation (LiveDay.tsx). */
   onTalkThrough?: () => void
   /** Unprocessed captures waiting in the Inbox; the sky bar's Inbox button shows it. */
-  inboxCount?: number
 }
 
 function shiftDay(d: Date, by: number) {
@@ -123,7 +123,7 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, actions, on
  * calendar and dinner.
  */
 export function TodayPicture(props: TodayPictureProps) {
-  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, calendarState = 'ready', peopleOf, whoOf, onSelect, onOpenTask, onDateChange, inboxCount = 0 } = props
+  const { viewedDate, isToday, now, sentence, specials, otherAllDay, dinner, dayItems, comingUp, loading, calendarState = 'ready', peopleOf, whoOf, onSelect, onOpenTask, onDateChange } = props
   const { openAssistant } = useAssistantLauncher()
   const { showScenery } = useSceneryPreferences()
 
@@ -150,15 +150,18 @@ export function TodayPicture(props: TodayPictureProps) {
   return (
     <div className="tp-page tp-today tk" data-testid="today-picture">
       <main className={`tk-scene${showScenery ? ' has-photo' : ''}`} aria-label={`${weekday}, ${dateWords}`}>
-        <PictureBar page="today" inboxCount={inboxCount} step={{
-          prevLabel: 'Previous day', nextLabel: 'Next day',
-          onPrev: () => onDateChange(shiftDay(viewedDate, -1)), onNext: () => onDateChange(shiftDay(viewedDate, 1)),
-          back: isToday ? undefined : { label: 'Today', onBack: () => onDateChange(new Date()) },
-        }} />
+        <div className="tp-sky-bar"><AppMenu /></div>
         <header className="tk-head">
           <div>
             {isToday && <div className="tk-clock">{clock[0]}<small>{clock[1]}</small></div>}
-            <h1 className="tk-date">{weekday}, {dateWords}</h1>
+            <div className="tk-dateline">
+              <h1 className="tk-date">{weekday}, {dateWords}</h1>
+              <PictureStepper step={{
+                prevLabel: 'Previous day', nextLabel: 'Next day',
+                onPrev: () => onDateChange(shiftDay(viewedDate, -1)), onNext: () => onDateChange(shiftDay(viewedDate, 1)),
+                back: isToday ? undefined : { label: 'Today', onBack: () => onDateChange(new Date()) },
+              }} />
+            </div>
           </div>
           {isToday && !props.sample && <div className="tk-weather"><WeatherChip now={now} /></div>}
         </header>

@@ -21,104 +21,30 @@
   font-family: var(--font-family-sans);
 }
 
-/* ── The sky ─────────────────────────────────────────── */
-/* The picture fills the window (Scott, 2026-12-04): the page lifts the
-   shell's 1152px frame, and the sky grows with the width so the print keeps
-   its proportions and the sheet below widens with it. */
+/* ── The park ────────────────────────────────────────── */
+/* The same park as Today and the kitchen wall (2027-01-01), the full width of
+   the window, with the heading and the page's own drawing on it. */
 @media (min-width: 768px) {
   :root:has(.tp-page) { --frame-max: none; }
+  :root:has(.tp-page) .desktop-workspace-page { padding: 0; }
 }
-
-.tp-sky {
-  position: relative;
-  min-height: clamp(540px, 34cqi, 700px);
-  overflow: hidden;
-  background: linear-gradient(180deg, var(--sky-top, #9fbdd3) 0%, var(--sky-mid, #c9dbe6) 48%, var(--sky-low, #e9eeee) 100%);
-}
-.tp-print {
-  position: absolute; left: 0; right: 0; bottom: 0;
-  width: 100%; height: 58%;
-  object-fit: cover; object-position: center bottom;
-  /* The print's top melts into the sky, so the heading and the path read
-     over sky rather than over the busiest part of the picture. */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 42%);
-  mask-image: linear-gradient(to bottom, transparent 0%, #000 42%);
-  pointer-events: none; user-select: none;
-}
-.tp-sky-bar {
-  position: relative; z-index: 2;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 20px clamp(18px, 4cqi, 64px) 0;
-}
-.tp-pill { display: flex; gap: 2px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.6); }
-.tp-pill a { padding: 8px 18px; border-radius: 999px; font-size: 14px; color: var(--tp-ink); text-decoration: none; }
-.tp-pill a.is-on { background: #fff; font-weight: 600; }
-.tp-arrows { display: flex; gap: 8px; }
+.tp-sky { position: relative; overflow: hidden; color: #fff; background: var(--ol-navy); padding-bottom: 84px; }
+.tp-sky.has-photo { background: var(--ol-park); }
+.tp-sky-bar { position: relative; z-index: 6; padding: 14px clamp(20px, 3.4vw, 56px) 0; }
 .tp-round {
   min-width: 44px; height: 44px; padding: 0 12px;
   display: inline-flex; align-items: center; justify-content: center;
-  border: 0; border-radius: 999px; background: rgb(255 255 255 / 0.6); color: var(--tp-ink);
-  font-size: 14px; font-weight: 600; cursor: pointer;
+  border: 1px solid #ffffff59; border-radius: 999px; background: #143446b8; color: #fff;
+  font: 600 15px/1.2 var(--font-family-sans); letter-spacing: 0; text-transform: none; cursor: pointer;
 }
-.tp-round:hover, .tp-pill a:hover { background: #fff; }
-.tp-inbox { gap: 6px; text-decoration: none; }
-.tp-count {
-  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
-  display: inline-flex; align-items: center; justify-content: center;
-  background: var(--tp-ink); color: #fff; font-size: 12px; font-weight: 600;
-}
-@container (max-width: 760px) { .tp-inbox > span:not(.tp-count) { display: none; } }
-/* Give the open menu its own hit area over both the date and the paper.
-   Anchor to the bar at compact sizes to avoid clipping near the left edge. */
-.tp-sky:has(.tp-menu[open]) { overflow: visible; z-index: 4; }
-.tp-sky-bar:has(.tp-menu[open]) { z-index: 5; }
-.tp-menu { position: relative; }
-.tp-menu[open] .tp-menu-list { max-height: calc(100dvh - 130px); overflow-y: auto; }
-@media (max-width: 767px) {
-  .tp-menu { position: static; }
-  .tp-menu[open] .tp-menu-list { right: 14px; max-width: calc(100vw - 28px); }
-  .tp-menu-list > :is(button, a) { min-height: 44px; }
-}
-.tp-menu summary { list-style: none; }
-.tp-menu summary::-webkit-details-marker { display: none; }
-.tp-menu-list {
-  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; min-width: 180px;
-  display: flex; flex-direction: column; padding: 6px; border-radius: 16px;
-  background: #fff; box-shadow: 0 12px 32px rgb(20 40 55 / 0.18);
-}
-.tp-menu-list a, .tp-menu-list button {
-  padding: 10px 14px; border-radius: 10px; border: 0; background: none; text-align: left;
-  font: 500 14px/1.2 var(--font-family-sans); color: var(--tp-ink); text-decoration: none; cursor: pointer;
-}
-.tp-menu-list a:hover, .tp-menu-list button:hover { background: #f4f1ea; }
-.tp-menu-list button { border-top: 1px solid #eee7da; border-radius: 0 0 10px 10px; color: var(--tp-muted); }
-.tp-head {
-  position: relative; z-index: 2; max-width: 48%; padding: 28px clamp(18px, 4cqi, 64px) 0;
-  /* A soft halo of sky behind the words, for when the print rises behind them. */
-  --tp-halo: 0 0 2px rgb(233 238 238 / 0.95), 0 0 10px rgb(233 238 238 / 0.9), 0 0 22px rgb(233 238 238 / 0.8);
-}
-.tp-head > :not(.tp-sentence) { text-shadow: var(--tp-halo); }
-.tp-eyebrow {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  font-size: 13px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--tp-ink-2);
-}
-.tp-eyebrow .weather-chip, .tp-eyebrow button { text-transform: none; letter-spacing: 0; }
-.tp-title {
-  margin: 12px 0 0;
-  white-space: nowrap;
-  font: 500 clamp(40px, 4.6cqi, 66px)/1.02 var(--font-family-display);
-  color: var(--tp-ink);
-}
-.tp-sentence {
-  margin: 14px 0 0;
-  font: 500 clamp(18px, 1.8cqi, 24px)/1.35 var(--font-family-display);
-  color: var(--tp-ink);
-  /* On a pale paper caption, so it reads over any print. */
-  display: inline-block; padding: 8px 14px; border-radius: 14px;
-  background: rgb(255 253 248 / 0.86);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  box-shadow: 0 2px 10px rgb(20 40 55 / 0.12);
-}
+.tp-round:hover { background: #fff; color: #091526; }
+/* ‹ › sits with the date it changes. */
+.tp-stepper { display: inline-flex; gap: 6px; text-shadow: none; }
+.tp-sky:has(.am-panel) { overflow: visible; z-index: 4; }
+.tp-head { position: relative; z-index: 2; max-width: 52%; padding: 24px clamp(20px, 3.4vw, 56px) 0; text-shadow: 0 2px 10px #0009; }
+.tp-eyebrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 700 17px/1.2 var(--font-family-sans); color: #fff; }
+.tp-title { margin: 8px 0 0; font: 700 clamp(38px, 4.6cqi, 62px)/1.04 var(--font-family-display); letter-spacing: -.03em; color: #fff; text-wrap: balance; }
+.tp-sentence { margin: 8px 0 0; font: 600 17px/1.4 var(--font-family-sans); color: #fff; }
 
 /* The sun's path, over the print on the right. */
 .tp-path {
@@ -259,12 +185,8 @@
 
 /* ── Phone width: the path becomes a trail down the sheet ── */
 @container (max-width: 760px) {
-  .tp-sky { min-height: 400px; border-radius: 0; }
   .tp-head { max-width: none; }
-  .tp-sky-bar { flex-wrap: wrap; row-gap: 10px; padding-top: 14px; }
-  .tp-arrows { order: 1; margin-left: auto; }
   .tp-title { white-space: normal; }
-  .tp-print { height: 52%; }
   .tp-path { display: none; }
   .tp-head { padding-top: 18px; }
   .tp-sheet { margin: -28px 0 0; border-radius: 24px 24px 0 0; padding: 24px 18px 28px; }
@@ -368,14 +290,8 @@
 }
 
 /* A phone has the pages in its dock, so the sky doesn't say them twice. */
-@media (max-width: 767px) { .tp-pill { display: none; } }
 
 /* Everyday Today. Keep a narrow landscape above the two working lists. */
-.tp-today .tp-sky { min-height: 0; padding-bottom: 48px; }
-.tp-today .tp-print { height: 100%; object-position: 50% 70%; mask-image: linear-gradient(100deg, transparent, #000 88%); }
-.tp-today .tp-head { max-width: 84%; padding-top: 16px; }
-.tp-today .tp-title { font-size: clamp(30px, 3.6cqi, 50px); margin-top: 4px; white-space: normal; }
-.tp-today .tp-sentence { margin-top: 6px; padding: 3px 8px; font: 500 15px/1.4 var(--font-family-sans); }
 .tp-today .tp-sheet { margin-top: -24px; padding-top: 24px; }
 .tp-daily { display: grid; gap: 32px; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
 .tp-work-bar, .tp-restore, .tp-hide { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -408,8 +324,7 @@
 .tp-today .tp-lower { border-top: 1px solid #e2e3db; margin-top: 24px; padding-top: 20px; }
 @container (max-width: 840px) {
   .tp-daily { grid-template-columns: minmax(0, 1fr); gap: 20px; }
-  .tp-today .tp-head { max-width: 100%; }
-  .tp-today .tp-sheet { margin-inline: 0; }
+    .tp-today .tp-sheet { margin-inline: 0; }
   .tp-today .tp-lower { grid-template-columns: minmax(0, 1fr); }
 }
 @container (max-width: 520px) {
@@ -429,18 +344,6 @@
 
 .tp-school-exception { margin-top: 10px; font-size: 15px; color: var(--tp-muted); }
 .tp-school-exception button { display: block; padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
-
-.tp-sky-bar { flex-wrap:wrap }
-.tp-sky-bar .tp-menu-list { width:min(320px,90vw); max-height:70dvh }
-.tp-sky-bar .tp-menu-list a { display:flex; align-items:center; min-height:40px }
-@media(max-width:767px) {
-  .tp-sky-bar .tp-menu { display:none }
-  .tp-sky-bar .tp-pill { display:flex; background:none; padding:0 }
-  .tp-sky-bar .tp-pill a:not([href="/campus"]) { display:none }
-  .tp-sky-bar .tp-pill a { background:#ffffffcc; padding:12px }
-  .tp-sky-bar .tp-arrows { flex-wrap:wrap; gap:5px }
-  .tp-sky-bar .tp-round { padding-inline:9px }
-}
 
 /* Late work, on Today until it is done, moved or let go (2027-01-01). */
 .tp-late { font-size: 13px; font-weight: 600; color: #914b16; }

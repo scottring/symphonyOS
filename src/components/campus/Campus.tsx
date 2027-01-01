@@ -1,7 +1,11 @@
 import { useLists } from '@/hooks/useLists'
 import { packingNavigation, travelDayPath } from '../today-picture/tripNavigation'
-import { useEffect, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { AppMenuContext, type AppMenuValue } from '../layout/appMenuContext'
+import { PhoneDock } from '../layout/PhoneDock'
+import { useMobile } from '@/hooks/useMobile'
+import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { supabase } from '@/lib/supabase'
 import { useDomain } from '@/hooks/useDomain'
 import { useSupabaseTasks } from '@/hooks/useSupabaseTasks'
@@ -23,6 +27,8 @@ function TravelPage(props: React.ComponentProps<typeof Travel>) {
 
 export default function Campus({ userId }: { userId: string }) {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const isMobile = useMobile()
   const { layers } = useDomain()
   const store = useSupabaseTasks()
   const { tasks, userId: owner, loadError: error, loading } = store
@@ -68,9 +74,25 @@ export default function Campus({ userId }: { userId: string }) {
     if (result.error || result.data?.id !== id || result.data.place !== to) throw Error('Changed')
     setMoved((old) => ({ ...old, [id]: { from: tasks.find((task) => task.id === id)?.place ?? null, to } }))
   }
+  // The same menu as everywhere. The add box and the conversation live in the
+  // shell, which these two pages stand outside, so Add opens on Today.
+  const inboxCount = useMemo(
+    () => (owner === userId ? filterInboxTasksForLayers(tasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length : 0),
+    [tasks, layers, owner, userId],
+  )
+  const menu = useMemo<AppMenuValue>(
+    () => ({ inboxCount, discussionsUnread: 0, onAdd: () => navigate('/today', { state: { quickAdd: true } }) }),
+    [inboxCount, navigate],
+  )
+  const page = (body: ReactNode) => (
+    <AppMenuContext.Provider value={menu}>
+      {body}
+      {isMobile && <PhoneDock />}
+    </AppMenuContext.Provider>
+  )
   const station = places.find((p) => p.id === 'station')
   if (pathname.replace(/\/$/, '') === '/travel') {
-    return (
+    return page(
       <TravelPage
         store={travelStore}
         userId={userId}
@@ -82,8 +104,8 @@ export default function Campus({ userId }: { userId: string }) {
             </section>
           ) : null)
         }
-      />
+      />,
     )
   }
-  return <CampusMap actions={actions} move={move} now={now} places={places} status={status} />
+  return page(<CampusMap actions={actions} move={move} now={now} places={places} status={status} />)
 }

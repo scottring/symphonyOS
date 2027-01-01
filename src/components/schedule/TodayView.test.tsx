@@ -11,7 +11,7 @@ import { screen, fireEvent, within } from '@testing-library/react'
 import { render } from '@/test/test-utils'
 import { ScheduleActionsProvider } from '@/contexts/ScheduleActionsContext'
 import { TodayView } from './TodayView'
-import { DesktopControlsContext } from '@/components/layout/DesktopNavigation'
+import { AppMenuContext } from '@/components/layout/appMenuContext'
 import { GuidedSessionProvider, useGuidedSession } from '@/contexts/GuidedSessionContext'
 import { paperSound } from '@/lib/fold/paperSound'
 
@@ -734,14 +734,14 @@ describe('TodayView — the Day session', () => {
       />
     )
     const view = render(
-      <DesktopControlsContext.Provider value={host}>
+      <AppMenuContext.Provider value={{ inboxCount: 0, discussionsUnread: 0, onAdd: () => {} }}>
         <GuidedSessionProvider>
           <ScheduleActionsProvider value={{ ...ctxValue, ...ctx } as never}>
             {dated ? <DatedPage first={viewed} render={page} spy={onDateChange} /> : page(viewed, onDateChange)}
           </ScheduleActionsProvider>
           <GuidePanel />
         </GuidedSessionProvider>
-      </DesktopControlsContext.Provider>,
+      </AppMenuContext.Provider>,
     )
     return { ...view, onDateChange }
   }

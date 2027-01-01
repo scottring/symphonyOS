@@ -1111,7 +1111,6 @@ export function WeekViewV2(props: WeekViewV2Props) {
         now={new Date()}
         forecast={forecast}
         members={familyMembers}
-        inboxCount={filterInboxTasksForLayers(props.densityTasks ?? listedTasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}
         onPrev={() => onWeekChange(addDays(weekStart, -dayCount))}
         onNext={() => onWeekChange(addDays(weekStart, dayCount))}
         onThisWeek={() => onWeekChange(weekStartAnchor(new Date(), readCadenceConfig().weekStartsOn))}

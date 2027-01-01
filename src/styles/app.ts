@@ -22,3 +22,5 @@ import './choose.css'
 import './canvas-routines.css'
 // Discussions with someone: the top-bar count, the phone's Waiting on you.
 import './discussions.css'
+// One menu, one look (2027-01-01): the park on every page.
+import './one-look.css'

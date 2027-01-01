@@ -110,7 +110,7 @@ export function LaterPage() {
   if (readTodayLook() === 'picture') {
     return (
       <div className="tp-page" data-testid="later-page">
-        <PictureSky page="later" label="Later" title="Later" sentence="Everything that isn’t today or this week." inboxCount={fresh.filter((t) => !t.bucket || t.bucket === 'inbox').length} />
+        <PictureSky label="Later" title="Later" sentence="Everything that isn’t today or this week." />
         <div className="tp-sheet">{list}</div>
       </div>
     )

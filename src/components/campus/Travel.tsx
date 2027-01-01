@@ -5,7 +5,7 @@ import { isNewYork, newYorkDate, preferDayView } from './newYorkRoute'
 import { useState, type ReactNode, type FormEvent } from 'react'
 import { TripConnection } from './TripConnection'
 import { marker, markerKey, type AccountTrips } from './tripSync'
-import { PlaceNavigation } from '../layout/PageLinks'
+import { AppMenu } from '../layout/AppMenu'
 import { Link, useLocation } from 'react-router-dom'
 import { Check, ClipboardPaste, Copy, Pencil, Plus } from 'lucide-react'
 import { localYmd } from '@/lib/cadence/config'
@@ -197,7 +197,7 @@ export function Travel({ userId, tasks, store, travelDay }: { travelDay?: string
   return (
     <main className="sc-base sc-travel sentry-block">
       <div className="sc-wrap">
-        <div style={{padding:"12px 0"}}><PlaceNavigation current="travel"/></div>
+        <div className="sc-menu"><AppMenu /></div>
         <div className="sc-banner">
           <p>Travel</p>
           <h1>{t?.title || 'Where to next?'}</h1>

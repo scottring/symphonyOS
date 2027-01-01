@@ -1,7 +1,7 @@
 import { filterInboxTasksForLayers } from '@/lib/today/domainFilter'
 import { useAlongsideWorkspace } from '@/components/plan/constellation/AlongsideContext'
 import { publishViewedDay } from '@/lib/viewedDaySignal'
-import { DesktopControlsContext } from '@/components/layout/DesktopNavigation'
+import { AppMenuContext } from '@/components/layout/appMenuContext'
 /**
  * TodayView — editorial Today shell.
  *
@@ -533,7 +533,7 @@ export function TodayView({
   // the assignee FILTER, which is a different question (Scott, 2026-09-05).
   const { getCurrentUserMember } = useFamilyMembers()
   const meId = getCurrentUserMember()?.id ?? null
-  const desktopControls = useContext(DesktopControlsContext)
+  const desktopControls = useContext(AppMenuContext)
   // In the desktop Shell the control row folds into the masthead; phones and
   // standalone mounts keep it as its own row.
   const foldedControls = !!desktopControls && !isMobile
@@ -1517,7 +1517,6 @@ export function TodayView({
         onOpenTask={(id) => handleSelectItem(`task-${id}`)}
         onDateChange={onDateChange}
         onTalkThrough={() => setLive(true)}
-        inboxCount={filterInboxTasksForLayers(tasks, layers).filter((t) => t.bucket === 'inbox' && !t.completed).length}
       />
     )
   }

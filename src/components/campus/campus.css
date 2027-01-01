@@ -89,27 +89,6 @@
   pointer-events: none;
   background: linear-gradient(#192d4c91, transparent);
 }
-.sc-sky nav {
-  display: flex;
-  align-items: center;
-  background: #152832f5;
-  border-radius: 99px;
-  padding: 0.32cqw;
-  width: max-content;
-  pointer-events: auto;
-  gap: 0.18cqw;
-}
-.sc-sky nav a {
-  padding: 0.64cqw 1.48cqw;
-  display: block;
-  font-size: clamp(14px, 1.76cqw, 24px);
-  border-radius: 99px;
-  color: white;
-}
-.sc-sky nav a:is(:hover, [aria-current]) {
-  color: var(--ink);
-  background: white;
-}
 .sc-sky h1 {
   font-size: clamp(28px, 3.55cqw, 64px);
   margin-top: 1.45cqw;
@@ -119,18 +98,6 @@
   font-size: clamp(16px, 1.95cqw, 32px);
   margin: 0.22em 0 0;
   text-shadow: 0 1px 6px #11253d;
-}
-.sc-logo {
-  position: absolute;
-  top: 1.6cqw;
-  right: 2.3cqw;
-  width: 4.2cqw;
-  pointer-events: auto;
-}
-.sc-logo img {
-  background: white;
-  border-radius: 35%;
-  box-shadow: 0 3px 9px #163c481f;
 }
 .sc-hit {
   position: absolute;
@@ -492,7 +459,7 @@
     font-size: 1.5cqw;
   }
 }
-/* Search sits in the sky: Creative stands on the front lawn. */
+/* Search sits in the sky, under the menu: Creative stands on the front lawn. */
 @media (min-width: 741px) and (min-aspect-ratio: 5/4) {
   .sc-find {
     top: 1.35cqw;
@@ -537,9 +504,6 @@
   }
   .sc-sky p {
     font-size: 15px;
-  }
-  .sc-logo {
-    display: none;
   }
   .sc-land {
     margin: 0;
@@ -647,11 +611,6 @@
     padding-left: max(2.3cqw, env(safe-area-inset-left));
     padding-top: max(1.5cqw, env(safe-area-inset-top));
   }
-  .sc-logo {
-    right: max(2.3cqw, env(safe-area-inset-right));
-    top: max(1.6cqw, env(safe-area-inset-top));
-    min-width: 44px;
-  }
 }
 @media (min-width: 741px) and (min-aspect-ratio: 3/2) {
   .sc-land {
@@ -686,9 +645,6 @@
 @media (max-width: 740px) {
   .sc-sky {
     padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
-  }
-  .sc-sky nav a {
-    padding-inline: 1.2vw;
   }
   .sc-hit {
     min-height: 44px;
@@ -945,4 +901,36 @@
 }
 .sc-moved {
   margin-top: 10px;
+}
+
+/* The one menu (AppMenu) over the sky, and at the head of Travel. */
+.sc-sky .am-bar {
+  pointer-events: auto;
+}
+.sc-sky:has(.am-panel) {
+  z-index: 5;
+}
+.sc-menu {
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--ol-navy, #06202f);
+}
+@media (max-width: 767px) {
+  .sc-menu {
+    display: none;
+  }
+  .sc-campus,
+  .sc-travel {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 741px) and (min-aspect-ratio: 5/4) {
+  .sc-find {
+    top: calc(max(1.2cqw, 14px) + 62px);
+    right: max(2.3cqw, env(safe-area-inset-right));
+  }
+}
+.sc-base .sc-sky h1 {
+  margin-top: max(14px, 0.9cqw);
 }

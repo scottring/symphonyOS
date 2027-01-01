@@ -31,7 +31,6 @@ export interface WeekPictureProps {
   now: Date
   forecast: Record<string, DayForecast>
   members: FamilyMember[]
-  inboxCount?: number
   onPrev: () => void
   onNext: () => void
   onThisWeek: () => void
@@ -66,7 +65,7 @@ export function weekSentence(days: JournalDay[], listCount: number, todayKey: st
 }
 
 export function WeekPicture(props: WeekPictureProps) {
-  const { weekStart, days, weekList, isCurrent, now, forecast, members, inboxCount, onPrev, onNext, onThisWeek, onSelect, onToggleEntry, onToggleTask } = props
+  const { weekStart, days, weekList, isCurrent, now, forecast, members, onPrev, onNext, onThisWeek, onSelect, onToggleEntry, onToggleTask } = props
   const todayKey = localYmd(now)
   const memberById = useMemo(() => new Map(members.map((m) => [m.id, m])), [members])
   const peopleOf = (ids?: string[]) => (ids ?? []).map((id) => memberById.get(id)).filter((m): m is FamilyMember => !!m)
@@ -77,7 +76,7 @@ export function WeekPicture(props: WeekPictureProps) {
 
   return (
     <div className="tp-page wp-page" data-testid="week-picture">
-      <PictureSky page="week" label={`Week of ${span}`} inboxCount={inboxCount}
+      <PictureSky label={`Week of ${span}`}
         eyebrow={<>{isCurrent ? 'This week' : 'Week'} · {span}</>}
         title={<>Week of {weekStart.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</>}
         sentence={weekSentence(days, openList.length, days.some((d) => d.key === todayKey) ? todayKey : null)}

@@ -43,8 +43,6 @@ interface Props {
   /** Which pane is in front when both are available. */
   pane: SidePane;
   onPaneChange: (pane: SidePane) => void;
-  /** Close the pane in front: Details clears the selection, AI hides. */
-  onCloseDetails: () => void;
   onCloseAi: () => void;
   /** The assistant pane (ChatPanel), mounted once and kept while hidden. */
   ai: ReactNode;
@@ -54,7 +52,7 @@ interface Props {
 }
 
 /** The column itself plus the slot context for the page beneath it. */
-export function SideColumn({ hasSelection, aiOpen, pane, onPaneChange, onCloseDetails, onCloseAi, ai, children, aiLabel = 'AI' }: Props) {
+export function SideColumn({ hasSelection, aiOpen, pane, onPaneChange, onCloseAi, ai, children, aiLabel = 'AI' }: Props) {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const open = hasSelection || aiOpen;
   // Nothing selected → AI is all there is; AI closed → Details is.
@@ -72,7 +70,9 @@ export function SideColumn({ hasSelection, aiOpen, pane, onPaneChange, onCloseDe
           // Clicks in either pane are not "clicks away" from the detail panel.
           data-panel-keepalive
         >
-          <div className="side-column-bar">
+          {/* Details close from their own picture; the two words are only
+              there when there are two things to switch between. */}
+          {aiOpen && <div className="side-column-bar">
             <div role="tablist" aria-label="Side pane" className="side-column-switch">
               <button
                 type="button"
@@ -91,12 +91,12 @@ export function SideColumn({ hasSelection, aiOpen, pane, onPaneChange, onCloseDe
             <button
               type="button"
               className="side-column-close"
-              aria-label={showAi ? `Close ${aiLabel.toLowerCase() === 'conversation' ? 'conversation' : aiLabel}` : 'Close details'}
-              onClick={showAi ? onCloseAi : onCloseDetails}
+              aria-label={`Close ${aiLabel.toLowerCase() === 'conversation' ? 'conversation' : aiLabel}`}
+              onClick={onCloseAi}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
-          </div>
+          </div>}
           <div className="side-column-body">
             <div ref={setSlot} className="side-column-pane" hidden={showAi || !hasSelection} />
             {aiOpen && <div className="side-column-pane" hidden={!showAi}>{ai}</div>}

@@ -38,10 +38,11 @@ export function WaitingSection({
         className="inbox-fold-head"
       >
         <span className="inbox-icon" aria-hidden="true"><Hourglass className="w-4 h-4" /></span>
-        <span className="inbox-fold-title">Waiting on · {rows.length}</span>
+        <span className="inbox-fold-title">Waiting on someone</span>
         <span className={`inbox-fold-sub ${dueCount > 0 ? 'is-due' : ''}`}>
           {dueCount > 0 ? `${dueCount} to follow up` : 'did your part, waiting to hear'}
         </span>
+        <span className="inbox-fold-count">{rows.length}</span>
         <ChevronRight className={`inbox-fold-chevron ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
       </button>
 
