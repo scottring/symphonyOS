@@ -158,6 +158,8 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     : mic.problem === 'failed' ? 'The microphone stopped. Tap to try again, or type.' : mic.problem === 'idle' ? 'Stopped listening after a few quiet minutes.' : null
   const submit = (e: FormEvent) => { e.preventDefault(); say(words) }
   const said = talk.messages.filter((m) => m.content.trim())
+  // The reply already says why (the day's AI limit): saying it again won't help.
+  const refused = !!talk.error && said.at(-1)?.content === talk.error
   // Words for a hard minute, large, until put away or the next answer. Not
   // ones already there when the page opened: that minute is over.
   const answer = said.filter((m) => m.role === 'assistant').at(-1)
@@ -235,7 +237,9 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           </div>}
           {said.map((m) => <ChatMessage key={m.id} message={m} onSourceClick={talk.onSourceClick} />)}
           {talk.busy && <p className="ld-wait" role="status">Thinking…</p>}
-          {talk.error && !talk.busy && <p className="ld-error" role="alert">That didn’t go through. Nothing has changed; try saying it again.</p>}
+          {talk.error && !talk.busy && <p className="ld-error" role="alert">{refused
+            ? `Nothing has changed.${changeSet ? ' What you drew is still here, and you can save it.' : ''}`
+            : 'That didn’t go through. Nothing has changed; try saying it again.'}</p>}
         </div>
         <footer>
           {changeSet?.message && <p className="ld-error" role="alert">{changeSet.message}</p>}

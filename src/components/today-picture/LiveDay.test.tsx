@@ -1,3 +1,4 @@
+import { allowanceMessage } from '@/lib/aiAllowance'
 import { describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -120,6 +121,16 @@ describe('LiveDay with a kid', () => {
       await userEvent.click(tray.getByRole('button', { name: /With help/ }))
       expect(tray.getByRole('status')).toHaveTextContent('50 minutes earned')
     } finally { vi.useRealTimers() }
+  })
+
+  it('asks them to say it again only when that could help', () => {
+    const limit = allowanceMessage('ai_daily_limit')
+    const props = { viewedDate: new Date(2027, 0, 5), isToday: false, items: [], todo: [], actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    const talk = (content: string, error: string) => ({ messages: [{ id: 'a', role: 'assistant', content }], send: vi.fn(), fresh: vi.fn(), busy: false, error }) as unknown as LiveDayProps['talk']
+    const { rerender } = render(<LiveDay {...props} talk={talk(limit, limit)} />)
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Nothing has changed\.$/)
+    rerender(<LiveDay {...props} talk={talk('Something went wrong on my end.', 'The assistant connection dropped.')} />)
+    expect(screen.getByRole('alert')).toHaveTextContent('try saying it again')
   })
 
   it('measures itself when the day arrives after it opens', () => {
