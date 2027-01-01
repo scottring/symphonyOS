@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { MessageCircle, Utensils } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
@@ -21,11 +21,13 @@ import { requestQuickAdd } from '@/lib/quickAddSignal'
 import { TellSymphonyBar } from '@/shell/TellSymphonyBar'
 import { AppMenu } from '../layout/AppMenu'
 import { PictureStepper } from './PictureSky'
+import type { DomainId } from '@/lib/domains'
+import { NO_FILTER, shows, type Filterable, type PageFilter } from '@/lib/today/pageFilter'
 import { TodayWork } from './TodayWork'
 import '@/styles/today-picture.css'
 import '@/styles/today-kiosk.css'
 
-export interface PictureSpecial { eventId: string; who: string; special: string }
+export interface PictureSpecial { eventId: string; who: string; special: string; context?: DomainId | null }
 
 export interface TodayPictureProps {
   sample?: boolean
@@ -45,13 +47,13 @@ export interface TodayPictureProps {
   /** What was prepared ahead for the day (DayPrepCard.tsx). */
   prep?: ReactNode
   /** Routines kept until they're done, from an earlier day. */
-  carried?: ReactNode
+  carried?: (keep: (row: Filterable) => boolean) => ReactNode
   checkSchoolPickup?: boolean
   schoolOff?: import('@/lib/today/types').TodayData['schoolOff']
   onShowSchool?: (show: boolean) => void
   specials: PictureSpecial[]
   /** All-day things that aren't the kids' specials. */
-  otherAllDay: { id: string; title: string }[]
+  otherAllDay: { id: string; title: string; owners?: string[]; context?: DomainId | null }[]
   dinner: { title: string; href: string } | null
   /** The day's timed things, background routines left out. */
   dayItems: TimelineItem[]
@@ -133,6 +135,16 @@ export function TodayPicture(props: TodayPictureProps) {
   const events = entries.filter(e => e.item.type === 'event')
   const timed = entries.filter(e => e.item.type !== 'event')
 
+  // Narrowed by person or area. The line at the top stays the whole day's, so
+  // the next thing is never filtered out of sight.
+  const [filter, setFilter] = useState<PageFilter>(NO_FILTER)
+  const keep = (row: Filterable) => shows(row, filter, props.meId)
+  const shownEvents = events.filter((e) => keep({ owners: peopleOf(e.item).map((m) => m.id), context: e.item.context, event: true }))
+  const allDay = otherAllDay.filter((e) => keep({ owners: e.owners ?? [], context: e.context, event: true }))
+  const shownSpecials = specials.filter((s) => keep({ owners: (props.members ?? []).filter((m) => m.name.split(' ')[0] === s.who).map((m) => m.id), context: s.context ?? 'family', event: true }))
+  const coming = comingUp.filter((c) => keep({ owners: c.owners ?? [], context: c.context }))
+  const offCalendar = events.length + otherAllDay.length + specials.length - shownEvents.length - allDay.length - shownSpecials.length
+
   const next = events.find(e => !isToday || (e.end > now && !e.item.completed && !e.item.skipped))
   const under = !!next && isToday && next.start <= now
   const weekday = viewedDate.toLocaleDateString('en-US', { weekday: 'long' })
@@ -179,12 +191,12 @@ export function TodayPicture(props: TodayPictureProps) {
         {props.notices && <div className="tk-notices">{props.notices}</div>}
         <div className="tk-list">
           {props.prep && <div className="tk-prep">{props.prep}</div>}
-          <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
+          <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} filter={filter} onFilter={setFilter} />
           {/* Dated work, so it stays with the work: the strip is the calendar's (Scott, 2027-01-01). */}
-          {comingUp.length > 0 && <details className="tp-finished tk-coming" open={comingUp.some((c) => c.pickupConflict) || undefined}>
-            <summary>{comingUp.length} coming up</summary>
+          {coming.length > 0 && <details className="tp-finished tk-coming" open={coming.some((c) => c.pickupConflict) || undefined}>
+            <summary>{coming.length} coming up</summary>
             <ul>
-              {comingUp.map((c, i) => {
+              {coming.map((c, i) => {
                 const words = <>{c.pickupConflict && <strong>No school · Check pickup · </strong>}{displayTitle(c.title)}</>
                 return <li key={c.id ?? `${c.title}-${i}`}>
                   <span>{comingUpWhen(c)}</span>
@@ -193,7 +205,7 @@ export function TodayPicture(props: TodayPictureProps) {
               })}
             </ul>
           </details>}
-          {props.carried}
+          {props.carried?.(keep)}
         </div>
         <div className="tk-talk">
           <TellSymphonyBar onSend={(message) => openAssistant({ message, autoSend: true })} onAdd={requestQuickAdd} />
@@ -203,9 +215,9 @@ export function TodayPicture(props: TodayPictureProps) {
       <aside className="tk-side" aria-label="Calendar and dinner">
         <section aria-label="On the calendar" className="tk-cal">
           <h2 id="tp-day">{dayName}</h2>
-          {(otherAllDay.length > 0 || specials.length > 0) && <ul className="tk-allday">
-            {otherAllDay.map((ev) => <li key={ev.id}><button type="button" onClick={() => onSelect(ev.id)}>{displayTitle(ev.title)}</button></li>)}
-            {specials.map((s) => <li key={`${s.eventId}-${s.who}`}><button type="button" onClick={() => onSelect(s.eventId)}>{s.who} has {s.special}</button></li>)}
+          {(allDay.length > 0 || shownSpecials.length > 0) && <ul className="tk-allday">
+            {allDay.map((ev) => <li key={ev.id}><button type="button" onClick={() => onSelect(ev.id)}>{displayTitle(ev.title)}</button></li>)}
+            {shownSpecials.map((s) => <li key={`${s.eventId}-${s.who}`}><button type="button" onClick={() => onSelect(s.eventId)}>{s.who} has {s.special}</button></li>)}
           </ul>}
           {props.schoolOff && props.onShowSchool && (
             <div className="tk-school">
@@ -216,15 +228,16 @@ export function TodayPicture(props: TodayPictureProps) {
               </button>
             </div>
           )}
-          {events.length === 0
-            ? <p className="tk-quiet">{quiet ?? 'No timed appointments'}</p>
+          {shownEvents.length === 0
+            ? <p className="tk-quiet">{quiet ?? (events.length ? 'Nothing here that matches' : 'No timed appointments')}</p>
             : <ol className="tk-events">
-              {events.map((e) => (
+              {shownEvents.map((e) => (
                 <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
                   people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
                   past={isToday && e.end.getTime() < now.getTime()} actions={props.actionsFor?.(e.item)} onSelect={onSelect} />
               ))}
             </ol>}
+          {offCalendar > 0 && <p className="tk-off">{offCalendar} more on the calendar. <button type="button" onClick={() => setFilter(NO_FILTER)}>Show them</button></p>}
         </section>
         <div className="tk-lists"><TodayListsLine /></div>
         {dinner && <Link to={dinner.href} className="tk-meal">

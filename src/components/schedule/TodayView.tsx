@@ -39,7 +39,7 @@ import { stretchFrom, type Stretch } from '@/lib/today/stretch'
 import { calendarDinner } from '@/lib/today/savedDays'
 import { useLiveKids } from '@/hooks/useLiveKids'
 import { useLiveTalk } from '@/contexts/LiveTalkContext'
-import { TodayPicture } from '@/components/today-picture/TodayPicture'
+import { TodayPicture, type TodayPictureProps } from '@/components/today-picture/TodayPicture'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
 import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
 import { lateItems } from '@/lib/today/late'
@@ -344,7 +344,7 @@ export function TodayView({
     }
   }
 
-  const carriedList = <TodayCarriedRoutines carried={carriedRoutines.carried} today={nowForDisplay}
+  const carriedList: TodayPictureProps['carried'] = (keep) => <TodayCarriedRoutines carried={carriedRoutines.carried.filter(({ routine: r }) => keep({ owners: [...(r.assigned_to ? [r.assigned_to] : []), ...(r.assigned_to_all ?? [])], context: r.context }))} today={nowForDisplay}
     onDone={(c) => { void canvasActivity.run(`Done: “${c.routine.name}”`, () => carriedRoutines.done(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
     onSkip={(c) => { void canvasActivity.run(`Skip “${c.routine.name}” this time`, () => carriedRoutines.skip(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
     onOpen={(id) => handleSelectItem(`routine-${id}`)} />
@@ -385,8 +385,8 @@ export function TodayView({
   }
 
   // The kids' specials as badges; other all-day things by name.
-  const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp })))
-  const otherAllDay = journal.allDayEvents.filter((ev) => !parseSpecials(ev.title)).map((ev) => ({ id: ev.id, title: ev.title }))
+  const specials = journal.allDayEvents.flatMap((ev) => (parseSpecials(ev.title) ?? []).map((sp) => ({ eventId: ev.id, ...sp, context: ev.context })))
+  const otherAllDay = journal.allDayEvents.filter((ev) => !parseSpecials(ev.title)).map((ev) => ({ id: ev.id, title: ev.title, owners: peopleIdsOf(ev), context: ev.context }))
   const sections: DaySection[] = ['allday', 'unscheduled']
   const pictureTodo = orderTodo(sections.flatMap(k => focusActive[k] ?? []))
   // Keep completed items available for undo without putting them in the drag order.

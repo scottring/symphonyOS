@@ -17,6 +17,9 @@ export interface ForwardItem {
   when: Date
   pickupConflict?: boolean
   isAllDay: boolean
+  /** Whose it is and its area, for narrowing the page (pageFilter.ts). */
+  owners?: string[]
+  context?: 'work' | 'family' | 'personal' | null
 }
 
 interface ForwardLookRow {
@@ -26,6 +29,9 @@ interface ForwardLookRow {
   isAllDay?: boolean | null
   completed?: boolean
   isGoal?: boolean
+  assignedTo?: string | null
+  assignedToAll?: readonly string[] | null
+  context?: ForwardItem['context']
 }
 
 function startOfDay(d: Date): Date {
@@ -49,7 +55,8 @@ export function comingUp(
 
   return tasks
     .filter((t) => !t.completed && !t.isGoal && t.scheduledFor)
-    .map((t): ForwardItem => ({ ...(t.id ? { id: t.id } : {}), title: t.title, when: new Date(t.scheduledFor as Date), isAllDay: !!t.isAllDay }))
+    .map((t): ForwardItem => ({ ...(t.id ? { id: t.id } : {}), title: t.title, when: new Date(t.scheduledFor as Date), isAllDay: !!t.isAllDay,
+      ...(t.assignedTo || t.assignedToAll?.length ? { owners: [...new Set([...(t.assignedTo ? [t.assignedTo] : []), ...(t.assignedToAll ?? [])])] } : {}), ...(t.context ? { context: t.context } : {}) }))
     .filter((t) => t.when >= tomorrowStart && t.when < windowEnd)
     .sort((a, b) => {
       const dayDiff = startOfDay(a.when).getTime() - startOfDay(b.when).getTime()

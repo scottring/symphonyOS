@@ -148,3 +148,10 @@
   .tk-talk { display: none; }
 }
 @media print { .tk { height: auto; overflow: visible; } }
+
+/* Areas to narrow the page to: one tap on, one tap off. */
+.tp-areas { display: flex; gap: 6px; }
+.tk .tp-areas button { padding-inline: 14px; border-radius: 22px; background: #ffffff24; }
+.tk .tp-areas button[aria-pressed=true] { background: #fff; color: #0a2636; }
+.tk-off { margin: 10px 0 0; font-size: 15px; }
+.tk-off button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--teal); font: inherit; font-weight: 700; cursor: pointer; }

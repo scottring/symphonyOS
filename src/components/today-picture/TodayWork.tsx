@@ -9,6 +9,8 @@ import { sayClock } from '@/lib/today/daySentence'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { useBoardVisibility } from '@/hooks/useBoardVisibility'
 import { boardIdentity } from '@/lib/wall/activity/boardVisibility'
+import { DOMAINS } from '@/lib/domains'
+import { isPrivate, narrowed, NO_FILTER, shows, toggleArea, type PageFilter } from '@/lib/today/pageFilter'
 import type { TodayPictureProps } from './TodayPicture'
 import { TodoList } from './TodoList'
 
@@ -16,21 +18,23 @@ const owners = (item: TimelineItem) => [...new Set([
   ...(item.assignedTo ? [item.assignedTo] : []),
   ...(item.owners ?? item.originalTask?.assignedToAll ?? item.originalRoutine?.assigned_to_all ?? []),
 ])]
-const privateWork = (i: TimelineItem) => i.context === 'personal' || i.context === 'work'
+const privateWork = (i: TimelineItem) => isPrivate(i.context)
 const needsOwner = (i: TimelineItem) => !owners(i).length && !privateWork(i)
 /** Late work in full view; the rest folds under it, counted. */
 const LATE_SHOWN = 5
 const identity = (item: TimelineItem) => boardIdentity('home', [item.id], owners(item))!
 
-export function TodayWork({ page, timed, clashes, overlaps }: {
+export function TodayWork({ page, timed, clashes, overlaps, filter, onFilter }: {
   page: TodayPictureProps
   timed: AgendaEntry[]
   clashes: Map<string, RoutineClash>
   overlaps: Map<string, { minutes: number; with: string }>
+  /** The whole page's, kept by TodayPicture. */
+  filter: PageFilter
+  onFilter: (next: PageFilter) => void
 }) {
   const { userId, meId, members = [], viewedDate, isToday, peopleOf, onSelect, onToggleDone, onSkipRoutine } = page
   const { stateFor, choose, recent, temporary, clearRecent } = useBoardVisibility(userId ?? undefined, viewedDate, 'today')
-  const [filter, setFilter] = useState('')
   const [review, setReview] = useState(false)
   // Keep the most recent tick where the user tapped it, only once the
   // updated list confirms completion. A failed save must never show as done.
@@ -40,8 +44,8 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
     const timer = window.setTimeout(() => setLastTick(null), 10_000)
     return () => window.clearTimeout(timer)
   }, [lastTick])
-  const select = (value: string) => {
-    setFilter(value)
+  const select = (next: PageFilter) => {
+    onFilter(next)
     clearRecent()
     setLastTick(null)
   }
@@ -61,10 +65,7 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
     return ids.map(id => id === meId ? 'You' : (members.find(m => m.id === id) ?? peopleOf(item).find(m => m.id === id))?.name.split(' ')[0] || 'Unknown').join(' & ')
   }
   const visible = work.filter(i => {
-    if (hidden.includes(i)) return false
-    if (!filter) return true
-    if (!owners(i).length) return privateWork(i) ? filter === meId : filter === 'unassigned'
-    return owners(i).includes(filter)
+    return !hidden.includes(i) && shows({ owners: owners(i), context: i.context }, filter, meId)
   })
   const left = visible.filter(i => !i.completed && !i.skipped)
   const unassigned = left.filter(needsOwner).length
@@ -99,14 +100,17 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
     <div className="tp-work-bar">
       <h2 id="tp-todo" className="tp-h2">{reviewing ? 'Hidden here' : 'To do'}</h2>
       <span className="tp-number" aria-live="polite">{reviewing ? hidden.length : left.filter(i => !late(i)).length}</span>
-      {!reviewing && members.length > 0 && <select aria-label="Show responsibilities for" value={filter} onChange={e => select(e.target.value)}>
+      {!reviewing && members.length > 0 && <select aria-label="Show responsibilities for" value={filter.who} onChange={e => select({ ...filter, who: e.target.value })}>
         <option value="">Everyone</option>
         {members.map(m => <option value={m.id} key={m.id}>{m.id === meId ? 'You' : m.name}</option>)}
         <option value="unassigned">Unassigned</option>
       </select>}
-      {!reviewing && (filter
-        ? <button type="button" onClick={() => select('')}>Show all</button>
-        : unassigned > 0 && members.length > 1 && <button type="button" className="tp-gap" onClick={() => select('unassigned')}>{unassigned} unassigned</button>)}
+      {!reviewing && <span className="tp-areas" role="group" aria-label="Show areas">
+        {DOMAINS.map(d => <button key={d.id} type="button" aria-pressed={filter.areas.includes(d.id)} onClick={() => select(toggleArea(filter, d.id))}>{d.label}</button>)}
+      </span>}
+      {!reviewing && (narrowed(filter)
+        ? <button type="button" onClick={() => select(NO_FILTER)}>Show all</button>
+        : unassigned > 0 && members.length > 1 && <button type="button" className="tp-gap" onClick={() => select({ ...filter, who: 'unassigned' })}>{unassigned} unassigned</button>)}
       {!!hidden.length && <button className="tp-review" type="button" onClick={() => { setReview(!reviewing); clearRecent(); setLastTick(null) }}>
         {reviewing ? 'Back to to-dos' : hidden.length + ' hidden'}
       </button>}
@@ -129,7 +133,7 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
           : <span>{temporary ? 'Hidden for this view' : 'Hidden for today'}</span>}
         <button type="button" onClick={() => choose(recent, 'restore')}>Undo</button>
       </div>}
-      {!dayRows.length && <p className="tp-quiet">{lateRows.length && !page.loading ? 'Nothing else for today.' : page.loading ? 'Loading your list…' : hidden.length || filter ? 'No other items to show.' : done.length ? 'Nothing left to do.' : 'Nothing on the list.'}</p>}
+      {!dayRows.length && <p className="tp-quiet">{lateRows.length && !page.loading ? 'Nothing else for today.' : page.loading ? 'Loading your list…' : hidden.length || narrowed(filter) ? 'No other items to show.' : done.length ? 'Nothing left to do.' : 'Nothing on the list.'}</p>}
       <TodoList {...shared} items={dayRows} canMove={i => !i.completed && !times.has(i.id) && !!page.canMoveTodo?.(i)} onMove={page.onMoveTodo}
         onHide={hide}
         extraAction={i => i === pendingFold

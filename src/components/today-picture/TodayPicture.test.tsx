@@ -80,6 +80,29 @@ describe('TodayPicture', () => {
     expect(screen.getByText(breakfast.title)).toBeVisible()
   })
 
+  it('narrows the whole page by area, by person, or by both, and says what is left out (Scott, 2027-01-01)', async () => {
+    const t = (id: string, context: 'work' | 'family' | 'personal' | null, who?: string) => item({ id, type: 'task', title: id, context, assignedTo: who })
+    setup({ members: [iris, ella], meId: iris.id, sentence: null,
+      dayItems: [flight, { ...grampappa, context: 'family' }, item({ id: 'event-w', type: 'event', title: 'Staff meeting', startTime: day(10), endTime: day(11), context: 'work' })],
+      todo: [t('Invoice', 'work'), t('Lunches', 'family', ella.id), t('Lightbulbs', 'family', iris.id), t('Vitamins', 'personal'), t('Loose end', null)],
+      comingUp: [{ id: 'a', title: 'Forms due', when: day(0), isAllDay: true, context: 'family', owners: [iris.id] }, { id: 'b', title: 'Payroll', when: day(0), isAllDay: true, context: 'work' }],
+      carried: (keep) => keep({ owners: [], context: 'work' }) && <p>Carried work</p> })
+    const on = () => ['Invoice', 'Lunches', 'Lightbulbs', 'Vitamins', 'Loose end', 'Staff meeting', 'Grampappa', 'Ella has Art', 'Forms due', 'Payroll', 'Carried work'].filter((x) => within(screen.getByTestId('today-picture')).queryAllByText(x).some((el) => !el.closest('.tk-headline')))
+    const everything = on()
+    expect(everything).toHaveLength(11)
+    await userEvent.click(screen.getByRole('button', { name: 'Work' }))
+    expect(on()).toEqual(['Invoice', 'Staff meeting', 'Payroll', 'Carried work'])
+    expect(screen.getByText(/3 more on the calendar/)).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: 'Work' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Family' }))
+    await userEvent.selectOptions(screen.getByLabelText('Show responsibilities for'), iris.id)
+    expect(on()).toEqual(['Lightbulbs', 'Grampappa', 'Forms due'])
+    await userEvent.click(screen.getByRole('button', { name: 'Personal' }))
+    expect(on()).toEqual(['Lightbulbs', 'Vitamins', 'Grampappa', 'Forms due'])
+    await userEvent.click(screen.getAllByRole('button', { name: 'Show all' })[0])
+    expect(on()).toEqual(everything)
+  })
+
   it('hides and restores locally without completing, skipping or changing the kitchen', async () => {
     const kitchen = 'symphony.kitchen.visibility.v1.test-web'
     const saved = localStorage.getItem(kitchen)
