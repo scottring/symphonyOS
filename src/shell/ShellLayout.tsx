@@ -1,5 +1,6 @@
 import { isPicturePage } from '@/lib/today/todayLook';
 import { applyWithCalendar } from '@/lib/canvas/calendarMoves';
+import { applyWithKids } from '@/lib/canvas/kidChanges';
 import { liveDayAt, LiveTalkProvider } from '@/contexts/LiveTalkContext';
 import { useGoogleCalendar } from '@/hooks/useGoogleCalendar';
 import { eventItemKey } from '@/types/timeline';
@@ -297,7 +298,7 @@ function ShellLayoutInner({ children }: Props) {
   // Talking through one day as pictures (/today?live=1): the page draws the
   // conversation beside the day, and every change waits on the draft.
   const liveDate = liveDayAt(location.pathname, location.search, localYmd(new Date()));
-  const liveDay = useMemo(() => (liveDate ? { date: liveDate, cancels: true } : undefined), [liveDate]);
+  const liveDay = useMemo(() => (liveDate ? { date: liveDate, cancels: true, kids: true } : undefined), [liveDate]);
   const live = !!liveDay;
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
   const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {
@@ -490,7 +491,7 @@ function ShellLayoutInner({ children }: Props) {
   const sessionLevel = guided?.level;
   const { events: calendarEvents, updateEvent: updateCalendarEvent, deleteEvent: deleteCalendarEvent, undeleteEvent, removeEventLocal, restoreEventLocal } = useGoogleCalendar();
   const applyChanges = useCallback(async (set: ChangeSet) => {
-    const result = await applyWithCalendar(set, (rest) => applyReviewedChange(rest, {
+    const result = await applyWithKids(set, (own) => applyWithCalendar(own, (rest) => applyReviewedChange(rest, {
       // A let-go item is still a row a card can place and bring back.
       tasks: [...tasks, ...(letGoTasks ?? [])], updateTask, deleteTask,
       addTask: (title, when, options) => addTask(title, undefined, undefined, when, options),
@@ -529,7 +530,7 @@ function ShellLayoutInner({ children }: Props) {
         if (was) restoreEventLocal(was);
       },
       startOf: (id) => { const ev = calendarEvents.find((e) => eventItemKey(e) === id); const at = ev && (ev.start_time || ev.startTime); return at ? new Date(at) : undefined; },
-    });
+    }));
     // A guided session hears that a card was applied (Week: planned once
     // something is applied at its choosing step).
     if (result.ok) guidedLatest.current?.onApplied?.();

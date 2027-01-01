@@ -131,7 +131,7 @@ export interface StreamHandlers {
    *  proposes every change (supabase/functions/symphony-agent/wallMode.ts). */
   surface?: 'wall' | 'onboarding' | 'onboarding_activity'
   /** The day being talked through as pictures (LiveDay.tsx). */
-  liveDay?: { date: string; cancels?: boolean }
+  liveDay?: { date: string; cancels?: boolean; kids?: boolean }
   /** The wall's "Help me plan the week": the days being planned (YYYY-MM-DD). */
   wallPlan?: { from: string; to: string }
   /** Another deployed copy of the agent function (e.g. a test copy). */

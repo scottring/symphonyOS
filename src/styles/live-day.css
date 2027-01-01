@@ -111,3 +111,19 @@
 }
 @container ld (max-width: 520px) { .ld-pic img { width: calc(var(--w) * 1.55); } }
 @media print { .ld { height: auto; } .ld-talk { display: none; } .ld-grid { display: block; } }
+
+/* The kids in the picture (Scott, 2027-01-01). */
+.is-kid .ld-tag { background: #e4e6f5; color: #343b78; }
+.is-kid.is-changed .ld-card { box-shadow: inset 0 0 0 2px #7d86c8, 0 1px 3px #1f2d3a1f; }
+.is-kid .is-small .ld-tag { margin: 0; }
+.ld-kids { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin: 0 0 14px 92px; padding: 8px 16px; border-radius: 14px; background: #e4e6f5; color: #343b78; }
+.ld-kids p { margin: 0; display: grid; gap: 2px; }
+.ld .ld-kids button { color: inherit; min-height: 44px; }
+.ld-kidnote li { justify-content: flex-start; }
+.ld-kidnote > p, .ld-tablet { margin: 6px 0 10px; color: var(--soft); font-size: 15px; }
+.ld-live { margin: 0 0 10px; font-size: 18px; color: var(--jade); }
+.ld-sayto { position: sticky; top: 0; z-index: 3; padding: 22px 28px; background: #343b78; color: #fff; }
+.ld-sayto p { margin: 0; font-weight: 600; opacity: .85; }
+.ld-sayto h2 { margin: 6px 0 14px; max-width: 24em; font: 600 clamp(26px, 3.4vw, 40px)/1.2 var(--font-family-display); text-wrap: balance; }
+.ld .ld-sayto button { background: #fff; color: #343b78; padding: 10px 24px; min-height: 48px; }
+@media (max-width: 900px) { .ld-kids { margin-left: 0; } }

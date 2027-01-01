@@ -88,6 +88,7 @@ import { SetupAskCard } from '@/components/setup/SetupAskCard'
 import { canActOn } from '@/lib/today/cardActions'
 import { CardActions } from '@/components/today-picture/CardActions'
 import { LiveDay } from '@/components/today-picture/LiveDay'
+import { useLiveKids } from '@/hooks/useLiveKids'
 import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { TodayPicture } from '@/components/today-picture/TodayPicture'
 import { TodayRoutineChecklist } from './TodayRoutineChecklist'
@@ -855,6 +856,7 @@ export function TodayView({
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const liveTalk = useLiveTalk()
+  const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(picture ? userId : null, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
   const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
@@ -1448,7 +1450,7 @@ export function TodayView({
         dinner={dinner?.title}
         prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
         calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
-        whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
+        kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
   }
 

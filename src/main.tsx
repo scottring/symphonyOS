@@ -220,7 +220,7 @@ createRoot(document.getElementById('root')!).render(
               <Route path="/wall-v2/*" element={<EditionGateIfSignedIn><Shell /></EditionGateIfSignedIn>} />
               {/* Dev only: every approved kiosk board with fixed data — no reads,
                   writes or calls — for design review screenshots. */}
-              {LiveDaySample && <Route path="/live-day-preview" element={<Suspense fallback={null}><LiveDaySample /></Suspense>} />}
+              {LiveDaySample && <Route path="/live-day-preview" element={<Suspense fallback={null}><LiveDaySample family={window.location.search.includes('family')} /></Suspense>} />}
               {PersonalSetupSample && <Route path="/setup-preview" element={<Suspense fallback={null}><PersonalSetupSample /></Suspense>} />}
               {KidDaySample && <Route path="/kid-day-preview" element={<Suspense fallback={null}><KidDaySample /></Suspense>} />}
               {TodaySample && <Route path="/today-preview" element={<Suspense fallback={null}><TodaySample /></Suspense>} />}

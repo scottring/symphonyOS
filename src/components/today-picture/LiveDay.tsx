@@ -5,12 +5,15 @@
 // pictures move as the draft changes. Nothing is saved until Save.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUp, ChevronLeft, ChevronRight, X } from 'lucide-react'
+import { ArrowUp, ChevronLeft, ChevronRight, Mic, Square, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay, type LiveCard } from '@/lib/today/liveDay'
+import { kidLine, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
+import { localYmd } from '@/lib/cadence/config'
+import { useHandsFree } from '@/hooks/useHandsFree'
 import { roomCrop } from '@/lib/today/roomPicture'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { ChatMessage } from '@/components/chat/ChatMessage'
@@ -30,6 +33,8 @@ export interface LiveDayProps {
   whoOf?: (item: TimelineItem) => readonly string[]
   /** The controls on a card (CardActions.tsx). */
   actionsFor?: (item: TimelineItem) => ReactNode
+  /** The kids, with their day as saved (useLiveKids). */
+  kids?: readonly LiveKidDay[]
   onSelect: (id: string) => void
   onDateChange: (date: Date) => void
   onClose: () => void
@@ -53,7 +58,7 @@ function Card({ card, actions, onSelect }: { card: LiveCard; actions?: ReactNode
       {card.tag && <span className="ld-tag">{card.tag}</span>}
   </>
   const cls = `ld-card${card.small ? ' is-small' : ''}`
-  return <li data-key={card.key} className={`ld-row${card.tone ? ` is-${card.tone}` : ''}${card.done ? ' is-done' : ''}`}>
+  return <li data-key={card.key} className={`ld-row${card.kid ? ' is-kid' : ''}${card.tone ? ` is-${card.tone}` : ''}${card.done ? ' is-done' : ''}`}>
     <span className="ld-time">{formatTimeLong(card.start)}</span>
     <div className={cls}>
       {!card.small && <Picture room={card.room} />}
@@ -67,7 +72,9 @@ function Card({ card, actions, onSelect }: { card: LiveCard; actions?: ReactNode
   </li>
 }
 
-export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
+const NO_KIDS: readonly LiveKidDay[] = []
+
+export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
 
   // Each version of the draft, so Undo steps back one change at a time.
@@ -78,7 +85,9 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const earlier = drafts.at(-1)?.key === changeSet?.key ? drafts.at(-2) : top
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
-  const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before }), [viewedDate, items, todo, changeSet, whoOf, before])
+  const [allKids, setAllKids] = useState(false)
+  const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before, kids, allKids, today: localYmd(new Date()) }), [viewedDate, items, todo, changeSet, whoOf, before, kids, allKids])
+  const planned = kids.flatMap((k) => (k.plan ? [{ name: k.name, line: kidLine(k.plan, isToday ? new Date() : null) }] : []))
 
   const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
   const actions = (id: string | undefined, drafted: boolean) => {
@@ -91,6 +100,9 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const saved = !changeSet && receipt?.source === 'manual' && receipt.state === 'saved'
   const canSave = !!changeSet && !saving && !stuck && !talk.busy && toApply(changeSet.ops).length > 0
   const state = saving ? 'Saving…' : changeSet?.state === 'partial' ? 'Partly saved' : changeSet ? 'Not saved yet' : saved ? 'Saved' : 'As planned now'
+
+  // A note never reaches the kid; a day or a deal does.
+  const forTablet = [...new Set((changeSet?.ops ?? []).flatMap((o) => (o.kid && o.kid.kind !== 'note' ? [`${o.kid.kidName}’s`] : [])))]
 
   const stepBack = () => {
     if (!changeSet) { void undo(); return }
@@ -136,8 +148,21 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
 
   const [words, setWords] = useState('')
   const say = (text: string) => { if (text.trim() && !talk.busy && !saving) { talk.send(text.trim()); setWords('') } }
+  // Hands-free: a pause sends; what's said while it thinks or saves goes next.
+  const waiting = useRef('')
+  const quiet = !talk.busy && !saving
+  const { send } = talk
+  const mic = useHandsFree((heard) => { if (quiet) send(heard); else waiting.current = `${waiting.current} ${heard}`.trim() })
+  useEffect(() => { if (quiet && waiting.current) { const next = waiting.current; waiting.current = ''; send(next) } }, [quiet, send])
+  const micNote = mic.problem === 'blocked' ? 'The microphone is off for Symphony. Allow it in the browser’s settings for this site, or type.'
+    : mic.problem === 'failed' ? 'The microphone stopped. Tap to try again, or type.' : mic.problem === 'idle' ? 'Stopped listening after a few quiet minutes.' : null
   const submit = (e: FormEvent) => { e.preventDefault(); say(words) }
   const said = talk.messages.filter((m) => m.content.trim())
+  // Words for a hard minute, large, until put away or the next answer. Not
+  // ones already there when the page opened: that minute is over.
+  const answer = said.filter((m) => m.role === 'assistant').at(-1)
+  const [putAway, setPutAway] = useState(answer?.id)
+  const words4kid = answer && answer.id !== putAway ? sayTo(answer.content) : null
   const talkBox = useRef<HTMLDivElement>(null)
   useEffect(() => { talkBox.current?.scrollTo?.({ top: talkBox.current.scrollHeight }) }, [said.length, talk.busy])
 
@@ -162,9 +187,18 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
             <span className={`ld-state${saved ? ' is-saved' : ''}`} role="status">{state}</span>
           </div>
         </header>
+        {words4kid && <section className="ld-sayto" aria-live="polite" aria-label={`Say to ${words4kid.name}`}>
+          <p>Say to {words4kid.name}</p>
+          <h2>{words4kid.words}</h2>
+          <button type="button" onClick={() => setPutAway(answer!.id)}>Done</button>
+        </section>}
         <div className="ld-body">
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
           {prep}
+          {planned.length > 0 && <div className="ld-kids">
+            <p>{planned.map((k) => <span key={k.name}><b>{k.name}’s day</b> {k.line}</span>)}</p>
+            <button type="button" aria-pressed={allKids} onClick={() => setAllKids(!allKids)}>{allKids ? 'Hide' : 'Show'} {planned.length > 1 ? 'their days' : `${planned[0].name}’s day`}</button>
+          </div>}
           {day.rows.length === 0 && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
           <ol ref={list} className="ld-rows">
             {day.rows.map((r) => r.kind === 'card'
@@ -178,6 +212,11 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
               {l.tag ? <span className="ld-tag">{l.tag}</span> : <div className="ld-side">{actions(l.itemId, false)}</div>}
             </li>)}</ul>
           </section>}
+          {day.kids.map((k) => <section key={k.key} className="ld-loose ld-kidnote" aria-label={k.title}>
+            <h2>{k.title}</h2>
+            <ul>{k.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+            {k.hidden && <p>Only for you. They never see this.</p>}
+          </section>)}
           {day.also.length > 0 && <section className="ld-loose" aria-label="Also changing">
             <h2>Also changing</h2>
             <ul>{day.also.map((a) => <li key={a.key} className="is-changed"><span>{a.title}</span><span className="ld-tag">{a.where}</span></li>)}</ul>
@@ -205,11 +244,15 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
             <button type="button" onClick={stepBack} disabled={saving || talk.busy}>Undo</button>
             {changeSet && <button type="button" onClick={dismissChangeSet} disabled={saving || talk.busy}><X size={16} aria-hidden="true" />Start over</button>}
           </div>}
+          {changeSet && !saving && forTablet.length > 0 && <p className="ld-tablet">Save also puts {forTablet.join(' and ')} changes on their tablet, in the words shown.</p>}
+          {micNote && <p className="ld-wait" role="status">{micNote}</p>}
+          {mic.listening && mic.live && <p className="ld-live" aria-live="off">{mic.live}</p>}
           <form onSubmit={submit}>
             <label htmlFor="ld-say" className="sr-only">Talk to Symphony</label>
-            <textarea id="ld-say" rows={2} value={words} placeholder="Say or type anything" onChange={(e) => setWords(e.target.value)}
+            <textarea id="ld-say" rows={2} value={words} placeholder={mic.listening ? 'Listening. A pause sends it.' : 'Say or type anything'} onChange={(e) => setWords(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); say(words) } }} />
-            <DictationMicButton className="ld-mic" title="Speak" onTranscript={(t) => setWords((w) => (w ? `${w} ${t}` : t))} />
+            {mic.supported ? <button type="button" className="ld-mic" aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Start talking'} onClick={() => (mic.listening ? mic.stop() : mic.start())}>{mic.listening ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}</button>
+            : <DictationMicButton className="ld-mic" title="Speak" onTranscript={(t) => setWords((w) => (w ? `${w} ${t}` : t))} />}
             <button type="submit" className="ld-send" disabled={!words.trim() || talk.busy || saving} aria-label="Send"><ArrowUp size={22} aria-hidden="true" /></button>
           </form>
         </footer>

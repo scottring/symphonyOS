@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import type { TimelineItem } from '@/types/timeline'
 import type { ChatMessage } from '@/types/chat'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
+import type { LiveKidDay } from '@/lib/today/liveKids'
 import { samplePrep } from './sampleActions'
 import { CanvasActivityProvider, useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import { DayPrepCard } from './DayPrepCard'
@@ -22,6 +23,18 @@ const items = [
 const todo = [item({ id: 'task-t1', type: 'task', title: 'Return the library books' })]
 const pickup = { op: 'routine_move', title: 'Leave for school pickup', routineId: 'r1', date: YMD, toDate: YMD, time: '16:15' } as const
 const guitar = (time: string) => ({ op: 'add', title: 'Guitar', date: YMD, time, minutes: 60 }) as const
+// Liam's day, and what talking changes in it.
+const liamBlocks = [['b1', '15:30', 'Snack and quiet time', 'I can just be home.'], ['b2', '16:00', 'Reading', 'I pick a book and read.'], ['b3', '17:00', 'Play outside', 'When it’s time to stop, I finish and come in.'], ['b4', '18:30', 'Dinner', 'I use my regular voice and clear my place.'], ['b5', '20:00', 'Bed', '']]
+  .map(([id, start, what, goal], i) => ({ id, start, what, goal, earns: i > 0 && i < 4 }))
+const liam: LiveKidDay = { id: 'liam', name: 'Liam', room: 'kroom', plan: { day: YMD, blocks: liamBlocks, tomorrow: '', earnsFor: YMD, marks: {} } }
+const liamPlan = (blocks: typeof liamBlocks): Omit<ChangeOp, 'key'> => ({ op: 'kid_day', title: 'Liam’s day, today', kid: { kind: 'day', kidId: 'liam', kidName: 'Liam', owner: 'o', day: YMD, planWas: liam.plan!, plan: { ...liam.plan!, blocks: [...blocks].sort((a, b) => a.start.localeCompare(b.start)) } } })
+const later = liamBlocks.map((b) => (b.id === 'b4' ? { ...b, start: '19:00' } : b))
+const friend = [...later.filter((b) => b.id !== 'b2'), { id: 'b6', start: '16:00', what: 'Build something with Ana', goal: 'I take turns and let Ana choose too.', earns: true }, { id: 'b7', start: '16:45', what: 'Quiet break', goal: 'I take a few minutes on my own.', earns: true }]
+const kidSteps: typeof steps = [
+  { say: 'Dinner is 7:00 for both of you. Liam’s bedtime stays at 8:00.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(later)] },
+  { say: 'Ana’s visit is in. They build first, then Liam gets a short break before outside.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(friend), { op: 'kid_note', title: 'A note about Liam’s day', kid: { kind: 'note', kidId: 'liam', kidName: 'Liam', owner: 'o', day: YMD, note: 'Ana here: a break after 45 minutes helps.' } }] },
+  { say: 'Sit near him and keep your voice low. Everything else can wait.\n\nSay to Liam: I’m right here. Nothing is wrong. Let’s take three slow breaths.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(friend)] },
+]
 const steps: { say: string; ops: Omit<ChangeOp, 'key'>[] }[] = [
   { say: 'That works. Pickup moves to 4:15, and you’re at the rink before 5:00. The rink’s page: https://example.com/rink/skating-lessons/winter-schedule/beginners-and-families', ops: [pickup] },
   { say: 'Your morning is open after boxing, so I put it at 11:00.', ops: [pickup, guitar('11:00')] },
@@ -29,18 +42,19 @@ const steps: { say: string; ops: Omit<ChangeOp, 'key'>[] }[] = [
   { say: 'The call is at 3:00 now, and the books have a time.', ops: [pickup, guitar('12:45'), { op: 'event_move', title: 'Call with Robin about taxes', eventId: 'g2', date: YMD, time: '15:00' }, { op: 'place', title: 'Return the library books', taskId: 't1', date: YMD, time: '10:45' }] },
 ]
 
-function Sample() {
+function Sample({ family }: { family: boolean }) {
   const { setChangeSet } = useCanvasActivity()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay kids={family ? [liam] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)
       setTimeout(() => {
-        const s = steps[n.current++ % steps.length]
+        const script = family ? kidSteps : steps
+        const s = script[n.current++ % script.length]
         setChangeSet({ key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) })
         add('assistant', s.say); setBusy(false)
       }, 500)
@@ -48,9 +62,9 @@ function Sample() {
 }
 
 /** Development only: invented people, scripted replies, nothing saved. */
-export default function LiveDaySample() {
+export default function LiveDaySample({ family = false }: { family?: boolean }) {
   const snapshot = useMemo(() => ({ tasks: [], goals: [], routines: [] }), [])
   const no = async () => undefined
   return <CanvasActivityProvider snapshot={snapshot} writers={{ deleteTask: no, updateTask: no, deleteGoal: no, updateGoal: no }} refetch={no}
-    applyChanges={async () => ({ ok: true, ids: [], undo: async () => true })}><Sample /></CanvasActivityProvider>
+    applyChanges={async () => ({ ok: true, ids: [], undo: async () => true })}><Sample family={family} /></CanvasActivityProvider>
 }

@@ -11,6 +11,7 @@ import { localYmd } from '@/lib/cadence/config'
 import { STATUS_LABEL, type CellValue, type ColumnKind, type OptionStatus } from '@/types/choice'
 import { formatCents } from '@/lib/choices/price'
 import { LOG_KIND_LABEL, type LogKind } from '@/types/goalLog'
+import { kidLines, type KidChange } from './kidWords'
 import { weekdayLabel } from '@/lib/choices/log'
 
 export type TaskOpKind = 'place' | 'unplace' | 'add' | 'someday' | 'assign' | 'done' | 'merge' | 'talk'
@@ -34,7 +35,9 @@ export type EventOpKind = 'event_log' | 'event_plan'
 /** An appointment on the real calendar, moved or taken off with the rest of a day's draft
  *  (Today's live day; calendarMoves.ts writes it). */
 export type CalendarOpKind = 'event_move' | 'event_cancel'
-export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
+/** A kid's day, a deal, how one went, a note: what it says is in `kid` (kidChanges.ts). */
+export type KidOpKind = 'kid_day' | 'kid_deal' | 'kid_outcome' | 'kid_note'
+export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind | KidOpKind
 export type PlanLevel = 'year' | 'season' | 'month'
 
 export type DayKey = 'sun' | 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat'
@@ -45,6 +48,8 @@ export interface ChangeOp {
   captureWeekStart?: string
   key: string
   op: ChangeOpKind
+  /** kid_*: the kid, and the exact words that will be saved. */
+  kid?: KidChange
   /** place, add, event_move: how long it takes. None = as it was (or no length). */
   minutes?: number
   /** event_move: the appointment on the person's real calendar, and when it ended as read (`seen` is its start). */
@@ -171,7 +176,7 @@ export interface ChangeOp {
 }
 
 /** Which heading a row sits under on the card. */
-export type OpScope = 'calendar' | 'task' | 'week' | 'lasting' | 'plan' | 'choice'
+export type OpScope = 'calendar' | 'task' | 'week' | 'lasting' | 'plan' | 'choice' | 'kid'
 export const CHOICE_OPS: ReadonlySet<ChangeOpKind> = new Set<ChoiceOpKind>(['choice_add', 'option_add', 'option_status', 'option_set', 'price_line', 'column_add', 'work_set', 'choice_choose', 'choice_reopen', 'follow_up', 'event_log', 'event_plan'])
 export const isChoiceOp = (op: ChangeOp) => CHOICE_OPS.has(op.op)
 export const isEventOp = (op: ChangeOp) => op.op === 'event_log' || op.op === 'event_plan'
@@ -179,6 +184,7 @@ export const isEventOp = (op: ChangeOp) => op.op === 'event_log' || op.op === 'e
 export const isGoalEvent = (op: ChangeOp) => isEventOp(op) && !op.choiceId && !op.choiceKey
 export function opScope(op: ChangeOp): OpScope {
   if (isChoiceOp(op)) return 'choice'
+  if (op.op.startsWith('kid_')) return 'kid'
   if (op.op === 'event_move' || op.op === 'event_cancel') return 'calendar'
   if (op.op.startsWith('plan_')) return 'plan'
   if (op.op === 'routine_skip' || op.op === 'routine_move' || op.op === 'routine_who') return 'week'
@@ -192,6 +198,7 @@ export const SCOPE_HEADING: Record<OpScope, string> = {
   lasting: 'Routines · from now on',
   plan: 'Goals',
   choice: 'Choices',
+  kid: 'Kids',
 }
 
 /** The card heading a choice op sits under: its goal and the choice
@@ -234,12 +241,14 @@ export interface ChangeCardNote {
   state: 'pending' | 'approved' | 'dismissed'
   title: string
   ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string; eventId?: string; routineId?: string; toDate?: string; minutes?: number }[]
+  /** Kid changes still waiting, whole: Symphony keeps them on the draft by itself. */
+  kids?: KidChange[]
   /** ISO time the card reached this state. */
   at: string
 }
 
 export function changeCardNote(set: ChangeSet, state: ChangeCardNote['state'], now = new Date()): ChangeCardNote {
-  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), at: now.toISOString() }
+  return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), ...(state === 'pending' && set.ops.some((op) => op.kid) ? { kids: set.ops.flatMap((op) => (op.kid ? [op.kid] : [])) } : {}), at: now.toISOString() }
 }
 
 /** Tasks with their steps (and Today-group members) laid out flat. The app
@@ -343,6 +352,9 @@ export function opRow(op: ChangeOp, today: Date): { kind: RowKind; title: string
     case 'place': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
     case 'event_move': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
     case 'event_cancel': return { kind: 'CANCEL', title: op.title, where: '→ Off the calendar' }
+    // Every word of it: this is read before it reaches a kid's tablet.
+    case 'kid_day': case 'kid_deal': case 'kid_outcome': case 'kid_note':
+      return { kind: 'CHANGE', title: op.title, where: op.kid ? kidLines(op.kid).join(' · ') : '' }
     case 'unplace': return { kind: 'MOVE', title: op.title, where: '→ Sometime this week' }
     case 'add': return { kind: 'ADD', title: op.title, where: inArea(op, op.date ? dayWords(op, today) : 'No day yet') }
     case 'someday': return { kind: 'LATER', title: op.title, where: '→ Someday' }

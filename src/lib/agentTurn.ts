@@ -37,7 +37,7 @@ export const WRITE_TOOLS = new Set([
 export interface AgentTurnHandlers {
   surface?: 'wall' | 'onboarding' | 'onboarding_activity'
   /** The day being talked through as pictures. */
-  liveDay?: { date: string; cancels?: boolean }
+  liveDay?: { date: string; cancels?: boolean; kids?: boolean }
   onPlanSaved?: (saved: { id: string; level: number; date: string }) => void
   onWorkspace?: (page:string,date?:string)=>void
   workspaceContext?: WorkspaceContext
