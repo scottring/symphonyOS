@@ -52,19 +52,20 @@ export async function markKidHour(memberId: string, ownerId: string, day: string
   return !error
 }
 
-/** The kid's days, read again every `everyMs` and whenever the screen comes
- *  back. A failed read keeps what was there. */
-export function useKidDays(memberId: string | null, today: string, back: number, everyMs: number) {
-  const key = `${memberId}|${today}|${back}`
-  const [state, setState] = useState<{ key: string; days: KidDay[]; failed: boolean; loaded: boolean }>({ key: '', days: [], failed: false, loaded: false })
+/** Something about a kid, read again every `everyMs` and whenever the screen
+ *  comes back. A failed read (null) keeps what was there. */
+export function usePolled<T>(key: string | null, read: () => Promise<T | null>, empty: T, everyMs: number) {
+  const [state, setState] = useState<{ key: string | null; value: T; failed: boolean; loaded: boolean }>({ key: null, value: empty, failed: false, loaded: false })
   const turn = useRef(0)
+  const latest = useRef({ read, empty })
+  useEffect(() => { latest.current = { read, empty } })
   const refetch = useCallback(async () => {
-    if (!memberId) return
+    if (!key) return
     const mine = ++turn.current
-    const days = await readKidDays(memberId, today, back)
+    const value = await latest.current.read()
     if (mine !== turn.current) return
-    setState((s) => (days ? { key, days, failed: false, loaded: true } : { key, days: s.key === key ? s.days : [], failed: true, loaded: s.key === key && s.loaded }))
-  }, [memberId, today, back, key])
+    setState((s) => (value ? { key, value, failed: false, loaded: true } : { key, value: s.key === key ? s.value : latest.current.empty, failed: true, loaded: s.key === key && s.loaded }))
+  }, [key])
   useEffect(() => {
     void refetch()
     const t = setInterval(() => void refetch(), everyMs)
@@ -72,6 +73,12 @@ export function useKidDays(memberId: string | null, today: string, back: number,
     document.addEventListener('visibilitychange', seen)
     return () => { turn.current++; clearInterval(t); document.removeEventListener('visibilitychange', seen) }
   }, [refetch, everyMs])
-  const fresh = state.key === key
-  return { days: fresh ? state.days : [], failed: fresh && state.failed, loaded: fresh && state.loaded, refetch }
+  const fresh = key !== null && state.key === key
+  return { value: fresh ? state.value : empty, failed: fresh && state.failed, loaded: fresh && state.loaded, refetch }
+}
+
+const NO_DAYS: KidDay[] = []
+export function useKidDays(memberId: string | null, today: string, back: number, everyMs: number) {
+  const { value: days, ...rest } = usePolled(memberId && `${memberId}|${today}|${back}`, () => readKidDays(memberId!, today, back), NO_DAYS, everyMs)
+  return { days, ...rest }
 }

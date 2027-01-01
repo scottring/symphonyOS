@@ -25,8 +25,9 @@ export interface KidDayPlannerProps {
   saved: KidDay | null
   /** The newest earlier day, to start another like it. */
   last: KidDay | null
-  /** Screen time already waiting for that day, from the evening before. */
-  carried: number
+  /** Screen time for a day from everywhere but this plan: the evening before,
+   *  and deals kept. */
+  elsewhere: (ymd: string) => number
   onSave: (draft: KidDayDraft, base: Record<string, KidMark>) => Promise<boolean>
   onMark: (blockId: string, minutes: KidMark | null) => Promise<boolean>
   /** One turn with Symphony: the raw day it drew, or null. */
@@ -36,7 +37,7 @@ export interface KidDayPlannerProps {
 const asDraft = (d: KidDay): KidDayDraft => ({ blocks: d.blocks, tomorrow: d.tomorrow, earnsFor: d.earnsFor, marks: d.marks })
 const shortDay = (ymd: string) => new Date(`${ymd}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 
-export function KidDayPlanner({ name, today, now, day, onDay, saved, last, carried, onSave, onMark, onTalk }: KidDayPlannerProps) {
+export function KidDayPlanner({ name, today, now, day, onDay, saved, last, elsewhere, onSave, onMark, onTalk }: KidDayPlannerProps) {
   const [drafts, setDrafts] = useState<KidDayDraft[]>([])
   const [base, setBase] = useState<KidDayDraft | null>(null)
   const [editing, setEditing] = useState(false)
@@ -124,7 +125,8 @@ export function KidDayPlanner({ name, today, now, day, onDay, saved, last, carri
 
   const own = shown ? earnedOn({ day, ...shown }) : 0
   const forToday = shown?.earnsFor !== tomorrow
-  const total = Math.min(DAY_CAP, own + (forToday ? carried : 0))
+  const carried = elsewhere(day)
+  const total = Math.min(DAY_CAP, own + elsewhere(shown?.earnsFor ?? day))
   const lastSaid = talk.filter((t) => t.role === 'assistant').at(-1)
 
   return (

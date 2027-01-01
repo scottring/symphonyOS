@@ -62,3 +62,54 @@
 .kd-page .kd-send { background: var(--jade); color: #fff; }
 /* On a phone the page scrolls on under Symphony's own bar: keep that sliver plain. */
 @media (max-width: 768px) { .kd-foot { box-shadow: 0 84px 0 #fffdf7; } }
+
+/* Plan, deals and history (2027-01-01). */
+.kd-views { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--rule); }
+.kd-page .kd-views button { position: relative; flex: 1; border-radius: 10px 10px 0 0; color: var(--soft); font-size: 17px; }
+.kd-page .kd-views button[aria-pressed='true'] { color: var(--ink); }
+.kd-views button[aria-pressed='true']::after { content: ''; position: absolute; inset: auto 0 -1px; height: 3px; border-radius: 3px; background: var(--jade); }
+.kd-page textarea { width: 100%; font: 400 16px/1.4 var(--font-family-sans); color: inherit; }
+.kd-page :is(.kd-deal, .kd-note-form) textarea { background: #fff; border: 1px solid #b9c9c3; border-radius: 10px; padding: 9px 10px; resize: none; field-sizing: content; }
+.kd-deals { list-style: none; margin: 0 0 26px; padding: 0; display: grid; gap: 14px; }
+.kd-deal { display: grid; gap: 10px; }
+.kd-deals > .kd-deal { padding: 17px; border: 1px solid var(--rule); border-radius: 18px; background: #fff; }
+.kd-page .kd-deal h2 { margin: -6px 0 0; }
+.kd-deal > ul { margin: 0; padding-left: 20px; list-style: disc; font-size: 17px; line-height: 1.4; }
+.kd-deal > ul li + li { margin-top: 4px; }
+.kd-deal-when { color: var(--jade); font-weight: 600; }
+.kd-page .kd-ok { font-size: 15px; color: var(--soft); }
+.kd-ok b { color: var(--ink); }
+.kd-agreed { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--jade); }
+.kd-waiting { color: var(--soft); }
+.kd-page .kd-waiting button { padding: 8px 0; text-decoration: underline; text-underline-offset: 3px; }
+.kd-outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.kd-page .kd-outcomes button { display: grid; align-content: center; gap: 2px; min-height: 64px; padding: 8px 4px; background: #fff; border: 1.5px solid #b9c9c3; color: var(--ink); }
+.kd-outcomes span { font-size: 14px; font-weight: 400; color: var(--soft); }
+.kd-page .kd-outcomes button[aria-pressed='true'] { background: var(--jade); border-color: var(--jade); color: #fff; }
+.kd-outcomes button[aria-pressed='true'] span { color: #fff; }
+.kd-deal-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: -2px 0 -8px -14px; }
+.kd-deal-foot > span { padding-left: 14px; }
+.kd-page .kd-deal-foot button { display: inline-flex; align-items: center; gap: 6px; }
+.kd-deal.is-draft { gap: 16px; padding-bottom: 16px; }
+.kd-deal label, .kd-deal legend { display: grid; gap: 5px; padding: 0; font-weight: 600; font-size: 16px; }
+.kd-deal label span { font-weight: 400; font-size: 15px; color: var(--soft); }
+.kd-deal fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 8px; }
+.kd-deal fieldset .kd-days { margin: 0; }
+.kd-deal fieldset .kd-add { justify-self: start; margin-left: -14px; }
+.kd-promise { display: flex; gap: 4px; }
+.kd-page .kd-promise button { flex: none; width: 44px; padding: 0; display: grid; place-items: center; color: #8a3b0c; }
+.kd-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.kd-due { display: grid; gap: 10px; margin-bottom: 18px; padding: 15px 16px; border-radius: 16px; background: #fff3cf; }
+.kd-history { display: grid; gap: 14px; }
+.kd-sum b { font-size: 22px; }
+.kd-page .kd-quiet { color: var(--soft); font-size: 15px; }
+.kd-history dl { margin: 0; display: grid; gap: 10px; padding: 15px 16px; border-radius: 16px; background: #e6f2ec; }
+.kd-history dt { font-weight: 600; font-size: 15px; color: var(--jade); }
+.kd-history dd { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.kd-history ol { list-style: none; margin: 0; padding: 0; }
+.kd-history li { display: grid; gap: 5px; padding: 14px 0; border-top: 1px solid var(--rule); }
+.kd-page .kd-history h2 { margin: 0; font-size: 19px; }
+.kd-page .kd-note { font-style: normal; color: var(--soft); overflow-wrap: anywhere; }
+.kd-page .kd-note-add { justify-self: start; padding: 8px 0; }
+.kd-note-form { display: grid; gap: 8px; }
+.kd-page .kd-note-form .is-main { background: var(--jade); color: #fff; }

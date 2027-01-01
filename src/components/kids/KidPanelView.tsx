@@ -41,6 +41,8 @@ import { stepIcon, type StepIcon } from '@/lib/kids/stepIcon'
 import { jokeFor, themeFor, type KidJoke, type KidTheme } from '@/lib/kids/kidSurprise'
 import type { KidRoomLights } from '@/hooks/useKidRoomLights'
 import { dayLeads, type KidDay } from '@/lib/kids/kidDay'
+import type { KidDeal } from '@/lib/kids/kidDeals'
+import { localYmd } from '@/lib/kids/kidNights'
 import { KidDayBoard } from './KidDayBoard'
 import { KidLightsSheet } from './KidLightsSheet'
 
@@ -56,9 +58,11 @@ export interface KidPanelViewProps {
   /** The preview opens a sheet or a close-up for its screenshot. */
   initialSheet?: 'grownups' | 'lights' | null
   initialCloseUp?: string | null
-  /** The day a grown-up started for today (null: none, but minutes were saved
-   *  for today), and today's screen time. Absent: no "My day". */
-  day?: { plan: KidDay | null; today: number } | null
+  /** The day a grown-up started for today, the deals to show, and screen time
+   *  for today and saved for tomorrow. Absent: no "My day". */
+  day?: { plan: KidDay | null; today: number; tomorrow?: number; deals?: KidDeal[] } | null
+  /** Agreeing to a deal; false when it changed meanwhile. */
+  onAgree?: (deal: KidDeal) => Promise<boolean>
   /** The preview opens on a list other than the time of day's. */
   initialPick?: KidRoutineKind | 'day' | null
   /** Leaving kid mode: a grown-up holds the clock and answers a question.
@@ -247,7 +251,7 @@ function AllLightsButton({ room }: { room: KidRoomLights }) {
   )
 }
 
-export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, day = null, exit, lights = null, privacy = null }: KidPanelViewProps) {
+export function KidPanelView({ member, routines, now, onToggle, onNight: onNightProp, initialSheet = null, initialCloseUp = null, initialPick = null, day = null, onAgree, exit, lights = null, privacy = null }: KidPanelViewProps) {
   const pal = KID_PALETTES[member.color] ?? KID_PALETTES.teal
   const palette = {
     ['--kid' as string]: pal.deep, ['--kid-bright' as string]: pal.bright, ['--kid-tint' as string]: pal.tint,
@@ -257,12 +261,17 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
   // The routine on screen: the one for the time of day until the kid picks
   // the other; back to the time of day's one when that changes (noon).
   const [picked, setPicked] = useState<KidRoutineKind | 'day' | null>(initialPick)
-  const leads: KidRoutineKind | 'day' | null = day && (dayLeads(day.plan, now) || !routines.showing) ? 'day' : routines.showing
+  // A deal still to agree to comes first; once agreed the kid stays here until
+  // they pick a list.
+  const today = localYmd(now)
+  const toAgree = !!day?.deals?.some((d) => !d.agreed && !d.outcome && d.day === today)
+  const leads: KidRoutineKind | 'day' | null = day && (dayLeads(day.plan, now) || toAgree || !routines.showing) ? 'day' : routines.showing
   const showing = useRef(leads)
+  const stay = useRef(false)
   useEffect(() => {
     if (showing.current === leads) return
     showing.current = leads
-    setPicked(null)
+    setPicked(stay.current ? 'day' : null)
   }, [leads])
   const onDay = !!day && (picked ?? leads) === 'day'
   const kind = picked && picked !== 'day' && routines[picked] ? picked : routines.showing
@@ -296,6 +305,13 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
     onToggle(step, true)
     const n = cheers.current++
     setCheer({ n, word: cheerWords[n % cheerWords.length] })
+  }
+
+  const agree = async (deal: KidDeal) => {
+    stay.current = true
+    const ok = await onAgree!(deal).finally(() => { stay.current = false })
+    if (ok) { setPicked('day'); const n = cheers.current++; setCheer({ n, word: 'It’s a deal!' }) }
+    return ok
   }
 
   // Either answer gets the same cheer: telling is the step, not being dry.
@@ -344,7 +360,7 @@ export function KidPanelView({ member, routines, now, onToggle, onNight: onNight
       </header>
 
       <main className="kk-main">
-        {onDay ? <KidDayBoard day={day!.plan} today={day!.today} now={now} /> : routine ? (
+        {onDay ? <KidDayBoard day={day!.plan} ymd={today} today={day!.today} tomorrow={day!.tomorrow ?? 0} now={now} deals={day!.deals} onAgree={onAgree && agree} /> : routine ? (
           <RoutineList routine={routine} theme={theme} joke={jokeFor(member.id, now, routine.kind)} onTick={tick} onNight={night} onOpen={(s) => setCloseUp(s.key)} />
         ) : (
           <section className="kk-none">

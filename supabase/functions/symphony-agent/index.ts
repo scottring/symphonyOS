@@ -13,6 +13,7 @@ import { IDEMPOTENT_CREATES, PROPOSE_TOOL, proposalItems, stableRowId, toolOutco
 import { dayTableLine } from './dayTable.ts'
 import { PROPOSE_CHANGES_TOOL, changeCardNote, changeSetFromInput, resolveRefs } from './changeSet.ts'
 import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
+import { kidDealAsk, kidDealFromReply, kidDealRequest } from './kidDealTalk.ts'
 import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
@@ -1512,13 +1513,16 @@ Deno.serve(async (req) => {
     return json({ place, name: place ? q.places[place] : null, sharing: sharingFromReply(reply, place) })
   }
   // mode:'kid_day': a grown-up changes a kid's hour-by-hour day by saying so
-  // (kidDayTalk.ts). Reads and writes nothing; the page keeps the draft.
-  if (body.mode === 'kid_day') {
+  // (kidDayTalk.ts). mode:'kid_deal': a deal with a kid, the same way
+  // (kidDealTalk.ts). Reads and writes nothing; the page keeps the draft.
+  if (body.mode === 'kid_day' || body.mode === 'kid_deal') {
     if (surface !== null) return json({ error: 'Not on a display' }, 403)
-    const ask = kidDayAsk(body)
-    if (!ask) return json({ error: 'A day and something said are required' }, 400)
-    const request = JSON.stringify(kidDayRequest(ask, MODEL))
-    // Asked again once if it answered in words instead of a day.
+    const mode = body.mode
+    const day = mode === 'kid_day' ? kidDayAsk(body) : null
+    const deal = mode === 'kid_deal' ? kidDealAsk(body) : null
+    if (!day && !deal) return json({ error: 'Something said is required' }, 400)
+    const request = JSON.stringify(day ? kidDayRequest(day, MODEL) : kidDealRequest(deal!, MODEL))
+    // Asked again once if it answered in words instead.
     for (let n = 0; n < 2; n++) {
       const res = await paidFetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
@@ -1526,15 +1530,15 @@ Deno.serve(async (req) => {
         body: request,
       }).catch(() => null)
       if (!res?.ok) {
-        console.error('kid_day: model call failed', res?.status ?? 'no response', res ? (await res.text().catch(() => '')).slice(0, 300) : '')
+        console.error(`${mode}: model call failed`, res?.status ?? 'no response', res ? (await res.text().catch(() => '')).slice(0, 300) : '')
         break
       }
       const reply = await res.json().catch(() => null)
-      const drawn = kidDayFromReply(reply)
+      const drawn = day ? kidDayFromReply(reply) : kidDealFromReply(reply)
       if (drawn) return json(drawn)
-      console.error('kid_day: no day in the reply', reply?.stop_reason)
+      console.error(`${mode}: nothing drawn in the reply`, reply?.stop_reason)
     }
-    return json({ error: 'No day came back' }, 502)
+    return json({ error: 'Nothing came back' }, 502)
   }
   // mode:'day_prep': the person's own day, prepared when they open it
   // (dayPrep.ts). Only if they turned it on; kept once made unless they ask again.

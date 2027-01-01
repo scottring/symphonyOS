@@ -24,7 +24,9 @@ import { displaySetTaskDone, isDisplayUser } from '@/lib/display/displayWrites'
 import { buildMemberDayModel, type KidRow, type MemberDayModel } from '@/lib/wall/kidDayModel'
 import { buildKidRoutines, type KidStep, type NightMark } from '@/lib/kids/kidPanelModel'
 import { localYmd, useKidNight } from '@/lib/kids/kidNights'
-import { minutesFor } from '@/lib/kids/kidDay'
+import { addDays, minutesFor } from '@/lib/kids/kidDay'
+import { dealCredits, tabletDeals, type KidDeal } from '@/lib/kids/kidDeals'
+import { agreeKidDeal, useKidDeals } from '@/lib/kids/useKidDeals'
 import { useKidDays } from '@/lib/kids/useKidDay'
 import { supabase } from '@/lib/supabase'
 import { groupByDaySection } from '@/lib/timeUtils'
@@ -151,11 +153,16 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
   // The day a grown-up started, if there is one: read every 20 seconds, so a
   // change on a phone reaches the tablet while they are still talking about it.
   const { days } = useKidDays(memberId, today, 1, 20_000)
+  const { deals, refetch: refetchDeals } = useKidDeals(memberId, today, 1, 20_000)
   const day = useMemo(() => {
     const plan = days.find((d) => d.day === today && d.blocks.length > 0) ?? null
-    const minutes = minutesFor(today, days)
-    return plan || minutes > 0 ? { plan, today: minutes } : null
-  }, [days, today])
+    const credits = dealCredits(deals)
+    const minutes = minutesFor(today, days, credits)
+    const shown = tabletDeals(deals, today)
+    return plan || minutes > 0 || shown.length > 0 ? { plan, today: minutes, tomorrow: minutesFor(addDays(today, 1), days, credits), deals: shown } : null
+  }, [days, deals, today])
+  // Read again either way: agreed shows at once, and a changed deal shows its new words.
+  const onAgree = useCallback(async (d: KidDeal) => { const ok = await agreeKidDeal(d); await refetchDeals(); return ok }, [refetchDeals])
 
   // Private steps (pee, pull-ups, the pee alarm) stay out of sight during the
   // day and when guests may be here.
@@ -222,6 +229,7 @@ function KidKioskLive({ memberId, viaDisplay }: { memberId: string; viaDisplay: 
       member={{ id: member.id, name: member.name, color: member.color }}
       routines={routines}
       day={day}
+      onAgree={onAgree}
       now={now}
       onToggle={onToggle}
       onNight={onNight}

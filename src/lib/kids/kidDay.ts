@@ -124,10 +124,11 @@ export function earnedOn(day: KidDay | null): number {
   return Object.entries(day.marks).reduce((n, [id, m]) => n + (ids.has(id) ? m : 0), 0)
 }
 
-/** Screen time for `ymd`: that day's own minutes and the evening before's
- *  saved for it, up to two hours. */
-export function minutesFor(ymd: string, days: KidDay[]): number {
-  return Math.min(DAY_CAP, days.reduce((n, d) => n + (d.earnsFor === ymd ? earnedOn(d) : 0), 0))
+/** Screen time for `ymd`: that day's own minutes, the evening before's saved
+ *  for it and any deals kept (`extra`), up to two hours. */
+export function minutesFor(ymd: string, days: KidDay[], extra: { earnsFor: string; minutes: number }[] = []): number {
+  const marked = days.reduce((n, d) => n + (d.earnsFor === ymd ? earnedOn(d) : 0), 0)
+  return Math.min(DAY_CAP, extra.reduce((n, e) => n + (e.earnsFor === ymd ? e.minutes : 0), marked))
 }
 
 /** Should the tablet open on the day? From an hour before it starts until its

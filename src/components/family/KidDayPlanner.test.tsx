@@ -13,7 +13,7 @@ const saved: KidDay = {
 }
 function show(over: Partial<KidDayPlannerProps> = {}) {
   const p = { onDay: vi.fn(), onSave: vi.fn().mockResolvedValue(true), onMark: vi.fn().mockResolvedValue(true), onTalk: vi.fn(), ...over }
-  render(<KidDayPlanner name="Kaleb" today="2026-12-31" now={NOW} day="2026-12-31" saved={saved} last={null} carried={0} {...p} />)
+  render(<KidDayPlanner name="Kaleb" today="2026-12-31" now={NOW} day="2026-12-31" saved={saved} last={null} elsewhere={() => 0} {...p} />)
   return p
 }
 const say = (words: string) => { fireEvent.change(screen.getByLabelText('Tell Symphony what to change'), { target: { value: words } }); fireEvent.click(screen.getByRole('button', { name: 'Send' })) }

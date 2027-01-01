@@ -1,4 +1,5 @@
-// Disposable local PostgreSQL check for migration 20261231170000_kid_days.sql.
+// Disposable local PostgreSQL check for migrations 20261231170000_kid_days.sql
+// and 20270101170000_kid_deals.sql.
 //
 // Run: node scripts/test-kid-days.mjs --pg-bin /opt/homebrew/opt/postgresql@17/bin
 //
@@ -54,10 +55,32 @@ try {
     as(KTAB, 'update public.kid_day_marks set minutes = 0'); as(KTAB, 'delete from public.kid_days'); assert.equal(as(DAD, 'select minutes from public.kid_day_marks'), '20')
   })
   for (const [who, u] of [['the kitchen wall', WALL], ['another kid’s tablet', ETAB], ['another household', OTHER]]) check(`${who} sees nothing`, () => assert.equal(as(u, 'select (select count(*) from public.kid_days) + (select count(*) from public.kid_day_marks)'), '0'))
+  const up2 = file('20270101170000_kid_deals.sql')
+  const D1 = id(31), D2 = id(32)
+  const deal = (owner, kid, did = D1) => `insert into public.kid_deals(id, user_id, family_member_id, day, title, promises, earns_for) values ('${did}','${owner}','${kid}','2027-01-02','Up late','{I stay in bed}','2027-01-03')`
+  const agree = (u, at = '(select words_at from public.kid_deals where id = \'' + D1 + '\')') => as(u, `select public.agree_kid_deal('${D1}', ${at})`)
+  const agreed = () => as(DAD, `select agreed_at is not null from public.kid_deals where id = '${D1}'`)
+  sql(up2); sql(up2)
+  check('deals: either grown-up makes, changes and closes one', () => { as(MOM, deal(DAD, KALEB)); as(DAD, deal(DAD, ELLA, D2)); as(DAD, `update public.kid_deals set worth = 40 where id = '${D1}'`); assert.equal(as(MOM, `select worth from public.kid_deals where id = '${D1}'`), '40') })
+  check('deals: the kid’s own tablet sees only its own', () => assert.equal(as(KTAB, 'select string_agg(id::text, \',\') from public.kid_deals'), D1))
+  check('deals: the wall, another kid’s tablet and another household can’t see it or agree', () => { for (const u of [WALL, ETAB, OTHER]) { assert.equal(as(u, `select count(*) from public.kid_deals where id = '${D1}'`), '0'); assert.throws(() => agree(u, 'now()'), (e) => /No such deal/.test(String(e.stderr))) } assert.equal(agreed(), 'f') })
+  check('deals: an agreement to older words doesn’t count', () => { assert.equal(agree(KTAB, "'2020-01-01'"), 'f'); assert.equal(agreed(), 'f') })
+  check('deals: the kid agrees on their tablet; changing the deal asks again', () => { assert.equal(agree(KTAB), 't'); assert.equal(agreed(), 't'); as(DAD, `update public.kid_deals set promises = '{I stay in bed,I read}' where id = '${D1}'`); assert.equal(agreed(), 'f'); assert.equal(agree(KTAB), 't') })
+  check('deals: saying how it went keeps the agreement', () => { as(MOM, `update public.kid_deals set outcome = 'did', closed_at = now() where id = '${D1}'`); assert.equal(agreed(), 't') })
+  check('deals: a tablet can’t write one or say how it went', () => { refused(KTAB, deal(DAD, KALEB, id(33))); as(KTAB, "update public.kid_deals set outcome = 'not'"); as(KTAB, 'delete from public.kid_deals'); assert.equal(as(DAD, `select outcome from public.kid_deals where id = '${D1}'`), 'did') })
+  check('deals: another household can’t write, nor point one at our kid', () => { refused(OTHER, deal(DAD, KALEB, id(34))); refused(OTHER, deal(OTHER, KALEB, id(34))); refused(DAD, deal(DAD, THEIRS, id(34))) })
+  check('notes: grown-ups only, not even the kid’s own tablet', () => {
+    const note = (o, k) => `insert into public.kid_day_notes(user_id, family_member_id, day, note) values ('${o}','${k}','2027-01-02','Ball first helped')`
+    as(DAD, note(DAD, KALEB)); assert.equal(as(MOM, 'select note from public.kid_day_notes'), 'Ball first helped')
+    for (const u of [KTAB, ETAB, WALL, OTHER]) assert.equal(as(u, 'select count(*) from public.kid_day_notes'), '0')
+    refused(KTAB, note(DAD, KALEB)); refused(OTHER, note(OTHER, KALEB))
+  })
+  check('deals: signed out sees nothing and can’t agree', () => { assert.throws(() => sql('set role anon; select * from public.kid_deals')); assert.throws(() => sql(`set role anon; select public.agree_kid_deal('${D1}', now())`)) })
   check('an unpaired tablet stops seeing it', () => { sql(`update public.household_displays set revoked_at = now() where user_id = '${KTAB}'`); assert.equal(as(KTAB, 'select count(*) from public.kid_days'), '0') })
   check('another household can’t write, nor point a row at our kid', () => { refused(OTHER, plan(DAD, KALEB, '2027-01-04')); refused(OTHER, plan(OTHER, KALEB, '2027-01-04')); refused(DAD, plan(DAD, THEIRS)); refused(OTHER, mark(OTHER, KALEB, 'z', 20)) })
   check('only 0, 10 or 20', () => refused(DAD, mark(DAD, KALEB, 'c', 60)))
   check('signed out sees nothing', () => assert.throws(() => sql('set role anon; select * from public.kid_days')))
+  check('deals roll back', () => { sql(file('rollback/20270101170000_kid_deals.down.sql')); assert.equal(sql("select to_regclass('public.kid_deals') is null"), 't') })
   check('rolls back', () => { sql(file('rollback/20261231170000_kid_days.down.sql')); assert.equal(sql("select to_regclass('public.kid_days') is null"), 't') })
   console.log(`${n} checks passed`)
 } finally {

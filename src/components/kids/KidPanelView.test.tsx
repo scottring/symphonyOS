@@ -358,7 +358,7 @@ describe('My day', () => {
     blocks: [{ id: 'ball', start: '17:00', what: 'Throw the ball', goal: '', earns: true }, { id: 'book', start: '19:00', what: 'Game or book', goal: 'I pick something calm.', earns: true }, { id: 'bed', start: '20:00', what: 'Bed', goal: '', earns: false }],
   }
   it('leads on a day a grown-up started: now, next, tomorrow and the minutes', () => {
-    render(view({ day: { plan, today: 0 } }))
+    render(view({ day: { plan, today: 0, tomorrow: 20 } }))
     const mine = screen.getByRole('region', { name: 'My day' })
     for (const words of ['Now, until 8:00', 'Game or book', 'Next, 8:00', 'Bed', 'Tomorrow', 'Home all day', 'Screen time for tomorrow', '20 min']) expect(mine).toHaveTextContent(words)
     expect(within(mine).queryByRole('button')).toBeNull()
@@ -375,5 +375,23 @@ describe('My day', () => {
     expect(screen.getByRole('region', { name: 'Going to sleep' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'My day' }))
     expect(screen.getByRole('region', { name: 'My day' })).toHaveTextContent('Screen time today40 min')
+  })
+
+  const deal = { id: 'd', day: '2026-12-10', title: 'Staying up late', promises: ['I stay in my bed until morning.'], alwaysOk: 'I can come get a grown-up.', worth: 20, earnsFor: '2026-12-11', agreed: false, outcome: null, wordsAt: 'w' }
+  it('a deal to agree to comes first, and agreeing keeps the kid there', async () => {
+    const onAgree = vi.fn().mockResolvedValue(true)
+    const { rerender } = render(view({ day: { plan: null, today: 0, deals: [deal] }, onAgree }))
+    const mine = () => screen.getByRole('region', { name: 'My day' })
+    for (const words of ['Our deal', 'Staying up late', '20 min', 'I stay in my bed until morning.', 'Always OK']) expect(mine()).toHaveTextContent(words)
+    fireEvent.click(screen.getByRole('button', { name: 'I agree' }))
+    expect(onAgree).toHaveBeenCalledWith(deal)
+    rerender(view({ day: { plan: null, today: 0, deals: [{ ...deal, agreed: true }] }, onAgree }))
+    await waitFor(() => expect(mine()).toHaveTextContent('I agreed'))
+    expect(screen.queryByRole('button', { name: 'I agree' })).toBeNull()
+  })
+  it('a deal that changed meanwhile has to be read again', async () => {
+    render(view({ day: { plan: null, today: 0, deals: [deal] }, onAgree: vi.fn().mockResolvedValue(false) }))
+    fireEvent.click(screen.getByRole('button', { name: 'I agree' }))
+    expect(await screen.findByRole('button', { name: /Read it again/ })).toBeEnabled()
   })
 })

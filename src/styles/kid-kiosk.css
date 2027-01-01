@@ -415,3 +415,32 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
   .kid-kiosk .kk-day-now h2 { font-size: calc(52 * var(--p)); }
   .kk-day-next li { padding: calc(9 * var(--p)) 0; }
 }
+
+/* Deals on "My day" (2027-01-01). */
+.kk-deals { flex: 0 1 auto; margin: 0 calc(-8 * var(--p)); padding: 0 calc(8 * var(--p)) calc(12 * var(--p)); min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(14 * var(--p)); }
+.kk-deal { flex: none; padding: calc(22 * var(--p)) calc(28 * var(--p)); border-radius: calc(32 * var(--p)); background: #fff; box-shadow: var(--kk-lift); }
+.kk-deal > p:first-child { display: flex; justify-content: space-between; gap: calc(16 * var(--p)); font-size: calc(24 * var(--p)); color: var(--kid); }
+.kid-kiosk .kk-deal h3 { margin: calc(2 * var(--p)) 0 calc(8 * var(--p)); font: 700 calc(44 * var(--p)) / 1.08 var(--kk-round); overflow-wrap: break-word; }
+.kk-deal ul { margin: 0; padding-left: calc(30 * var(--p)); list-style: disc; font: 600 calc(29 * var(--p)) / 1.25 var(--kk-round); }
+.kk-deal li + li { margin-top: calc(6 * var(--p)); }
+.kid-kiosk .kk-deal-ok { margin-top: calc(14 * var(--p)); padding: calc(12 * var(--p)) calc(18 * var(--p)); border-radius: calc(20 * var(--p)); background: #e6f2ec; color: #0d4a3e; font-size: calc(24 * var(--p)); line-height: 1.3; }
+.kid-kiosk .kk-deal button { display: block; width: 100%; min-height: calc(92 * var(--p)); margin-top: calc(16 * var(--p)); border-radius: calc(28 * var(--p)); background: var(--kid); color: #fff; font: 700 calc(36 * var(--p)) var(--kk-round); box-shadow: 0 calc(7 * var(--p)) 0 var(--kid-shadow); }
+.kid-kiosk .kk-deal button:active { transform: translateY(calc(4 * var(--p))); }
+.kid-kiosk .kk-deal-yes { display: flex; align-items: center; gap: calc(10 * var(--p)); margin-top: calc(12 * var(--p)); font: 700 calc(28 * var(--p)) var(--kk-round); color: #0d6b57; }
+.kk-deal-yes svg { width: calc(32 * var(--p)); height: calc(32 * var(--p)); stroke-width: 3; }
+.kk-deal-won { font: 600 calc(30 * var(--p)) var(--kk-round); color: #0d6b57; }
+.has-both .kk-day-next { flex-basis: calc(170 * var(--p)); min-height: calc(110 * var(--p)); }
+@media (orientation: landscape) {
+  /* The deal beside the day, so neither is squeezed. */
+  .kid-kiosk .kk-day.has-both { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+  .has-both .kk-deals { grid-column: 1; grid-row: 1 / 3; }
+  .has-both .kk-day-now { grid-column: 2; grid-row: 1; }
+  .kid-kiosk .has-both .kk-day-now h2 { font-size: calc(42 * var(--p)); }
+  .has-both .kk-day-next { grid-column: 2; grid-row: 2; align-self: start; max-height: 100%; }
+  .has-both .kk-day-next span { width: calc(125 * var(--p)); }
+  .has-both .kk-day-next .is-first b { font-size: calc(32 * var(--p)); }
+  .has-both .kk-day-earned { grid-column: 1 / -1; grid-row: 3; }
+  .kid-kiosk .kk-deal h3 { font-size: calc(38 * var(--p)); }
+  .has-both .kk-deal ul { font-size: calc(26 * var(--p)); }
+  .kid-kiosk .kk-deal button { min-height: calc(78 * var(--p)); }
+}
