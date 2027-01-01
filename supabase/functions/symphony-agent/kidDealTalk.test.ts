@@ -14,6 +14,11 @@ describe('kid_deal', () => {
   it('always leaves the kid a way to come to a grown-up', () => {
     expect((kidDealRequest(kidDealAsk(body)!, 'm') as { system: string }).system).toMatch(/always_ok must always let the child come to a grown-up/)
   })
+  it('tells a limit on screens from the reward (live, 2027-01-01: it dropped the limit)', () => {
+    const req = kidDealRequest(kidDealAsk(body)!, 'm') as { system: string }
+    expect(req.system).toContain('"I use up to 30 minutes of screens." It is not the reward')
+    expect(JSON.stringify(req)).toContain('A limit on screens during the deal is a promise, never this')
+  })
   it('carries the deal on screen, and refuses a request with nothing said', () => {
     const d = { title: 'Late', promises: ['I read', 7], always_ok: 'Ask', worth: 40, when: 'today', minutes_for: 'day_after' }
     expect(kidDealAsk({ ...body, deal: d })!.deal).toEqual({ ...d, promises: ['I read'] })

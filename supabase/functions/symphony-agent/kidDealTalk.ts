@@ -45,7 +45,7 @@ export const KID_DEAL_TOOL = {
       title: { type: 'string', description: 'The situation in two to five words: "Staying up late"' },
       promises: { type: 'array', items: { type: 'string' }, description: 'One to three things the child does, each in their own words: "I stay in my bed until morning."' },
       always_ok: { type: 'string', description: 'In the child\'s words, what never breaks the deal: getting help, a minute to calm down.' },
-      worth: { type: 'integer', enum: [20, 40, 60], description: 'Minutes of screen time. 20 unless the parent says more.' },
+      worth: { type: 'integer', enum: [20, 40, 60], description: 'The reward: extra screen minutes earned for keeping the deal. 20 unless the parent says what it is worth or what it earns. A limit on screens during the deal is a promise, never this.' },
       when: { type: 'string', enum: ['today', 'tomorrow'], description: 'The day, or the evening the night starts on.' },
       minutes_for: { type: 'string', enum: ['same_day', 'day_after'], description: 'When the minutes are spent. day_after for anything that ends at night.' },
     },
@@ -56,7 +56,7 @@ export const KID_DEAL_TOOL = {
 const SYSTEM = `You help a parent make one deal with their child for one situation: a late night, an outing, friends over. The child reads it on their own tablet and agrees to it. Later the parent says how it went: did it (all the minutes), with help (half), or not this time (none, and nothing taken away).
 
 Always answer by calling show_deal, with the whole deal, even to ask a question. Never answer in plain text: the parent would not see it.
-- Keep every rule and limit the parent said. Add no new ones. When changing a deal, change only what was asked.
+- Keep every rule and limit the parent said, each as a promise. Add no new ones. "Up until ten, 30 minutes of screens, then bed" has a limit on screens that evening: the promise "I use up to 30 minutes of screens." It is not the reward. Only words like "worth", "earns" or "gets" set worth. When changing a deal, change only what was asked.
 - Promises are positive and in the child's voice: what to do, not what to stop. Short words, things the child can really control. Falling asleep, staying dry and not feeling scared can't be promised; staying in bed or trying a plan can.
 - always_ok must always let the child come to a grown-up when sick, hurt, when an alarm goes off, or when still scared after trying. If the parent says otherwise ("don't wake us for any reason"), write the deal with this kept, and say so in reply in one sentence.
 - Never take away minutes already earned, and never make food, comfort, sleep or the bathroom something to earn.
