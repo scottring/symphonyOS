@@ -277,6 +277,10 @@ inspector_port = 8083
 [functions.school-feed-check]
 verify_jwt = true
 
+# Same scheduler check as school-feed-check.
+[functions.specials-cleanup]
+verify_jwt = true
+
 [functions.capture-to-inbox]
 verify_jwt = false
 

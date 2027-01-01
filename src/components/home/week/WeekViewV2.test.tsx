@@ -234,6 +234,19 @@ describe('WeekViewV2 week extras', () => {
     expect(screen.getByText('Art').closest('.today-special-chip')).toHaveTextContent('KalebArt')
     expect(screen.queryByText('Specials — Ella: Library · Kaleb: Art')).not.toBeInTheDocument()
   })
+
+  it('leaves specials off a no-school day and keeps them on the others', () => {
+    const allDay = (id: string, title: string, day: string, end: string) =>
+      ({ id, title, start_time: `${day}T12:00:00.000Z`, end_time: `${end}T12:00:00.000Z`, all_day: true }) as unknown as CalendarEvent
+    const events = [
+      allDay('off', 'No school', '2026-05-18', '2026-05-19'),
+      allDay('mon', 'Specials — Ella: Library · Kaleb: Art', '2026-05-18', '2026-05-19'),
+      allDay('tue', 'Specials — Ella: Music · Kaleb: PE', '2026-05-19', '2026-05-20'),
+    ]
+    render(<WeekViewV2 {...defaultProps} routines={[]} events={events} />)
+    expect(screen.queryByText('Library')).not.toBeInTheDocument()
+    expect(screen.getByText('Music')).toBeInTheDocument()
+  })
 })
 
 describe('WeekViewV2 routine visibility', () => {
