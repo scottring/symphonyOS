@@ -166,6 +166,8 @@ export async function fetchGraphEvents(
   userId: string,
   range: { start: string; end: string },
   fetchImpl: typeof fetch = fetch,
+  /** Called when every event in the range was read, not only some. */
+  onWhole?: () => void,
 ): Promise<NormalizedEvent[]> {
   const first = new URL(`${GRAPH_BASE}/me/calendars/${encodeURIComponent(calendar.id)}/calendarView`)
   first.searchParams.set('startDateTime', range.start)
@@ -183,6 +185,7 @@ export async function fetchGraphEvents(
   const out: NormalizedEvent[] = []
   let next: string | null = first.toString()
   let pages = 0
+  let unread = false
   try {
     while (next && pages < 10) {
       pages += 1
@@ -192,9 +195,11 @@ export async function fetchGraphEvents(
         console.error(`Graph calendarView failed for ${calendar.id}:`, data?.error?.message || res.status)
         return []
       }
+      if (!Array.isArray(data.value)) unread = true
       for (const ev of data.value || []) {
         const normalized = normalizeGraphEvent(ev, calendar, userId)
         if (normalized) out.push(normalized)
+        else unread = true
       }
       next = data['@odata.nextLink'] || null
     }
@@ -202,6 +207,7 @@ export async function fetchGraphEvents(
     console.error(`Graph calendarView threw for ${calendar.id}:`, err)
     return []
   }
+  if (!next && !unread) onWhole?.()
   return out
 }
 

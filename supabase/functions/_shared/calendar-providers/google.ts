@@ -141,6 +141,8 @@ export async function fetchGoogleEvents(
   userId: string,
   range: { start: string; end: string },
   fetchImpl: typeof fetch = fetch,
+  /** Called when every event in the range was read, not only some. */
+  onWhole?: () => void,
 ): Promise<NormalizedEvent[]> {
   const url = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar.id)}/events`)
   url.searchParams.set('timeMin', range.start)
@@ -158,17 +160,17 @@ export async function fetchGoogleEvents(
     try {
       const res = await fetchImpl(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` } })
       const data = await res.json()
-      if (data.error) {
-        console.error(`Error fetching calendar ${calendar.id}:`, data.error)
+      if (!res.ok || data.error || !Array.isArray(data.items)) {
+        console.error(`Error fetching calendar ${calendar.id}:`, data.error ?? res.status)
         break
       }
-      items.push(...((data.items || []) as GoogleCalendarEvent[]))
+      items.push(...(data.items as GoogleCalendarEvent[]))
       pageToken = typeof data.nextPageToken === 'string' && data.nextPageToken ? data.nextPageToken : undefined
     } catch (err) {
       console.error(`Error fetching calendar ${calendar.id}:`, err)
       break
     }
-    if (!pageToken) break
+    if (!pageToken) { onWhole?.(); break }
     if (page === MAX_PAGES - 1) console.warn(`Calendar ${calendar.summary || calendar.id}: stopped after ${MAX_PAGES} pages`)
   }
   console.log(`Calendar ${calendar.summary || calendar.id}: ${items.length} events found`)

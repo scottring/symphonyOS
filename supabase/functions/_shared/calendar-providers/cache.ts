@@ -43,3 +43,25 @@ export function eventsToCache(rows: CachedEventRow[], stored: Partial<CachedEven
     return CONTENT.some((f) => canonical(f, row[f]) !== canonical(f, prev[f]))
   })
 }
+
+const DAY_MS = 86_400_000
+
+/** Stored events that are gone from the calendar itself (2027-01-01: a
+ *  cancelled visit stayed here, so the assistant kept saying it was on).
+ *  Only from calendars read in full, only events that sit wholly inside the
+ *  range read, and only those stored before the read began. All-day ones
+ *  need a day to spare: their edges shift with the calendar's time zone. */
+export function goneFromCalendar(
+  stored: { id: string; google_event_id: string; calendar_id: string | null; start_time: string; end_time: string; all_day: boolean | null; updated_at: string | null }[],
+  fetched: ReadonlySet<string>,
+  whole: ReadonlySet<string>,
+  read: { start: string; end: string; at: number },
+): string[] {
+  const from = Date.parse(read.start), to = Date.parse(read.end)
+  return stored.filter((e) => {
+    const spare = e.all_day ? DAY_MS : 0
+    return !!e.calendar_id && whole.has(e.calendar_id) && !fetched.has(e.google_event_id) &&
+      Date.parse(e.start_time) >= from + spare && Date.parse(e.end_time) <= to - spare &&
+      !!e.updated_at && Date.parse(e.updated_at) < read.at
+  }).map((e) => e.id)
+}

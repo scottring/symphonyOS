@@ -1786,7 +1786,7 @@ Deno.serve(async (req) => {
                   // (WallV2Shell): routine, done, merge, talk and goal changes
                   // are made in the app until the wall wires them in. Month,
                   // Season and Year are personal: the wall never changes them.
-                  const movesEvents = parsed.set.ops.some((o) => o.op === 'event_move')
+                  const movesEvents = parsed.set.ops.some((o) => o.op === 'event_move' || o.op === 'event_cancel')
                   const wallRefused = wall && parsed.set.ops.some((o) => !WALL_CARD_OPS.has(o.op))
                   // Same RLS client as every tool: a routine or goal the person
                   // cannot see is simply absent, and resolveRefs refuses it.
@@ -1801,7 +1801,9 @@ Deno.serve(async (req) => {
                     ? { error: 'On the kitchen wall the change card can move, add, set aside and assign tasks. Routine changes, done, merge, talk-about and goals are made in the Symphony app for now: say so, and offer to note it on the scratchpad.' }
                     // Only the live day can save an appointment's move with the rest.
                     : movesEvents && !live
-                    ? { error: 'event_move is only for the live day. Change one appointment with symphony_update_calendar_event instead.' }
+                    ? { error: 'event_move and event_cancel are only for the live day. Change one appointment with symphony_update_calendar_event, or take it off with symphony_delete_calendar_event, instead.' }
+                    : !live?.cancels && parsed.set.ops.some((o) => o.op === 'event_cancel')
+                    ? { error: 'Taking an appointment off the calendar is not available in this app yet. Say so, and that it works in Symphony on a computer. Leave it out of the list.' }
                     : tasksRead.error || membersRead.error || routinesRead.error || planRead === null || areasRead.error
                     ? { error: 'Could not read the tasks, routines and goals to check this list. Try again.' }
                     : resolveRefs(parsed.set, (tasksRead.data ?? []).map(t => ({...t, ...(t.scheduled_for ? {placement:{date:local(t.scheduled_for).date, ...(!t.is_all_day ? {time:local(t.scheduled_for).time} : {})}} : {})})), membersRead.data ?? [], routinesRead.data ?? [], planRead, areasRead.data ?? [])

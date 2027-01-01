@@ -31,9 +31,9 @@ export type ChoiceOpKind = 'choice_add' | 'option_add' | 'option_status' | 'opti
  *  (event_log) or one planned ahead (event_plan), about a goal or one of its
  *  choices' options. Never a status change by itself: that is its own row. */
 export type EventOpKind = 'event_log' | 'event_plan'
-/** An appointment on the real calendar, moved with the rest of a day's draft
+/** An appointment on the real calendar, moved or taken off with the rest of a day's draft
  *  (Today's live day; calendarMoves.ts writes it). */
-export type CalendarOpKind = 'event_move'
+export type CalendarOpKind = 'event_move' | 'event_cancel'
 export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
 export type PlanLevel = 'year' | 'season' | 'month'
 
@@ -179,7 +179,7 @@ export const isEventOp = (op: ChangeOp) => op.op === 'event_log' || op.op === 'e
 export const isGoalEvent = (op: ChangeOp) => isEventOp(op) && !op.choiceId && !op.choiceKey
 export function opScope(op: ChangeOp): OpScope {
   if (isChoiceOp(op)) return 'choice'
-  if (op.op === 'event_move') return 'calendar'
+  if (op.op === 'event_move' || op.op === 'event_cancel') return 'calendar'
   if (op.op.startsWith('plan_')) return 'plan'
   if (op.op === 'routine_skip' || op.op === 'routine_move' || op.op === 'routine_who') return 'week'
   if (op.op.startsWith('routine_')) return 'lasting'
@@ -300,7 +300,7 @@ export function daysWords(days: readonly DayKey[]): string {
 
 const names = (list?: string[]) => (list?.length ? list.join(', ') : 'no one')
 
-export type RowKind = 'MOVE' | 'ADD' | 'LATER' | 'WHO' | 'DONE' | 'MERGE' | 'TALK' | 'SKIP' | 'TIME' | 'DAYS' | 'NAME' | 'CHANGE' | 'REST' | 'NEW' | 'CARRY' | 'LET GO' | 'MET'
+export type RowKind = 'MOVE' | 'CANCEL' | 'ADD' | 'LATER' | 'WHO' | 'DONE' | 'MERGE' | 'TALK' | 'SKIP' | 'TIME' | 'DAYS' | 'NAME' | 'CHANGE' | 'REST' | 'NEW' | 'CARRY' | 'LET GO' | 'MET'
   | 'STATUS' | 'PRICE' | 'SET' | 'COLUMN' | 'WORK' | 'CHOOSE' | 'REOPEN' | 'FOLLOW UP' | 'LOG' | 'PLAN'
 
 const KIND_WORD: Record<ColumnKind, string> = { text: 'text', money: 'money', date: 'date', yesno: 'yes/no' }
@@ -342,6 +342,7 @@ export function opRow(op: ChangeOp, today: Date): { kind: RowKind; title: string
   switch (op.op) {
     case 'place': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
     case 'event_move': return { kind: 'MOVE', title: op.title, where: `→ ${dayWords(op, today)}` }
+    case 'event_cancel': return { kind: 'CANCEL', title: op.title, where: '→ Off the calendar' }
     case 'unplace': return { kind: 'MOVE', title: op.title, where: '→ Sometime this week' }
     case 'add': return { kind: 'ADD', title: op.title, where: inArea(op, op.date ? dayWords(op, today) : 'No day yet') }
     case 'someday': return { kind: 'LATER', title: op.title, where: '→ Someday' }

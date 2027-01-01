@@ -8,7 +8,7 @@ const move: ChangeOp = { key: 'a', op: 'event_move', title: 'Tax call', eventId:
 const add: ChangeOp = { key: 'b', op: 'add', title: 'Guitar', date: '2027-01-05', time: '12:45' }
 const set = (...ops: ChangeOp[]): ChangeSet => ({ key: 's', title: 'Day', ops })
 const ok = (): ApplyResult => ({ ok: true, ids: ['t1'], undo: vi.fn(async () => true) })
-const cal = (at: Date | undefined = start) => ({ update: vi.fn(async (e: unknown) => { void e }), startOf: () => at })
+const cal = (at: Date | undefined = start) => ({ update: vi.fn(async (e: unknown) => { void e }), cancel: vi.fn(async (e: unknown) => { void e }), restore: vi.fn(async (e: unknown) => { void e }), startOf: () => at })
 const there = { eventId: 'g2', calendarId: 'cal', startTime: to, endTime: toEnd }
 const back = { eventId: 'g2', calendarId: 'cal', startTime: start, endTime: end }
 
@@ -62,5 +62,49 @@ describe('applyWithCalendar', () => {
     const c = cal(), rest = vi.fn(async () => ok())
     await applyWithCalendar(set({ ...move, question: 'Sure?' }, add), rest, c)
     expect(c.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('taking an appointment off the calendar', () => {
+  const off: ChangeOp = { key: 'c', op: 'event_cancel', title: 'Visit', eventId: 'g3', calendarId: 'cal', seen: start.toISOString() }
+  const it3 = { eventId: 'g3', calendarId: 'cal' }
+  it('comes off after the rest is saved, and Undo brings back both', async () => {
+    const order: string[] = [], rows = ok(), c = cal()
+    c.cancel.mockImplementation(async () => { order.push('off') })
+    const r = await applyWithCalendar(set(off, add), async (s) => { order.push('rows'); expect(s.ops).toEqual([add]); return rows }, c)
+    expect(order).toEqual(['rows', 'off'])
+    expect(c.cancel).toHaveBeenCalledWith(it3)
+    expect(r).toMatchObject({ ok: true, ids: ['t1', 'g3'] })
+    if (r.ok) expect(await r.undo()).toBe(true)
+    expect(c.restore).toHaveBeenCalledWith(it3)
+    expect(rows.ok && rows.undo).toHaveBeenCalled()
+  })
+  it('alone, never opens an empty save', async () => {
+    const rest = vi.fn(async () => ok())
+    expect(await applyWithCalendar(set(off), rest, cal())).toMatchObject({ ok: true, ids: ['g3'] })
+    expect(rest).not.toHaveBeenCalled()
+  })
+  it('stays when the rest fails, when it moved since, and when it waits on an answer', async () => {
+    const c = cal()
+    await applyWithCalendar(set(off, add), async () => ({ ok: false, reason: 'failed', reverted: true, kept: [] }), c)
+    expect(await applyWithCalendar(set(off), async () => ok(), { ...c, startOf: () => to })).toMatchObject({ ok: false, reason: 'stale', title: 'Visit' })
+    await applyWithCalendar(set({ ...off, question: 'The whole visit?' }, add), async () => ok(), c)
+    expect(c.cancel).not.toHaveBeenCalled()
+  })
+  it('a refusal puts the rest back and says nothing was lost', async () => {
+    const rows = ok(), c = cal()
+    c.cancel.mockRejectedValueOnce(new Error('read only'))
+    expect(await applyWithCalendar(set(off, add), async () => rows, c)).toEqual({ ok: false, reason: 'failed', reverted: true, kept: [] })
+    expect(rows.ok && rows.undo).toHaveBeenCalled()
+    expect(c.restore).not.toHaveBeenCalled()
+  })
+  it('a lost reply brings it back, and says so when it could not', async () => {
+    const lost = Object.assign(new Error('no reply'), { name: 'FunctionsFetchError' })
+    const c = cal()
+    c.cancel.mockRejectedValue(lost)
+    expect(await applyWithCalendar(set(off), async () => ok(), c)).toMatchObject({ reverted: true })
+    expect(c.restore).toHaveBeenCalledWith(it3)
+    c.restore.mockRejectedValue(lost)
+    expect(await applyWithCalendar(set(off), async () => ok(), c)).toMatchObject({ reverted: false, kept: ['g3'] })
   })
 })

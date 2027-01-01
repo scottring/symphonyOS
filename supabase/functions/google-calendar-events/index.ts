@@ -11,7 +11,7 @@ import {
   type CalendarConnectionRow,
 } from '../_shared/calendar-providers/index.ts'
 import { displayCalendars, displayScope } from '../_shared/calendar-providers/displayScope.ts'
-import { eventsToCache, STORED_EVENT_COLUMNS, type CachedEventRow } from '../_shared/calendar-providers/cache.ts'
+import { eventsToCache, goneFromCalendar, STORED_EVENT_COLUMNS, type CachedEventRow } from '../_shared/calendar-providers/cache.ts'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -148,10 +148,9 @@ serve(async (req) => {
 
     console.log('Fetching events from calendars:', calendars.map(c => ({ provider: c.provider, id: c.id, summary: c.summary })))
 
-    const events = await fetchEventsAcross(opened, calendars, user.id, {
-      start: new Date(startDate).toISOString(),
-      end: new Date(endDate).toISOString(),
-    })
+    const read = { start: new Date(startDate).toISOString(), end: new Date(endDate).toISOString(), at: Date.now() }
+    const whole = new Set<string>()
+    const events = await fetchEventsAcross(opened, calendars, user.id, read, fetch, whole)
 
     // Cache what is new or changed. `provider` and `connection_id` are not
     // columns there; strip them. Every read used to rewrite every event (cache.ts); a failed read of
@@ -183,6 +182,25 @@ serve(async (req) => {
         if (upsertError) {
           console.error('Failed to cache events:', upsertError)
         }
+      }
+    }
+
+    // Forget what was deleted in Google or Outlook. A failure only leaves the
+    // old row for the next read.
+    if (whole.size > 0) {
+      const { data: kept, error: keptError } = await supabaseAdmin
+        .from('calendar_events')
+        .select('id, google_event_id, calendar_id, start_time, end_time, all_day, updated_at')
+        .eq('user_id', user.id)
+        .in('calendar_id', [...whole])
+        .gte('start_time', read.start)
+        .lte('end_time', read.end)
+        .limit(1000)
+      if (keptError) console.error('Failed to look for deleted events:', keptError)
+      const gone = goneFromCalendar(kept ?? [], new Set(events.map((e) => e.google_event_id)), whole, read)
+      for (let i = 0; i < gone.length; i += 100) {
+        const { error } = await supabaseAdmin.from('calendar_events').delete().eq('user_id', user.id).in('id', gone.slice(i, i + 100))
+        if (error) { console.error('Failed to forget deleted events:', error); break }
       }
     }
 

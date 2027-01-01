@@ -40,6 +40,11 @@ describe('buildLiveDay', () => {
     expect(card(d, 'Tax call')).toMatchObject({ key: 'event-g2', start: at(11), end: at(11, 45), tag: 'Moved from 2:00 PM' })
   })
 
+  it('a cancelled appointment leaves the day, and its clash goes with it', () => {
+    const d = build(set(op({ op: 'event_cancel', title: 'Tax call', eventId: 'g2' })))
+    expect(d.rows.some((r) => r.kind === 'card' && r.title === 'Tax call')).toBe(false)
+    expect(d.also).toEqual([expect.objectContaining({ title: 'Tax call', where: 'Off the calendar' })])
+  })
   it('a new thing keeps its card between drafts and says it moved', () => {
     const first = set(op({ op: 'add', title: 'Guitar', date: '2027-01-05', time: '11:00', minutes: 60 }))
     const one = build(first)

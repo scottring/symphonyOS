@@ -69,7 +69,7 @@ function opFor(item: TimelineItem, ops: readonly ChangeOp[], ymd: string): Chang
     const id = item.id.replace(/^task-/, '')
     return ops.find((o) => o.taskId === id || o.fromTaskId === id)
   }
-  if (item.type === 'event') return ops.find((o) => o.op === 'event_move' && `event-${o.eventId}` === item.id)
+  if (item.type === 'event') return ops.find((o) => (o.op === 'event_move' || o.op === 'event_cancel') && `event-${o.eventId}` === item.id)
   const id = routineIdOfRow(item.id)
   return id ? ops.find((o) => o.routineId === id && o.op.startsWith('routine_') && o.date === ymd) : undefined
 }
@@ -79,7 +79,7 @@ function landing(op: ChangeOp, ymd: string): { on: boolean; time?: string } | nu
   switch (op.op) {
     case 'place': case 'add': case 'event_move': return { on: op.date === ymd, ...(op.time ? { time: op.time } : {}) }
     case 'routine_move': return { on: op.toDate === ymd, ...(op.time ? { time: op.time } : {}) }
-    case 'unplace': case 'someday': case 'talk': case 'routine_skip': return { on: false }
+    case 'unplace': case 'someday': case 'talk': case 'routine_skip': case 'event_cancel': return { on: false }
     default: return null
   }
 }

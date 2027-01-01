@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CANVAS_WRITE_TOOLS } from './canvasEvents'
 import { changeSetFromInput } from './changeSet'
-import { LIVE_DAY_TOOLS, liveDayBackground, liveDayFrom, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
+import { LIVE_DAY_TOOLS, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
 
 type Row = Record<string, unknown>
 /** Enough of the query builder for these reads; records what was asked. */
@@ -30,6 +30,7 @@ const note = (over: Row): Row => ({ id: ID, user_id: 'me', source: 'vault', upda
 describe('live day', () => {
   it('only a real date, and only on a plain turn', () => {
     expect(liveDayFrom({ date: '2027-01-05' }, true)).toEqual({ date: '2027-01-05' })
+    expect(liveDayFrom({ date: '2027-01-05', cancels: true }, true)).toEqual({ date: '2027-01-05', cancels: true })
     expect(liveDayFrom({ date: '2027-01-05' }, false)).toBeNull()
     expect(liveDayFrom({ date: '2027-02-31' }, true)).toBeNull()
     expect(liveDayFrom(undefined, true)).toBeNull()
@@ -104,6 +105,19 @@ describe('event_move and minutes', () => {
     expect(await go({ all_day: true })).toHaveProperty('error')
     expect(await go({}, { time: '14:00' })).toHaveProperty('error')
     expect(await go({}, { time: '14:00', minutes: 30 })).toHaveProperty('set')
+  })
+  it('takes an appointment off by its real id, all-day ones too, and never someone else’s', async () => {
+    const cancel = (e: Row) => resolveEventMoves(fakeDb([{ ...event, ...e }]).db, 'me', draft({ op: 'event_cancel', date: undefined, time: undefined }), 'America/New_York')
+    const r = await cancel({})
+    expect('set' in r && r.set.ops[0]).toMatchObject({ op: 'event_cancel', title: 'Tax call', eventId: 'g2', calendarId: 'cal', seen: '2027-01-05T19:00:00.000Z' })
+    const day = await cancel({ all_day: true })
+    expect('set' in day && day.set.ops[0].seen).toBeUndefined()
+    expect(await cancel({ user_id: 'other' })).toHaveProperty('error')
+  })
+  it('only an app that can take one off is told how', () => {
+    expect(liveDayPrefix({ date: '2027-01-05' }, '')).not.toContain('event_cancel')
+    expect(liveDayPrefix({ date: '2027-01-05', cancels: true }, '')).toContain('event_cancel')
+    expect(readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')).toContain("!live?.cancels && parsed.set.ops.some((o) => o.op === 'event_cancel')")
   })
   it('checks minutes', () => {
     const add = (o: Row) => changeSetFromInput({ title: 'Day', ops: [{ op: 'add', title: 'Guitar', date: '2027-01-05', ...o }] }, 'k')

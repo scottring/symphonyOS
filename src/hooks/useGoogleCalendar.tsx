@@ -195,6 +195,8 @@ interface GoogleCalendarContextValue {
   updateEvent: (params: UpdateEventParams) => Promise<void>
   moveEvent: (params: MoveEventParams) => Promise<void>
   deleteEvent: (params: DeleteEventParams) => Promise<void>
+  /** Bring back one deleted event, the same one with its people and notes. */
+  undeleteEvent: (params: { eventId: string; calendarId?: string }) => Promise<void>
   /** Optimistically remove an event from the local cache (caller orchestrates undo). */
   removeEventLocal: (eventId: string) => void
   /** Restore a previously-removed event into the local cache (used by undo). */
@@ -806,6 +808,16 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const undeleteEvent = useCallback(async ({ eventId, calendarId }: { eventId: string; calendarId?: string }): Promise<void> => {
+    const { data, error } = await supabase.functions.invoke('google-calendar-delete-event', {
+      body: { eventId, calendarId: calendarId || 'primary', restore: true },
+    })
+    if (error) throw error
+    if (data?.error) throw new Error(data.error)
+    // A server that does not know "restore" yet would have deleted it instead.
+    if (!data?.restored) throw new Error('The event was not brought back')
+  }, [])
+
   // Delete an event (or recurring series) via Google Calendar.
   // Throws CalendarReconnectError if permissions are expired.
   const deleteEvent = useCallback(async (params: DeleteEventParams): Promise<void> => {
@@ -938,6 +950,7 @@ export function GoogleCalendarProvider({ children }: { children: ReactNode }) {
     updateEvent,
     moveEvent,
     deleteEvent,
+    undeleteEvent,
     removeEventLocal,
     restoreEventLocal,
     defaultCalendarId,

@@ -178,6 +178,20 @@ describe('Google fetchers', () => {
     warn.mockRestore()
   })
 
+  it('says a calendar was read in full only when it was', async () => {
+    const range = { start: '2026-09-01T00:00:00.000Z', end: '2026-12-01T00:00:00.000Z' }
+    const go = async (...replies: Response[]) => {
+      const whole = vi.fn()
+      await fetchGoogleEvents('tok', calendar, 'u1', range, (async () => replies.shift()!) as unknown as typeof fetch, whole)
+      return whole.mock.calls.length
+    }
+    const reply = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status })
+    expect(await go(reply({ items: [] }))).toBe(1)
+    expect(await go(reply({ items: [], nextPageToken: 'p2' }), reply({ items: [] }))).toBe(1)
+    expect(await go(reply({ items: [], nextPageToken: 'p2' }), reply({ error: { message: 'busy' } }, 503))).toBe(0)
+    expect(await go(reply({}, 500))).toBe(0)
+  })
+
   it('an API error on one calendar yields no events for it, not a thrown request', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ error: { message: 'Not Found' } }), { status: 404 }))
     const events = await fetchGoogleEvents(

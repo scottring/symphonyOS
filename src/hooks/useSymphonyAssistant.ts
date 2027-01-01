@@ -26,7 +26,7 @@ export interface UseSymphonyAssistantOptions {
   /** The planning session and step the conversation is inside (sent every turn). */
   sessionContext?: AssistantSessionContext
   /** The day being talked through as pictures: its draft is drawn as it is made. */
-  liveDay?: { date: string }
+  liveDay?: { date: string; cancels?: boolean }
   /** Persist conversations to chat_sessions under this entity_type (e.g.
    *  'symphony_rail', 'task'). Omit only for truly ephemeral chats. */
   persistKey?: string

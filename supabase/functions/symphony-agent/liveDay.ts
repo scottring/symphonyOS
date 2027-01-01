@@ -39,15 +39,19 @@ export const LIVE_DAY_TOOLS: ReadonlySet<string> = new Set([
   'symphony_read_school_digest', 'symphony_read_choices', 'symphony_search_email', 'symphony_read_email_thread',
 ])
 
-export interface LiveDay { date: string }
+export interface LiveDay {
+  date: string
+  /** This app can take an appointment off the calendar. An older one can't draw or save that. */
+  cancels?: boolean
+}
 
 /** The day being talked through, or null when this is any other turn. */
 export function liveDayFrom(raw: unknown, plain: boolean): LiveDay | null {
   if (!plain || !raw || typeof raw !== 'object') return null
-  const date = (raw as Record<string, unknown>).date
+  const { date, cancels } = raw as Record<string, unknown>
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null
   const d = new Date(`${date}T12:00:00Z`)
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date ? null : { date }
+  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== date ? null : { date, ...(cancels === true ? { cancels: true } : {}) }
 }
 
 export function toolsForLiveDay<T extends { name?: string }>(tools: readonly T[], live: boolean): readonly T[] {
@@ -98,9 +102,12 @@ export async function liveDayBackground(db: Db, userId: string, date: string, to
   }
 }
 
+const CANCEL_LINE = `
+(An appointment that isn't happening comes off their calendar with event_cancel and its event_id. "Grandma isn't coming", "skip the call", "that's cancelled": draft it straight away. A repeating one comes off this once only. If others are on it, say in a few words that they aren't told. If it is no longer in symphony_list_events, it is already off: say that.)`
+
 export function liveDayPrefix(live: LiveDay, background: string): string {
   const day = new Date(`${live.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-  return `\n(The day on screen is ${day}, ${live.date}. "The day" and times without a day mean this one.)${background}`
+  return `\n(The day on screen is ${day}, ${live.date}. "The day" and times without a day mean this one.)${live.cancels ? CANCEL_LINE : ''}${background}`
 }
 
 /** symphony_read_note: the caller's own login decides what can be read. */
@@ -136,19 +143,25 @@ export async function readNote(db: Db, input: Record<string, unknown>, sources: 
   return `${titleOf(n)}${n.updated_at ? ` (updated ${n.updated_at.slice(0, 10)})` : ''}\n${part}${more}`
 }
 
-/** Fill in the appointments a draft moves, from the person's own calendar:
+/** Fill in the appointments a draft moves or takes off, from the person's own calendar:
  *  the real title, where it lives and when it is now. Anyone else's
  *  appointment, an all-day one, or one already there is refused. */
 export async function resolveEventMoves(db: Db, userId: string, set: ChangeSet, timeZone: string): Promise<{ set: ChangeSet } | { error: string }> {
   const ops: ChangeSet['ops'] = []
   const moved = new Set<string>()
   for (const op of set.ops) {
-    if (op.op !== 'event_move') { ops.push(op); continue }
+    if (op.op !== 'event_move' && op.op !== 'event_cancel') { ops.push(op); continue }
     const found = await findEvent(db, userId, op.eventId ?? '')
     if ('error' in found) return { error: found.error.replace(/^Error: /, '') }
     const e = found.event
     if (moved.has(e.google_event_id)) return { error: `"${e.title}" is in the list twice. Send one op per appointment.` }
     moved.add(e.google_event_id)
+    if (op.op === 'event_cancel') {
+      // An all-day one has no time to check it against later.
+      const at = e.all_day ? NaN : Date.parse(e.start_time)
+      ops.push({ ...op, title: e.title, eventId: e.google_event_id, ...(e.calendar_id ? { calendarId: e.calendar_id } : {}), ...(Number.isNaN(at) ? {} : { seen: new Date(at).toISOString() }) })
+      continue
+    }
     if (e.all_day) return { error: `"${e.title}" is an all-day event, which can't be moved here. Leave it out and say so.` }
     const start = Date.parse(e.start_time), end = Date.parse(e.end_time)
     if (!(end > start)) return { error: `"${e.title}" has no usable times, so it can't be moved here. Leave it out and say so.` }

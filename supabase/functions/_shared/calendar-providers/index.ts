@@ -85,7 +85,7 @@ const adapters: Record<
   CalendarProvider,
   {
     calendars: (token: string, fetchImpl: typeof fetch) => Promise<NormalizedCalendar[]>
-    events: (token: string, cal: NormalizedCalendar, userId: string, range: Range, fetchImpl: typeof fetch) => Promise<NormalizedEvent[]>
+    events: (token: string, cal: NormalizedCalendar, userId: string, range: Range, fetchImpl: typeof fetch, onWhole?: () => void) => Promise<NormalizedEvent[]>
   }
 > = {
   google: { calendars: fetchGoogleCalendars, events: fetchGoogleEvents },
@@ -165,13 +165,15 @@ export async function fetchEventsAcross(
   userId: string,
   range: Range,
   fetchImpl: typeof fetch = fetch,
+  /** Filled with the calendars whose every event in the range was read. */
+  whole?: Set<string>,
 ): Promise<NormalizedEvent[]> {
   const perCalendar = await Promise.all(
     calendars.map(async (calendar) => {
       const key = calendar.connectionId ?? calendar.provider
       const token = opened.tokens[key]
       if (!token) return [] as NormalizedEvent[]
-      const events = await adapters[calendar.provider].events(token, calendar, userId, range, fetchImpl)
+      const events = await adapters[calendar.provider].events(token, calendar, userId, range, fetchImpl, () => whole?.add(calendar.id))
       return events.map((e) => ({ ...e, connection_id: key }))
     }),
   )

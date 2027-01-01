@@ -92,6 +92,8 @@ interface DeleteEventRequest {
   calendarId?: string
   /** If true, delete the entire recurring series (parent event). Otherwise delete only this instance. */
   deleteSeries?: boolean
+  /** Undo: bring this one deleted event back as it was, same id. Google only. */
+  restore?: boolean
 }
 
 serve(async (req) => {
@@ -144,6 +146,13 @@ serve(async (req) => {
     let accessToken = connection.access_token
     let targetEventId = eventId
 
+    if (body.restore === true && connection.provider === 'microsoft') {
+      return new Response(JSON.stringify({ error: 'An Outlook event can only be brought back in Outlook, from Deleted Items.' }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (connection.provider === 'microsoft') {
       try {
         accessToken = await ensureFreshAccessToken(supabaseAdmin as unknown as AdminLike, connection, readProviderEnv((n) => Deno.env.get(n)))
@@ -183,6 +192,21 @@ serve(async (req) => {
         }
         throw err
       }
+    }
+
+    // Google keeps a deleted event as "cancelled" and brings the same one back,
+    // with its people and notes, when it is confirmed again.
+    if (body.restore === true) {
+      const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`, {
+        method: 'PATCH',
+        headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'confirmed' }),
+      })
+      if (!res.ok) console.error('Google Calendar restore failed:', res.status, await res.text())
+      return new Response(JSON.stringify(res.ok ? { ok: true, eventId, restored: true } : { error: 'Could not bring the event back', statusCode: res.status }), {
+        status: 200,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     // For series deletes, look up the recurring parent and target that ID.

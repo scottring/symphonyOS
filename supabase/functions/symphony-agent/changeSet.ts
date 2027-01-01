@@ -31,7 +31,7 @@ export type EventOpKind = 'event_log' | 'event_plan'
 export type LogKind = 'call' | 'visit' | 'message' | 'meeting' | 'note'
 /** An appointment on the person's real calendar, moved with a day's draft.
  *  Only while their live day is open (liveDay.ts): no other page can save it. */
-export type CalendarOpKind = 'event_move'
+export type CalendarOpKind = 'event_move' | 'event_cancel'
 export type ChangeOpKind = TaskOpKind | RoutineOpKind | PlanOpKind | ChoiceOpKind | CalendarOpKind
 /** Mirrors src/types/choice.ts. */
 export type OptionStatus = 'considering' | 'contacted' | 'heard_back' | 'ruled_out' | 'chosen'
@@ -193,7 +193,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TASK_KINDS: readonly TaskOpKind[] = ['place', 'unplace', 'add', 'someday', 'assign', 'done', 'merge', 'talk']
 const ROUTINE_KINDS: readonly RoutineOpKind[] = ['routine_skip', 'routine_move', 'routine_who', 'routine_change', 'routine_rest', 'routine_add']
 const PLAN_KINDS: readonly PlanOpKind[] = ['plan_add', 'plan_carry', 'plan_let_go', 'plan_done']
-export const OP_KINDS: readonly ChangeOpKind[] = [...TASK_KINDS, ...ROUTINE_KINDS, ...PLAN_KINDS, 'event_move']
+export const OP_KINDS: readonly ChangeOpKind[] = [...TASK_KINDS, ...ROUTINE_KINDS, ...PLAN_KINDS, 'event_move', 'event_cancel']
 const KINDS = new Set<ChangeOpKind>(OP_KINDS)
 const THIS_WEEK = new Set<ChangeOpKind>(['routine_skip', 'routine_move', 'routine_who'])
 const LASTING = new Set<ChangeOpKind>(['routine_change', 'routine_rest'])
@@ -278,11 +278,12 @@ export function changeSetFromInput(input: Record<string, unknown>, key: string, 
       if (typeof o.time !== 'string') return { error: `Op ${i + 1}: minutes needs a time too` }
       base.minutes = o.minutes
     }
-    if (op === 'event_move') {
+    if (op === 'event_move' || op === 'event_cancel') {
       const id = typeof o.event_id === 'string' ? o.event_id.trim() : ''
-      if (!id) return { error: `Op ${i + 1}: event_move needs event_id, from symphony_list_events` }
+      if (!id) return { error: `Op ${i + 1}: ${op} needs event_id, from symphony_list_events` }
       if (touched.has(id)) return { error: `Op ${i + 1}: this appointment already has an op in the list. Send one op per appointment.` }
       touched.add(id)
+      if (op === 'event_cancel') { ops.push({ ...base, eventId: id }); continue }
       const date = realDate(o.date)
       const time = realTime(o.time)
       if (!date || !time) return { error: `Op ${i + 1}: event_move needs the new date (YYYY-MM-DD) and time (HH:MM, 24-hour)` }
@@ -773,7 +774,7 @@ export const PROPOSE_CHANGES_TOOL = {
           type: 'object',
           properties: {
             op: { type: 'string', enum: OP_KINDS.filter((k) => !k.startsWith('plan_')) },
-            event_id: { type: 'string', description: 'event_move: the calendar event\'s id from symphony_list_events. event_move moves one appointment to a new date and time; use it only when told the live day is open.' },
+            event_id: { type: 'string', description: 'event_move, event_cancel: the calendar event\'s id from symphony_list_events. event_cancel takes one appointment off their calendar because it is not happening, under the same rule. event_move moves one appointment to a new date and time; use it only when told the live day is open.' },
             minutes: { type: 'number', description: 'place, add, event_move with a time: how long it takes, when the person says or it is plain (an hour of guitar = 60). For event_move leave it out to keep the length.' },
             task_id: { type: 'string', description: 'Existing task id (task ops except add; for merge, the task kept)' },
             from_task_id: { type: 'string', description: 'merge: the duplicate task that closes into task_id' },

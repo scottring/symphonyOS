@@ -297,7 +297,7 @@ function ShellLayoutInner({ children }: Props) {
   // Talking through one day as pictures (/today?live=1): the page draws the
   // conversation beside the day, and every change waits on the draft.
   const liveDate = liveDayAt(location.pathname, location.search, localYmd(new Date()));
-  const liveDay = useMemo(() => (liveDate ? { date: liveDate } : undefined), [liveDate]);
+  const liveDay = useMemo(() => (liveDate ? { date: liveDate, cancels: true } : undefined), [liveDate]);
   const live = !!liveDay;
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
   const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {
@@ -488,7 +488,7 @@ function ShellLayoutInner({ children }: Props) {
   const latestTasks = useRef(tasks);
   useEffect(() => { latestTasks.current = tasks; }, [tasks]);
   const sessionLevel = guided?.level;
-  const { events: calendarEvents, updateEvent: updateCalendarEvent } = useGoogleCalendar();
+  const { events: calendarEvents, updateEvent: updateCalendarEvent, deleteEvent: deleteCalendarEvent, undeleteEvent, removeEventLocal, restoreEventLocal } = useGoogleCalendar();
   const applyChanges = useCallback(async (set: ChangeSet) => {
     const result = await applyWithCalendar(set, (rest) => applyReviewedChange(rest, {
       // A let-go item is still a row a card can place and bring back.
@@ -522,13 +522,19 @@ function ShellLayoutInner({ children }: Props) {
       latest: () => ({ tasks: latestTasks.current, routines: canvasRoutines }),
     }, reviewedWriter), {
       update: updateCalendarEvent,
+      cancel: async (e) => { await deleteCalendarEvent(e); removeEventLocal(e.eventId); },
+      restore: async (e) => {
+        await undeleteEvent(e);
+        const was = calendarEvents.find((x) => eventItemKey(x) === e.eventId);
+        if (was) restoreEventLocal(was);
+      },
       startOf: (id) => { const ev = calendarEvents.find((e) => eventItemKey(e) === id); const at = ev && (ev.start_time || ev.startTime); return at ? new Date(at) : undefined; },
     });
     // A guided session hears that a card was applied (Week: planned once
     // something is applied at its choosing step).
     if (result.ok) guidedLatest.current?.onApplied?.();
     return result;
-  }, [reviewedWriter, tasks, letGoTasks, updateTask, deleteTask, addTask, completeTask, toggleTask, canvasRoutines, updateRoutine, deleteRoutine, addRoutine, skipInstance, undoInstanceDone, reschedule, undoReschedule, setOccurrenceAssignee, soleDomain, goals, addGoal, updateGoal, deleteGoal, keepForward, dropCommitment, choiceWriters, sessionLevel, updateCalendarEvent, calendarEvents]);
+  }, [reviewedWriter, tasks, letGoTasks, updateTask, deleteTask, addTask, completeTask, toggleTask, canvasRoutines, updateRoutine, deleteRoutine, addRoutine, skipInstance, undoInstanceDone, reschedule, undoReschedule, setOccurrenceAssignee, soleDomain, goals, addGoal, updateGoal, deleteGoal, keepForward, dropCommitment, choiceWriters, sessionLevel, updateCalendarEvent, deleteCalendarEvent, undeleteEvent, removeEventLocal, restoreEventLocal, calendarEvents]);
   const canvasRefetch = useCallback(() => { window.dispatchEvent(new Event('symphony-plan-updated')); return Promise.all([refetch(), refetchRoutines()]); }, [refetch, refetchRoutines]);
   // School review saves happen in Settings. Refresh the mounted planning
   // data immediately, including when the realtime socket has gone to sleep.
