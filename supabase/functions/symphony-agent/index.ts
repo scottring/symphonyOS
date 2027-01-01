@@ -1515,13 +1515,24 @@ Deno.serve(async (req) => {
     if (surface !== null) return json({ error: 'Not on a display' }, 403)
     const ask = kidDayAsk(body)
     if (!ask) return json({ error: 'A day and something said are required' }, 400)
-    const res = await paidFetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-      body: JSON.stringify(kidDayRequest(ask, MODEL)),
-    }).catch(() => null)
-    const drawn = res?.ok ? kidDayFromReply(await res.json().catch(() => null)) : null
-    return drawn ? json(drawn) : json({ error: 'No day came back' }, 502)
+    const request = JSON.stringify(kidDayRequest(ask, MODEL))
+    // Asked again once if it answered in words instead of a day.
+    for (let n = 0; n < 2; n++) {
+      const res = await paidFetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: request,
+      }).catch(() => null)
+      if (!res?.ok) {
+        console.error('kid_day: model call failed', res?.status ?? 'no response', res ? (await res.text().catch(() => '')).slice(0, 300) : '')
+        break
+      }
+      const reply = await res.json().catch(() => null)
+      const drawn = kidDayFromReply(reply)
+      if (drawn) return json(drawn)
+      console.error('kid_day: no day in the reply', reply?.stop_reason)
+    }
+    return json({ error: 'No day came back' }, 502)
   }
   // Every tool reads and writes through this client. On the wall it is fenced
   // to the household's family layer; elsewhere it IS the user's client.
