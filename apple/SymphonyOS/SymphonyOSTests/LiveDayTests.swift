@@ -84,7 +84,7 @@ final class LiveDayTests: XCTestCase {
     func testTheRequestIsALiveDayAndNeverTheOneThatSaves() throws {
         let note = SymphonyAgent.DraftNote(draft(op("add", "Guitar") { $0.time = "11:00" }), state: "pending")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: SymphonyAgent.liveBody(messages: [.init(role: "user", content: "hi")], memberId: nil, date: day, note: note, turnId: UUID())) as? [String: Any])
-        XCTAssertNil(body["cards"]); XCTAssertEqual((body["liveDay"] as? [String: String])?["date"], "2027-01-05")
+        XCTAssertNil(body["cards"]); XCTAssertEqual((body["liveDay"] as? [String: Any])?["date"] as? String, "2027-01-05"); XCTAssertEqual((body["liveDay"] as? [String: Any])?["kids"] as? Bool, true)
         XCTAssertEqual((body["changeCard"] as? [String: Any])?["state"] as? String, "pending")
     }
 
@@ -260,5 +260,111 @@ final class LiveDaySaveTests: XCTestCase {
         let w = Wire()
         let out = await saver(w).save(draft(op("add"), op("merge")))
         XCTAssertEqual(out, .failed); XCTAssertTrue(w.calls.isEmpty)
+    }
+}
+
+/// A kid's day on the parent's draft: every word shown, one Save for both, minutes never lowered.
+@MainActor
+final class LiveKidTests: XCTestCase {
+    private final class Wire: LiveDayWire, @unchecked Sendable {
+        struct Call { let method, table: String; let query: [String: String]; let body: [String: Any] }
+        var calls: [Call] = []
+        var tables: [String: String] = [:]
+        var trouble: (Call) throws -> Void = { _ in }
+        func ask(_ method: String, _ path: String, query: [URLQueryItem], headers: [String: String], body: Data?) async throws -> Data {
+            let call = Call(method: method, table: path.components(separatedBy: "/").last!, query: Dictionary(query.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a }),
+                            body: body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:])
+            calls.append(call)
+            try trouble(call)
+            switch call.table {
+            case "begin_reviewed_change": return Data(#"{"id":"C","attempt":"A","status":"open","fresh":true}"#.utf8)
+            case "undo_reviewed_change": return Data("true".utf8)
+            case "finish_reviewed_change": return Data("{}".utf8)
+            default: return Data((method == "GET" ? tables[call.table] ?? "[]" : #"[{"id":"x"}]"#).utf8)
+            }
+        }
+        var writes: [String] { calls.filter { $0.method != "GET" }.map { "\($0.method) \($0.table)" } }
+    }
+    private let today = "2027-01-05"
+    private let noon = PlanCalendar.calendar.date(from: DateComponents(year: 2027, month: 1, day: 5, hour: 12))!
+    private let snack = LiveKid.Part(id: "b1", start: "15:30", what: "Snack", goal: "I sit down.", earns: true)
+    private let dinner = LiveKid.Part(id: "b2", start: "18:30", what: "Dinner", goal: "I stay.", earns: true)
+    private func plan(_ parts: [LiveKid.Part], _ marks: [String: Int] = [:]) -> LiveKid.Plan { .init(blocks: parts, tomorrow: "", earnsFor: today, marks: marks) }
+    private var later: LiveKid.Part { var d = dinner; d.start = "19:00"; return d }
+    private func kid(_ was: LiveKid.Plan?, _ now: LiveKid.Plan) -> LiveKid { LiveKid(kind: "day", kidId: "liam", kidName: "Liam", owner: "o", day: today, plan: now, planWas: was) }
+    private var moved: LiveKid { kid(plan([snack, dinner]), plan([snack, later])) }
+    private func op(_ k: LiveKid) -> LiveChange { LiveChange(key: "k-\(k.kind)", op: "kid_\(k.kind)", title: "Liam’s day, today", kid: k) }
+    private var add: LiveChange { LiveChange(key: "a", op: "add", title: "Dinner", date: today, time: "19:00") }
+    private func draft(_ ops: LiveChange...) -> LiveDraft { LiveDraft(key: "d", title: "T", ops: ops) }
+    private func saver(_ w: Wire) -> LiveDaySave { LiveDaySave(wire: w, userId: UUID(), now: { [noon] in noon }) }
+    private func saved(_ parts: [LiveKid.Part]) -> String {
+        let blocks = String(decoding: try! JSONEncoder().encode(parts), as: UTF8.self)
+        return #"[{"blocks":\#(blocks),"earns_for":"\#(today)","tomorrow":""}]"#
+    }
+
+    func testAKidsChangeStandsInThePictureAndNeedsEveryWordShown() {
+        let note = LiveKid(kind: "note", kidId: "liam", kidName: "Liam", owner: "o", day: today, note: "Ana was here.")
+        let d = draft(op(moved), op(note))
+        let kids = [LiveKidDay(id: "liam", name: "Liam", room: "eroom", plan: plan([snack, dinner]))]
+        let day = LiveDay.make(day: noon, items: [], draft: d, kids: kids, today: noon)
+        XCTAssertEqual(day.cards.map(\.title), ["Dinner"]); XCTAssertEqual(day.cards.first?.tag, "Liam · Was 6:30"); XCTAssertEqual(day.cards.first?.detail, "I stay.")
+        XCTAssertTrue(day.also.isEmpty); XCTAssertEqual(day.kids.map(\.hidden), [true]); XCTAssertEqual(day.kids.first?.lines, ["Ana was here."])
+        XCTAssertEqual(LiveDay.make(day: noon, items: [], draft: d, kids: kids, allKids: true, today: noon).cards.map(\.title), ["Snack", "Dinner"])
+        XCTAssertEqual(d.tablets, ["Liam"]); XCTAssertTrue(d.beyondPhone.isEmpty); XCTAssertEqual(draft(op(note)).tablets, [])
+        let tomorrow = LiveDay.make(day: PlanCalendar.addDays(noon, 1), items: [], draft: draft(op(moved)), kids: kids, today: noon)
+        XCTAssertEqual(tomorrow.kids.first?.lines, ["7:00 Dinner: I stay. (Was 6:30)"])
+    }
+
+    func testOnlyAWaitingKidsChangeGoesBackWholeAndItReadsFromTheStream() throws {
+        XCTAssertEqual(SymphonyAgent.DraftNote(draft(op(moved)), state: "pending").kids, [moved]); XCTAssertNil(SymphonyAgent.DraftNote(draft(op(moved)), state: "approved").kids)
+        let line = #"data: {"type":"change_set","set":{"key":"k","title":"T","ops":[{"key":"k:kid0","op":"kid_day","title":"Liam’s day","kid":{"kind":"day","kidId":"liam","kidName":"Liam","owner":"o","day":"2027-01-05","plan":{"blocks":[{"id":"b1","start":"15:30","what":"Snack","goal":"I sit down.","earns":true}],"tomorrow":"","earnsFor":"2027-01-05","marks":{"b1":20}}}}]}}"#
+        let k = try XCTUnwrap(SymphonyAgent.draft(line: line)?.ops.first?.kid)
+        XCTAssertEqual(k.plan, plan([snack], ["b1": 20])); XCTAssertNil(k.planWas); XCTAssertEqual(k.changes.first?.tag, "New · 20 minutes earned")
+    }
+
+    func testTheKidsPartIsSavedLastAndTheJournalNeverSeesIt() async throws {
+        let w = Wire(); w.tables["kid_days"] = saved([snack, dinner])
+        guard case .saved(let r) = await saver(w).save(draft(op(moved), add)) else { return XCTFail() }
+        XCTAssertEqual(w.writes, ["POST begin_reviewed_change", "POST tasks", "POST finish_reviewed_change", "POST kid_days"])
+        XCTAssertFalse("\(w.calls.first { $0.table == "begin_reviewed_change" }!.body)".contains("Liam"))
+        let row = try XCTUnwrap(w.calls.last?.body)
+        XCTAssertEqual((row["blocks"] as? [[String: Any]])?.last?["start"] as? String, "19:00"); XCTAssertEqual(row["user_id"] as? String, "o")
+        w.calls = []; w.tables["kid_days"] = saved([snack, later])
+        let back = await saver(w).undo(r)
+        XCTAssertTrue(back); XCTAssertEqual(w.writes, ["POST kid_days", "POST undo_reviewed_change"])
+        XCTAssertEqual((w.calls.first { $0.method == "POST" }?.body["blocks"] as? [[String: Any]])?.last?["start"] as? String, "18:30")
+    }
+
+    func testAKidsDayChangedSinceSavesNothing() async {
+        let w = Wire(); var other = dinner; other.what = "Pizza"; w.tables["kid_days"] = saved([snack, other])
+        let out = await saver(w).save(draft(add, op(moved)))
+        XCTAssertEqual(out, .stale("Liam’s day, today")); XCTAssertTrue(w.writes.isEmpty)
+    }
+
+    func testARefusedTabletPutsTheParentsPartBackToo() async {
+        let w = Wire(); w.tables["kid_days"] = saved([snack, dinner])
+        w.trouble = { if $0.method == "POST" && $0.table == "kid_days" { throw LiveDaySave.Refused(status: 403) } }
+        let out = await saver(w).save(draft(add, op(moved)))
+        XCTAssertEqual(out, .failed); XCTAssertEqual(w.writes.last, "POST undo_reviewed_change")
+    }
+
+    func testMinutesAreNeverLoweredAndUndoKeepsADaySomeoneHasMarked() async {
+        let w = Wire(); w.tables["kid_days"] = saved([snack]); w.tables["kid_day_marks"] = #"[{"block_id":"b1","minutes":20}]"#
+        let ten = kid(plan([snack]), plan([snack], ["b1": 10]))
+        _ = await saver(w).save(draft(op(ten)))
+        XCTAssertTrue(w.writes.isEmpty)
+        // A new day, then twenty minutes given on it: Undo leaves it on the tablet.
+        let back = await saver(w).undo(.init(kids: [kid(nil, plan([snack]))]))
+        XCTAssertFalse(back); XCTAssertTrue(w.writes.isEmpty)
+    }
+
+    func testWordsToSayToAKidAndWordsThatEndListening() {
+        let s = SayTo("Sit near him.\n\n**Say to Liam:** “I’m right here. Three slow breaths.”")
+        XCTAssertEqual(s?.name, "Liam"); XCTAssertEqual(s?.words, "I’m right here. Three slow breaths."); XCTAssertNil(SayTo("I would say to wait."))
+        XCTAssertEqual(LiveKidDay.room(for: "Shower, then tidy my room", own: "eroom"), "ubath"); XCTAssertEqual(LiveKidDay.room(for: "Bedtime", own: "eroom"), "eroom")
+        XCTAssertEqual(LiveKidDay(id: "l", name: "Liam", room: "kroom", plan: plan([snack, dinner])).line(now: "16:00"), "Snack now. Dinner at 6:30")
+        #if os(iOS)
+        XCTAssertTrue(LiveEar.isStop("Okay, that’s all for now.")); XCTAssertFalse(LiveEar.isStop("stop listening to the radio at 5"))
+        #endif
     }
 }

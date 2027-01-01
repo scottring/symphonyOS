@@ -28,6 +28,8 @@ struct LiveChange: Codable, Equatable {
     var areaId: String?
     /// Symphony needs an answer before this one can be saved.
     var question: String?
+    /// A kid's day, deal or note, in the exact words.
+    var kid: LiveKid?
 
     /// The local moment it lands on; midnight when it has no time.
     static func moment(_ ymd: String?, _ time: String?) -> Date? {
@@ -50,7 +52,14 @@ struct LiveDraft: Decodable, Equatable {
     /// What the phone knows how to save. Anything else is said plainly and the whole draft waits:
     /// half a day is never saved.
     static let saves: Set<String> = ["place", "add", "unplace", "someday", "assign", "done", "event_move", "routine_skip", "routine_move", "routine_who"]
-    var beyondPhone: [LiveChange] { ready.filter { !Self.saves.contains($0.op) } }
+    var beyondPhone: [LiveChange] { ready.filter { $0.kid.map { !LiveKid.kinds.contains($0.kind) } ?? !Self.saves.contains($0.op) } }
+
+    /// Whose tablet it reaches: a note never does, a day or a deal does.
+    var tablets: [String] {
+        var out: [String] = []
+        for k in ready.compactMap(\.kid) where k.kind != "note" && !out.contains(k.kidName) { out.append(k.kidName) }
+        return out
+    }
 
     /// Where its new things stand, for the next draft's "Moved from".
     var addTimes: [String: String] {
@@ -78,6 +87,8 @@ struct LiveDay: Equatable {
         let done: Bool
         let tone: Tone?
         let tag: String?
+        /// A kid's part of the day, not the person's own.
+        var kid: String?
     }
     struct Gap: Equatable { let id: String; let start: Date; let end: Date }
     enum Row: Identifiable, Equatable {
@@ -92,6 +103,8 @@ struct LiveDay: Equatable {
     var rows: [Row] = []
     var loose: [Loose] = []
     var also: [Also] = []
+    /// What the draft says for a kid besides the cards, in full.
+    var kids: [LiveKid.Note] = []
 
     var cards: [Card] { rows.compactMap { if case .card(let c) = $0 { c } else { nil } } }
 
@@ -130,9 +143,10 @@ struct LiveDay: Equatable {
     }
 
     /// `places`: where each task hangs in the town, by its id. `before`: `addTimes` of the draft before this one.
-    static func make(day: Date, items: [TimelineItem], draft: LiveDraft?, places: [UUID: String] = [:], before: [String: String] = [:]) -> LiveDay {
+    static func make(day: Date, items: [TimelineItem], draft: LiveDraft?, places: [UUID: String] = [:], before: [String: String] = [:],
+                     kids: [LiveKidDay] = [], allKids: Bool = false, today: Date = Date()) -> LiveDay {
         let ymd = PlanCalendar.ymd(day)
-        let ops = draft?.ops ?? []
+        let all = draft?.ops ?? [], ops = all.filter { $0.kid == nil }
         var out = LiveDay()
         var timed: [Timed] = []
         var shown: Set<String> = []
@@ -214,11 +228,12 @@ struct LiveDay: Equatable {
             if let last, c.start.timeIntervalSince(last.end) >= 3600 { gaps.append(.open(Gap(id: "open-\(last.id)", start: last.end, end: c.start))) }
             if last == nil || c.end > last!.end { last = c }
         }
-        out.rows = (cards.map(Row.card) + gaps).enumerated()
+        out.rows = ((cards + LiveKid.cards(all, on: ymd, kids: kids, all: allKids)).map(Row.card) + gaps).enumerated()
             .sorted { ($0.element.start, $0.element.order, $0.offset) < ($1.element.start, $1.element.order, $1.offset) }.map(\.element)
         out.also = ops.filter { !shown.contains($0.key) }.map {
             Also(id: $0.key, title: $0.op == "merge" ? "\($0.fromTitle ?? "Another task") + \($0.title)" : $0.title, where_: $0.question ?? destination($0, on: ymd))
         }
+        out.kids = all.compactMap { op in op.question == nil ? op.kid?.said(on: ymd, key: op.key, today: PlanCalendar.ymd(today)) : nil }
         return out
     }
 
@@ -248,6 +263,7 @@ struct LiveDay: Equatable {
             let said = at.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
             return t == nil ? said : "\(said) at \(TodayWords.clock(at))"
         }
+        if let kid = op.kid { return kid.lines.joined(separator: " · ") }
         switch op.op {
         case "place", "event_move", "add": return day(op.date, op.time)
         case "routine_move": return day(op.toDate, op.time)

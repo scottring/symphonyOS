@@ -66,6 +66,7 @@ struct TownShell: View {
     @State private var showControl = false
     @State private var talk = LiveDayTalk()
     @State private var talking = false
+    @State private var kidDays: [LiveKidDay] = []
     @AppStorage(TownWho.key) private var whose = ""
     /// The phone's list over the town: just what's lit, or pulled up.
     @State private var sheetUp = false
@@ -634,9 +635,24 @@ struct TownShell: View {
         LiveDayPage(talk: talk, services: liveServices, date: date, items: day.timelineItems,
                     places: Dictionary(uniqueKeysWithValues: tasks.compactMap { t in t.place.map { (t.id, $0) } }),
                     dinner: domain == nil || domain == "family" ? dinners.dinner(on: date)?.title : nil,
+                    kids: kidDays,
                     calendar: calendar.items(for: date) == nil ? .loading : .ready, userId: userId,
                     onStep: { step($0) }, onClose: { talking = false })
             .environment(desk)
+            .task(id: date) { await readKids() }
+    }
+
+    /// The kids' days as saved, for the day being talked through. Unread, they are simply not shown.
+    private func readKids() async {
+        #if DEBUG
+        if DemoMode.isOn { kidDays = DemoMode.liveKids; return }
+        #endif
+        let on = PlanCalendar.ymd(date)
+        let saver = LiveDaySave(wire: LiveDayServer(), userId: userId)
+        var kids = LiveKidDay.of(members, home: TownMap.byId["home"]?.rooms ?? [])
+        for i in kids.indices { kids[i].plan = try? await saver.kidPlan(kids[i].id, on) }
+        guard on == PlanCalendar.ymd(date) else { return }
+        kidDays = kids
     }
 
     private var liveServices: LiveDayTalk.Services {
@@ -659,6 +675,7 @@ struct TownShell: View {
             reload: {
                 await appState.resyncNow?()
                 await calendar.refresh(on, maxAge: 0)
+                await readKids()
                 appState.agentWrites += 1
                 try? await Task.sleep(for: .milliseconds(300))      // the page gathers up a sync's changes
             })

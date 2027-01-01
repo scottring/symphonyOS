@@ -124,6 +124,8 @@
 		5C17CC50C06C21FE279844E9 /* CalendarFeedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DA3F6E2C9518EE578D16841 /* CalendarFeedTests.swift */; };
 		5C6FD5D0A1E5526059625ACA /* DailyWalkDown.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9D22DEC096C4ABA9425293 /* DailyWalkDown.swift */; };
 		5C7106FCF3657942B5A116D1 /* LiveDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4933E747F12E914B41850D66 /* LiveDay.swift */; };
+		456FCDD1133DF7C4EE50A6AE /* LiveEar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 879A0D33282B39B4BB852835 /* LiveEar.swift */; };
+		EBAD5112C091FB4BB5A3F4E4 /* LiveKid.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDC8239EEDEBA5E9735D5169 /* LiveKid.swift */; };
 		5E30F5EBF25CC8589EED80FF /* LightWeekView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF9B40A2619B07F7F1703C8 /* LightWeekView.swift */; };
 		5E983CEADDBF33829734E348 /* PlanHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CE5994CB412D7BFADBC317B /* PlanHelper.swift */; };
 		5FFA75E8DF88D1E5172D2A03 /* MountainPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD638485AFC575A7D097C4 /* MountainPageView.swift */; };
@@ -310,6 +312,7 @@
 		D8D3DD0112C5FFB01AE063EA /* WalkPeriodsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891666939A8FC92F36CE9644 /* WalkPeriodsTests.swift */; };
 		DA525AE0EB06BB4184E85BC8 /* EventDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4053D1678E9C1DF45E6BA6C /* EventDetailView.swift */; };
 		DAD9483781F2E721D4DCBA95 /* LiveDaySave.swift in Sources */ = {isa = PBXBuildFile; fileRef = 336CF658400CCCC34BFF7AA2 /* LiveDaySave.swift */; };
+		79959552CC77600C451FAFD8 /* LiveKidSave.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF4382B58197AB52374FA02C /* LiveKidSave.swift */; };
 		DB862C0E3FA5ECCE82711887 /* WalkStepsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9446B555371801002DA2D25 /* WalkStepsTests.swift */; };
 		DBF0E56D0DDD4CD37C3C3E91 /* TodayLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = B78D16284B67024E3C00F636 /* TodayLayout.swift */; };
 		DC508038463D97A603EAE64A /* LightHalfOpenView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE72A0AF34318CB9DD73D915 /* LightHalfOpenView.swift */; };
@@ -479,6 +482,7 @@
 		317B0811B96F07D8DB8A39AE /* KidsDaySpeech.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KidsDaySpeech.swift; sourceTree = "<group>"; };
 		32FBAD9D4BECA1E8AF7036A0 /* OrientationHold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrientationHold.swift; sourceTree = "<group>"; };
 		336CF658400CCCC34BFF7AA2 /* LiveDaySave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDaySave.swift; sourceTree = "<group>"; };
+		AF4382B58197AB52374FA02C /* LiveKidSave.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKidSave.swift; sourceTree = "<group>"; };
 		34D062F44681ECA79ADFED80 /* GoalArea.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoalArea.swift; sourceTree = "<group>"; };
 		351C3EB5DEC3A876714D6538 /* DailyBarTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBarTests.swift; sourceTree = "<group>"; };
 		3550614A2441567DA7ED9B00 /* NordicColors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NordicColors.swift; sourceTree = "<group>"; };
@@ -508,6 +512,8 @@
 		47BBD0F267EDEE37831CD019 /* DocumentScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentScanner.swift; sourceTree = "<group>"; };
 		47C53670A5CE6F1FEB0B691E /* DailyHandoverTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHandoverTests.swift; sourceTree = "<group>"; };
 		4933E747F12E914B41850D66 /* LiveDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveDay.swift; sourceTree = "<group>"; };
+		879A0D33282B39B4BB852835 /* LiveEar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveEar.swift; sourceTree = "<group>"; };
+		FDC8239EEDEBA5E9735D5169 /* LiveKid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveKid.swift; sourceTree = "<group>"; };
 		4990741A74AC21CB7B92A74A /* SymphonyTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SymphonyTask.swift; sourceTree = "<group>"; };
 		4C97121465AA949844014EA2 /* WidgetFacesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetFacesTests.swift; sourceTree = "<group>"; };
 		4CEBBBCEBC63B26CC9FDFB30 /* WalkSideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkSideView.swift; sourceTree = "<group>"; };
@@ -971,6 +977,7 @@
 				27058614DEA3A0A75E46BF59 /* DomainFilter.swift */,
 				692BB44DC5FA145FA412DB96 /* GoogleCalendarService.swift */,
 				336CF658400CCCC34BFF7AA2 /* LiveDaySave.swift */,
+				AF4382B58197AB52374FA02C /* LiveKidSave.swift */,
 				056D6175F4DEB00FD1A18F04 /* NotesHTML.swift */,
 				6D0E0B44FF0171B957F8A6E8 /* PageIngest.swift */,
 				AC6B5DC5116EEAC80B7EE476 /* PageParse.swift */,
@@ -1025,6 +1032,8 @@
 			children = (
 				0FB73A37148AD0749BEA95E0 /* DayFeed.swift */,
 				4933E747F12E914B41850D66 /* LiveDay.swift */,
+				879A0D33282B39B4BB852835 /* LiveEar.swift */,
+				FDC8239EEDEBA5E9735D5169 /* LiveKid.swift */,
 				72338FBB925B2BC24F047D5E /* LiveDayTalk.swift */,
 				2CE5994CB412D7BFADBC317B /* PlanHelper.swift */,
 				A2AC4A79513914D8EC102450 /* TodayWords.swift */,
@@ -1917,8 +1926,11 @@
 				5E30F5EBF25CC8589EED80FF /* LightWeekView.swift in Sources */,
 				E63350EC1724E4A07675CEDE /* ListsView.swift in Sources */,
 				5C7106FCF3657942B5A116D1 /* LiveDay.swift in Sources */,
+				456FCDD1133DF7C4EE50A6AE /* LiveEar.swift in Sources */,
+				EBAD5112C091FB4BB5A3F4E4 /* LiveKid.swift in Sources */,
 				DF42C43E1EFEAA42198E5E54 /* LiveDayPage.swift in Sources */,
 				DAD9483781F2E721D4DCBA95 /* LiveDaySave.swift in Sources */,
+				79959552CC77600C451FAFD8 /* LiveKidSave.swift in Sources */,
 				D0355927220E5838B1FB29FB /* LiveDayTalk.swift in Sources */,
 				D4B40B6C5DF437E57BA45693 /* LogMedicationIntent.swift in Sources */,
 				4AE3289D3236007A5F98C6C0 /* MainView.swift in Sources */,

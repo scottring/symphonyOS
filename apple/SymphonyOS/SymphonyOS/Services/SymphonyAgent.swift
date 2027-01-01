@@ -129,9 +129,13 @@ enum SymphonyAgent {
         let title: String
         let ops: [Op]
         let at: String
+        /// The kids' changes still waiting, whole: the agent builds on them, it doesn't redraw them.
+        let kids: [LiveKid]?
 
         init(_ draft: LiveDraft, state: String, now: Date = Date()) {
             self.state = state; title = draft.title; at = LiveDaySave.iso(now)
+            let waiting = state == "pending" ? draft.ops.compactMap(\.kid) : []
+            kids = waiting.isEmpty ? nil : waiting
             ops = draft.ops.map { Op(op: $0.op, title: $0.title, where: LiveDay.destination($0), taskId: $0.taskId, date: $0.date, time: $0.time, question: $0.question,
                                      eventId: $0.eventId, routineId: $0.routineId, toDate: $0.toDate, minutes: $0.minutes) }
         }
@@ -140,7 +144,7 @@ enum SymphonyAgent {
     /// A day being talked through: no `cards: false`, so the agent only reads and drafts; it cannot save.
     static func liveBody(messages: [Message], memberId: UUID?, date: Date, note: DraftNote?, turnId: UUID) throws -> Data {
         struct Page: Encodable { let page = "today"; let date: String }
-        struct Day: Encodable { let date: String }
+        struct Day: Encodable { let date: String; let kids = true }
         struct Body: Encodable {
             let messages: [Message]
             let currentMemberId: String?

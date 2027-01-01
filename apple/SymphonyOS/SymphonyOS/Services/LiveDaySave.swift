@@ -22,6 +22,7 @@ struct LiveDaySave {
         /// Nil when only appointments moved.
         var rows: Rows?
         var moves: [LiveChange] = []
+        var kids: [LiveKid] = []
         struct Rows: Equatable, Sendable { let id: String; let attempt: String }
     }
     enum Outcome: Equatable {
@@ -47,7 +48,31 @@ struct LiveDaySave {
 
     func save(_ draft: LiveDraft) async -> Outcome {
         guard draft.beyondPhone.isEmpty else { return .failed }
-        let ops = draft.ready
+        let kids = draft.ready.compactMap(\.kid)
+        guard !kids.isEmpty else { return await saveOwn(draft.ready, draft) }
+        do { for op in draft.ready { if let kid = op.kid, try await isStale(kid) { return .stale(op.title) } } } catch { return .failed }
+        let own = await saveOwn(draft.ready.filter { $0.kid == nil }, draft)
+        guard case .saved(var receipt) = own else { return own }
+        // The kids' part goes last: what reaches a tablet shouldn't vanish again.
+        var tried: [LiveKid] = []
+        for kid in kids {
+            tried.append(kid)        // counted before the answer, as above
+            do { try await write(kid) } catch {
+                let back = await putBack(kids: tried), ownBack = await undo(receipt)
+                return back && ownBack ? .failed : .partial
+            }
+        }
+        receipt.kids = kids
+        return .saved(receipt)
+    }
+
+    private func putBack(kids: [LiveKid]) async -> Bool {
+        var ok = true
+        for kid in kids.reversed() { do { try await putBack(kid) } catch { ok = false } }
+        return ok
+    }
+
+    private func saveOwn(_ ops: [LiveChange], _ draft: LiveDraft) async -> Outcome {
         let moves = ops.filter { $0.op == "event_move" }, rest = ops.filter { $0.op != "event_move" }
         for op in moves {
             guard let t = Self.times(op) else { return .failed }
@@ -72,10 +97,11 @@ struct LiveDaySave {
 
     /// False: something was changed since, and the newer change was kept.
     func undo(_ receipt: Receipt) async -> Bool {
+        let kids = await putBack(kids: receipt.kids)
         var ok = true
         if let rows = receipt.rows { ok = (try? await undoRows(rows)) ?? false }
         guard ok else { return false }
-        return await putBack(receipt.moves)
+        return await putBack(receipt.moves) && kids
     }
 
     // MARK: The journal

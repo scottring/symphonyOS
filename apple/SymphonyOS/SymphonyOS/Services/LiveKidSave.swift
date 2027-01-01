@@ -1,0 +1,126 @@
+import Foundation
+
+/// Saving the kids' part of a draft (web `kidChanges.ts`), after everything else: what reaches a tablet
+/// shouldn't vanish again because a task couldn't be moved. Minutes earned are never lowered, by Save or
+/// by Undo. It writes as the signed-in parent; the server decides who may.
+extension LiveDaySave {
+    private struct DayRow: Decodable { let blocks: [LiveKid.Part]; let earns_for: String; let tomorrow: String? }
+    private struct MarkRow: Decodable { let block_id: String; let minutes: Int }
+    private struct DealRow: Decodable { let id, day, title: String; let promises: [String]; let always_ok: String?; let worth: Int; let earns_for: String; let outcome: String? }
+    private struct NoteRow: Decodable { let note: String }
+
+    /// The kid's plan for a day as saved; nil when there is none.
+    func kidPlan(_ kid: String, _ day: String) async throws -> LiveKid.Plan? {
+        let its = ["family_member_id": "eq.\(kid)", "day": "eq.\(day)"]
+        async let days: [DayRow] = rows("kid_days", its, "blocks,earns_for,tomorrow")
+        async let marks: [MarkRow] = rows("kid_day_marks", its, "block_id,minutes")
+        let (d, m) = try await (days.first, marks)
+        return d.map { LiveKid.Plan(blocks: $0.blocks.sorted { $0.start < $1.start }, tomorrow: $0.tomorrow ?? "", earnsFor: $0.earns_for, marks: Dictionary(m.map { ($0.block_id, $0.minutes) }, uniquingKeysWith: { a, _ in a })) }
+    }
+    private func kidDeal(_ id: String) async throws -> (LiveKid.Deal, outcome: String?)? {
+        let found: [DealRow] = try await rows("kid_deals", ["id": "eq.\(id)"], "id,day,title,promises,always_ok,worth,earns_for,outcome")
+        return found.first.map { (LiveKid.Deal(id: $0.id, day: $0.day, title: $0.title, promises: $0.promises, alwaysOk: $0.always_ok ?? "", worth: $0.worth, earnsFor: $0.earns_for), $0.outcome) }
+    }
+    private func kidNote(_ c: LiveKid) async throws -> String {
+        let found: [NoteRow] = try await rows("kid_day_notes", ["family_member_id": "eq.\(c.kidId)", "day": "eq.\(c.day)"], "note")
+        return found.first?.note ?? ""
+    }
+
+    /// Did someone change it since it was drawn? Already as drawn counts as no.
+    func isStale(_ c: LiveKid) async throws -> Bool {
+        switch c.kind {
+        case "day":
+            guard let plan = c.plan else { return true }
+            let now = try await kidPlan(c.kidId, c.day)
+            if plan.says(now) { return false }
+            guard let now else { return c.planWas != nil }
+            guard now.says(c.planWas) else { return true }
+            // An hour marked since then stays as it was planned.
+            return now.blocks.contains { b in now.marks[b.id] != nil && c.planWas?.marks[b.id] == nil && plan.blocks.first { $0.id == b.id } != b }
+        case "note":
+            let now = try await kidNote(c)
+            return now != c.noteWas ?? "" && now != c.note
+        default:
+            guard let deal = c.deal else { return true }
+            let now = try await kidDeal(deal.id)
+            if c.kind == "outcome" { return now == nil || (now!.outcome != c.outcomeWas && now!.outcome != c.outcome) }
+            return now?.0 != deal && (now?.0 != c.dealWas || now?.outcome != nil)
+        }
+    }
+
+    func write(_ c: LiveKid) async throws {
+        switch c.kind {
+        case "day":
+            guard let plan = c.plan else { throw Refused(status: 0) }
+            let now = try await kidPlan(c.kidId, c.day)
+            if !plan.says(now) { try await saveDay(c, plan) }
+            for (id, minutes) in plan.marks.sorted(by: { $0.key < $1.key }) where c.planWas?.marks[id] != minutes && (now?.marks[id] ?? -1) < minutes { try await mark(c, id, minutes) }
+        case "deal":
+            guard let deal = c.deal else { throw Refused(status: 0) }
+            if c.dealWas != nil { try await patch("kid_deals", ["id": "eq.\(deal.id)"], Self.words(deal)) }
+            else if try await kidDeal(deal.id) == nil { try await post("kid_deals", Self.words(deal).merging(["id": deal.id, "user_id": c.owner, "family_member_id": c.kidId]) { a, _ in a }) }
+        case "outcome": try await close(c, c.outcome)
+        default: try await saveNote(c, c.note ?? "")
+        }
+    }
+
+    /// Puts back what was there. Throws when it couldn't, or when a child has earned minutes on it since.
+    func putBack(_ c: LiveKid) async throws {
+        switch c.kind {
+        case "day":
+            guard let plan = c.plan, let now = try await kidPlan(c.kidId, c.day) else { return }
+            let kept = Set(c.planWas?.blocks.map(\.id) ?? [])
+            let mine = plan.marks.filter { c.planWas?.marks[$0.key] != $0.value && now.marks[$0.key] == $0.value }
+            if now.marks.contains(where: { !kept.contains($0.key) && mine[$0.key] != $0.value }) { throw Refused(status: 409) }
+            guard let was = c.planWas else { try await remove("kid_days", day(c)); return }
+            if !was.says(now) { try await saveDay(c, was) }
+            for id in mine.keys.sorted() {
+                if let m = was.marks[id] { try await mark(c, id, m) } else { try await remove("kid_day_marks", day(c).merging(["block_id": "eq.\(id)"]) { a, _ in a }) }
+            }
+        case "deal":
+            guard let deal = c.deal else { return }
+            if let was = c.dealWas { try await patch("kid_deals", ["id": "eq.\(was.id)"], Self.words(was)) } else { try await remove("kid_deals", ["id": "eq.\(deal.id)"]) }
+        case "outcome": try await close(c, c.outcomeWas)
+        default: try await saveNote(c, c.noteWas ?? "")
+        }
+    }
+
+    // MARK: The rows
+
+    private func day(_ c: LiveKid) -> [String: String] { ["family_member_id": "eq.\(c.kidId)", "day": "eq.\(c.day)"] }
+    private static func words(_ d: LiveKid.Deal) -> [String: Any] {
+        ["day": d.day, "title": d.title, "promises": d.promises, "always_ok": d.alwaysOk, "worth": d.worth, "earns_for": d.earnsFor]
+    }
+    private func saveDay(_ c: LiveKid, _ p: LiveKid.Plan) async throws {
+        let blocks: [[String: Any]] = p.blocks.map { ["id": $0.id, "start": $0.start, "what": $0.what, "goal": $0.goal, "earns": $0.earns] }
+        try await post("kid_days", ["user_id": c.owner, "family_member_id": c.kidId, "day": c.day, "blocks": blocks, "earns_for": p.earnsFor, "tomorrow": p.tomorrow, "updated_at": Self.iso(now())], over: "family_member_id,day")
+    }
+    private func mark(_ c: LiveKid, _ id: String, _ minutes: Int) async throws {
+        try await post("kid_day_marks", ["user_id": c.owner, "family_member_id": c.kidId, "day": c.day, "block_id": id, "minutes": minutes, "marked_at": Self.iso(now())], over: "family_member_id,day,block_id")
+    }
+    private func close(_ c: LiveKid, _ outcome: String?) async throws {
+        guard let id = c.deal?.id else { throw Refused(status: 0) }
+        try await patch("kid_deals", ["id": "eq.\(id)"], ["outcome": outcome.map { $0 as Any } ?? NSNull(), "closed_at": outcome == nil ? NSNull() : Self.iso(now())])
+    }
+    private func saveNote(_ c: LiveKid, _ note: String) async throws {
+        if note.isEmpty { try await remove("kid_day_notes", day(c)); return }
+        try await post("kid_day_notes", ["user_id": c.owner, "family_member_id": c.kidId, "day": c.day, "note": note, "updated_at": Self.iso(now())], over: "family_member_id,day")
+    }
+
+    private func rows<T: Decodable>(_ table: String, _ filter: [String: String], _ columns: String) async throws -> [T] {
+        try JSONDecoder().decode([T].self, from: await wire.ask("GET", "rest/v1/\(table)", query: Self.query(filter.merging(["select": columns]) { a, _ in a }), headers: [:], body: nil))
+    }
+    private static func query(_ q: [String: String]) -> [URLQueryItem] { q.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
+    private func post(_ table: String, _ row: [String: Any], over: String? = nil) async throws {
+        _ = try await wire.ask("POST", "rest/v1/\(table)", query: over.map { Self.query(["on_conflict": $0]) } ?? [],
+                               headers: ["Prefer": over == nil ? "return=minimal" : "return=minimal,resolution=merge-duplicates"], body: JSONSerialization.data(withJSONObject: row))
+    }
+    /// The one row it names must change: none means this person may not change it, or it's gone.
+    private func patch(_ table: String, _ filter: [String: String], _ set: [String: Any]) async throws {
+        let data = try await wire.ask("PATCH", "rest/v1/\(table)", query: Self.query(filter), headers: ["Prefer": "return=representation"], body: JSONSerialization.data(withJSONObject: set))
+        guard (try? JSONSerialization.jsonObject(with: data) as? [Any])?.isEmpty == false else { throw Refused(status: 404) }
+    }
+    private func remove(_ table: String, _ filter: [String: String]) async throws {
+        _ = try await wire.ask("DELETE", "rest/v1/\(table)", query: Self.query(filter), headers: ["Prefer": "return=minimal"], body: nil)
+    }
+}

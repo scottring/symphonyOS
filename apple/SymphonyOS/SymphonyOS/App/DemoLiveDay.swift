@@ -15,11 +15,43 @@ extension DemoMode {
         return [[guitar], [guitar, boxing, passport], [shorter, boxing, passport]].enumerated().map { LiveDraft(key: "demo-\($0.offset)", title: "The day", ops: $0.element) }
     }
 
+    private static let liamParts: [LiveKid.Part] = [
+        .init(id: "b1", start: "15:30", what: "Snack", goal: "I sit at the table and tell one thing about today.", earns: true),
+        .init(id: "b2", start: "16:00", what: "Build something", goal: "I ask for help before I get upset.", earns: true),
+        .init(id: "b3", start: "17:00", what: "Ball outside", goal: "I come in the first time I’m called.", earns: true),
+        .init(id: "b4", start: "18:30", what: "Dinner", goal: "I stay at the table until we’re done.", earns: true),
+        .init(id: "b5", start: "20:00", what: "Bedtime", goal: "Pajamas, teeth, two chapters.", earns: false)]
+    private static func liamPlan(_ parts: [LiveKid.Part]) -> LiveKid.Plan { .init(blocks: parts.sorted { $0.start < $1.start }, tomorrow: "", earnsFor: PlanCalendar.ymd(Date())) }
+    static var liveKids: [LiveKidDay] { [LiveKidDay(id: "liam", name: "Liam", room: "kroom", plan: liamPlan(liamParts))] }
+
+    /// `-LiveKids`: dinner later for both, a friend over, and a hard minute.
+    private static func family(on day: Date) -> [(LiveDraft, String)] {
+        let today = PlanCalendar.ymd(day)
+        let dinner = LiveChange(key: "a", op: "add", title: "Dinner", minutes: 45, date: today, time: "19:00")
+        func kid(_ parts: [LiveKid.Part]) -> LiveChange {
+            LiveChange(key: "k", op: "kid_day", title: "Liam’s day, today", kid: LiveKid(kind: "day", kidId: "liam", kidName: "Liam", owner: "o", day: today, plan: liamPlan(parts), planWas: liamPlan(liamParts)))
+        }
+        var later = liamParts; later[3].start = "19:00"
+        let friend = later.filter { $0.id != "b2" } + [.init(id: "b6", start: "16:00", what: "Build something with Ana", goal: "I take turns and let Ana choose too.", earns: true),
+                                                       .init(id: "b7", start: "16:45", what: "Quiet break", goal: "I take a few minutes on my own.", earns: true)]
+        let note = LiveChange(key: "n", op: "kid_note", title: "A note about Liam’s day", kid: LiveKid(kind: "note", kidId: "liam", kidName: "Liam", owner: "o", day: today, note: "Ana here: a break after 45 minutes helps."))
+        func draft(_ n: Int, _ ops: [LiveChange]) -> LiveDraft { LiveDraft(key: "family-\(n)", title: "The day", ops: ops) }
+        return [(draft(0, [dinner, kid(later)]), "Dinner is 7:00 for both of you. Liam’s bedtime stays at 8:00."),
+                (draft(1, [dinner, kid(friend), note]), "Ana’s visit is in. They build first, then Liam gets a short break before outside."),
+                (draft(2, [dinner, kid(friend), note]), "Sit near him and keep your voice low. Everything else can wait.\n\nSay to Liam: I’m right here. Nothing is wrong. Let’s take three slow breaths.")]
+    }
+
     @MainActor static func liveDay(_ tasks: [SymphonyTask]) -> LiveDayTalk.Services {
         let passport = tasks.first { $0.title == "Renew the passport" }?.id
         return .init(talk: { messages, _, day, onDraft in
             try? await Task.sleep(for: .milliseconds(600))
             let n = messages.filter { $0.role == "user" }.count - 1
+            if CommandLine.arguments.contains("-LiveKids") {
+                let all = family(on: day)
+                guard all.indices.contains(n) else { return .said("The demo knows three things to say.") }
+                onDraft(all[n].0)
+                return .said(all[n].1)
+            }
             let all = drafts(on: day, passport: passport)
             guard all.indices.contains(n) else { return .said("The demo knows three things to say.") }
             onDraft(all[n])
