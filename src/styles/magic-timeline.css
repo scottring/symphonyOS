@@ -22,14 +22,18 @@
 
 .mt-card {
   --w1: calc((100% - var(--gutter)) / var(--lanes));
-  position: absolute; z-index: 1; box-sizing: border-box; display: flex; left: calc(var(--gutter) + var(--w1) * var(--lane)); width: calc(var(--w1) - 6px);
+  position: absolute; z-index: 1; box-sizing: border-box; display: flex; left: calc(var(--gutter) + var(--w1) * var(--lane)); width: calc(var(--w1) * var(--span) - 6px);
   background: #fff; border-radius: 14px; box-shadow: 0 2px 10px #14233f26; transition: background .5s, box-shadow .4s, opacity .5s;
 }
-.mt-card.is-both { left: var(--gutter); width: calc(100% - var(--gutter) - 6px); }
 .mt-card.is-small { background: #ffffffd9; box-shadow: none; }
 .mt-card .ld-pic { flex: none; width: 84px; border-radius: 14px 0 0 14px; }
 .mt-card.is-both .ld-pic { width: clamp(84px, 24%, 170px); }
 .mt-card .ld-pic img { width: calc(var(--w) * 1.5); }
+/* Hours long: the words and the picture stay at the top, the picture whole. */
+.mt-card.is-tall { align-items: flex-start; }
+.mt-card.is-tall .ld-pic { align-self: flex-start; height: 130px; border-radius: 14px 0 14px 0; }
+.mt-card.is-tall .mt-words { align-self: flex-start; padding-top: 8px; }
+.mt-card.is-tall .ld-open { justify-content: flex-start; }
 .mt-words { flex: 1; align-self: center; max-height: 100%; overflow: hidden; padding: 4px 12px; overflow-wrap: anywhere; }
 .ld .mt-words .ld-open { min-height: 44px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; }
 .ld .mt-words .ld-open::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
@@ -61,8 +65,11 @@
 .mt-bricks { flex: none; align-self: center; display: flex; gap: 5px; }
 .mt-bricks i, .mt-fly { display: block; position: relative; width: 26px; height: 15px; border-radius: 3px; background: var(--b, #d3d7e6); }
 .mt-bricks i::before, .mt-fly::before { content: ''; position: absolute; inset: -3px 5px auto; height: 4px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, var(--b, #d3d7e6) 6px, #0000 6px 10px, var(--b, #d3d7e6) 10px); }
-.mt-card > .mt-bricks { flex-direction: column; margin-right: 11px; }
-.mt-card > .is-hard { opacity: .45; }
+.mt-mark { flex: none; align-self: center; display: grid; justify-items: center; gap: 7px; margin-right: 11px; }
+.mt-mark small { font-size: 12px; font-weight: 600; line-height: 1; color: var(--kid); }
+.mt-mark .mt-bricks { flex-direction: column; }
+.mt-card > .mt-bricks { margin-right: 11px; }
+.mt-mark .is-hard { opacity: .45; }
 .mt-card > .is-stack { flex-flow: row wrap; width: 88px; gap: 6px 4px; justify-content: flex-end; }
 .mt-card > .is-stack i { width: 18px; }
 .mt-card > .is-stack i::before { inset-inline: 4px; background: var(--b); }
@@ -91,9 +98,9 @@
   .mt-card .ld-title { font-size: 17px; }
   .mt-words { padding: 4px 9px; }
   .mt-card:not(.is-both) .ld-pic { width: 62px; }
-  .mt-card > .mt-bricks { margin-right: 7px; }
-  .mt-card > .mt-bricks i { width: 20px; }
-  .mt-card > .mt-bricks i::before { inset-inline: 4px; }
+  .mt-mark { margin-right: 7px; }
+  .mt-mark .mt-bricks i { width: 20px; }
+  .mt-mark .mt-bricks i::before { inset-inline: 4px; }
   .mt-card > .is-stack { display: none; }
   .mt-tray { padding: 8px 10px; border-radius: 16px; bottom: 6px; }
   .mt-ask { grid-template-columns: minmax(0, 1fr); gap: 5px; margin-bottom: 6px; }

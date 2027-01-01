@@ -25,14 +25,16 @@ export interface KidLane {
 }
 export interface Placed {
   card: LiveCard
-  /** -1 across every lane: you do it together. */
+  /** The first lane it stands in (0 is the person's own), and how many. */
   lane: number
+  span: number
   top: number
   height: number
   /** It lasts past the next card's start: how much further down. */
   tail: number
-  /** The kid's own part, for marking. */
-  part?: { kidId: string; block: KidDayBlock }
+  /** Each kid's own part, for marking: what they do together is one card, and
+   *  how it went is still asked of each. */
+  parts: { kidId: string; name: string; block: KidDayBlock }[]
   /** Screen time earned so far, on the part where it is used. */
   screen?: { minutes: number; until: string }
 }
@@ -100,37 +102,52 @@ export function layout({ day, lanes, width, pictures, controls }: LayoutInput): 
   const textW = (w: number, small: boolean) => w - 26 - (pictures && !small ? 84 : 0)
   interface Item { placed: Placed; lanes: number[]; need: number }
   const items: Item[] = []
-  const shared = new Set<LiveCard>()
+  // What is done together is one card across the lanes of those who do it
+  // (Scott, 2027-01-01: "duplicate shared events"). Lanes side by side only;
+  // someone further along keeps their own.
+  const taken = new Set<LiveCard>()
+  const blockOf = (l: KidLane, c: LiveCard) => l.plan.blocks.find((b) => `kid-${l.kid.id}-${b.id}` === c.key)
+  const together = (card: LiveCard, from: number) => {
+    const found: { l: KidLane; c: LiveCard }[] = []
+    for (const l of lanes.slice(from)) {
+      const c = l.cards.find((x) => !taken.has(x) && same(card, x) && !isOwnScreen(l, x))
+      if (!c) break
+      taken.add(c); found.push({ l, c })
+    }
+    return found
+  }
+  const isOwnScreen = (l: KidLane, c: LiveCard) => { const b = blockOf(l, c); return !!b && isScreenTime(b) && l.plan.earnsFor === l.plan.day }
+  /** One line when they match, each kid's own under their name when not. */
+  const said = (who: { l: KidLane; c: LiveCard }[], of: (c: LiveCard) => string | undefined, between: string) =>
+    who.every(({ c }) => of(c) === of(who[0].c)) ? of(who[0].c) : who.flatMap(({ l, c }) => (of(c) ? [`${l.kid.name}: ${of(c)}`] : [])).join(between)
+  const partsOf = (who: { l: KidLane; c: LiveCard }[]) => who.flatMap(({ l, c }) => { const block = blockOf(l, c); return block ? [{ kidId: l.kid.id, name: l.kid.name, block }] : [] })
+  const bricks = (parts: Placed['parts']) => { const n = parts.filter((x) => x.block.earns).length; return n > 1 ? 24 + n * 38 : n * 34 }
+  const put = (card: LiveCard, lane: number, span: number, parts: Placed['parts'], extra: number, screen?: Placed['screen']) => items.push({
+    placed: { card, lane, span, top: 0, height: 0, tail: 0, parts, ...(screen ? { screen } : {}) },
+    lanes: Array.from({ length: span }, (_, n) => lane + n), need: Math.max(46, tall(card, textW(laneW * span, card.small) - bricks(parts), extra)),
+  })
   for (const card of own) {
-    const withKids = lanes.flatMap((l, i) => { const c = l.cards.find((x) => !shared.has(x) && same(card, x)); return c ? [{ i, c }] : [] })
-    // Across the lanes only when everyone is there; otherwise each keeps theirs.
-    const all = withKids.length > 0 && withKids.length === lanes.length
-    if (all) withKids.forEach((k) => shared.add(k.c))
-    const first = all ? lanes[0].plan.blocks.find((b) => `kid-${lanes[0].kid.id}-${b.id}` === withKids[0].c.key) : undefined
-    const detail = all && !card.detail.includes(withKids[0].c.detail) ? [card.detail, lanes.length === 1 && withKids[0].c.detail].filter(Boolean).join(' · ') : card.detail
-    const c = { ...card, detail, ...(all && !card.tag && withKids[0].c.tag ? { tag: withKids[0].c.tag, tone: withKids[0].c.tone, small: false } : {}), ...(all ? { small: false } : {}) }
-    items.push({
-      placed: { card: c, lane: all ? -1 : 0, top: 0, height: 0, tail: 0, ...(first && lanes.length === 1 ? { part: { kidId: lanes[0].kid.id, block: first } } : {}) },
-      lanes: all ? [0, ...lanes.map((_, i) => i + 1)] : [0], need: Math.max(46, tall(c, textW(all ? width : laneW, c.small) - (first ? 34 : 0), controls?.(c) ?? 0)),
-    })
+    const who = together(card, 0), extra = controls?.(card) ?? 0
+    if (!who.length) { put(card, 0, 1, [], extra); continue }
+    const goal = said(who, (c) => c.detail, ' ') ?? '', tag = card.tag ?? said(who, (c) => c.tag, ', ')
+    put({ ...card, small: false, detail: [card.detail, !card.detail.includes(goal) && goal].filter(Boolean).join(' · '), ...(tag ? { tag, tone: card.tone ?? who.find(({ c }) => c.tone)?.c.tone } : {}) }, 0, 1 + who.length, partsOf(who), extra)
   }
   lanes.forEach((l, i) => {
     for (const card of l.cards) {
-      if (shared.has(card)) continue
-      const block = l.plan.blocks.find((b) => `kid-${l.kid.id}-${b.id}` === card.key)
-      if (!block) continue
-      const here = isScreenTime(block) && l.plan.earnsFor === l.plan.day
-      const minutes = here ? kidMinutes(l).minutes : 0
-      const until = addMinutes(block.start, minutes)
-      const c: LiveCard = { ...card, small: false, ...(here ? { detail: minutes ? `${blockClock(block.start)} to ${blockClock(until)}, ${minutes} minutes earned` : 'Opens up as minutes are earned.' } : {}) }
-      items.push({
-        placed: { card: c, lane: i + 1, top: 0, height: 0, tail: 0, part: { kidId: l.kid.id, block }, ...(here ? { screen: { minutes, until } } : {}) },
+      const block = blockOf(l, card)
+      if (taken.has(card) || !block) continue
+      if (isOwnScreen(l, card)) {
+        const { minutes } = kidMinutes(l), until = addMinutes(block.start, minutes)
         // Each ten minutes earned makes it visibly taller.
-        lanes: [i + 1], need: Math.max(46, tall(c, textW(laneW, false) - (block.earns ? 34 : 0), here ? minutes * 0.6 : 0)),
-      })
+        put({ ...card, small: false, detail: minutes ? `${blockClock(block.start)} to ${blockClock(until)}, ${minutes} minutes earned` : 'Opens up as minutes are earned.' }, i + 1, 1, partsOf([{ l, c: card }]), minutes * 0.6, { minutes, until })
+        continue
+      }
+      taken.add(card)
+      const who = [{ l, c: card }, ...together(card, i + 1)], tag = said(who, (c) => c.tag, ', ')
+      put({ ...card, small: false, detail: said(who, (c) => c.detail, ' ') ?? '', tag, tone: who.find(({ c }) => c.tone)?.c.tone, hasEnd: who.every(({ c }) => c.hasEnd), end: new Date(Math.max(...who.map(({ c }) => c.end.getTime()))) }, i + 1, who.length, partsOf(who), 0)
     }
   })
-  items.sort((a, b) => a.placed.card.start.getTime() - b.placed.card.start.getTime() || a.placed.lane - b.placed.lane)
+  items.sort((a, b) => a.placed.card.start.getTime() - b.placed.card.start.getTime() || b.placed.span - a.placed.span || a.placed.lane - b.placed.lane)
 
   const now = new Date()
   const starts = [...new Set(items.map((i) => i.placed.card.start.getTime()))].sort((a, b) => a - b)
@@ -144,17 +161,20 @@ export function layout({ day, lanes, width, pictures, controls }: LayoutInput): 
   const offset = new Map<Item, number>()
   const nextIn = new Map<Item, number>()
   let bottom: { from: number; need: number }[] = []
+  // Things starting together in a lane stand under each other.
+  const down = new Map<string, number>()
+  for (const i of items) {
+    const t = i.placed.card.start.getTime(), o = Math.max(0, ...i.lanes.map((l) => down.get(`${t}|${l}`) ?? 0))
+    offset.set(i, o)
+    for (const l of i.lanes) down.set(`${t}|${l}`, o + i.need + GAP)
+  }
   for (let lane = 0; lane <= lanes.length; lane++) {
-    const mine = items.filter((i) => i.lanes.includes(lane))
-    const groups = new Map<number, Item[]>()
-    for (const i of mine) { const t = i.placed.card.start.getTime(); groups.set(t, [...(groups.get(t) ?? []), i]) }
-    const at = [...groups.keys()]
+    const mine = items.filter((i) => i.lanes.includes(lane)), at = [...new Set(mine.map((i) => i.placed.card.start.getTime()))]
     at.forEach((t, n) => {
-      let down = 0
-      for (const i of groups.get(t)!) { const o = Math.max(offset.get(i) ?? 0, down); offset.set(i, o); down = o + i.need + GAP }
-      const next = at[n + 1]
-      if (next !== undefined) { ask(next, t, down); for (const i of groups.get(t)!) nextIn.set(i, Math.min(nextIn.get(i) ?? Infinity, next)) }
-      else bottom = [...bottom, { from: t, need: down }]
+      const next = at[n + 1], need = down.get(`${t}|${lane}`)!
+      if (next === undefined) { bottom = [...bottom, { from: t, need }]; return }
+      ask(next, t, need)
+      for (const i of mine) if (i.placed.card.start.getTime() === t) nextIn.set(i, Math.min(nextIn.get(i) ?? Infinity, next))
     })
   }
 

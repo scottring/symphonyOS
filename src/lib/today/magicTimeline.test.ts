@@ -16,7 +16,7 @@ const draw = (day: LiveDay, kids: LiveKidDay[] = [], ops: ChangeOp[] = [], width
 const drafted = (blocks: ReturnType<typeof part>[]) => [{ key: 'x', op: 'kid_day', title: 'Liam’s day', kid: { kind: 'day', kidId: 'k', kidName: 'Liam', owner: 'o', day: T, planWas: plan(), plan: { ...plan(), blocks } } }] as unknown as ChangeOp[]
 const find = (cards: Placed[], title: string) => cards.find((c) => c.card.title === title)!
 /** No card sits on another in any lane they share. */
-const clear = (cards: Placed[]) => cards.every((a) => cards.every((b) => a === b || (a.lane !== b.lane && a.lane !== -1 && b.lane !== -1) || a.top + a.height <= b.top || b.top + b.height <= a.top))
+const clear = (cards: Placed[]) => cards.every((a) => cards.every((b) => a === b || a.lane + a.span <= b.lane || b.lane + b.span <= a.lane || a.top + a.height <= b.top || b.top + b.height <= a.top))
 
 describe('the timeline', () => {
   it('keeps one clock, later lower, and never draws a card over another', () => {
@@ -32,8 +32,20 @@ describe('the timeline', () => {
   })
   it('draws what you do together once, across the lanes, and only at the same time', () => {
     const t = draw(dayOf(item('1', 'Dinner together', at(18), at(19)), item('2', 'Reading', at(15, 30), at(16))), [liam()])
-    expect(t.cards.filter((c) => /Dinner/.test(c.card.title)).map((c) => c.lane)).toEqual([-1])
+    expect(t.cards.filter((c) => /Dinner/.test(c.card.title)).map((c) => [c.lane, c.span])).toEqual([[0, 2]])
     expect(t.cards.filter((c) => c.card.title === 'Reading').map((c) => c.lane).sort()).toEqual([0, 1])
+  })
+  it('draws what two kids do together once, and still keeps each one’s marks (Scott, 2027-01-01)', () => {
+    const mia: LiveKidDay = { id: 'm', name: 'Mia', room: 'mroom', plan: { day: T, ...plan(), blocks: [part('x', '15:00', 'Reading'), part('y', '17:00', 'Screen time', false), { ...part('z', '18:00', 'Dinner'), goal: 'I set the table.' }] } }
+    const t = draw(dayOf(item('1', 'Call', at(15), at(16))), [liam(), mia])
+    const reading = t.cards.filter((c) => c.card.title === 'Reading')
+    expect(reading.map((c) => [c.lane, c.span, c.parts.map((p) => p.name)])).toEqual([[1, 2, ['Liam', 'Mia']]])
+    expect(reading[0].card.detail).toBe('I do Reading.')
+    expect(t.cards.filter((c) => c.card.title === 'Dinner').map((c) => c.card.detail)).toEqual(['Liam: I do Dinner. Mia: I set the table.'])
+    // Screen time is each kid's own, as long as they earned.
+    expect(t.cards.filter((c) => c.screen).map((c) => c.lane)).toEqual([1, 2])
+    for (const width of [500, 900]) expect(clear(draw(dayOf(item('1', 'Dinner', at(18), at(19)), item('2', 'Also', at(18), at(19))), [liam(), mia], [], width).cards)).toBe(true)
+    expect(find(draw(dayOf(item('1', 'Dinner', at(18), at(19))), [liam(), mia]).cards, 'Dinner').span).toBe(3)
   })
   it('grows the screen time card with every minute earned', () => {
     const day = dayOf(item('1', 'Lunch', at(12), at(13)))
