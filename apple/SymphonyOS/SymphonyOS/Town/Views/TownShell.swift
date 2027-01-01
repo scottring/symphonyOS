@@ -639,7 +639,7 @@ struct TownShell: View {
                     calendar: calendar.items(for: date) == nil ? .loading : .ready, userId: userId,
                     onStep: { step($0) }, onClose: { talking = false })
             .environment(desk)
-            .task(id: date) { await readKids() }
+            .task(id: date) { kidDays = []; await readKids() }
     }
 
     /// The kids' days as saved, for the day being talked through. Unread, they are simply not shown.
