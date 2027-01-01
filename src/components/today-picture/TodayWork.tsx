@@ -70,7 +70,7 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
   const unassigned = left.filter(needsOwner).length
   const pendingFold = visible.find(i => i.completed && !i.skipped && identity(i) === lastTick)
   const rows = pendingFold ? visible.filter(i => i === pendingFold || (!i.completed && !i.skipped)) : left
-  const late = (i: TimelineItem) => isToday && !i.isSubtask && !times.has(i.id) && i.originalTask ? lateWords(i.originalTask, viewedDate) : null
+  const late = (i: TimelineItem) => isToday && !times.has(i.id) && i.originalTask ? lateWords(i.originalTask, viewedDate) : null
   const lateRows = rows.filter(late)
   const dayRows = rows.filter(i => !late(i))
   const done = visible.filter(i => i.completed && !i.skipped && i !== pendingFold)

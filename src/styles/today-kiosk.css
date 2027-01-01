@@ -66,7 +66,9 @@
 .tk-notices:empty { display: none; }
 
 /* The day's work. Whole rows scroll inside the scene; the page stays put. */
-.tk-list { flex: 1; min-height: 0; margin-top: 16px; border-top: 2px solid #fff9; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #fff6 transparent; }
+/* Its own container: with the details open beside it, this column is half the
+   page, and rows sized by the page set their titles one letter to a line. */
+.tk-list { container-type: inline-size; flex: 1; min-height: 0; margin-top: 16px; border-top: 2px solid #fff9; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #fff6 transparent; }
 .tk .tp-work-bar { margin: 6px 0 0; position: sticky; top: 0; z-index: 3; }
 .tk .tp-h2, .tk .today-carried h2 { font: 700 26px/1.2 var(--font-family-display); color: #fff; }
 .tk .tp-number { background: #ffffff2e; color: #fff; }

@@ -36,6 +36,17 @@ describe('taskPools', () => {
       subtasks: [task({ id: 's', scheduledFor: new Date('2026-05-10') })] as Task[] })
     expect(selectOverdue([parent], true, all, TODAY).map(x => x.id)).toContain('s')
   })
+  it('selectOverdue: a finished parent has no late steps (Scott, 2027-01-01: the trip was over)', () => {
+    const step = task({ id: 's', scheduledFor: new Date('2026-05-12T16:08:00') })
+    const trip = (completed: boolean) => task({ id: 'p', completed, updatedAt: new Date('2026-05-14'), scheduledFor: new Date('2026-05-12'), subtasks: [step] })
+    expect(selectOverdue([trip(true)], true, all, TODAY)).toEqual([])
+    expect(selectOverdue([trip(false)], true, all, TODAY).map(x => x.id)).toEqual(['p', 's'])
+  })
+  it('selectOverdue: a numbered train or flight is over once its day has passed, other travel work is not', () => {
+    const at = (title: string, over: Partial<Task> = {}) => task({ id: title, title, scheduledFor: new Date('2026-05-12T16:08:00'), ...over })
+    const ids = selectOverdue([at('Train 176 to New York'), at('Flight UA 88 to Denver'), at('Book train to Boston'), at('Train 5 volunteers'), at('Bus 12 to the museum', { isAllDay: true })], true, all, TODAY).map(x => x.id)
+    expect(ids).toEqual(['Book train to Boston', 'Train 5 volunteers', 'Bus 12 to the museum'])
+  })
   it('selectCompletedInbox: completed non-timed updated on viewed date', () => {
     const c = task({ id: 'c', bucket: 'inbox', completed: true, updatedAt: new Date('2026-05-19T10:00:00') })
     const timed = task({ id: 'x', bucket: 'timed', completed: true, updatedAt: new Date('2026-05-19T10:00:00') })

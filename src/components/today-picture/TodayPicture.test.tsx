@@ -51,6 +51,10 @@ function setup(over: Partial<TodayPictureProps> = {}) {
 
 describe('TodayPicture', () => {
   // Scott, 2027-01-01: unfinished work left Today and sat unseen in the Inbox.
+  it('marks a late step as late too, never as plain work for today', () => {
+    setup({ todo: [homework, item({ id: 'task-step', type: 'task', title: 'Measure the shelf', isSubtask: true, originalTask: { id: 'step', title: 'Measure the shelf', scheduledFor: new Date(2026, 10, 30) } as TimelineItem['originalTask'] })] })
+    expect(within(screen.getByRole('region', { name: /^Late/ })).getByText('Measure the shelf')).toBeVisible()
+  })
   it('keeps late work on Today, marked with its day, and folds the rest in plain sight', async () => {
     const late = (n: number) => item({ id: `task-l${n}`, type: 'task', title: `Late thing ${n}`, originalTask: { id: `l${n}`, title: `Late thing ${n}`, scheduledFor: new Date(2026, 11, 4 - n) } as TimelineItem['originalTask'] })
     const props = setup({ todo: [homework, ...[1, 2, 3, 4, 5, 6, 7].map(late)] })

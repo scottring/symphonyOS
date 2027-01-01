@@ -63,13 +63,19 @@ function hasCopiedParentDate(subtask: Task, parent: Task): boolean {
   return new Date(subtask.scheduledFor).getTime() === new Date(parent.scheduledFor).getTime()
 }
 
+/** "Train 176 to New York", with a clock time: once its day is past it is over,
+ *  not late (Scott, 2027-01-01: "that train was a week ago"). Only numbered
+ *  journeys; "Book train tickets" stays until it is done. */
+const JOURNEY = /^(?:amtrak|train|flight|ferry|bus)\s+#?(?:[a-z]{1,3}\s?)?\d+\b.*\bto\b/i
+const isPastJourney = (task: Task) => !task.completed && !task.isAllDay && JOURNEY.test(task.title)
+
 /** Ports TodaySchedule.overdueTasks (~621-657). `now` defaults to new Date(). */
 export function selectOverdue(tasks: Task[], isToday: boolean, match: Match, now: Date = new Date()): Task[] {
   if (!isToday) return []
   const today = new Date(now)
   today.setHours(0, 0, 0, 0)
   const isOverdue = (task: Task): boolean => {
-    if (!task.scheduledFor) return false
+    if (!task.scheduledFor || isPastJourney(task)) return false
     if (!match(task.assignedTo, task.assignedToAll)) return false
     // A range is late only once its last day has passed.
     const taskDate = new Date(lastDayOf(task) ?? task.scheduledFor)
@@ -89,6 +95,8 @@ export function selectOverdue(tasks: Task[], isToday: boolean, match: Match, now
     if (task.subtasks) {
       for (const subtask of task.subtasks) {
         if (hasCopiedParentDate(subtask, task)) continue
+        // Finished work has no late steps: the trip is over, so is its train.
+        if (task.completed && !subtask.completed) continue
         if (isOverdue(subtask)) result.push(subtask)
       }
     }
