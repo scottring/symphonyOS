@@ -8,6 +8,9 @@ import { useId } from 'react'
 import { X } from 'lucide-react'
 import { useCanvasActivity, type PendingChangeSet } from '@/contexts/CanvasActivityContext'
 import { choiceHeading, isEventOp, isQuestion, opRow, opScope, planHeading, SCOPE_HEADING, toApply, type ChangeOp, type OpScope } from '@/lib/canvas/changeCard'
+import { kidCards, kidNotes } from '@/lib/today/liveKids'
+import { blockClock } from '@/lib/kids/kidDay'
+import { localYmd } from '@/lib/cadence/config'
 
 interface Props {
   set: PendingChangeSet
@@ -38,8 +41,9 @@ export function ChangeCard({ set, today, onApprove, onDismiss, chat = false, upd
       {groups(set.ops).map((g) => (
         <div key={g.key} className="change-card-group">
           {g.heading && <h3 className="change-card-scope">{g.heading}</h3>}
+          <KidChanges ops={g.ops.filter(isKidChange)} today={today} />
           <ul className="change-card-rows">
-            {g.ops.map((op) => {
+            {g.ops.filter((op) => !isKidChange(op)).map((op) => {
               const row = opRow(op, today)
               return (
                 <li key={op.key} className={`change-card-row${op.question ? ' is-asking' : ''}`}>
@@ -67,6 +71,32 @@ export function ChangeCard({ set, today, onApprove, onDismiss, chat = false, upd
       </footer>
     </section>
   )
+}
+
+const isKidChange = (op: ChangeOp) => !!op.kid && !op.question
+
+/** The kids' changes as a day to read down, every word of it: kids doing the
+ *  same thing share a line (Scott, 2027-01-01), then what no part says. */
+function KidChanges({ ops, today }: { ops: ChangeOp[]; today: Date }) {
+  const now = localYmd(today)
+  const days = [...new Set(ops.flatMap((o) => (o.kid?.kind === 'day' ? [o.kid.day] : [])))].sort()
+  return <>
+    {days.map((day) => {
+      const parts = kidCards(ops, day, [], false).sort((a, b) => a.start.getTime() - b.start.getTime())
+      return parts.length > 0 && <div key={day} className="change-card-kids">
+        {day !== now && <h4>{new Date(`${day}T12:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</h4>}
+        <ul>{parts.map((p) => <li key={p.key}>
+          <time>{blockClock(`${String(p.start.getHours()).padStart(2, '0')}:${String(p.start.getMinutes()).padStart(2, '0')}`)}</time>
+          <div><b>{p.title}</b>{p.detail && <p>{p.detail}</p>}<small>{p.tag}</small></div>
+        </li>)}</ul>
+      </div>
+    })}
+    {ops.flatMap((o) => kidNotes([o], o.kid!.day, now)).map((n) => <div key={n.key} className="change-card-kids">
+      <h4>{n.title}</h4>
+      {n.lines.map((l) => <p key={l}>{l}</p>)}
+      {n.hidden && <small>Only for you. They never see this.</small>}
+    </div>)}
+  </>
 }
 
 /** Spell out AM/PM in chat without changing placement or the existing page labels. */

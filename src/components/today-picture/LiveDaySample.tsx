@@ -10,6 +10,7 @@ import { CardActions } from './CardActions'
 import { SampleActions, sampleOriginal } from './sampleActions'
 import { LiveDay } from './LiveDay'
 import { sampleStretch } from './sampleStretch'
+import { ChangeCard } from '@/components/canvas/ChangeCard'
 
 const day = new Date(2027, 0, 5), YMD = '2027-01-05'
 const at = (h: number, m = 0) => new Date(2027, 0, 5, h, m)
@@ -74,6 +75,9 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
 export default function LiveDaySample({ family = false, days }: { family?: boolean; days?: Days }) {
   const snapshot = useMemo(() => ({ tasks: [], goals: [], routines: [] }), [])
   const no = async () => undefined
+  // ?family&card: the same draft as the side chat shows it.
+  if (window.location.search.includes('card')) return <div className="canvas-strip is-chat" style={{ width: 345, margin: 20 }}><ChangeCard chat today={day} onApprove={() => {}} onDismiss={() => {}} onEdit={() => {}}
+    set={{ key: 's', title: 'Out with friends', state: 'proposed', ops: [...kidSteps.at(-1)!.ops, ...kidSteps[1].ops.filter((o) => o.op === 'kid_note'), pickup].map((o, i) => ({ ...o, key: `${i}` }) as ChangeOp) }} /></div>
   return <CanvasActivityProvider snapshot={snapshot} writers={{ deleteTask: no, updateTask: no, deleteGoal: no, updateGoal: no }} refetch={no}
     applyChanges={async () => ({ ok: true, ids: [], undo: async () => true })}><Sample family={family} days={days} /></CanvasActivityProvider>
 }

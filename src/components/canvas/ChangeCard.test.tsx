@@ -108,3 +108,20 @@ describe('ChangeCard: questions on rows', () => {
     expect(screen.getByText('No day yet · Health')).toBeInTheDocument()
   })
 })
+
+it('lays out the kids’ day a part to a line, once for kids doing the same thing', () => {
+  const block = { id: 'a', start: '14:45', what: 'Play at Ana’s', goal: 'I take turns.', earns: false }
+  const kid = (kidId: string, kidName: string) => ({ kind: 'day' as const, kidId, kidName, owner: 'o', day: '2026-10-14', plan: { blocks: [block], tomorrow: kidName === 'Mia' ? 'Zoo' : '', earnsFor: '2026-10-14', marks: {} } })
+  render(<ChangeCard chat set={pending({ ops: [
+    { key: 's:0', op: 'kid_day', title: 'Liam’s day, today', kid: kid('l', 'Liam') },
+    { key: 's:1', op: 'kid_day', title: 'Mia’s day, today', kid: kid('m', 'Mia') },
+    { key: 's:2', op: 'kid_note', title: 'A note about Mia’s day', kid: { kind: 'note', kidId: 'm', kidName: 'Mia', owner: 'o', day: '2026-10-14', note: 'A break helped.' } },
+  ] })} today={new Date(2026, 9, 14, 8)} onApprove={vi.fn()} onDismiss={vi.fn()} />)
+  expect(screen.getAllByText('Play at Ana’s')).toHaveLength(1)
+  expect(screen.getByText('2:45')).toBeInTheDocument()
+  expect(screen.getByText('I take turns.')).toBeInTheDocument()
+  expect(screen.getByText('Liam and Mia · New')).toBeInTheDocument()
+  expect(screen.getByText('The day after: Zoo')).toBeInTheDocument()
+  expect(screen.getByText('A break helped.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Save 3 changes' })).toBeEnabled()
+})
