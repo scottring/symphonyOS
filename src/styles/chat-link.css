@@ -1,0 +1,2 @@
+/* A web address in what the assistant says (lib/chat/chatHtml.ts). */
+.chat-link { color: #096755; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }

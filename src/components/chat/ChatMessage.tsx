@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import DOMPurify from 'dompurify'
 import type { ChatMessage as ChatMessageType } from '@/types/chat'
 import type { FamilyMember } from '@/types/family'
 import { AssigneeAvatar } from '@/components/family/AssigneeAvatar'
-import { inlineMarkdownToHtml } from '@/lib/notes/notesToHtml'
+import { chatHtml } from '@/lib/chat/chatHtml'
+import '@/styles/chat-link.css'
 import { splitListLines } from '@/lib/chat/taskMentions'
 import { ChatMentionLine, useChatTaskActions } from './ChatTaskActions'
 import { questionLines } from '@/lib/chat/questionIdeas'
@@ -147,14 +147,14 @@ export function ChatMessage({
       let run: string[] = []
       const flush = (key: string) => {
         if (run.length === 0) return
-        blocks.push(<div key={key} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(inlineMarkdownToHtml(run.join('\n'))) }} />)
+        blocks.push(<div key={key} dangerouslySetInnerHTML={{ __html: chatHtml(run.join('\n')) }} />)
         run = []
       }
       message.content.split('\n').forEach((line, i) => {
         const q = questions.find((x) => x.index === i)
         if (!q) { run.push(line); return }
         flush(`text-${i}`)
-        blocks.push(<QuestionIdeasLine key={`q-${i}`} line={q} html={DOMPurify.sanitize(inlineMarkdownToHtml(line))} ideas={questionIdeas!} />)
+        blocks.push(<QuestionIdeasLine key={`q-${i}`} line={q} html={chatHtml(line)} ideas={questionIdeas!} />)
       })
       flush('text-end')
       return <div className="text-sm leading-relaxed whitespace-pre-wrap">{blocks}</div>
@@ -165,14 +165,14 @@ export function ChatMessage({
       let run: string[] = []
       const flush = (key: string) => {
         if (run.length === 0) return
-        blocks.push(<div key={key} dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(inlineMarkdownToHtml(run.join('\n'))) }} />)
+        blocks.push(<div key={key} dangerouslySetInnerHTML={{ __html: chatHtml(run.join('\n')) }} />)
         run = []
       }
       lines.forEach((l, i) => {
         const mention = named[i]
         if (!mention || !('text' in l)) { run.push(l.line); return }
         flush(`text-${i}`)
-        blocks.push(<ChatMentionLine key={`mention-${i}`} mention={mention} html={DOMPurify.sanitize(inlineMarkdownToHtml(l.line))} />)
+        blocks.push(<ChatMentionLine key={`mention-${i}`} mention={mention} html={chatHtml(l.line)} />)
       })
       flush('text-end')
       return <div className="text-sm leading-relaxed whitespace-pre-wrap">{blocks}</div>
@@ -184,7 +184,7 @@ export function ChatMessage({
         return (
           <div
             className="text-sm leading-relaxed whitespace-pre-wrap"
-            dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(inlineMarkdownToHtml(message.content)) }}
+            dangerouslySetInnerHTML={{ __html: chatHtml(message.content) }}
           />
         )
       }
@@ -223,7 +223,7 @@ export function ChatMessage({
       {isPartner && <AssigneeAvatar member={avatarMember} size="sm" className="mt-0.5 shrink-0" />}
       <div
         className={`
-          max-w-[85%] rounded-2xl px-4 py-2.5
+          max-w-[85%] min-w-0 [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5
           ${alignRight
             ? 'bg-primary-600 text-white'
             : isPartner
