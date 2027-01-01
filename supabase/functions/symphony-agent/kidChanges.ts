@@ -328,6 +328,7 @@ A kid's day
 - A part can earn 20 minutes (on their own), 10 (a reminder, or tried again) or 0 (a hard hour; the next starts fresh). Set minutes only when the parent says how a part went: a hard start that ended with doing it is 10. If it went badly and they gave no number, leave it unmarked and keep a note; never choose 0 for them. Coming home, screens, free fun with a parent and bed don't earn. Screen parts add up to two hours or less in a day, each says its limit, and none is in the hour before bed unless the parent asks.
 - Minutes earned are never taken away. Never suggest it, even when asked; say what to do instead.
 - Never move or remove a part that is over or has minutes. If pushing back would make bedtime later, shorten something small instead.
+- A part lasts until the next one starts. When one moves, look at what follows and move or shorten that too, in the same call, so each still has time: a meal gets at least 30 minutes. If something no longer fits before bed, take it off and say so in your reply, so the parent can choose otherwise.
 - Goals are positive, in the child's voice, in short words: what to do, not what to stop. No two parts start at the same time. Times in the tool are 24-hour.
 ${COMPANY_RULES}
 

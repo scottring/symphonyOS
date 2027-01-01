@@ -429,19 +429,29 @@ struct LiveDayPage: View {
                 }
                 .disabled(!talk.canTalk && !ear.listening).accessibilityLabel(ear.listening ? "Stop listening" : "Start talking")
                 #endif
-                let ready = talk.canTalk && !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                Button { say(words) } label: { round("arrow.up", fill: .liveJade, ink: .white) }
+                #if os(iOS)
+                let spoken = ear.listening && !ear.live.isEmpty
+                #else
+                let spoken = false
+                #endif
+                let ready = spoken || talk.canTalk && !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                Button { spoken ? sendSpoken() : say(words) } label: { round("arrow.up", fill: .liveJade, ink: .white) }
                     .disabled(!ready).opacity(ready ? 1 : 0.4).accessibilityLabel("Send")
             }
             .buttonStyle(.plain)
         }
+    }
+    private func sendSpoken() {
+        #if os(iOS)
+        ear.send()
+        #endif
     }
     /// While the microphone is open it shows what was heard; a pause sends it.
     @ViewBuilder private var field: some View {
         #if os(iOS)
         if ear.listening {
             Text(ear.live.isEmpty ? "Listening. A pause sends it." : ear.live).font(.bodyLarge).foregroundStyle(ear.live.isEmpty ? Color.liveSoft : .liveInk)
-                .lineLimit(4).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+                .lineLimit(4).truncationMode(.head).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
         } else { typed }
         #else
         typed

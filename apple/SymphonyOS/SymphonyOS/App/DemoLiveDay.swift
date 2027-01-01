@@ -3,7 +3,9 @@ import Foundation
 
 /// The demo's day to talk through: three things to say and the draft each one makes. No network.
 extension DemoMode {
-    static let liveWords = ["I want an hour of guitar today", "Boxing at 7:45 instead, and move the passport to tomorrow", "Make guitar 45 minutes at 11"]
+    static let liveWords = CommandLine.arguments.contains("-LiveKids")
+        ? ["Push dinner back half an hour for both of us", "Ana’s here until five. What should they do?", "Liam’s melting down"]
+        : ["I want an hour of guitar today", "Boxing at 7:45 instead, and move the passport to tomorrow", "Make guitar 45 minutes at 11"]
 
     private static func drafts(on day: Date, passport id: UUID?) -> [LiveDraft] {
         let today = PlanCalendar.ymd(day), tomorrow = PlanCalendar.ymd(PlanCalendar.addDays(day, 1))
