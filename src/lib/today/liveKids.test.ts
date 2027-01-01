@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLiveDay, type LiveCard } from './liveDay'
-import { kidLine, sayTo, type LiveKidDay } from './liveKids'
+import { kidCards, sayTo, type LiveKidDay } from './liveKids'
 
 const T = '2027-01-05', day = new Date(2027, 0, 5)
 const part = (id: string, start: string, what: string) => ({ id, start, what, goal: `I do ${what}.`, earns: true })
@@ -17,16 +17,13 @@ describe('kids in the day\'s picture', () => {
     expect(d.kids).toEqual([{ key: 'x', title: 'Liam’s day', lines: ['The day after: Zoo'], hidden: false }])
   })
   it('shows the whole day when asked, the unchanged parts quietly', () => {
-    expect(cards(buildLiveDay({ day, items: [], todo: [], set: draft, kids: [liam], allKids: true }).rows)[0]).toBe('15:00 Reading [Liam] read small')
+    expect(cards(kidCards(draft.ops, T, [liam], true))).toContain('15:00 Reading [Liam] read small')
     expect(buildLiveDay({ day, items: [], todo: [], set: null, kids: [liam] }).rows).toEqual([])
   })
   it('spells out a change to another day', () => {
     const d = buildLiveDay({ day: new Date(2027, 0, 4), items: [], todo: [], set: draft, kids: [], today: '2027-01-04' })
     expect(d.rows).toEqual([])
     expect(d.kids[0]).toMatchObject({ title: 'Liam’s day, tomorrow', lines: expect.arrayContaining(['8:00 Bed: I do Bed. (New)']) })
-  })
-  it('says where the day is', () => {
-    expect(kidLine(liam.plan!, new Date(2027, 0, 5, 15, 20))).toBe('Reading now. Dinner at 6:00')
   })
   it('finds the words to say, and nothing else', () => {
     expect(sayTo('Sit near him.\n\nSay to Liam: “I’m right here.”')).toEqual({ name: 'Liam', words: 'I’m right here.' })

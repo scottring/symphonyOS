@@ -80,20 +80,68 @@ describe('LiveDay', () => {
 describe('LiveDay with a kid', () => {
   it('draws both days from one conversation, and says what reaches the tablet', async () => {
     render(<LiveDaySample family />)
-    expect(screen.getByLabelText('The day')).toHaveTextContent('Liam’s day')
-    expect(screen.queryByText('Play outside')).toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Show Liam’s day' }))
-    expect(row('Play outside')).toHaveTextContent('Liam')
-    await userEvent.click(screen.getByRole('button', { name: 'Hide Liam’s day' }))
+    // Both lanes from the start, the kid's own words in theirs.
+    expect(screen.getByRole('heading', { name: 'Liam’s day' })).toBeInTheDocument()
+    expect(row('Play outside')).toHaveClass('is-kid')
+    expect(row('Skating lessons')).not.toHaveClass('is-kid')
 
     await say('Dinner at 7', /Dinner is 7:00 for both/)
-    expect(row('I use my regular voice and clear my place.')).toHaveTextContent('Liam · Was 6:30')
+    // Dinner is one card across both lanes.
+    const dinner = within(screen.getByLabelText('The day')).getAllByText('Dinner').flatMap((t) => t.closest('li') ?? [])
+    expect(dinner).toHaveLength(1)
+    expect(dinner[0]).toHaveClass('is-both')
+    expect(dinner[0]).toHaveTextContent('I use my regular voice and clear my place.')
     expect(screen.getByText(/Save also puts Liam’s changes on their tablet/)).toBeInTheDocument()
 
     await say('Ana is here until 5', /Ana’s visit is in/)
     expect(row('Build something with Ana')).toHaveTextContent('I take turns and let Ana choose too.')
-    expect(screen.getByLabelText('Liam’s day')).toHaveTextContent('Off the day: Reading, 4:00')
+    expect(screen.getByLabelText('Liam’s day', { selector: ':not(h2)' })).toHaveTextContent('Off the day: Reading, 4:00')
     expect(screen.getByLabelText('A note about Liam’s day')).toHaveTextContent('They never see this')
+  })
+
+  it('asks how an hour went, and each answer adds to screen time at once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2027, 0, 5, 16, 20) })
+    try {
+      render(<LiveDaySample family />)
+      const tray = within(screen.getByRole('region', { name: 'How Liam’s day is going' }))
+      expect(tray.getByRole('status')).toHaveTextContent('20 minutes earned')
+      await userEvent.click(tray.getByRole('button', { name: /On their own/ }))
+      expect(tray.getByRole('status')).toHaveTextContent('40 minutes earned')
+      expect(row('Screen time')).toHaveTextContent('5:45 to 6:25, 40 minutes earned')
+      // The next one that has begun, then a hard hour: nothing is lost.
+      expect(tray.getByRole('heading')).toHaveTextContent('Reading')
+      await userEvent.click(tray.getByRole('button', { name: /Hard hour/ }))
+      expect(tray.getByRole('status')).toHaveTextContent('40 minutes earned')
+      // Nothing that hasn't begun is asked about or can be picked.
+      expect(tray.queryByRole('heading')).toBeNull()
+      expect(within(row('Play outside')).queryByRole('button')).toBeNull()
+      // Tapping an hour again is how you correct it.
+      await userEvent.click(within(row('Reading')).getByRole('button'))
+      await userEvent.click(tray.getByRole('button', { name: /With help/ }))
+      expect(tray.getByRole('status')).toHaveTextContent('50 minutes earned')
+    } finally { vi.useRealTimers() }
+  })
+
+  it('measures itself when the day arrives after it opens', () => {
+    const see = vi.fn()
+    vi.stubGlobal('ResizeObserver', class { observe = see; disconnect() {} })
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const props = { talk, viewedDate: new Date(2027, 0, 5), isToday: false, items: [], todo: [], actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    const { rerender, container } = render(<LiveDay {...props} />)
+    rerender(<LiveDay {...props} items={[{ id: 'e', type: 'event', title: 'Lunch', startTime: new Date(2027, 0, 5, 12), endTime: new Date(2027, 0, 5, 13), completed: false } as unknown as TimelineItem]} />)
+    expect(row('Lunch')).toBeInTheDocument()
+    expect(see.mock.calls.some(([el]) => el === container.querySelector('.mt'))).toBe(true)
+    vi.unstubAllGlobals()
+  })
+
+  it('plays the day without changing anything', async () => {
+    render(<LiveDaySample family />)
+    await userEvent.click(screen.getByRole('button', { name: 'Play the day' }))
+    await waitFor(() => expect(screen.getByText(/You: Feed the cat/)).toBeInTheDocument())
+    await userEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    await userEvent.click(screen.getByRole('button', { name: /^(Stop|Back to now)$/ }))
+    expect(screen.queryByText(/You: Feed the cat/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save the day' })).toBeNull()
   })
 
   it('hands-free: what is said while it thinks goes next, and words to say are large', async () => {

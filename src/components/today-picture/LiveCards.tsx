@@ -3,7 +3,7 @@ import type { LiveCard } from '@/lib/today/liveDay'
 import { roomCrop } from '@/lib/today/roomPicture'
 import { formatTimeLong } from '@/lib/timeUtils'
 
-function Picture({ room }: { room: string }) {
+export function Picture({ room }: { room: string }) {
   const c = roomCrop(room)
   return <span className="ld-pic" aria-hidden="true">
     <img src={c.src} alt="" style={{ ['--w' as string]: `${100 / c.w}%`, transform: `translate(-${c.cx * 100}%, -${c.cy * 100}%)` }} />

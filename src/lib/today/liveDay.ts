@@ -101,15 +101,14 @@ export interface LiveDayInput {
   whoOf?: (item: TimelineItem) => readonly string[]
   /** Where new things stood in the draft before this one (addTimes). */
   before?: ReadonlyMap<string, string>
-  /** The kids' days as saved, and whether to draw all of each. */
+  /** The kids' days as saved. */
   kids?: readonly LiveKidDay[]
-  allKids?: boolean
   today?: string
   /** Talking through several days: a thing moved here, as it stands on its own day. */
   elsewhere?: (op: ChangeOp) => { item: TimelineItem; from: Date } | undefined
 }
 
-export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], allKids = false, today, elsewhere }: LiveDayInput): LiveDay {
+export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], today, elsewhere }: LiveDayInput): LiveDay {
   const ymd = localYmd(day)
   const ops = set?.ops ?? []
   const shown = new Set<string>()
@@ -217,7 +216,7 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     if (last && c.start.getTime() - last.end.getTime() >= MIN_OPEN_MS) open.push({ kind: 'open', key: `open-${last.key}`, start: last.end, end: c.start })
     if (!last || c.end > last.end) last = c
   }
-  const rows = [...cards, ...kidCards(ops, ymd, kids, allKids), ...open].sort((a, b) => a.start.getTime() - b.start.getTime() || (a.kind === 'open' ? -1 : 1) - (b.kind === 'open' ? -1 : 1))
+  const rows = [...cards, ...kidCards(ops, ymd, kids, false), ...open].sort((a, b) => a.start.getTime() - b.start.getTime() || (a.kind === 'open' ? -1 : 1) - (b.kind === 'open' ? -1 : 1))
 
   const also = ops.filter((o) => !shown.has(o.key) && !o.kid).map((o) => {
     const r = opRow(o, day)

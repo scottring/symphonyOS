@@ -4,12 +4,19 @@
 
 import { dayLines, kidLines, OUTCOME_WORDS, partChanges, type KidChange } from '@/lib/canvas/kidWords'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
-import { addDays, blockClock, dayAt, sortBlocks, type KidDay, type KidDayBlock } from '@/lib/kids/kidDay'
+import { addDays, sortBlocks, type KidDay, type KidDayBlock, type KidMark } from '@/lib/kids/kidDay'
+import type { DealOutcome, KidDeal } from '@/lib/kids/kidDeals'
 import { partRoom } from '@/lib/kids/kidPicture'
 import type { LiveCard } from './liveDay'
 
 /** A kid, and their plan for the day on screen as saved, if there is one. */
-export interface LiveKidDay { id: string; name: string; /** Their bedroom on the town map. */ room: string; plan?: KidDay }
+export interface LiveKidDay { id: string; name: string; /** Their bedroom on the town map. */ room: string; plan?: KidDay
+  /** The days beside it and the deals: both can add to the same screen time. */
+  near?: KidDay[]; deals?: KidDeal[]
+  /** Saved at once, like a tick; true when it went in. Null takes it back. */
+  mark?: (blockId: string, minutes: KidMark | null) => Promise<boolean>
+  close?: (dealId: string, outcome: DealOutcome | null) => Promise<boolean>
+}
 export interface LiveKidNote { key: string; title: string; lines: string[]; /** The kid never sees this one. */ hidden: boolean }
 
 const at = (ymd: string, hhmm: string) => {
@@ -71,14 +78,6 @@ export function kidNotes(ops: readonly ChangeOp[], ymd: string, today: string): 
     if (c.kind === 'outcome') return note(`${c.kidName}’s deal: ${c.deal!.title}`, [OUTCOME_WORDS[c.outcome!]])
     return note(`A note about ${c.kidName}’s day`, kidLines(c), true)
   })
-}
-
-/** One line on a kid's day: "Lunch now. Reading at 1:00." */
-export function kidLine(plan: KidDay, now: Date | null): string {
-  const blocks = sortBlocks(plan.blocks)
-  if (!now) return blocks.length ? `${blocks.length} parts, from ${blockClock(blocks[0].start)}` : ''
-  const n = dayAt(blocks, now)
-  return [n.current && `${n.current.what} now`, n.next[0] && `${n.next[0].what} at ${blockClock(n.next[0].start)}`].filter(Boolean).join('. ')
 }
 
 /** "Say to NAME: …" on a line of its own (LIVE_KIDS_PROMPT): the words for a

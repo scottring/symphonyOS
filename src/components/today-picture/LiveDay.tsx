@@ -6,7 +6,7 @@
 
 import { TaskCheckbox } from '@/components/schedule/TaskCheckbox'
 import { lateWords } from '@/lib/today/late'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUp, ChevronLeft, ChevronRight, Mic, Square, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
@@ -14,12 +14,12 @@ import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
 import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
-import { kidLine, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
+import { sayTo, type LiveKidDay } from '@/lib/today/liveKids'
+import { saidRain } from '@/lib/today/magicTimeline'
 import { localYmd } from '@/lib/cadence/config'
 import { useHandsFree } from '@/hooks/useHandsFree'
-import { formatTimeLong } from '@/lib/timeUtils'
 import { ChatMessage } from '@/components/chat/ChatMessage'
-import { Card } from './LiveCards'
+import { MagicTimeline } from './MagicTimeline'
 import { hotDay, RangeSwitch, StretchDays } from './StretchDays'
 import { DictationMicButton } from '@/components/common/DictationMicButton'
 import '@/styles/live-day.css'
@@ -58,9 +58,15 @@ const LONGER_STARTERS = ['What’s already planned?', 'We’re going away', 'Wha
 const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 
-/** The day in three stretches: side by side where there is room. */
-const PARTS = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]] as const
 const NO_KIDS: readonly LiveKidDay[] = []
+const NO_OPS: ChangeSet['ops'] = []
+
+/** With a kid's day on screen, what parents say in the middle of one. */
+function dayStarters(kids: readonly LiveKidDay[], isToday: boolean): string[] {
+  const on = kids.find((k) => k.plan)
+  if (!on) return kids.length ? [...STARTERS.slice(0, 2), `Plan ${kids.map((k) => k.name).join(' and ')}’s day too`] : STARTERS
+  return isToday ? ['We’re running half an hour late', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`] : ['What does the day look like?', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`]
+}
 
 export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onToggleDone, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
@@ -73,8 +79,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const earlier = drafts.at(-1)?.key === changeSet?.key ? drafts.at(-2) : top
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
-  const [allKids, setAllKids] = useState(false)
-  const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before, kids, allKids, today: localYmd(new Date()) }), [viewedDate, items, todo, changeSet, whoOf, before, kids, allKids])
+  const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before, today: localYmd(new Date()) }), [viewedDate, items, todo, changeSet, whoOf, before])
   const stretch = several?.stretch
   const savedDays = several?.saved ?? NONE
   const today = localYmd(new Date())
@@ -93,7 +98,6 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const firstDay = stretch?.from ?? localYmd(viewedDate)
   const also = view ? view.also : day.also
   const kidNotes = view ? view.kids : day.kids
-  const planned = kids.flatMap((k) => (k.plan ? [{ name: k.name, line: kidLine(k.plan, isToday ? new Date() : null) }] : []))
 
   const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
   const lateOf = (id: string) => { const t = isToday ? byId.get(id)?.originalTask : undefined; return t && !t.completed ? lateWords(t, viewedDate) : null }
@@ -125,29 +129,9 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     else dismissChangeSet()
   }
 
-  // Cards glide to their new places instead of jumping (the mockup's motion).
-  const list = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLElement>(null)
-  const places = useRef<{ day: string; at: Map<string, { top: number; left: number; words: string }> } | null>(null)
   /** The first card this draft changed, to bring into view. */
   const hot = useRef<HTMLElement | null>(null)
-  const dayKey = viewedDate.toDateString()
-  useLayoutEffect(() => {
-    const el = list.current
-    if (!el) return
-    const rows = [...el.querySelectorAll<HTMLElement>('.ld-row')]
-    const at = new Map(rows.map((r) => [r.dataset.key ?? '', { top: r.offsetTop, left: r.offsetLeft, words: r.textContent ?? '' }]))
-    const was = places.current
-    places.current = { day: dayKey, at }
-    hot.current = rows.find((r) => /is-(changed|clash)/.test(r.className) && was?.at.get(r.dataset.key ?? '')?.words !== r.textContent) ?? null
-    const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (!was || was.day !== dayKey || calm || !changeSet || typeof el.animate !== 'function') return
-    for (const row of rows) {
-      const old = was.at.get(row.dataset.key ?? '')
-      if (old === undefined) row.animate([{ opacity: 0, transform: 'translateY(18px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
-      else if (old.top !== row.offsetTop || old.left !== row.offsetLeft) row.animate([{ transform: `translate(${old.left - row.offsetLeft}px, ${old.top - row.offsetTop}px)` }, { transform: 'none' }], { duration: row.classList.contains('is-changed') ? 1000 : 750, easing: 'cubic-bezier(.3,.8,.2,1)' })
-    }
-  }, [day, dayKey, changeSet])
 
   // Bring what just changed into view.
   const draftKey = changeSet?.key
@@ -215,20 +199,10 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
           {view && <StretchDays view={view} hot={changedDay} draft={changeSet?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
           {!view && <>
-          {prep}
-          {planned.length > 0 && <div className="ld-kids">
-            <p>{planned.map((k) => <span key={k.name}><b>{k.name}’s day</b> {k.line}</span>)}</p>
-            <button type="button" aria-pressed={allKids} onClick={() => setAllKids(!allKids)}>{allKids ? 'Hide' : 'Show'} {planned.length > 1 ? 'their days' : `${planned[0].name}’s day`}</button>
-          </div>}
           {day.rows.length === 0 && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
-          <div ref={list} className="ld-rows">
-            {PARTS.map(([name, from, to]) => ({ name, rows: day.rows.filter((r) => r.start.getHours() >= from && r.start.getHours() < to) })).filter((p) => p.rows.length > 0).map((p) => <section key={p.name} aria-label={p.name}>
-            <h2>{p.name}</h2>
-            <ol>{p.rows.map((r) => r.kind === 'card'
-              ? <Card key={r.key} card={r} actions={actions(r.itemId, r.drafted)} onSelect={onSelect} />
-              : <li key={r.key} data-key={r.key} className="ld-row is-open"><span className="ld-time" /><span className="ld-gap">{day.rows.some((x) => x.kind === 'card' && x.kid) ? 'You’re open' : 'Open'} from {formatTimeLong(r.start)} to {formatTimeLong(r.end)}</span></li>)}</ol>
-            </section>)}
-          </div>
+          <MagicTimeline key={firstDay} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={changeSet?.ops ?? NO_OPS} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
+            actionsFor={actions} onSelect={onSelect} onHot={(el) => { hot.current = el }} onSay={say} busy={talk.busy || saving} />
+          {prep && <div className="ld-prep">{prep}</div>}
           {day.loose.length > 0 && <section className="ld-loose" aria-label="Any time">
             <h2>Any time</h2>
             <ul>{day.loose.map((l) => <li key={l.key} className={`${l.tag ? 'is-changed' : ''}${l.done ? ' is-done' : ''}`}>
@@ -257,7 +231,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
         <div className="ld-words" ref={talkBox} aria-live="polite">
           {said.length === 0 && !talk.busy && <div className="ld-start">
             <p>{mode === 'day' ? 'Tell me about the day. It changes' : mode === 'weekend' ? 'Tell me what you’d like the weekend to be. It changes' : 'Tell me about these days: a trip, a break, or just time off. They change'} as we talk, and nothing is saved until you say so.</p>
-            {(mode === 'day' ? STARTERS : mode === 'weekend' ? WEEKEND_STARTERS : LONGER_STARTERS).map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
+            {(mode === 'day' ? dayStarters(kids, firstDay === today) : mode === 'weekend' ? WEEKEND_STARTERS : LONGER_STARTERS).map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
           </div>}
           {said.map((m) => <ChatMessage key={m.id} message={m} onSourceClick={talk.onSourceClick} />)}
           {talk.busy && <p className="ld-wait" role="status">Thinking…</p>}

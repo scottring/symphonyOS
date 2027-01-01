@@ -26,9 +26,9 @@ const todo = [item({ id: 'task-t1', type: 'task', title: 'Return the library boo
 const pickup = { op: 'routine_move', title: 'Leave for school pickup', routineId: 'r1', date: YMD, toDate: YMD, time: '16:15' } as const
 const guitar = (time: string) => ({ op: 'add', title: 'Guitar', date: YMD, time, minutes: 60 }) as const
 // Liam's day, and what talking changes in it.
-const liamBlocks = [['b1', '15:30', 'Snack and quiet time', 'I can just be home.'], ['b2', '16:00', 'Reading', 'I pick a book and read.'], ['b3', '17:00', 'Play outside', 'When it’s time to stop, I finish and come in.'], ['b4', '18:30', 'Dinner', 'I use my regular voice and clear my place.'], ['b5', '20:00', 'Bed', '']]
-  .map(([id, start, what, goal], i) => ({ id, start, what, goal, earns: i > 0 && i < 4 }))
-const liam: LiveKidDay = { id: 'liam', name: 'Liam', room: 'kroom', plan: { day: YMD, blocks: liamBlocks, tomorrow: '', earnsFor: YMD, marks: {} } }
+const liamBlocks = [['b0', '13:00', 'Build something', 'I put it away after.'], ['b9', '14:00', 'Outside time', 'I come in when it’s time.'], ['b1', '15:30', 'Snack and quiet time', 'I can just be home.'], ['b2', '16:00', 'Reading', 'I pick a book and read.'], ['b3', '17:00', 'Play outside', 'When it’s time to stop, I finish and come in.'], ['b8', '17:45', 'Screen time', 'I use the minutes I earned.'], ['b4', '18:30', 'Dinner', 'I use my regular voice and clear my place.'], ['b5', '20:00', 'Bed', '']]
+  .map(([id, start, what, goal]) => ({ id, start, what, goal, earns: !['b1', 'b8', 'b5'].includes(id) }))
+const liam: LiveKidDay = { id: 'liam', name: 'Liam', room: 'kroom', plan: { day: YMD, blocks: liamBlocks, tomorrow: '', earnsFor: YMD, marks: { b0: 20 } } }
 const liamPlan = (blocks: typeof liamBlocks): Omit<ChangeOp, 'key'> => ({ op: 'kid_day', title: 'Liam’s day, today', kid: { kind: 'day', kidId: 'liam', kidName: 'Liam', owner: 'o', day: YMD, planWas: liam.plan!, plan: { ...liam.plan!, blocks: [...blocks].sort((a, b) => a.start.localeCompare(b.start)) } } })
 const later = liamBlocks.map((b) => (b.id === 'b4' ? { ...b, start: '19:00' } : b))
 const friend = [...later.filter((b) => b.id !== 'b2'), { id: 'b6', start: '16:00', what: 'Build something with Ana', goal: 'I take turns and let Ana choose too.', earns: true }, { id: 'b7', start: '16:45', what: 'Quiet break', goal: 'I take a few minutes on my own.', earns: true }]
@@ -58,8 +58,10 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const [ticked, setTicked] = useState<string[]>([])
+  const [marks, setMarks] = useState(liam.plan!.marks)
+  const kids: LiveKidDay[] = [{ ...liam, plan: { ...liam.plan!, marks }, mark: async (id, m) => { setMarks(({ [id]: _, ...rest }) => (m === null ? rest : { ...rest, [id]: m })); return true } }, mia]
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam, mia] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
