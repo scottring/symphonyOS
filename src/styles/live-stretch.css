@@ -22,6 +22,7 @@
 .ls-day .ld-time { display: block; text-align: left; padding: 0 2px 4px; }
 .ls-side .ld-card { grid-template: 84px auto / minmax(0, 1fr); }
 .ls-side .ld-card .ld-pic { height: 84px; }
+@container ld (min-width: 681px) { .ls-side .ld-pic img { width: var(--w); } }
 .ls-side .ld-title { font-size: 20px; }
 .ls-side .ld-text { padding: 10px 14px 12px; align-self: start; }
 .ls-loose h3 { margin: 4px 2px 2px; font: 600 15px/1.3 var(--font-family-sans); color: var(--soft); }

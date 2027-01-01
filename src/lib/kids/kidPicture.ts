@@ -7,6 +7,7 @@ import { roomFor } from '@/lib/today/roomPicture'
 
 const MINE = 'mine'
 const WORDS: readonly (readonly [RegExp, string])[] = [
+  [/\b(play (at|with)|go to \S+[’']s|\S+[’']s house|play ?dates?|friends?)\b/i, 'pals'],
   [/\b(shower|bath|teeth|wash)\b/i, 'ubath'],
   [/\b(breakfast|lunch|dinner|snack|eat|cook\w*|bake|dishes|table|kitchen)\b/i, 'kitchen'],
   [/\b(ball|outside|outdoors|yard|bikes?|scooter|snow|sled\w*)\b/i, 'yard'],

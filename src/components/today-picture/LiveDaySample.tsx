@@ -31,10 +31,16 @@ const liam: LiveKidDay = { id: 'liam', name: 'Liam', room: 'kroom', plan: { day:
 const liamPlan = (blocks: typeof liamBlocks): Omit<ChangeOp, 'key'> => ({ op: 'kid_day', title: 'Liam’s day, today', kid: { kind: 'day', kidId: 'liam', kidName: 'Liam', owner: 'o', day: YMD, planWas: liam.plan!, plan: { ...liam.plan!, blocks: [...blocks].sort((a, b) => a.start.localeCompare(b.start)) } } })
 const later = liamBlocks.map((b) => (b.id === 'b4' ? { ...b, start: '19:00' } : b))
 const friend = [...later.filter((b) => b.id !== 'b2'), { id: 'b6', start: '16:00', what: 'Build something with Ana', goal: 'I take turns and let Ana choose too.', earns: true }, { id: 'b7', start: '16:45', what: 'Quiet break', goal: 'I take a few minutes on my own.', earns: true }]
+// Liam and Mia out with friends: the same afternoon, mostly.
+const mia: LiveKidDay = { id: 'mia', name: 'Mia', room: 'eroom' }
+const visits = [['v1', '12:30', 'Lunch and play at Ana’s', 'I take turns, and ask for a break if I need one.'], ['v2', '14:30', 'Go to Ben’s', 'I say thank you and get my coat on when it’s time.'], ['v3', '14:45', 'Play at Ben’s', 'I share, take turns, and stop when it’s time to go.'], ['b1', '16:30', 'Home and calm time', 'I take a few quiet minutes.'], ['v5', '16:45', 'Shower, clean clothes', 'I shower and put on clean clothes.'], ['v6', '17:15', 'Screens, up to 30 minutes', 'When time is up, I save and turn it off myself.'], ['b4', '18:00', 'Dinner', 'I come when I’m called.'], ['v7', '19:00', 'Read together', 'I pick a book.'], ['v8', '20:00', 'Bed', 'I stay in bed and rest.']]
+  .map(([id, start, what, goal]) => ({ id, start, what, goal, earns: false }))
+const miaPlan: Omit<ChangeOp, 'key'> = { op: 'kid_day', title: 'Mia’s day, today', kid: { kind: 'day', kidId: 'mia', kidName: 'Mia', owner: 'o', day: YMD, plan: { blocks: visits, tomorrow: '', earnsFor: YMD, marks: {} } } }
 const kidSteps: typeof steps = [
   { say: 'Dinner is 7:00 for both of you. Liam’s bedtime stays at 8:00.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(later)] },
   { say: 'Ana’s visit is in. They build first, then Liam gets a short break before outside.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(friend), { op: 'kid_note', title: 'A note about Liam’s day', kid: { kind: 'note', kidId: 'liam', kidName: 'Liam', owner: 'o', day: YMD, note: 'Ana here: a break after 45 minutes helps.' } }] },
   { say: 'Sit near him and keep your voice low. Everything else can wait.\n\nSay to Liam: I’m right here. Nothing is wrong. Let’s take three slow breaths.', ops: [{ op: 'add', title: 'Dinner', date: YMD, time: '19:00', minutes: 45 }, liamPlan(friend)] },
+  { say: 'Both afternoons are redrawn. I guessed they’re home at 4:30.', ops: [liamPlan(visits), miaPlan] },
 ]
 const steps: { say: string; ops: Omit<ChangeOp, 'key'>[] }[] = [
   { say: 'That works. Pickup moves to 4:15, and you’re at the rink before 5:00. The rink’s page: https://example.com/rink/skating-lessons/winter-schedule/beginners-and-families', ops: [pickup] },
@@ -51,7 +57,7 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? [liam, mia] : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)

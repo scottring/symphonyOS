@@ -296,6 +296,16 @@ final class LiveKidTests: XCTestCase {
     private func op(_ k: LiveKid) -> LiveChange { LiveChange(key: "k-\(k.kind)", op: "kid_\(k.kind)", title: "Liam’s day, today", kid: k) }
     private var add: LiveChange { LiveChange(key: "a", op: "add", title: "Dinner", date: today, time: "19:00") }
     private func draft(_ ops: LiveChange...) -> LiveDraft { LiveDraft(key: "d", title: "T", ops: ops) }
+
+    func testTwoKidsDoingTheSameThingShareOneCard() {
+        var mia = kid(nil, plan([.init(id: "m1", start: "14:00", what: "Play at Ana’s", goal: "", earns: false), { var d = later; d.goal = "I help."; return d }()]))
+        mia.kidId = "mia"; mia.kidName = "Mia"
+        let liam = kid(plan([dinner]), plan([.init(id: "b7", start: "14:00", what: "Play at Ana’s", goal: "", earns: false), later]))
+        let cards = LiveKid.cards([op(mia), op(liam)], on: today, kids: [], all: false)
+        XCTAssertEqual(cards.map(\.tag), ["Mia and Liam · New", "Mia · New, Liam · Was 6:30"])
+        XCTAssertEqual(cards.map(\.room), ["pals", "kitchen"])
+        XCTAssertEqual(cards[1].detail, "Mia: I help. Liam: I stay.")
+    }
     private func saver(_ w: Wire) -> LiveDaySave { LiveDaySave(wire: w, userId: UUID(), now: { [noon] in noon }) }
     private func saved(_ parts: [LiveKid.Part]) -> String {
         let blocks = String(decoding: try! JSONEncoder().encode(parts), as: UTF8.self)

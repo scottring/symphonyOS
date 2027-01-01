@@ -54,6 +54,8 @@ const LONGER_STARTERS = ['What’s already planned?', 'We’re going away', 'Wha
 const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 
+/** The day in three stretches: side by side where there is room. */
+const PARTS = [['Morning', 0, 12], ['Afternoon', 12, 17], ['Evening', 17, 24]] as const
 const NO_KIDS: readonly LiveKidDay[] = []
 
 export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
@@ -112,26 +114,26 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   }
 
   // Cards glide to their new places instead of jumping (the mockup's motion).
-  const list = useRef<HTMLOListElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLElement>(null)
-  const places = useRef<{ day: string; at: Map<string, { top: number; words: string }> } | null>(null)
+  const places = useRef<{ day: string; at: Map<string, { top: number; left: number; words: string }> } | null>(null)
   /** The first card this draft changed, to bring into view. */
   const hot = useRef<HTMLElement | null>(null)
   const dayKey = viewedDate.toDateString()
   useLayoutEffect(() => {
     const el = list.current
     if (!el) return
-    const rows = [...el.children] as HTMLElement[]
-    const at = new Map(rows.map((r) => [r.dataset.key ?? '', { top: r.offsetTop, words: r.textContent ?? '' }]))
+    const rows = [...el.querySelectorAll<HTMLElement>('.ld-row')]
+    const at = new Map(rows.map((r) => [r.dataset.key ?? '', { top: r.offsetTop, left: r.offsetLeft, words: r.textContent ?? '' }]))
     const was = places.current
     places.current = { day: dayKey, at }
     hot.current = rows.find((r) => /is-(changed|clash)/.test(r.className) && was?.at.get(r.dataset.key ?? '')?.words !== r.textContent) ?? null
     const calm = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!was || was.day !== dayKey || calm || !changeSet || typeof el.animate !== 'function') return
     for (const row of rows) {
-      const old = was.at.get(row.dataset.key ?? '')?.top
+      const old = was.at.get(row.dataset.key ?? '')
       if (old === undefined) row.animate([{ opacity: 0, transform: 'translateY(18px) scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 250, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' })
-      else if (old !== row.offsetTop) row.animate([{ transform: `translateY(${old - row.offsetTop}px)` }, { transform: 'none' }], { duration: row.classList.contains('is-changed') ? 1000 : 750, easing: 'cubic-bezier(.3,.8,.2,1)' })
+      else if (old.top !== row.offsetTop || old.left !== row.offsetLeft) row.animate([{ transform: `translate(${old.left - row.offsetLeft}px, ${old.top - row.offsetTop}px)` }, { transform: 'none' }], { duration: row.classList.contains('is-changed') ? 1000 : 750, easing: 'cubic-bezier(.3,.8,.2,1)' })
     }
   }, [day, dayKey, changeSet])
 
@@ -207,11 +209,14 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
             <button type="button" aria-pressed={allKids} onClick={() => setAllKids(!allKids)}>{allKids ? 'Hide' : 'Show'} {planned.length > 1 ? 'their days' : `${planned[0].name}’s day`}</button>
           </div>}
           {day.rows.length === 0 && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
-          <ol ref={list} className="ld-rows">
-            {day.rows.map((r) => r.kind === 'card'
+          <div ref={list} className="ld-rows">
+            {PARTS.map(([name, from, to]) => ({ name, rows: day.rows.filter((r) => r.start.getHours() >= from && r.start.getHours() < to) })).filter((p) => p.rows.length > 0).map((p) => <section key={p.name} aria-label={p.name}>
+            <h2>{p.name}</h2>
+            <ol>{p.rows.map((r) => r.kind === 'card'
               ? <Card key={r.key} card={r} actions={actions(r.itemId, r.drafted)} onSelect={onSelect} />
-              : <li key={r.key} data-key={r.key} className="ld-row is-open"><span className="ld-time" /><span className="ld-gap">Open from {formatTimeLong(r.start)} to {formatTimeLong(r.end)}</span></li>)}
-          </ol>
+              : <li key={r.key} data-key={r.key} className="ld-row is-open"><span className="ld-time" /><span className="ld-gap">{day.rows.some((x) => x.kind === 'card' && x.kid) ? 'You’re open' : 'Open'} from {formatTimeLong(r.start)} to {formatTimeLong(r.end)}</span></li>)}</ol>
+            </section>)}
+          </div>
           {day.loose.length > 0 && <section className="ld-loose" aria-label="Any time">
             <h2>Any time</h2>
             <ul>{day.loose.map((l) => <li key={l.key} className={`${l.tag ? 'is-changed' : ''}${l.done ? ' is-done' : ''}`}>

@@ -34,3 +34,16 @@ describe('kids in the day\'s picture', () => {
     expect(sayTo('What should I say to him: nothing yet')).toBeNull()
   })
 })
+
+describe('two kids doing the same thing', () => {
+  const op = (kidId: string, kidName: string, blocks: typeof plan.blocks, planWas?: typeof plan) => ({ key: kidId, op: 'kid_day' as const, title: kidName, kid: { kind: 'day' as const, kidId, kidName, owner: 'o', day: T, ...(planWas ? { planWas } : {}), plan: { ...plan, blocks } } })
+  const drawn = (...ops: ReturnType<typeof op>[]) => buildLiveDay({ day, items: [], todo: [], set: { ...draft, ops }, kids: [liam] }).rows.filter((r): r is LiveCard => r.kind === 'card')
+  it('share one card, and a part only one has stays theirs', () => {
+    expect(cards(drawn(op('m', 'Mia', [part('1', '14:00', 'Play at Ana’s'), part('2', '16:00', 'Bath')]), op('k', 'Liam', [part('9', '14:00', 'Play at Ana’s')]))))
+      .toEqual(['14:00 Play at Ana’s [Mia and Liam · New] pals', '16:00 Bath [Mia · New] ubath'])
+  })
+  it('says whose is whose where the words or the change differ', () => {
+    const [c] = drawn(op('m', 'Mia', [{ ...part('1', '18:30', 'Dinner'), goal: 'I help.' }]), op('k', 'Liam', [plan.blocks[0], { ...plan.blocks[1], start: '18:30' }], plan))
+    expect(c).toMatchObject({ tag: 'Mia · New, Liam · Was 6:00', detail: 'Mia: I help. Liam: I do Dinner.' })
+  })
+})

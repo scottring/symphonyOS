@@ -87,7 +87,7 @@ struct LiveKid: Codable, Equatable, Sendable {
             let room = kids.first { $0.id == c.kidId }?.room ?? "kroom"
             return c.changes.compactMap { card(c.kidId, c.kidName, room, $0.part, $0.until, $0.tag) }
         }
-        guard all else { return out }
+        guard all else { return together(out) }
         for k in kids {
             let draft = drafts.first { $0.kidId == k.id }
             let blocks = draft?.plan?.blocks ?? k.plan?.blocks.sorted { $0.start < $1.start } ?? []
@@ -96,7 +96,30 @@ struct LiveKid: Codable, Equatable, Sendable {
                 if let c = card(k.id, k.name, k.room, b, i + 1 < blocks.count ? blocks[i + 1].start : nil, nil) { out.append(c) }
             }
         }
-        return out
+        return together(out)
+    }
+
+    /// Two kids doing the same thing at the same time share one card (web `liveKids.ts`). Where their
+    /// words or what changed differ, it says whose is whose.
+    static func together(_ cards: [LiveDay.Card]) -> [LiveDay.Card] {
+        func same(_ a: LiveDay.Card, _ b: LiveDay.Card) -> Bool {
+            a.start == b.start && a.title.trimmingCharacters(in: .whitespaces).lowercased() == b.title.trimmingCharacters(in: .whitespaces).lowercased()
+        }
+        var groups: [[LiveDay.Card]] = []
+        for c in cards {
+            if let i = groups.firstIndex(where: { same($0[0], c) }) { groups[i].append(c) } else { groups.append([c]) }
+        }
+        return groups.map { g in
+            guard g.count > 1, let last = g.last?.kid else { return g[0] }
+            let who = g.dropLast().compactMap(\.kid).joined(separator: ", ") + " and " + last
+            let changes = g.map { c in c.tag == c.kid ? "" : String((c.tag ?? "").dropFirst((c.kid ?? "").count + 3)) }
+            let lead = g.first { !$0.small } ?? g[0]
+            return LiveDay.Card(id: g[0].id, itemId: nil, title: lead.title,
+                                detail: Set(g.map(\.detail)).count == 1 ? g[0].detail : g.filter { !$0.detail.isEmpty }.map { "\($0.kid ?? ""): \($0.detail)" }.joined(separator: " "),
+                                start: lead.start, end: g.map(\.end).max() ?? lead.end, hasEnd: g.allSatisfy(\.hasEnd),
+                                room: lead.room, small: lead.small, done: false, tone: lead.tone,
+                                tag: Set(changes).count > 1 ? g.compactMap(\.tag).joined(separator: ", ") : changes[0].isEmpty ? who : "\(who) · \(changes[0])", kid: who)
+        }
     }
 
     struct Note: Identifiable, Equatable { let id, title: String; let lines: [String]; /** The kid never sees it. */ let hidden: Bool }
@@ -140,6 +163,7 @@ struct LiveKidDay: Equatable, Sendable {
     }
 
     private static let rooms: [(String, String)] = [
+        (#"play (?:at|with)|go to \S+[’']s|\S+[’']s house|play ?dates?|friends?"#, "pals"),
         ("shower|bath|teeth|wash", "ubath"), (#"breakfast|lunch|dinner|snack|eat|cook\w*|bake|dishes|table|kitchen"#, "kitchen"),
         (#"ball|outside|outdoors|yard|bikes?|scooter|snow|sled\w*"#, "yard"), ("hike|park|playground|walk|zoo|museum|outing|arboretum", "out"),
         (#"build\w*|lego|craft\w*|draw\w*|paint\w*|make|project"#, "make"), ("screens?|screen time|tv|movie|show|minecraft|roblox|video games?|tablet|ipad", "tv"),
