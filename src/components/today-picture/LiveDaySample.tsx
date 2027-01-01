@@ -2,12 +2,16 @@ import { useMemo, useRef, useState } from 'react'
 import type { TimelineItem } from '@/types/timeline'
 import type { ChatMessage } from '@/types/chat'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
+import { samplePrep } from './sampleActions'
 import { CanvasActivityProvider, useCanvasActivity } from '@/contexts/CanvasActivityContext'
+import { DayPrepCard } from './DayPrepCard'
+import { CardActions } from './CardActions'
+import { SampleActions, sampleOriginal } from './sampleActions'
 import { LiveDay } from './LiveDay'
 
 const day = new Date(2027, 0, 5), YMD = '2027-01-05'
 const at = (h: number, m = 0) => new Date(2027, 0, 5, h, m)
-const item = (over: Partial<TimelineItem> & Pick<TimelineItem, 'id' | 'type' | 'title'>) => ({ startTime: null, endTime: null, completed: false, ...over }) as TimelineItem
+const item = (over: Partial<TimelineItem> & Pick<TimelineItem, 'id' | 'type' | 'title'>) => ({ startTime: null, endTime: null, completed: false, ...sampleOriginal(over.id, over.title), ...over }) as TimelineItem
 const items = [
   item({ id: 'routine-r0', type: 'routine', title: 'Feed the cat', startTime: at(7), originalRoutine: { id: 'r0' } as TimelineItem['originalRoutine'] }),
   item({ id: 'event-g1', type: 'event', title: 'Boxing', startTime: at(9), endTime: at(10, 15) }),
@@ -31,7 +35,7 @@ function Sample() {
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date() }])
-  return <LiveDay viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay prep={<DayPrepCard open prep={samplePrep} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)
@@ -40,7 +44,7 @@ function Sample() {
         setChangeSet({ key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) })
         add('assistant', s.say); setBusy(false)
       }, 500)
-    } }} />
+    } }} /></SampleActions>
 }
 
 /** Development only: invented people, scripted replies, nothing saved. */

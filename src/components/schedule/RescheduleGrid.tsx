@@ -68,6 +68,30 @@ export function dateForWhen(when: TriageWhen): Date | null {
   return WHEN_DATE[when]?.() ?? null
 }
 
+/**
+ * For a card on the day being looked at: only the tiles that land after that
+ * day, and the day right after it when it isn't today. "Tomorrow" on next
+ * Tuesday's card would otherwise pull the thing forward, not put it off.
+ */
+export function laterThan(day: Date | undefined, whens: readonly TriageWhen[]): { whens: readonly TriageWhen[]; nextDay: Date | null } {
+  const today = getBaseDate(0)
+  if (!day || day.getTime() < today.getTime() + 86_400_000 - 3_600_000) return { whens, nextDay: null }
+  const from = new Date(day.getFullYear(), day.getMonth(), day.getDate())
+  return {
+    whens: whens.filter((w) => { const d = weekendDaysFor(w)?.[0] ?? dateForWhen(w); return !d || d > from }),
+    nextDay: new Date(from.getFullYear(), from.getMonth(), from.getDate() + 1),
+  }
+}
+
+/** The day after the one on screen, as the first choice. */
+export function NextDayTile({ day, onPick }: { day: Date; onPick: (day: Date) => void }) {
+  return (
+    <button type="button" onClick={(e) => { e.stopPropagation(); onPick(day) }} className={`${tileClass} mb-2 w-full`}>
+      <Sunrise className="h-4 w-4 shrink-0" aria-hidden="true" /> Next day · {tileDate(day)}
+    </button>
+  )
+}
+
 /** Compact tile date, e.g. "Sat Jul 4" — weekday included so weekends read clearly. */
 function tileDate(date: Date): string {
   return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })

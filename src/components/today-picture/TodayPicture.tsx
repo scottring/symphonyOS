@@ -41,6 +41,8 @@ export interface TodayPictureProps {
   calendarState?: 'ready' | 'loading' | 'down'
   /** What needs an answer first: approvals, a calendar to reconnect. */
   notices?: ReactNode
+  /** What was prepared ahead for the day (DayPrepCard.tsx). */
+  prep?: ReactNode
   /** Routines kept until they're done, from an earlier day. */
   carried?: ReactNode
   checkSchoolPickup?: boolean
@@ -60,6 +62,8 @@ export interface TodayPictureProps {
   /** Who a thing is for, the viewer included: decides whether a routine and
    *  something else on the day are in each other's way. */
   whoOf?: (item: TimelineItem) => readonly string[]
+  /** The controls on a thing's own card (CardActions.tsx). */
+  actionsFor?: (item: TimelineItem) => ReactNode
   /** Skip a routine on the viewed day only. */
   onSkipRoutine?: (item: TimelineItem) => void
   onSelect: (id: string) => void
@@ -84,9 +88,9 @@ export function Person({ member }: { member: FamilyMember }) {
   return <span className={`tp-person ${c.bg} ${c.text}`}>{member.name.split(' ')[0]}</span>
 }
 
-function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect }: {
+function StopCard({ item, start, end, hasEnd, people, overlap, past, actions, onSelect }: {
   item: TimelineItem; start: Date; end: Date; hasEnd: boolean; people: FamilyMember[]
-  overlap?: { minutes: number; with: string }; past: boolean
+  overlap?: { minutes: number; with: string }; past: boolean; actions?: ReactNode
   onSelect: (id: string) => void
 }) {
   const [travelChoice] = useTravelChoice(travelKey(item))
@@ -103,8 +107,9 @@ function StopCard({ item, start, end, hasEnd, people, overlap, past, onSelect }:
         {item.location && <span className="tp-stop-line">{item.location}</span>}
         {travel && <span className="tp-stop-line">{travel}</span>}
         {overlap && <span className="tp-stop-warn">Overlaps {overlap.with} by {overlap.minutes} min</span>}
-        {people.length > 0 && <span className="tp-stop-foot">{people.map((m) => <Person key={m.id} member={m} />)}</span>}
+        {people.length > 0 && !actions && <span className="tp-stop-foot">{people.map((m) => <Person key={m.id} member={m} />)}</span>}
       </button>
+      {actions}
     </li>
   )
 }
@@ -168,6 +173,7 @@ export function TodayPicture(props: TodayPictureProps) {
           {props.email && <p className="tk-detail">{props.email}</p>}
         </div>
         {props.notices && <div className="tk-notices">{props.notices}</div>}
+        {props.prep && <div className="tk-prep">{props.prep}</div>}
         <div className="tk-list">
           <TodayWork key={JSON.stringify([props.userId, viewedDate.toDateString()])} page={props} timed={timed} clashes={clashes} overlaps={overlaps} />
           {props.carried}
@@ -199,7 +205,7 @@ export function TodayPicture(props: TodayPictureProps) {
               {events.map((e) => (
                 <StopCard key={e.item.id} item={e.item} start={e.start} end={e.end} hasEnd={e.hasEnd}
                   people={peopleOf(e.item)} overlap={overlaps.get(e.item.id)}
-                  past={isToday && e.end.getTime() < now.getTime()} onSelect={onSelect} />
+                  past={isToday && e.end.getTime() < now.getTime()} actions={props.actionsFor?.(e.item)} onSelect={onSelect} />
               ))}
             </ol>}
         </section>

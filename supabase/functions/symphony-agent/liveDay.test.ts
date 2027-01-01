@@ -52,12 +52,14 @@ describe('live day', () => {
     const { db } = fakeDb([
       note({ title: 'Overview', vault_path: 'context/sam-overview.md', content: 'Sam gardens.' }),
       note({ title: 'Brief', vault_path: 'daily/2027-01-05.md', content: 'Bring the seeds.' }),
+      note({ title: 'Prep for Tuesday, January 5', vault_path: 'daily/2027-01-05-prep.md', content: 'Leave by nine.' }),
       note({ title: 'Garden plan', vault_path: 'projects/garden.md', content: 'secret detail' }),
       note({ title: 'Theirs', user_id: 'other', vault_path: 'context/family.md', content: 'not mine' }),
     ])
     const text = await liveDayBackground(db, 'me', '2027-01-05', '2027-01-04')
     expect(text).toContain('Sam gardens.')
     expect(text).toContain('Bring the seeds.')
+    expect(text).toContain('Leave by nine.')
     expect(text).toContain('Garden plan')
     expect(text).not.toContain('secret detail')
     expect(text).not.toContain('not mine')

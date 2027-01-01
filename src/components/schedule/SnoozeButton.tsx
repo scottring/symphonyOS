@@ -17,10 +17,12 @@ import { focusSnapshot } from '@/lib/placement/model'
 import { formatDateLabel } from '@/lib/dateHelpers'
 import { showToast } from '@/hooks/useToast'
 import type { TriageWhen } from './TriageWhenMenu'
-import { RescheduleGrid, dateForWhen } from './RescheduleGrid'
+import { NextDayTile, RescheduleGrid, dateForWhen, laterThan } from './RescheduleGrid'
 
 /** Later days only — a snooze never lands on today. */
 const SNOOZE_WHENS: readonly TriageWhen[] = ['tomorrow', 'this-weekend', 'next-week']
+/** A card's Defer also offers no day at all. */
+const DEFER_WHENS: readonly TriageWhen[] = [...SNOOZE_WHENS, 'someday']
 
 function snoozeLabel(date: Date, isAllDay: boolean): string {
   return isAllDay
@@ -28,7 +30,13 @@ function snoozeLabel(date: Date, isAllDay: boolean): string {
     : `${formatDateLabel(date)}, ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
 }
 
-export function SnoozeButton({ item }: { item: TimelineItem }) {
+export function SnoozeButton({ item, label, after }: {
+  item: TimelineItem
+  /** Say it in words beside the icon (a card's Defer). */
+  label?: string
+  /** The day on screen: offer only later ones. */
+  after?: Date
+}) {
   const ctx = useScheduleActionsContext()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -58,7 +66,7 @@ export function SnoozeButton({ item }: { item: TimelineItem }) {
   // pushTask does the work: dates the task, releases today's choice and
   // counts the deferral. Undo restores exactly what it changed, and is only
   // offered when the write happened (a cancelled domain gate writes nothing).
-  const snoozeTo = useCallback((target: Date, isAllDay: boolean) => {
+  const snoozeTo = useCallback((target: Date | 'someday', isAllDay: boolean) => {
     setOpen(false)
     const task = item.originalTask
     if (!task || !ctx.onPushTask) return
@@ -71,32 +79,35 @@ export function SnoozeButton({ item }: { item: TimelineItem }) {
     }
     void (async () => {
       if (!(await wasWritten(ctx.onPushTask?.(task.id, target)))) return
-      const message = `Snoozed to ${snoozeLabel(target, isAllDay)}`
+      const message = target === 'someday' ? 'Moved to Later' : `${label ? 'Deferred' : 'Snoozed'} to ${snoozeLabel(target, isAllDay)}`
       if (ctx.onRegisterUndo) ctx.onRegisterUndo(message, () => { void ctx.onUpdateTask?.(task.id, previous) })
       else showToast(message, 'success')
     })()
-  }, [item.originalTask, ctx])
+  }, [item.originalTask, ctx, label])
 
   const pick = useCallback((when: TriageWhen) => {
+    if (when === 'someday') { snoozeTo('someday', true); return }
     const day = dateForWhen(when)
     if (day) snoozeTo(day, true)
   }, [snoozeTo])
 
   if (!ctx.onPushTask || !item.originalTask) return null
+  const verb = label ?? 'Snooze'
+  const choices = laterThan(after, label ? DEFER_WHENS : SNOOZE_WHENS)
 
   return (
     <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Snooze"
-        title="Snooze"
+        aria-label={label ? `${label} ${item.title}` : verb}
+        title={verb}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
         className="shrink-0 p-1.5 rounded-lg text-neutral-400 hover:text-primary-600 hover:bg-primary-50 transition-colors"
       >
-        <AlarmClock className="w-4 h-4" />
+        <AlarmClock className="w-4 h-4" aria-hidden="true" />{label && <span>{label}</span>}
       </button>
 
       {open && createPortal(
@@ -111,13 +122,14 @@ export function SnoozeButton({ item }: { item: TimelineItem }) {
           <div
             ref={panelRef}
             role="dialog"
-            aria-label="Snooze until"
+            aria-label={`${verb} until`}
             style={{ top: 0, left: 0, visibility: 'hidden' }}
             className="fixed z-[100] w-80 p-2 bg-white rounded-xl border border-neutral-200 shadow-lg"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-1 pb-2 text-[11px] uppercase tracking-wider text-neutral-400">Snooze until</div>
-            <RescheduleGrid whens={SNOOZE_WHENS} onPick={pick} onPickDate={snoozeTo} />
+            <div className="px-1 pb-2 text-[11px] uppercase tracking-wider text-neutral-400">{verb} until</div>
+            {choices.nextDay && <NextDayTile day={choices.nextDay} onPick={(d) => snoozeTo(d, true)} />}
+            <RescheduleGrid whens={choices.whens} onPick={pick} onPickDate={snoozeTo} />
           </div>
         </>,
         document.body,

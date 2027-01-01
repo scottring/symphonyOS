@@ -201,6 +201,12 @@ export function ScheduleActionsProvider({ value, children }: { value: ScheduleAc
   )
 }
 
+/** For a part that also draws where nothing can be changed (the samples). */
+// eslint-disable-next-line react-refresh/only-export-components
+export function useOptionalScheduleActions(): ScheduleActionsValue | null {
+  return useContext(ScheduleActionsContext)
+}
+
 export function useScheduleActionsContext(): ScheduleActionsValue {
   const ctx = useContext(ScheduleActionsContext)
   if (!ctx) {

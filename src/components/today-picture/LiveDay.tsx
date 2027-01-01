@@ -4,7 +4,7 @@
 // day drawn as pictures on the left, the conversation on the right, and the
 // pictures move as the draft changes. Nothing is saved until Save.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowUp, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
@@ -25,7 +25,11 @@ export interface LiveDayProps {
   dinner?: string | null
   /** The calendar has not answered, so the day may be missing things. */
   calendarNote?: string | null
+  /** What was prepared ahead for the day (DayPrepCard.tsx). */
+  prep?: ReactNode
   whoOf?: (item: TimelineItem) => readonly string[]
+  /** The controls on a card (CardActions.tsx). */
+  actionsFor?: (item: TimelineItem) => ReactNode
   onSelect: (id: string) => void
   onDateChange: (date: Date) => void
   onClose: () => void
@@ -42,25 +46,28 @@ function Picture({ room }: { room: string }) {
   </span>
 }
 
-function Card({ card, onSelect }: { card: LiveCard; onSelect: (id: string) => void }) {
-  const inside = <>
-    {!card.small && <Picture room={card.room} />}
-    <span className="ld-text">
+function Card({ card, actions, onSelect }: { card: LiveCard; actions?: ReactNode; onSelect: (id: string) => void }) {
+  const words = <>
       <span className="ld-title">{card.title}</span>
       {card.detail && <span className="ld-detail">{card.detail}</span>}
       {card.tag && <span className="ld-tag">{card.tag}</span>}
-    </span>
   </>
   const cls = `ld-card${card.small ? ' is-small' : ''}`
   return <li data-key={card.key} className={`ld-row${card.tone ? ` is-${card.tone}` : ''}${card.done ? ' is-done' : ''}`}>
     <span className="ld-time">{formatTimeLong(card.start)}</span>
-    {card.itemId
-      ? <button type="button" className={cls} onClick={() => onSelect(card.itemId!)}>{inside}</button>
-      : <div className={cls}>{inside}</div>}
+    <div className={cls}>
+      {!card.small && <Picture room={card.room} />}
+      <div className="ld-text">
+        {card.itemId
+          ? <button type="button" className="ld-open" onClick={() => onSelect(card.itemId!)}>{words}</button>
+          : words}
+        {actions}
+      </div>
+    </div>
   </li>
 }
 
-export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, whoOf, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
+export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, onSelect, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
 
   // Each version of the draft, so Undo steps back one change at a time.
@@ -72,6 +79,12 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
   const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before }), [viewedDate, items, todo, changeSet, whoOf, before])
+
+  const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
+  const actions = (id: string | undefined, drafted: boolean) => {
+    const item = id && !drafted ? byId.get(id) : undefined
+    return item && actionsFor?.(item)
+  }
 
   const saving = changeSet?.state === 'saving'
   const stuck = changeSet?.state === 'partial' && !changeSet.recoverable
@@ -151,17 +164,18 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
         </header>
         <div className="ld-body">
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
+          {prep}
           {day.rows.length === 0 && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
           <ol ref={list} className="ld-rows">
             {day.rows.map((r) => r.kind === 'card'
-              ? <Card key={r.key} card={r} onSelect={onSelect} />
+              ? <Card key={r.key} card={r} actions={actions(r.itemId, r.drafted)} onSelect={onSelect} />
               : <li key={r.key} data-key={r.key} className="ld-row is-open"><span className="ld-time" /><span className="ld-gap">Open from {formatTimeLong(r.start)} to {formatTimeLong(r.end)}</span></li>)}
           </ol>
           {day.loose.length > 0 && <section className="ld-loose" aria-label="Any time">
             <h2>Any time</h2>
             <ul>{day.loose.map((l) => <li key={l.key} className={`${l.tag ? 'is-changed' : ''}${l.done ? ' is-done' : ''}`}>
               {l.itemId ? <button type="button" onClick={() => onSelect(l.itemId!)}>{l.title}</button> : <span>{l.title}</span>}
-              {l.tag && <span className="ld-tag">{l.tag}</span>}
+              {l.tag ? <span className="ld-tag">{l.tag}</span> : <div className="ld-side">{actions(l.itemId, false)}</div>}
             </li>)}</ul>
           </section>}
           {day.also.length > 0 && <section className="ld-loose" aria-label="Also changing">

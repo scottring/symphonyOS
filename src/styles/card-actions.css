@@ -1,0 +1,39 @@
+/* Controls on an activity card (CardActions.tsx): who, area, defer, more. */
+.ca { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; cursor: default; }
+.ca button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 44px; min-height: 44px; margin: 0; padding: 4px 10px; border: 0; border-radius: 12px;
+  background: none; color: inherit; font: 600 14px/1.2 var(--font-family-sans); cursor: pointer; white-space: nowrap;
+}
+.ca button span { color: inherit; }
+.ca button:hover { background: #0967551a; }
+.ca button:focus-visible { outline: 3px solid #ce7a26; outline-offset: -1px; }
+.ca svg { flex: none; }
+.ca .tag-needs-context, .ca .tag-needs-context:hover { box-shadow: none; animation: none; border-color: transparent; }
+.ca-menu { position: fixed; z-index: 100; min-width: 210px; padding: 6px; background: #fff; color: #142f39; border: 1px solid #dfe5e0; border-radius: 14px; box-shadow: 0 10px 30px #2c413933; }
+.ca-menu button { display: block; width: 100%; min-height: 44px; padding: 10px 14px; border: 0; border-radius: 10px; background: none; color: inherit; text-align: left; font: 500 16px/1.3 var(--font-family-sans); cursor: pointer; }
+.ca-menu button:is(:hover, :focus-visible) { background: #eef3f0; }
+.ca-menu .is-danger { color: #a3281c; }
+
+/* On the day drawn as pictures. */
+.ld-text .ca, .ld-side .ca { margin: 4px 0 0 -10px; color: #3c565f; }
+.ld .ca button { padding: 4px 10px; font-size: 14px; color: inherit; border-radius: 12px; }
+
+/* On Today, over the picture. */
+.tk .tp-todo .ca { color: #fff; flex: none; }
+.tk .tp-todo .ca button:hover { background: #ffffff26; }
+.tk .tk-events .ca { margin: -6px 0 6px 10px; color: #3c565f; }
+.tk .tk-events .ca button { padding: 4px 10px; font: 600 14px/1.2 var(--font-family-sans); width: auto; }
+@container (max-width: 700px) {
+  .tp-work .tp-todo li:has(.ca) { flex-wrap: wrap; }
+  .tp-work .tp-todo li:has(.ca) .tp-todo-open { flex: 1 1 calc(100% - 150px); }
+  .tk .tp-todo .ca { order: 9; flex: 1 1 100%; padding-left: 34px; }
+}
+/* Narrow: initials say who, so every control stays on one line. */
+@container (max-width: 560px) {
+  .ca { flex-wrap: nowrap; }
+  .ca button, .ld .ca button, .tk .tk-events .ca button { padding: 4px 8px; }
+  .ca .ca-who button > span:last-child:not(:first-child) { display: none; }
+  .ld .ca-defer button span { display: none; }
+  .ld .ld-card:not(.is-small) { grid-template-columns: 92px minmax(0, 1fr); }
+}
+@media print { .ca { display: none; } }

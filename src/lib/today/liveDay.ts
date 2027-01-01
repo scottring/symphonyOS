@@ -35,6 +35,8 @@ export interface LiveCard {
   /** An ordinary routine: one quiet line, no picture. */
   small: boolean
   done: boolean
+  /** The pending draft changes it, so the draft decides until it is saved. */
+  drafted: boolean
   tone?: LiveTone
   tag?: string
 }
@@ -183,6 +185,7 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before }: LiveDayIn
       room: roomFor(item),
       small: isRoutine(item) && !tag && !clash,
       done: item.completed || !!item.skipped,
+      drafted: !!tag,
       ...(tag ? { tone: 'changed' as const, tag } : {}),
       ...(clash ? { tone: 'clash' as const, tag: tag ? `${tag} · Overlaps ${clash}` : `Overlaps ${clash}` } : {}),
     }

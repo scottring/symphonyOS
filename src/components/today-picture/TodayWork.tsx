@@ -85,7 +85,7 @@ export function TodayWork({ page, timed, clashes, overlaps }: {
         : overlap && <span className="tp-stop-warn">Overlaps {overlap.with} by {overlap.minutes} min</span>}
     </>
   }
-  const shared = { peopleOf, ownerLabel, onSelect, onToggleDone: tick, details }
+  const shared = { actionsFor: page.actionsFor, peopleOf, ownerLabel, onSelect, onToggleDone: tick, details }
   return <section className="tp-work" aria-labelledby="tp-todo">
     <div className="tp-work-bar">
       <h2 id="tp-todo" className="tp-h2">{reviewing ? 'Hidden here' : 'To do'}</h2>

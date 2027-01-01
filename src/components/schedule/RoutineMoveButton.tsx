@@ -14,13 +14,19 @@ import type { TimelineItem } from '@/types/timeline'
 import { useScheduleActionsContext } from '@/contexts/ScheduleActionsContext'
 import { usePopoverFocus } from '@/hooks/usePopoverFocus'
 import type { TriageWhen } from './TriageWhenMenu'
-import { RescheduleGrid, dateForWhen } from './RescheduleGrid'
+import { NextDayTile, RescheduleGrid, dateForWhen, laterThan } from './RescheduleGrid'
 
 /** The days a single occurrence can move to. Pool targets (this month,
  *  someday) mean no day, and an occurrence has to be on one. */
 export const ROUTINE_MOVE_WHENS: readonly TriageWhen[] = ['tomorrow', 'this-weekend', 'next-weekend', 'next-week']
 
-export function RoutineMoveButton({ item }: { item: TimelineItem }) {
+export function RoutineMoveButton({ item, label, after }: {
+  item: TimelineItem
+  /** Say it in words beside the icon (a card's Defer). */
+  label?: string
+  /** The day on screen: offer only later ones. */
+  after?: Date
+}) {
   const ctx = useScheduleActionsContext()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -70,20 +76,21 @@ export function RoutineMoveButton({ item }: { item: TimelineItem }) {
   }, [ctx, routineId])
 
   if (!canMove && !ctx.onSkipRoutine) return null
+  const choices = laterThan(after, ROUTINE_MOVE_WHENS)
 
   return (
     <div className="relative shrink-0" onClick={(e) => e.stopPropagation()}>
       <button
         ref={triggerRef}
         type="button"
-        aria-label="Move or skip"
-        title="Move or skip"
+        aria-label={label ? `${label} ${item.title}` : 'Move or skip'}
+        title={label ?? 'Move or skip'}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((o) => !o) }}
         className="shrink-0 p-1.5 rounded-lg text-neutral-400 hover:text-primary-600 hover:bg-primary-50 transition-colors"
       >
-        <CalendarClock className="w-4 h-4" />
+        <CalendarClock className="w-4 h-4" aria-hidden="true" />{label && <span>{label}</span>}
       </button>
 
       {open && createPortal(
@@ -106,8 +113,9 @@ export function RoutineMoveButton({ item }: { item: TimelineItem }) {
             {canMove && (
               <>
                 <div className="px-1 pb-2 text-[11px] uppercase tracking-wider text-neutral-400">Move this time to</div>
+                {choices.nextDay && <NextDayTile day={choices.nextDay} onPick={(d) => moveTo('tomorrow', d)} />}
                 <RescheduleGrid
-                  whens={ROUTINE_MOVE_WHENS}
+                  whens={choices.whens}
                   weekendDays
                   onPick={moveTo}
                   onPickDate={moveToDate}

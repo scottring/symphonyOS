@@ -81,6 +81,10 @@ import { TodaySectionList, findTimelineItem } from './TodaySectionList'
 import { TodayDragProvider } from './TodayDragProvider'
 import { TodayDayScale, type DayScaleHandle } from './TodayDayScale'
 import { TodayAgenda } from './TodayAgenda'
+import { DayPrepCard } from '@/components/today-picture/DayPrepCard'
+import { useDayPrep } from '@/hooks/useDayPrep'
+import { canActOn } from '@/lib/today/cardActions'
+import { CardActions } from '@/components/today-picture/CardActions'
 import { LiveDay } from '@/components/today-picture/LiveDay'
 import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { TodayPicture } from '@/components/today-picture/TodayPicture'
@@ -849,6 +853,7 @@ export function TodayView({
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const liveTalk = useLiveTalk()
+  const dayPrep = useDayPrep(picture ? userId : null, viewedDate)
   const setLive = (on: boolean) => setDayParams((prev) => { const next = new URLSearchParams(prev); if (on) next.set('live', '1'); else next.delete('live'); return next })
   const preview: TodayPreview = useMemo(() => todayPreview(changeSet, viewedDate), [changeSet, viewedDate])
   // Viewing another day: "Tomorrow"/"Yesterday" reads better than repeating the
@@ -1414,6 +1419,8 @@ export function TodayView({
     onSkip={(c) => { void canvasActivity.run(`Skip “${c.routine.name}” this time`, () => carriedRoutines.skip(c), { ids: [c.routine.id], undo: () => carriedRoutines.undo(c) }) }}
     onOpen={(id) => handleSelectItem(`routine-${id}`)} />
 
+  const actionsFor = (item: TimelineItem) => canActOn(item) && <CardActions item={item} people={peopleIdsOf(item)} day={viewedDate} onOpen={handleSelectItem} />
+
   if (picture && liveTalk) {
     // The day as saved: LiveDay applies the draft itself, so what moves is drawn moving.
     const sections: DaySection[] = ['allday', 'unscheduled']
@@ -1422,8 +1429,9 @@ export function TodayView({
         items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
         todo={sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask)}
         dinner={dinner?.title}
+        prep={dayPrep && <DayPrepCard prep={dayPrep} open />}
         calendarNote={calendarLoading ? 'Loading your calendar…' : !calendarConnected || calendarError ? 'I can’t reach your calendar right now, so appointments may be missing.' : null}
-        whoOf={whoOf} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
+        whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )
   }
 
@@ -1445,6 +1453,7 @@ export function TodayView({
         calendarState={calendarLoading ? 'loading' : calendarConnected && !calendarError ? 'ready' : 'down'}
         notices={<>{data.isToday && <NeedsYourOK />}<CalendarReconnectBanner /></>}
         carried={carriedList}
+        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} />}
         email={!statusLine && sentence.email ? <button type="button" className="today-sentence-link" onClick={askAboutEmail}>{sentence.email}</button> : null}
         schoolOff={data.schoolOff}
         checkSchoolPickup={!showSchoolRoutines && !!noSchoolReason(events, viewedDate)}
@@ -1459,6 +1468,7 @@ export function TodayView({
         loading={loading}
         peopleOf={item => peopleIdsOf(item).flatMap(id => familyMembers.find(m => m.id === id) ?? [])}
         whoOf={whoOf}
+        actionsFor={actionsFor}
         onSkipRoutine={(item) => { if (item.originalRoutine) void hideForToday(item.originalRoutine.id, item.title, viewedDate) }}
         onSelect={handleSelectItem}
         onToggleDone={toggleDayItem}

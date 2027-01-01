@@ -30,6 +30,11 @@
 .ld-row { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 14px; padding-bottom: 12px; position: relative; }
 .ld-row.is-changed { z-index: 2; }
 .ld-time { font-weight: 700; font-size: 15px; color: var(--jade); font-variant-numeric: tabular-nums; padding-top: 12px; text-align: right; white-space: nowrap; }
+.ld .ld-open { display: block; width: 100%; min-height: 0; padding: 0; border-radius: 8px; color: inherit; text-align: left; font-weight: 400; }
+.ld .ld-open:hover .ld-title { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.is-small .ld-text { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
+.is-small .ld-open { flex: 1 1 180px; width: auto; }
+.ld-side { flex: none; }
 .ld .ld-card {
   display: grid; grid-template-columns: clamp(112px, 30%, 230px) minmax(0, 1fr); width: 100%; min-height: 104px; padding: 0; text-align: left;
   color: inherit; background: #fff; border: 1px solid var(--rule); border-radius: 18px; overflow: hidden; box-shadow: 0 3px 14px #2c413912; transition: border-color .5s, box-shadow .5s;
@@ -53,8 +58,8 @@
 .ld-loose { margin: 16px 0 0 92px; }
 .ld-loose h2 { margin: 0 0 6px; font: 600 20px/1.2 var(--font-family-display); }
 .ld-loose ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.ld-loose li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--rule); }
-.ld .ld-loose li button { padding: 8px 0; text-align: left; font-weight: 500; color: inherit; flex: 1; }
+.ld-loose li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--rule); }
+.ld .ld-loose li > button { padding: 8px 0; text-align: left; font-weight: 500; color: inherit; flex: 1 1 180px; }
 .ld-loose .ld-tag { margin: 0; flex: none; max-width: 50%; }
 .ld-dinner { margin: 18px 0 0 92px; font-size: 16px; }
 .ld-dinner b { color: var(--jade); margin-right: 6px; }

@@ -18,6 +18,8 @@ interface TodoListProps {
   ownerLabel?: (item: TimelineItem) => string
   details?: (item: TimelineItem) => ReactNode
   extraAction?: (item: TimelineItem) => ReactNode
+  /** The controls on a row (CardActions.tsx); they say who, so the row needn't. */
+  actionsFor?: (item: TimelineItem) => ReactNode
   peopleOf: (item: TimelineItem) => FamilyMember[]
   onSelect: (id: string) => void
   onToggleDone: (item: TimelineItem) => void
@@ -27,10 +29,11 @@ interface TodoListProps {
   onMove?: (activeId: string, overId: string) => void
 }
 
-function Row({ item, movable, peopleOf, onHide, ownerLabel, details, extraAction, onSelect, onToggleDone }: Omit<TodoListProps, 'items' | 'canMove' | 'onMove'> & { item: TimelineItem; movable: boolean }) {
+function Row({ item, movable, peopleOf, onHide, ownerLabel, details, extraAction, actionsFor, onSelect, onToggleDone }: Omit<TodoListProps, 'items' | 'canMove' | 'onMove'> & { item: TimelineItem; movable: boolean }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: item.id, disabled: !movable })
   const title = displayTitle(item.title)
   const label = ownerLabel?.(item) ?? peopleOf(item).map((m) => m.name.split(' ')[0]).join(' and ')
+  const actions = actionsFor?.(item)
   const { onKeyDown, ...pointer } = listeners ?? {}
   return (
     <li ref={setNodeRef} {...pointer} style={{ transform: CSS.Translate.toString(transform), transition }}
@@ -40,9 +43,10 @@ function Row({ item, movable, peopleOf, onHide, ownerLabel, details, extraAction
       <button type="button" className="tp-todo-open" onClick={() => onSelect(item.id)}>
         <span className="tp-todo-title">{title}</span>
         {details?.(item)}
-        {label && <span className={'tp-owner' + (label === 'Unassigned' ? ' is-open' : '')}>{label}</span>}
+        {label && !actions && <span className={'tp-owner' + (label === 'Unassigned' ? ' is-open' : '')}>{label}</span>}
         {item.goalLabel && <span className="tp-todo-sub">{item.goalLabel}</span>}
       </button>
+      {actions}
       {extraAction?.(item)}
       {onHide && !item.completed && !item.skipped && (
         <button className="tp-hide" type="button" aria-label={'Hide ' + title + ' for today'} title="Hide for today on this device"
