@@ -51,6 +51,28 @@ describe('LiveDay', () => {
     expect(screen.getByRole('list', { name: 'Any time' })).toHaveTextContent('Return the cake stand')
     localStorage.clear()
   })
+  it('shows a routine nobody checks off, from the answer that mentions it or from what is put away', async () => {
+    localStorage.clear()
+    const today = new Date(2027, 0, 2), routine = { id: 'r1', name: 'Family outing: walk or hike', created_at: '2026-01-01T00:00:00Z' }
+    const at = new Date(2027, 0, 2, 8), items = [{ id: 'routine-r1', type: 'routine', title: routine.name, startTime: at, endTime: null, completed: false, originalRoutine: routine }] as unknown as TimelineItem[]
+    const talk = { messages: [{ id: 'a', role: 'assistant', content: '3:00 works. Your family outing is at 8:00.', timestamp: at }], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const onShowRoutine = vi.fn()
+    const props = { talk, viewedDate: today, isToday: true, items, todo: [], magic: { userId: 'u', members: [], use: new Map(), tasks: [], onShowRoutine }, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    const { rerender } = render(<LiveDay {...props} />)
+    // A time at the start of an answer keeps its first number.
+    expect(screen.getByText(/^3:00 works/)).toBeInTheDocument()
+    expect(document.querySelector('.mgd-moment')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: /^Show “Family outing/ }))
+    await userEvent.click(screen.getByRole('button', { name: '1 put away' }))
+    await userEvent.click(screen.getByRole('button', { name: /^Show on timeline: Family outing/ }))
+    expect(onShowRoutine.mock.calls).toEqual([['r1', true], ['r1', true]])
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    rerender(<LiveDay {...props} items={[{ ...items[0], originalRoutine: { ...routine, show_on_day_grid: true } } as unknown as TimelineItem]} />)
+    expect(screen.queryByRole('button', { name: /^Show “/ })).toBeNull()
+    await userEvent.click(document.querySelector<HTMLElement>('.mgd-moment button')!)
+    await userEvent.click(screen.getByRole('button', { name: 'Stop always showing it' }))
+    expect(onShowRoutine).toHaveBeenLastCalledWith('r1', false)
+  })
   it('has no lists under the timeline', () => {
     render(<LiveDaySample family />)
     expect(screen.queryByRole('region', { name: 'Any time' })).toBeNull()

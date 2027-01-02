@@ -3,7 +3,7 @@
 // drawer of what was put away. One at a time, over the day.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Clock, MessageCircle, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Eye, EyeOff, MessageCircle, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { howOf, marksFor, worthOf, type KidHow } from '@/lib/kids/kidDay'
 import { isOpenToMark } from '@/lib/today/kidMark'
@@ -22,7 +22,7 @@ export type SheetOf =
 const HOW: Record<KidHow, string> = { hard: 'Fresh start', help: 'With help', own: 'On their own' }
 const GROUPS = [['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
-export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onClose }: {
+export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onShowRoutine, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onClose }: {
   of: SheetOf
   people: readonly Person[]
   now: Date
@@ -35,6 +35,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
   actionsFor?: (item: TimelineItem) => ReactNode
   away: readonly AwayRow[]
   onBringBack: (row: AwayRow) => void
+  onShowRoutine?: (routineId: string, on: boolean) => void
   onSelect: (id: string) => void
   onToggleDone?: (item: TimelineItem) => void
   /** Keep a learned idea on the day, or stop suggesting it. */
@@ -78,6 +79,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       {item && onToggleDone && item.type !== 'event' && item.type !== 'routine-collection' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
       <button type="button" onClick={() => say(loose ? `Find a good time for “${title}”` : `About “${title}”: what should I know, and does the time still work?`)}>{loose ? <Clock aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}{loose ? 'Find a time' : 'Talk about it'}</button>
       {item && <button type="button" onClick={() => { onClose(); onSelect(item.id) }}><ArrowUpRight aria-hidden="true" />Everything about it</button>}
+      {item?.originalRoutine?.show_on_day_grid && onShowRoutine && <button type="button" onClick={() => { onClose(); onShowRoutine(item.originalRoutine!.id, false) }}><EyeOff aria-hidden="true" />Stop always showing it</button>}
     </div>
     {item && actionsFor && <div className="mgd-controls">{actionsFor(item)}</div>}
   </>
@@ -104,7 +106,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       <p>Nothing here is deleted. Bring back whatever you want to see again.</p>
       {GROUPS.map(([kind, title]) => { const rows = away.filter((a) => a.kind === kind); return rows.length > 0 && <section key={kind} className="mgd-rows" aria-label={title}><h3>{title}</h3><ul>{rows.map((a) => <li key={a.id}>
         <button type="button" onClick={() => { onClose(); onSelect(a.id) }}>{a.title}{a.note && <small>{a.note}</small>}</button>
-        <button type="button" aria-label={`Bring back ${a.title}`} onClick={() => onBringBack(a)}><Undo2 aria-hidden="true" />Bring back</button>
+        <button type="button" aria-label={`${kind === 'routine' ? `${a.note ? 'Show on timeline' : 'Show as a lantern'}:` : 'Bring back'} ${a.title}`} onClick={() => onBringBack(a)}>{kind === 'routine' ? <><Eye aria-hidden="true" />{a.note ? 'Show on timeline' : 'Show as a lantern'}</> : <><Undo2 aria-hidden="true" />Bring back</>}</button>
       </li>)}</ul></section> })}
     </>
   } else if (of.kind === 'prep') body = <div className="mgd-prep"><h2 id="mgd-heading" className="sr-only">Prepared for you</h2>{of.card}</div>

@@ -5,13 +5,15 @@
 // pictures move as the draft changes. Nothing is saved until Save.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Lightbulb, Mic, Sparkles, Square, Undo2, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Eye, Lightbulb, Mic, Sparkles, Square, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
 import { draftAdd, forPeople } from '@/lib/today/joinIn'
+import { awayIn } from '@/lib/today/putAway'
+import { shortTitle } from '@/lib/today/shortTitle'
 import type { Moment } from '@/lib/today/magicDay'
 import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
 import { ideasIn, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
@@ -60,7 +62,7 @@ const WEEKEND_STARTERS = ['What’s already planned?', 'Give me one idea for the
 const LONGER_STARTERS = ['What’s already planned?', 'We’re going away', 'What needs doing before then?']
 const QUOTE = 190
 /** A reply as one plain line: no marks, lists or web addresses. */
-const plainWords = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/^[#>\-*\d. ]+(?=\S)/gm, '').replace(/[*_`]{1,3}/g, '').replace(/\s+/g, ' ').trim()
+const plainWords = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/^\s*(?:(?:#{1,6}|>|[-*•]|\d{1,2}[.)])\s+)+/gm, '').replace(/[*_`]{1,3}/g, '').replace(/\s+/g, ' ').trim()
 const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 
@@ -215,6 +217,8 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     const wait = talk.arriving ? 'Like this…' : 'One moment…'
     const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : outdated ? (saved ? 'Saved.' : 'Taken back. What should we change?') : last ? plainWords(last) : ideas.length ? 'Tap the one you like, or say what to change.' : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
     const long = quote.length > QUOTE
+    // It spoke of a routine the timeline doesn't show: one tap shows it.
+    const unseen = talk.busy || outdated || !answer ? [] : awayIn(answer.content, shown.away)
     return <div className="ld is-magic" data-testid="live-day">
       <main aria-label="The day">
         {toSay}
@@ -237,6 +241,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
               {drafts.length > 1 && <button type="button" onClick={dismissChangeSet} disabled={saving || talk.busy}>Start over</button>}
             </div>}
           </div>
+          {unseen.length > 0 && <div className="mgd-actions">{unseen.map((a) => <button key={a.id} type="button" className="is-keep" onClick={() => sheet.onBringBack(a)}><Eye aria-hidden="true" />Show “{shortTitle(a.title)}” on the timeline</button>)}</div>}
           {ideas.length > 0 && !talk.busy && <ul className="mgd-ideas" aria-label="Ideas">{ideas.map((i) => <li key={i}><button type="button" disabled={saving} onClick={() => say(`Let’s do this one: ${i}`)}><Lightbulb aria-hidden="true" />{i}</button></li>)}</ul>}
           {talk.error && !talk.busy && <p className="mgd-error" role="alert">{trouble}</p>}
           {micNote && <p className="mgd-hint" role="status">{micNote}</p>}

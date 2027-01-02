@@ -179,7 +179,7 @@ export function sortDay({ items, todo, use, kept, touched, day, isToday, now }: 
   for (const i of todo) {
     if (i.type === 'event') continue
     if (isRoutineItem(i)) {
-      if (touched(i) || (i.originalRoutine && kept.routine(i.originalRoutine.id))) tasks.push({ i, r: 0, since: 0 })
+      if (touched(i) || i.originalRoutine?.show_on_day_grid || (i.originalRoutine && kept.routine(i.originalRoutine.id))) tasks.push({ i, r: 0, since: 0 })
       else if (!i.completed) away.push({ id: i.id, title: i.title, kind: 'routine' })
       continue
     }

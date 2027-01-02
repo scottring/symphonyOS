@@ -33,7 +33,7 @@ import { useTodayOpensOn } from '@/hooks/useTodayOpensOn'
 import { SetupAskCard } from '@/components/setup/SetupAskCard'
 import { canActOn } from '@/lib/today/cardActions'
 import { CardActions } from '@/components/today-picture/CardActions'
-import { putPeople } from '@/components/today-picture/putPeople'
+import { putPeople, showRoutine } from '@/components/today-picture/putPeople'
 import { LiveDay } from '@/components/today-picture/LiveDay'
 import { LiveStretch } from '@/components/today-picture/LiveStretch'
 import { stretchFrom, type Stretch } from '@/lib/today/stretch'
@@ -390,6 +390,7 @@ export function TodayView({
           userId, members: familyMembers, meId, use: learned.use, tasks,
           allDay: journal.allDayEvents.flatMap((ev) => { const sp = parseSpecials(ev.title); return sp ? [] : [ev.title] }),
           prep: dayPrep ? { day: dayPrep, actions: prepActions, again: prepAgain, working: prepWorking } : null,
+          onShowRoutine: ctx.onUpdateRoutine && ((id, on) => showRoutine(ctx, (allRoutines ?? routines).find((r) => r.id === id), on)),
           onAdd: ctx.onCreateTaskParsed && (async (title, { day, time }) => {
             const [h, m] = (time ?? '0:0').split(':').map(Number)
             const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m)

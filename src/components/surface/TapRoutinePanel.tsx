@@ -238,7 +238,7 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
   const keepUntilDone = !!routine.keep_until_done
   // How it shows on Today, as one choice (2026-11-11). Hidden is Off
   // (show_on_timeline false: still runs, still on the kiosk); Background has
-  // no row but its time counts; At its time pins it to the grid; Checklist
+  // no row but its time counts; On the timeline pins it at its time; Checklist
   // is the default.
   type TodayMode = 'checklist' | 'grid' | 'background' | 'hidden'
   const todayMode: TodayMode = off ? 'hidden' : background ? 'background' : onDayGrid ? 'grid' : 'checklist'
@@ -251,7 +251,7 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
       : namesDueDays(routine.recurrence_pattern)
         ? 'On Today on each day it’s due — no time needed.'
         : 'Offered on Today to choose — it has no set day.' },
-    ...(props.onShowOnDayGridChange ? [{ id: 'grid' as const, label: 'At its time', hint: 'On Today’s grid at its time.',
+    ...(props.onShowOnDayGridChange ? [{ id: 'grid' as const, label: 'On the timeline', hint: 'Always on the timeline at its time, checked off lately or not.',
       disabled: !routine.time_of_day && todayMode !== 'grid', disabledWhy: 'Give it a time first' }] : []),
     ...(props.onBackgroundChange ? [{ id: 'background' as const, label: 'Background', hint: 'No row on Today or the kiosk. Its time still counts against the hours open.' }] : []),
     ...(props.onShowOnTodayChange ? [{ id: 'hidden' as const, label: 'Hidden', hint: 'Off Today and planning. Still runs, and still on the kitchen kiosk.' }] : []),
@@ -271,7 +271,7 @@ export function TapRoutinePanel(props: TapRoutinePanelProps) {
   const setTodayMode = async (to: TodayMode) => {
     if (to === todayMode) return
     const from = todayMode
-    const label = { checklist: `“${routine.name}” on Today’s checklist`, grid: `“${routine.name}” on Today’s grid at its time`,
+    const label = { checklist: `“${routine.name}” on Today’s checklist`, grid: `“${routine.name}” always on the timeline`,
       background: `Put “${routine.name}” in the background`, hidden: `Hide “${routine.name}” from Today and planning` }[to]
     if (props.unsaved) { await applyTodayMode(to); return }
     await run(label, () => applyTodayMode(to), { ids: [routine.id], undo: () => applyTodayMode(from, true) })

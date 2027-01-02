@@ -459,7 +459,7 @@ export function switchWords(op: Pick<ChangeOp, 'showOnWeek' | 'showOnKiosk' | 's
   const words: string[] = []
   if (op.showOnWeek !== undefined) words.push(op.showOnWeek ? 'On the week' : 'Off the week')
   if (op.showOnKiosk !== undefined) words.push(op.showOnKiosk ? 'On the kiosk' : 'Off the kiosk')
-  if (op.showOnDayGrid !== undefined) words.push(op.showOnDayGrid ? 'Kept on the day grid' : 'On the day\u2019s checklist')
+  if (op.showOnDayGrid !== undefined) words.push(op.showOnDayGrid ? 'Kept on the timeline' : 'On the day\u2019s checklist')
   if (op.background !== undefined) words.push(op.background ? 'In the background' : 'Out of the background')
   if (op.keepUntilDone !== undefined) words.push(op.keepUntilDone ? 'Kept until it\u2019s done' : 'Stays on its own day if missed')
   return words.join(' · ')

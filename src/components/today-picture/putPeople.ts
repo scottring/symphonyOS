@@ -1,5 +1,6 @@
 import type { ScheduleActionsValue } from '@/contexts/ScheduleActionsContext'
 import type { TimelineItem } from '@/types/timeline'
+import type { Routine } from '@/types/actionable'
 import { parseRoutineTimelineId } from '@/lib/today/doseExpansion'
 
 /** Exactly these people on a saved thing, with one Undo. The writers are the
@@ -13,4 +14,14 @@ export function putPeople(ctx: Pick<ScheduleActionsValue, 'onAssignTaskAll' | 'o
   if (!put) return
   put(ids)
   ctx.onRegisterUndo?.(said, () => put([...before]))
+}
+
+/** Keep a routine on the timeline at its time, checked off or not, or go back
+ *  to showing it only while they do it. It is the same switch as "On the
+ *  timeline" on the routine's own page, so it holds on every device. */
+export function showRoutine(ctx: Pick<ScheduleActionsValue, 'onUpdateRoutine' | 'onRegisterUndo'>, routine: Routine | undefined, on: boolean) {
+  if (!routine || !ctx.onUpdateRoutine) return
+  const before = { show_on_timeline: routine.show_on_timeline, show_on_day_grid: !!routine.show_on_day_grid }
+  ctx.onUpdateRoutine(routine.id, on ? { show_on_timeline: true, show_on_day_grid: true } : { show_on_day_grid: false })
+  ctx.onRegisterUndo?.(on ? `“${routine.name}” stays on the timeline` : `“${routine.name}” shows only while you’re doing it`, () => ctx.onUpdateRoutine!(routine.id, before))
 }

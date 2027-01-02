@@ -28,6 +28,8 @@ export interface MagicInput {
   tasks: readonly Task[]
   allDay?: readonly string[]
   prep?: { day: DayPrep; actions?: PrepActions; again?: () => void; working?: boolean } | null
+  /** Keep a routine on the timeline for good, for everyone, or stop. */
+  onShowRoutine?: (routineId: string, on: boolean) => void
   onAdd?: (title: string, at: { day: Date; time?: string }) => Promise<boolean>
 }
 
@@ -102,8 +104,10 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
     const { by } = notes(day)
     return {
       ...on, away: sorted.away, itemOf: (id) => (id ? all.get(id) : undefined), notesFor: (key) => by.get(key) ?? [],
+      onShowRoutine: magic?.onShowRoutine,
       onBringBack: (row: AwayRow) => {
         const routine = row.kind === 'routine' ? all.get(row.id)?.originalRoutine?.id : undefined
+        if (routine && magic?.onShowRoutine) { magic.onShowRoutine(routine, true); return }
         keep(routine ? { ...kept, routines: [...new Set([...kept.routines, routine])] } : { ...kept, tasks: { ...kept.tasks, [ymd]: [...new Set([...(kept.tasks[ymd] ?? []), row.id])] } })
       },
       onHabit: async (h: Habit, what) => {

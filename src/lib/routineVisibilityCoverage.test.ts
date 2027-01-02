@@ -96,6 +96,7 @@ const ALLOWED = new Map<string, string>([
       'the kids\' bedtime is switched off for the old Today list and done nightly.',
   ],
   ['components/surface/TapRoutinePanel.tsx', 'the tap panel that toggles the flags'],
+  ['components/today-picture/putPeople.ts', 'the WRITE path for "Show on timeline" on the day page, with its Undo; it decides nothing'],
   [
     'apps/tasks/TaskDetailPanel.tsx',
     "the shared detail pane WRITES the flag from TapRoutinePanel's \"Show in " +

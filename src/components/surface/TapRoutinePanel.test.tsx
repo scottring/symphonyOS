@@ -105,18 +105,18 @@ describe('TapRoutinePanel', () => {
 
   // Scott, 2026-11-08: routines stay off the week's grid unless tagged.
   // Streamlined (2026-11-11): how it shows on Today is one choice.
-  it('At its time pins it to the grid', async () => {
+  it('On the timeline pins it to the grid', async () => {
     const onShowOnDayGridChange = vi.fn()
     render(<TapRoutinePanel routine={routine} onClose={vi.fn()} onNotesChange={vi.fn()} onContextChange={vi.fn()} onShowOnDayGridChange={onShowOnDayGridChange} />)
     const today = screen.getByRole('radiogroup', { name: 'On Today' })
     expect(within(today).getByRole('radio', { name: 'Checklist' })).toHaveAttribute('aria-checked', 'true')
-    fireEvent.click(within(today).getByRole('radio', { name: 'At its time' }))
+    fireEvent.click(within(today).getByRole('radio', { name: 'On the timeline' }))
     await waitFor(() => expect(onShowOnDayGridChange).toHaveBeenCalledWith(true))
   })
 
-  it('At its time needs a time first', () => {
+  it('On the timeline needs a time first', () => {
     render(<TapRoutinePanel routine={{ ...routine, time_of_day: null }} onClose={vi.fn()} onNotesChange={vi.fn()} onContextChange={vi.fn()} onShowOnDayGridChange={vi.fn()} />)
-    expect(screen.getByRole('radio', { name: 'At its time' })).toBeDisabled()
+    expect(screen.getByRole('radio', { name: 'On the timeline' })).toBeDisabled()
   })
 
   it('one choice writes only what differs: Background from the grid turns the pin off too', async () => {
