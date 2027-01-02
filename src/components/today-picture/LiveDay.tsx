@@ -201,7 +201,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
           {view && <StretchDays view={view} hot={changedDay} draft={changeSet?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
           {!view && <>
-          {day.rows.length === 0 && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
+          {day.rows.length === 0 && !kids.some((kid) => kid.plan?.blocks.length) && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
           <MagicTimeline key={firstDay} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={changeSet?.ops ?? NO_OPS} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
             actionsFor={actions} onSelect={onSelect} onHot={(el) => { hot.current = el }} onSay={say} busy={talk.busy || saving} />
           {prep && <div className="ld-prep">{prep}</div>}

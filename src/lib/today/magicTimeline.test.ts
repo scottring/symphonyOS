@@ -19,6 +19,56 @@ const find = (cards: Placed[], title: string) => cards.find((c) => c.card.title 
 const clear = (cards: Placed[]) => cards.every((a) => cards.every((b) => a === b || a.lane + a.span <= b.lane || b.lane + b.span <= a.lane || a.top + a.height <= b.top || b.top + b.height <= a.top))
 
 describe('the timeline', () => {
+  it('folds only the relevant goals into the walk and releases them when the walk moves', () => {
+    const kid = liam()
+    kid.plan!.blocks = [
+      part('out', '08:15', 'Stay together'), part('back', '09:00', 'Head home'),
+      part('home', '10:00', 'Reading'), part('screen', '11:00', 'Screen time', false),
+    ]
+    const mia = { ...liam(), id: 'm', name: 'Mia' }
+    const lanes = kidLanes([mia, kid], [], T)
+    const drawWalk = (hour: number) => layout({
+      day: dayOf(item('walk', 'Family walk', at(hour), at(hour + 2)), item('work', 'Client call', at(9), at(11))),
+      lanes, pictures: true, width: 290, stacked: true, heights: new Map([['walk', 354]]),
+    })
+    const line = drawWalk(8), walk = find(line.cards, 'Family walk')
+    expect(walk.parts.map((p) => [p.kidId, p.block.id, p.card.start, p.card.end])).toEqual([
+      ['k', 'out', at(8, 15), at(9)], ['k', 'back', at(9), at(10)],
+    ])
+    expect(line.cards.flatMap((c) => c.parts).filter((p) => p.kidId === 'k')).toHaveLength(4)
+    expect(find(line.cards, 'Client call').parts).toHaveLength(0)
+    expect(find(line.cards, 'Client call').top).toBeGreaterThanOrEqual(walk.top + 354)
+    expect(line.y(at(8, 30))).toBeGreaterThan(walk.top)
+    expect(line.y(at(8, 30))).toBeLessThan(line.y(at(9)))
+    const later = drawWalk(12)
+    expect(find(later.cards, 'Family walk').parts).toHaveLength(0)
+    expect(find(later.cards, 'Stay together').card.start).toEqual(at(8, 15))
+  })
+
+  it('uses explicit participants for an outing with a different title and keeps screen time separate', () => {
+    const kid = liam({ a: 20 })
+    const day = buildLiveDay({ day: at(0), items: [item('outing', 'Library trip', at(15), at(18))], todo: [], set: null, whoOf: () => [kid.id] })
+    const lanes = kidLanes([kid, { ...liam(), id: 'm', name: 'Mia' }], [], T)
+    const { cards } = layout({ day, lanes, stacked: true, width: 700, pictures: true })
+    expect(find(cards, 'Library trip').parts.map((x) => [x.name, x.mark])).toEqual([['Liam', 20]])
+    expect(find(cards, 'Reading').parts[0].name).toBe('Mia')
+    expect(cards.filter((c) => c.screen).map((c) => c.screen!.minutes)).toEqual([20, 0])
+  })
+
+  it('previews added minutes once, preserves higher saved marks and respects the daily cap', () => {
+    const ops = drafted(plan().blocks)
+    const change = ops[0].kid!
+    change.planWas!.marks = { a: 10 }
+    change.plan!.marks = { a: 20, d: 10 }
+    const kid = liam({ a: 10, d: 20 })
+    const [preview] = kidLanes([kid], ops, T)
+    expect(preview.plan.marks).toEqual({ a: 20, d: 20 })
+    expect(kidMinutes(preview).minutes).toBe(40)
+    expect(kidMinutes(kidLanes([kid], [], T)[0]).minutes).toBe(30)
+    kid.near = [{ ...kid.plan!, day: '2027-01-04', blocks: Array.from({ length: 5 }, (_, n) => part(String(n), '17:00', 'Play')), marks: { 0: 20, 1: 20, 2: 20, 3: 20, 4: 20 } }]
+    expect(kidMinutes(preview).minutes).toBe(120)
+  })
+
   it('keeps one clock, later lower, and never draws a card over another', () => {
     const day = dayOf(item('1', 'Pills', at(7), at(7, 5)), item('2', 'A very long name for a very short thing that needs several lines', at(7, 5), at(7, 10)), item('3', 'Long meeting', at(9), at(12)), item('4', 'Call inside it', at(10), at(10, 30)), item('5', 'Also at ten', at(10), at(11)), item('6', 'Evening', at(20), at(21)))
     for (const width of [260, 320, 700, 1100]) {

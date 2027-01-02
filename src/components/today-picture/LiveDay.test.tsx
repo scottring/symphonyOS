@@ -81,10 +81,12 @@ describe('LiveDay', () => {
 describe('LiveDay with a kid', () => {
   it('draws both days from one conversation, and says what reaches the tablet', async () => {
     render(<LiveDaySample family />)
-    // Both lanes from the start, the kid's own words in theirs.
+    expect(row('Play outside')).toHaveTextContent('Liam')
+    await userEvent.click(screen.getByRole('button', { name: 'By person' }))
     expect(screen.getByRole('heading', { name: 'Liam’s day' })).toBeInTheDocument()
     expect(row('Play outside')).toHaveClass('is-kid')
     expect(row('Skating lessons')).not.toHaveClass('is-kid')
+    await userEvent.click(screen.getByRole('button', { name: 'Timeline' }))
 
     await say('Dinner at 7', /Dinner is 7:00 for both/)
     // Dinner is one card across both lanes.
@@ -98,6 +100,61 @@ describe('LiveDay with a kid', () => {
     expect(row('Build something with Ana')).toHaveTextContent('I take turns and let Ana choose too.')
     expect(screen.getByLabelText('Liam’s day', { selector: ':not(h2)' })).toHaveTextContent('Off the day: Reading, 4:00')
     expect(screen.getByLabelText('A note about Liam’s day')).toHaveTextContent('They never see this')
+  })
+
+  it('adds two goals to one walk and previews the minutes in the viewing window until Undo', async () => {
+    const url = window.location.href
+    window.history.replaceState(null, '', '?family&walk')
+    try {
+      render(<LiveDaySample family />)
+      const walk = row('Family walk')
+      expect(walk).not.toHaveTextContent('Walk home')
+      await say('Give Liam two goals for the walk', /I added a goal/)
+      expect(row('Family walk')).toBe(walk)
+      expect(walk).toHaveTextContent('8:00 AM – 9:00 AM')
+      expect(walk).toHaveTextContent('9:00 AM – 10:00 AM')
+      expect(within(walk).getAllByText('Up to 20 min')).toHaveLength(2)
+      // Nothing that exists only on the draft is offered for immediate marking.
+      expect(within(walk).queryByRole('button', { name: /How did Liam/ })).toBeNull()
+      await userEvent.click(screen.getByRole('button', { name: 'Mia' }))
+      expect(screen.getByLabelText('Mia’s screen time')).toHaveTextContent('0 minutes earned')
+      await say('He did the first hour on his own', /Liam earned 20/)
+      expect(screen.getByLabelText('Liam’s screen time')).toHaveTextContent('20 minutes earned')
+      expect(walk).toHaveTextContent('20 min earned')
+      expect(walk).toHaveTextContent('Up to 20 min')
+      expect(row('Screen time')).toHaveTextContent('5:00 to 5:20, 20 minutes earned')
+      await userEvent.click(screen.getByRole('button', { name: 'Mia' }))
+      expect(screen.getByLabelText('Mia’s screen time')).toHaveTextContent('0 minutes earned')
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(within(walk).getAllByText('Up to 20 min')).toHaveLength(2)
+      expect(row('Screen time')).toHaveTextContent('Opens up as minutes are earned.')
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(walk).not.toHaveTextContent('Walk home')
+    } finally { window.history.replaceState(null, '', url) }
+  })
+
+  it('keeps the calendar action and each child’s check-in separate inside a shared event', async () => {
+    const select = vi.fn(), mark = vi.fn(async () => true)
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const plan = { day: '2020-01-05', earnsFor: '2020-01-05', marks: {}, tomorrow: '', blocks: [
+      { id: 'out', start: '08:00', what: 'Family walk', goal: 'I stay close.', earns: true },
+      { id: 'back', start: '09:00', what: 'Way back', goal: 'I stop at crossings.', earns: true },
+      { id: 'home', start: '10:00', what: 'Home', goal: 'Just fun.', earns: false },
+    ] }
+    const kids = [{ name: 'Mia', id: 'm', room: 'eroom', plan, mark: vi.fn() }, { name: 'Liam', id: 'l', room: 'kroom', plan, mark }]
+    const items = [{ id: 'event-one', title: 'Family walk', type: 'event', startTime: new Date(2020, 0, 5, 8), endTime: new Date(2020, 0, 5, 10), completed: false }] as TimelineItem[]
+    render(<LiveDay viewedDate={new Date(2020, 0, 5)} isToday={false} items={items} todo={[]} kids={kids}
+      talk={talk} onSelect={select} onDateChange={vi.fn()} onClose={vi.fn()} />)
+    const walk = within(row('Family walk'))
+    await userEvent.click(walk.getByRole('button', { name: /Family walk/ }))
+    expect(select).toHaveBeenCalledWith('event-one')
+    await userEvent.click(walk.getByRole('button', { name: /How did Liam do at 9:00 AM/ }))
+    const tray = within(screen.getByRole('region', { name: 'How Liam’s day is going' }))
+    expect(tray.getByRole('heading')).toHaveTextContent('Way back')
+    await userEvent.click(tray.getByRole('button', { name: /With help/ }))
+    expect(mark).toHaveBeenCalledWith('back', 10)
+    expect(kids[0].mark).not.toHaveBeenCalled()
+    expect(select).toHaveBeenCalledTimes(1)
   })
 
   it('asks how an hour went, and each answer adds to screen time at once', async () => {

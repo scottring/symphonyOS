@@ -26,6 +26,8 @@ export interface LiveCard {
   key: string
   /** Opens its details; absent for something that only exists in the draft. */
   itemId?: string
+  /** Family member IDs already on the visible activity. */
+  people?: readonly string[]
   title: string
   detail: string
   start: Date
@@ -198,6 +200,7 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     const fromDraft = key.startsWith('add-')
     return {
       kind: 'card', key, ...(fromDraft ? {} : { itemId: item.id }), title, start, end, hasEnd,
+      people: whoOf?.(item),
       detail: [hasEnd ? `Until ${formatTimeLong(end)}` : null, item.location?.split(/[\n,]/)[0].trim() || null].filter(Boolean).join(' · '),
       room: roomFor(item),
       small: isRoutine(item) && !tag && !clash,

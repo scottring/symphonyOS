@@ -1,11 +1,11 @@
-// The day as a timeline that redraws while you talk (Scott, 2027-01-01, from
-// the approved mockup): your lane, the kid's lane beside it, one clock and
-// one sky. Cards glide when the draft moves them; an hour that went well
+// One clock and one sky. Goals unfold inside family activities. Cards
+// glide when the draft moves them, and an hour that went well
 // sends bricks to the tray and the screen time card grows.
 // Where things stand is worked out in lib/today/magicTimeline.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Columns2, ListTree, MoonStar, Pause, Play, Sun, Sunrise } from 'lucide-react'
+import { DAY_CAP } from '@/lib/kids/kidDay'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveDay } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
@@ -13,20 +13,16 @@ import { kidLanes, kidMinutes, layout, type Placed } from '@/lib/today/magicTime
 import { formatTimeLong } from '@/lib/timeUtils'
 import { Bricks, brickColor } from './Bricks'
 import { KidTray } from './KidTray'
-import { Picture } from './LiveCards'
+import { KidPicture } from '@/components/family/KidPicture'
 import '@/styles/magic-timeline.css'
 
-/** Hours down the left. */
-const GUTTER = 64
-/** Narrower than this, one kid at a time and no pictures in the lanes. */
-const NARROW = 620
+const PERIODS = { Morning: Sunrise, Afternoon: Sun, Evening: MoonStar }
+type Part = Placed['parts'][number]
 const STEP = 5 * 60_000
 const calm = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const at = (d: Date, h: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), Math.floor(h), Math.round((h % 1) * 60))
 const SKY = [[5, '#26315f'], [6.75, '#f2c9a4'], [8.5, '#cfe3ea'], [11, '#b4d8ea'], [15.5, '#c6dde4'], [17.5, '#f2b98a'], [18.75, '#a9749a'], [20, '#43457e'], [21.5, '#1e2850']] as const
-const DARK = 18.5
-const hourOf = (d: Date) => d.getHours() + d.getMinutes() / 60
 
 export interface MagicTimelineProps {
   date: Date
@@ -57,18 +53,24 @@ export function MagicTimeline({ date, ymd, today, day, kids, ops, rain = false, 
     o.observe(el)
     return () => o.disconnect()
   }, [])
-  const narrow = width < NARROW
+  const narrow = width < 620
 
-  const all = useMemo(() => kidLanes(kids, ops, ymd), [kids, ops, ymd])
-  const [chosen, setChosen] = useState<string | null>(null)
-  const main = all.find((l) => l.kid.id === chosen) ?? all[0]
-  const lanes = useMemo(() => (narrow && main ? [main] : all), [narrow, main, all])
-  const gutter = narrow ? 50 : GUTTER
-  const room = width - gutter - (narrow ? 8 : 16)
-  const laneW = room / (lanes.length + 1)
-  const pictures = !narrow || lanes.length === 0
+  const lanes = useMemo(() => kidLanes(kids, ops, ymd), [kids, ops, ymd])
+  const [chosen, setChosen] = useState<{ kid: string; ops: readonly ChangeOp[] } | null>(null)
+  // Follow the child's minutes as a new draft arrives. An explicit choice
+  // in this draft always wins, including a tap on another child's goal.
+  const credited = lanes.filter(({ kid, plan }) => Object.entries(plan.marks).some(([id, m]) => m > (kid.plan?.marks[id] ?? 0)))
+  const selected = chosen?.ops === ops || credited.length !== 1 ? chosen?.kid : credited[0].kid.id
+  const main = lanes.find((l) => l.kid.id === selected) ?? lanes[0]
+  const [byPerson, setByPerson] = useState(false)
+  const gutter = narrow ? 66 : 104
+  const room = width - gutter - (narrow ? 0 : 16)
+  const canCompare = lanes.length > 0 && !narrow && room / (lanes.length + 1) >= 180
+  const stacked = !byPerson || !canCompare
+  const pictures = stacked || room / (lanes.length + 1) > 270
   const controls = lanes.length === 0
-  const line = useMemo(() => layout({ day, lanes, width: room, pictures: pictures && laneW > 250, controls: (c) => (controls && narrow && c.itemId && !c.drafted ? 46 : 0) }), [day, lanes, room, pictures, laneW, controls, narrow])
+  const [heights, setHeights] = useState<ReadonlyMap<string, number>>(() => new Map())
+  const line = useMemo(() => layout({ day, lanes, width: room, pictures, stacked, heights }), [day, lanes, room, pictures, stacked, heights])
 
   const isToday = ymd === today
   const [clock, setClock] = useState(() => new Date())
@@ -84,7 +86,7 @@ export function MagicTimeline({ date, ymd, today, day, kids, ops, rain = false, 
     return () => clearInterval(t)
   }, [playing, first, last])
   if (playing && playAt !== null && playAt >= last) { setPlaying(false); setPlayAt(null) }
-  const shown = playAt !== null ? new Date(playAt) : isToday ? clock : null
+  const shown = useMemo(() => playAt !== null ? new Date(playAt) : isToday ? clock : null, [playAt, isToday, clock])
   const within = shown && shown.getTime() >= first && shown.getTime() <= last
   const mark = useRef<HTMLDivElement>(null)
   useEffect(() => { if (playing) mark.current?.scrollIntoView?.({ block: 'nearest' }) }, [playing, playAt])
@@ -101,35 +103,58 @@ export function MagicTimeline({ date, ymd, today, day, kids, ops, rain = false, 
 
   // Cards glide and grow to their new places instead of jumping.
   const places = useRef<{ key: string; at: Map<string, { top: number; left: number; height: number; words: string }> } | null>(null)
-  const key = `${ymd}|${Math.round(width)}|${lanes.map((l) => l.kid.id).join()}`
+  const key = `${ymd}|${Math.round(width)}|${stacked}`
   const tell = useRef(onHot)
   useEffect(() => { tell.current = onHot })
+  // Measure the contents, never the animated box. Long goals, a new reward,
+  // actions wrapping, and fonts finishing loading all reflow the same clock.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el || typeof ResizeObserver !== 'function') return
+    const faces = [...el.querySelectorAll<HTMLElement>('.mt-face, .is-stacked .mt-open')]
+    const measure = () => {
+      const next = new Map(faces.map((face) => [face.closest<HTMLElement>('[data-key]')!.dataset.key!, face.offsetHeight]))
+      if ([...next].some(([k, h]) => h && h !== heights.get(k))) setHeights(next)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    faces.forEach((face) => observer.observe(face))
+    return () => observer.disconnect()
+  }, [line, heights])
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
     const rows = [...el.querySelectorAll<HTMLElement>('.mt-card')]
     const was = places.current
+    tell.current?.(rows.find((r) => /is-(changed|clash)/.test(r.className) && was?.at.get(r.dataset.key!)?.words !== r.textContent) ?? null)
+    if (rows.some((r) => r.firstElementChild instanceof HTMLElement && r.firstElementChild.offsetHeight && r.firstElementChild.offsetHeight !== heights.get(r.dataset.key!))) return
     const now = new Map(rows.map((r) => [r.dataset.key!, { top: r.offsetTop, left: r.offsetLeft, height: r.offsetHeight, words: r.textContent ?? '' }]))
     places.current = { key, at: now }
-    tell.current?.(rows.find((r) => /is-(changed|clash)/.test(r.className) && was?.at.get(r.dataset.key!)?.words !== r.textContent) ?? null)
     if (!was || was.key !== key || calm() || typeof el.animate !== 'function') return
     for (const row of rows) {
       const old = was.at.get(row.dataset.key!), to = now.get(row.dataset.key!)!
       if (!old) { row.animate([{ opacity: 0, transform: 'translateY(18px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 200, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }); continue }
+      if (old.words !== to.words) {
+        row.querySelector('.mt-face')?.animate([{ backgroundColor: '#f9e5a9' }, { backgroundColor: 'transparent' }], { duration: 1350, easing: 'ease-out' })
+      }
       if (old.top === to.top && old.left === to.left && old.height === to.height) continue
-      row.animate([{ transform: `translate(${old.left - to.left}px, ${old.top - to.top}px)`, height: `${old.height}px` }, { transform: 'none', height: `${to.height}px` }], { duration: 850, easing: 'cubic-bezier(.3,1.25,.5,1)' })
+      row.animate([
+        { transform: `translate(${old.left - to.left}px, ${old.top - to.top}px)`, height: `${old.height}px`, overflow: 'clip' },
+        { transform: 'none', height: `${to.height}px`, overflow: 'clip' },
+      ], { duration: 760, easing: 'cubic-bezier(.22,.86,.28,1)' })
     }
-  }, [line, key])
+  }, [line, key, heights])
 
   // New minutes fly from their hour to the tray.
   const earned = main ? kidMinutes(main).minutes : 0
-  const had = useRef<{ key: string; n: number; marks: Record<string, number> } | null>(null)
+  const watch = line.cards.find((p) => p.screen && p.parts[0]?.kidId === main?.kid.id)
+  const had = useRef(new Map<string, { n: number; marks: Record<string, number> }>())
   useLayoutEffect(() => {
-    const was = had.current, id = main ? `${main.kid.id}|${ymd}` : ''
-    had.current = main ? { key: id, n: earned, marks: main.plan.marks } : null
-    if (!main || !was || was.key !== id || earned <= was.n || calm()) return
+    const was = main && had.current.get(main.kid.id)
+    had.current = new Map(lanes.map((l) => [l.kid.id, { n: kidMinutes(l).minutes, marks: l.plan.marks }]))
+    if (!main || !was || earned <= was.n || calm()) return
     const block = Object.entries(main.plan.marks).find(([b, m]) => m > (was.marks[b] ?? 0))?.[0]
-    const from = block && box.current?.querySelector<HTMLElement>(`[data-key="kid-${main.kid.id}-${block}"], [data-parts~="${block}"]`)
+    const from = block && [...box.current?.querySelectorAll<HTMLElement>('[data-reward]') ?? []].find((r) => r.dataset.reward === `kid-${main.kid.id}-${block}`)
     const slots = box.current?.querySelectorAll<HTMLElement>('.is-tray i')
     if (!from || !slots || typeof from.animate !== 'function') return
     const a = from.getBoundingClientRect()
@@ -137,7 +162,7 @@ export function MagicTimeline({ date, ymd, today, day, kids, ops, rain = false, 
       const slot = slots[i]
       if (!slot) break
       const b = slot.getBoundingClientRect(), fly = document.createElement('i')
-      const x = a.right - 44, y = Math.min(window.innerHeight - 60, Math.max(20, a.top + 16))
+      const x = a.left + 10, y = Math.min(window.innerHeight - 60, Math.max(20, a.top + 16))
       fly.className = 'mt-fly'
       fly.style.cssText = `left:${x}px;top:${y}px;--b:${brickColor(i)}`
       document.body.append(fly)
@@ -147,75 +172,131 @@ export function MagicTimeline({ date, ymd, today, day, kids, ops, rain = false, 
       flight.onfinish = land; flight.oncancel = land
       slot.animate([{ opacity: 0 }, { opacity: 0, offset: .99 }, { opacity: 1 }], { duration: 850 + n * 140 })
     }
-  }, [earned, main, ymd])
+  }, [earned, main, lanes])
 
   const h = line.height || 1
   // Only the hours on it: a day that ends at six ends at sunset.
   const inDay = SKY.filter(([hour]) => at(date, hour) >= line.from && at(date, hour) <= line.to)
   const colors = inDay.length > 1 ? inDay : SKY.slice(3, 5)
   const sky = colors.map(([hour, c]) => `${c} ${Math.round((line.y(at(date, hour)) / h) * 100)}%`).join(', ')
-  const night = (d: Date) => rain || hourOf(d) >= DARK || hourOf(d) < 6
 
-  const inLane = (p: Placed, l: number) => p.lane <= l && l < p.lane + p.span
-  const markOf = (kidId: string, blockId: string) => lanes.find((l) => l.kid.id === kidId)?.plan.marks[blockId]
-  /** Tapped, an hour asks how it went: of the kid already in the tray when it is theirs too. */
-  const ask = (p: Placed) => {
-    const earning = p.parts.filter((x) => x.block.earns), part = earning.find((x) => x.kidId === main?.kid.id) ?? earning[0]
-    if (!part || !(ymd < today || (isToday && p.card.start <= clock))) return undefined
-    return () => { setChosen(part.kidId); setPicked({ kid: part.kidId, block: part.block.id }) }
+  const ask = (part: Part) => {
+    if (!part.block.earns || !(ymd < today || (isToday && part.card.start <= clock))) return
+    const kid = lanes.find((l) => l.kid.id === part.kidId)?.kid
+    if (!kid?.mark || !kid.plan?.blocks.some((b) => b.id === part.block.id)) return
+    return () => { setChosen({ kid: part.kidId, ops }); setPicked({ kid: part.kidId, block: part.block.id }) }
   }
-  const lit = (p: Placed) => !!within && p.card.start <= shown! && shown! < p.card.end
-  const said = playAt !== null && shown ? [formatTimeLong(shown), ...[0, ...lanes.map((_, i) => i + 1)].flatMap((l) => {
-    const c = line.cards.filter((p) => lit(p) && inLane(p, l)).at(-1)?.card
-    return c ? [`${l === 0 ? 'You' : lanes[l - 1].kid.name}: ${c.title}`] : []
-  })].join(' · ') : null
+  const active = (c: Placed['card']) => !!within && c.start <= shown! && shown! < c.end
+  const said = playAt !== null && shown ? [formatTimeLong(shown), ...line.cards.flatMap((p) => [
+    ...(p.lane === 0 && active(p.card) ? [`You: ${p.card.title}`] : []),
+    ...p.parts.filter((part) => active(part.card)).map((part) => `${part.name}: ${part.card.title}`),
+  ])].join(' · ') : null
 
   // The box stays while the day loads: it is what gets measured.
   if (!line.cards.length) return <div className="mt" ref={box} />
-  return <div className={`mt${narrow ? ' is-narrow' : ''}`} ref={box} style={{ ['--gutter' as string]: `${gutter}px`, ['--lanes' as string]: lanes.length + 1 }}>
-    <div className="mt-top">
-      <button type="button" aria-pressed={playing} onClick={() => { if (playing) setPlaying(false); else { if (playAt === null) setPlayAt(first); setPlaying(true) } }}>{playing ? <Pause size={18} aria-hidden="true" /> : <Play size={18} aria-hidden="true" />}{playing ? 'Pause' : playAt !== null ? 'Keep going' : 'Play the day'}</button>
-      {playAt !== null && !playing && <button type="button" onClick={() => setPlayAt(null)}>{isToday ? 'Back to now' : 'Stop'}</button>}
-      {all.length > 1 && <span role="group" aria-label="Whose day">{all.map((l) => <button key={l.kid.id} type="button" aria-pressed={l.kid.id === main.kid.id} onClick={() => { setChosen(l.kid.id); setPicked(null) }}>{l.kid.name}</button>)}</span>}
+  return <div className={`mt ${stacked ? 'is-stacked' : 'is-parallel'}`} ref={box} style={{ ['--gutter' as string]: `${gutter}px`, ['--lanes' as string]: lanes.length + 1 }}>
+    <div className={`mt-top${said ? ' is-playing' : ''}`}>
+      {canCompare && <div className="mt-switch" role="group" aria-label="Timeline view">
+        <button type="button" aria-pressed={stacked} onClick={() => setByPerson(false)}><ListTree size={17} aria-hidden="true" />Timeline</button>
+        <button type="button" aria-pressed={!stacked} onClick={() => setByPerson(true)}><Columns2 size={16} aria-hidden="true" />By person</button>
+      </div>}
       {said && <p>{said}</p>}
+      <div className="mt-play">
+        {playAt !== null && !playing && <button type="button" onClick={() => setPlayAt(null)}>{isToday ? 'Back to now' : 'Stop'}</button>}
+        <button type="button" aria-pressed={playing} onClick={() => { if (playing) setPlaying(false); else { if (playAt === null) setPlayAt(first); setPlaying(true) } }}>{playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}{playing ? 'Pause' : playAt !== null ? 'Keep going' : 'Play the day'}</button>
+      </div>
     </div>
     <div className={`mt-sky${rain ? ' is-rain' : ''}`} style={{ backgroundImage: `linear-gradient(${sky})` }}>
       {rain && <div className="mt-rain" aria-hidden="true">{Array.from({ length: 32 }, (_, i) => <u key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `-${((i * .173) % 1.1).toFixed(2)}s` }} />)}</div>}
-      {lanes.length > 0 && <div className={`mt-heads${night(line.from) ? ' is-night' : ''}`}><h2>You</h2>{lanes.map((l) => <h2 key={l.kid.id} aria-label={`${l.kid.name}’s day`}>{l.kid.name}</h2>)}</div>}
+      {!stacked && <div className="mt-heads"><h2>You</h2>{lanes.map((l) => <h2 key={l.kid.id} aria-label={`${l.kid.name}’s day`}>{l.kid.name}</h2>)}</div>}
       <div className="mt-line" style={{ height: h }}>
-        {line.times.filter((t) => !within || Math.abs(line.y(shown!) - t.top - 8) > 21).map((t) => <time key={t.at.getTime()} aria-hidden="true" className={night(t.at) ? 'is-night' : undefined} style={{ top: t.top }}>{formatTimeLong(t.at).replace(/ [AP]M$/, '')}<small>{t.at.getHours() < 12 ? 'AM' : 'PM'}</small></time>)}
-        {line.open.map((o) => <p key={o.key} className={`mt-open${night(o.start) ? ' is-night' : ''}`} style={{ top: o.top, height: o.height }}>Open from {formatTimeLong(o.start)} to {formatTimeLong(o.end)}</p>)}
-        <ol>{line.cards.map((p) => <TimelineCard key={p.card.key} placed={p} lit={lit(p)} past={!!shown && p.card.end <= shown}
-          owner={p.lane > 0 ? p.parts.map((x) => x.name).join(' and ') : undefined} marks={p.parts.filter((x) => x.block.earns).map((x) => ({ name: x.name, mark: markOf(x.kidId, x.block.id) }))}
-          pictures={(pictures && laneW > 250) || p.span > 1}
+        {line.periods.map(({ title, top }) => {
+          const Icon = PERIODS[title]
+          return <h2 key={title} className={`mt-period is-${title.toLowerCase()}`} style={{ top }}><Icon size={23} strokeWidth={1.8} aria-hidden="true" />{title}</h2>
+        })}
+        {line.times.map((t) => <time key={t.at.getTime()} aria-hidden="true" style={{ top: t.top, visibility: within && Math.abs(line.y(shown!) - t.top - 32) < 28 ? 'hidden' : undefined }}>{formatTimeLong(t.at).replace(/ [AP]M$/, '')}<small>{t.at.getHours() < 12 ? 'AM' : 'PM'}</small></time>)}
+        {line.open.map((o) => <p key={o.key} data-key={o.key} className="mt-open" style={{ top: o.top, height: stacked ? undefined : o.height }}>{lanes.length ? 'Open for you' : 'Open'} from {formatTimeLong(o.start)} to {formatTimeLong(o.end)}</p>)}
+        <ol>{line.cards.map((p) => <TimelineCard key={p.card.key} placed={p} active={active} past={!!shown && p.card.end <= shown}
+          family={stacked && lanes.length > 0} ask={ask} picked={picked} pictures={pictures || p.span > 1}
           actions={controls ? actionsFor?.(p.card.itemId, p.card.drafted) : undefined}
-          onOpen={p.card.itemId ? () => onSelect(p.card.itemId!) : ask(p)} />)}</ol>
+          onOpen={p.card.itemId ? () => onSelect(p.card.itemId!) : undefined} />)}</ol>
         {within && <div ref={mark} className={`mt-now${playAt !== null ? ' is-play' : ''}`} style={{ top: line.y(shown!) }} aria-hidden="true"><span>{formatTimeLong(shown!).replace(/ [AP]M$/, '')}</span></div>}
       </div>
     </div>
-    {main && <KidTray key={main.kid.id} lane={main} now={clock} today={today} picked={picked?.kid === main.kid.id ? picked.block : null} onPick={(b) => setPicked(b ? { kid: main.kid.id, block: b } : null)} onSay={onSay} busy={busy} quiet={narrow && ops.length > 0 && !picked} />}
+    {main && <KidTray key={main.kid.id} lane={main} now={clock} today={today} picked={picked?.kid === main.kid.id ? picked.block : null} onPick={(b) => setPicked(b ? { kid: main.kid.id, block: b } : null)} onSay={onSay} busy={busy} quiet={narrow && ops.length > 0 && !picked}
+      watch={watch?.screen?.minutes ? { start: watch.card.start, until: watch.screen.until } : undefined}
+      selector={lanes.length > 1 && <div className="mt-switch" role="group" aria-label="Whose day">{lanes.map((l) => <button key={l.kid.id} type="button" aria-pressed={l.kid.id === main.kid.id} onClick={() => { setChosen({ kid: l.kid.id, ops }); setPicked(null) }}>{l.kid.name}</button>)}</div>} />}
   </div>
 }
 
-function TimelineCard({ placed: p, lit, past, owner, marks, pictures, actions, onOpen }: {
-  placed: Placed; lit: boolean; past: boolean; owner?: string; marks: { name: string; mark?: number }[]; pictures: boolean; actions?: ReactNode; onOpen?: () => void
+function Reward({ part, onPick, selected }: { part: Part; onPick?: () => void; selected: boolean }) {
+  const { name, mark, tomorrow, card } = part
+  const label = mark === undefined ? 'Up to 20 min' : mark === 0 ? 'Fresh start' : `${mark} min earned`
+  const contents = <><Bricks of={2} filled={(mark ?? 0) / 10} from={card.start.getHours()} /><span>{label}{tomorrow && mark !== 0 && ' for tomorrow'}</span></>
+  const props = { className: `mt-reward${mark !== undefined ? ' is-marked' : ''}`, 'data-reward': card.key }
+  return onPick
+    ? <button type="button" {...props} aria-pressed={selected} aria-label={`How did ${name} do at ${formatTimeLong(card.start)}? ${label}`} onClick={onPick}>{contents}</button>
+    : <span {...props}>{contents}</span>
+}
+
+/** Each goal belongs to its own part of the event and keeps its own tap target. */
+function Overlay({ part, event, active, children }: { part: Part; event: Placed['card']; active: boolean; children: ReactNode }) {
+  const { card, name } = part
+  const start = Math.max(event.start.getTime(), card.start.getTime())
+  const end = Math.min(event.end.getTime(), card.hasEnd ? card.end.getTime() : event.end.getTime())
+  const duration = event.end.getTime() - event.start.getTime()
+  const different = event.title.toLowerCase() !== card.title.toLowerCase()
+  // The amount already appears beside the bricks.
+  const tag = card.tag?.split(' · ').filter((t) => t !== `${part.mark} minutes earned`).join(' · ')
+  return <div className={`mt-overlay${active ? ' is-active' : ''}`} data-part={card.key}>
+    <div className="mt-window">
+      <span>{formatTimeLong(card.start)}{card.hasEnd && ` – ${formatTimeLong(card.end)}`}</span>
+      {event.hasEnd && <i aria-hidden="true"><i style={{ left: `${100 * (start - event.start.getTime()) / duration}%`, width: `${100 * (end - start) / duration}%` }} /></i>}
+    </div>
+    <div className="mt-goal">
+      <b>{name}{different && ` · ${card.title}`}</b>
+      {card.tag && <span className="ld-tag">{tag || 'Draft'}</span>}
+      {card.detail && <span className="ld-detail">{card.detail}</span>}
+    </div>
+    {children}
+  </div>
+}
+
+function TimelineCard({ placed: p, active, past, family, ask, picked, pictures, actions, onOpen }: {
+  placed: Placed; active: (card: Placed['card']) => boolean; past: boolean; family: boolean
+  ask: (part: Part) => (() => void) | undefined; picked: { kid: string; block: string } | null
+  pictures: boolean; actions?: ReactNode; onOpen?: () => void
 }) {
   const { card } = p
+  const layered = family && p.lane === 0 && p.parts.length > 0
+  const selected = (x: Part) => picked?.kid === x.kidId && picked.block === x.block.id
+  const earnings = p.parts.filter((x) => x.block.earns)
+  const reward = (x: Part) => x.block.earns && <Reward part={x} onPick={ask(x)} selected={selected(x)} />
+  const names = [...new Map(p.parts.map((x) => [x.kidId, x.name])).values()]
+  const who = [...(p.lane === 0 ? ['You'] : []), ...names].join(' & ')
   const words = <>
     <span className="ld-title">{card.title}</span>
-    {card.detail && <span className="ld-detail">{card.detail}</span>}
     {card.tag && <span className="ld-tag">{card.tag}</span>}
+    {card.detail && <span className="ld-detail">{card.detail}</span>}
   </>
-  const cls = ['mt-card', p.span > 1 ? 'is-both' : '', p.height > 170 ? 'is-tall' : '', p.lane > 0 ? 'is-kid' : '', p.screen ? 'is-screen' : '', card.small ? 'is-small' : '', card.tone ? `is-${card.tone}` : '', card.done ? 'is-done' : '', lit ? 'is-now' : '', past ? 'is-past' : ''].filter(Boolean).join(' ')
-  return <li data-key={card.key} data-parts={p.parts.map((x) => x.block.id).join(' ')} className={cls} style={{ top: p.top, height: p.height, ['--lane' as string]: p.lane, ['--span' as string]: p.span }}>
-    {pictures && !card.small && <Picture room={card.room} />}
-    <div className="mt-words">
-      <span className="sr-only">{formatTimeLong(card.start)}{owner ? `, ${owner}` : ''}</span>
-      {onOpen ? <button type="button" className="ld-open" onClick={onOpen}>{words}</button> : words}
-      {actions}
+  const cls = ['mt-card', p.span > 1 ? 'is-both' : '', layered ? 'is-layered' : '', p.lane > 0 ? 'is-kid' : '', p.screen ? 'is-screen' : '', card.small ? 'is-small' : '', card.tone ? `is-${card.tone}` : '', card.done ? 'is-done' : '', active(card) ? 'is-now' : '', past ? 'is-past' : ''].filter(Boolean).join(' ')
+  return <li data-key={card.key} data-lane={p.lane} className={cls} style={{ top: p.top, height: p.height, ['--lane' as string]: p.lane, ['--span' as string]: p.span }}>
+    <div className="mt-face">
+      <div className="mt-main">
+        {pictures && !card.small && <KidPicture room={card.room} className="mt-pic" />}
+        <div className="mt-words">
+          <span className="sr-only">{formatTimeLong(card.start)}{!family && p.lane > 0 ? `, ${who}` : ''}</span>
+          {onOpen ? <button type="button" className="ld-open" onClick={onOpen}>{words}</button> : words}
+        </div>
+        {actions}
+        {family && (layered || earnings.length < 2 || earnings.length < p.parts.length) && <span className="mt-who">{who}</span>}
+        {!layered && earnings.length > 0 && <div className="mt-marks">{earnings.map((x) => <div key={x.card.key}>{p.parts.length > 1 && <b>{x.name}</b>}{reward(x)}</div>)}</div>}
+      </div>
+      {p.screen && p.screen.minutes > 0 && <div className="mt-watch" aria-hidden="true">
+        <div style={{ width: `${100 * p.screen.minutes / DAY_CAP}%` }}><Bricks of={p.screen.minutes / 10} filled={p.screen.minutes / 10} /></div>
+      </div>}
+      {layered && p.parts.map((x) => <Overlay key={x.card.key} part={x} event={card} active={active(x.card)}>{reward(x)}</Overlay>)}
     </div>
-    {marks.map((m, n) => <span key={m.name} className="mt-mark">{marks.length > 1 && <small>{m.name}</small>}<Bricks of={2} filled={(m.mark ?? 0) / 10} from={card.start.getHours() + n * 2} className={m.mark === 0 ? 'is-hard' : ''} /></span>)}
-    {p.screen && p.screen.minutes > 0 && <Bricks of={p.screen.minutes / 10} filled={p.screen.minutes / 10} className="is-stack" />}
     {p.tail > 12 && <span className="mt-tail" style={{ height: p.tail }} aria-hidden="true" />}
   </li>
 }

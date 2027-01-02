@@ -3,6 +3,7 @@ import type { TimelineItem } from '@/types/timeline'
 import type { ChatMessage } from '@/types/chat'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveKidDay } from '@/lib/today/liveKids'
+import type { KidDay } from '@/lib/kids/kidDay'
 import { samplePrep } from './sampleActions'
 import { CanvasActivityProvider, useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import { DayPrepCard } from './DayPrepCard'
@@ -50,24 +51,53 @@ const steps: { say: string; ops: Omit<ChangeOp, 'key'>[] }[] = [
   { say: 'The call is at 3:00 now, and the books have a time.', ops: [pickup, guitar('12:45'), { op: 'event_move', title: 'Call with Robin about taxes', eventId: 'g2', date: YMD, time: '15:00' }, { op: 'place', title: 'Return the library books', taskId: 't1', date: YMD, time: '10:45' }] },
 ]
 
+// /live-day-preview?family&walk — a single outing gets two goals, then
+// the parent tells Symphony how the first hour went.
+const walkItems = [
+  item({ id: 'event-walk', type: 'event', title: 'Family walk', startTime: at(8), endTime: at(10), location: 'Riverside Park' }),
+  item({ id: 'event-lunch', type: 'event', title: 'Lunch', startTime: at(12), endTime: at(13) }),
+]
+const walkBlocks = [
+  { id: 'start', start: '07:30', what: 'Breakfast', goal: 'I get my shoes and water bottle ready.', earns: false },
+  { id: 'out', start: '08:00', what: 'Walk to the river', goal: 'I stay close and stop at each crossing.', earns: true },
+  { id: 'back', start: '09:00', what: 'Walk home', goal: 'I take turns picking the way home.', earns: true },
+  { id: 'read', start: '10:00', what: 'Reading', goal: 'I pick a book and settle in.', earns: true },
+  { id: 'play', start: '11:00', what: 'Free play', goal: 'Just fun.', earns: false },
+  { id: 'watch', start: '17:00', what: 'Screen time', goal: '', earns: false },
+]
+const walkPlan: KidDay = { day: YMD, blocks: walkBlocks.filter((b) => !b.earns || b.id === 'read'), marks: {}, tomorrow: '', earnsFor: YMD }
+const walkStep = (earned: boolean): Omit<ChangeOp, 'key'> => ({
+  op: 'kid_day', title: 'Liam’s day', kid: { kind: 'day', kidId: liam.id, kidName: liam.name, owner: 'o', day: YMD,
+    planWas: walkPlan, plan: { ...walkPlan, blocks: walkBlocks, marks: earned ? { out: 20 } : {} } },
+})
+const walkSteps: typeof steps = [
+  { say: 'I added a goal for each hour of the walk. Liam can earn up to 20 minutes on the way out and another 20 on the way home.', ops: [walkStep(false)] },
+  { say: 'Liam earned 20 minutes on the way out. That gives him screen time from 5:00 to 5:20. The walk home is still open.', ops: [walkStep(true)] },
+]
+
 type Days = keyof typeof sampleStretch
 function Sample({ family, days }: { family: boolean; days?: Days }) {
+  const walk = family && window.location.search.includes('walk')
+  const timed = walk ? walkItems : items
   const several = days && sampleStretch[days]
   const { setChangeSet } = useCanvasActivity()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
   const n = useRef(0)
   const [ticked, setTicked] = useState<string[]>([])
-  const [marks, setMarks] = useState(liam.plan!.marks)
-  const kids: LiveKidDay[] = [{ ...liam, plan: { ...liam.plan!, marks }, mark: async (id, m) => { setMarks(({ [id]: _, ...rest }) => (m === null ? rest : { ...rest, [id]: m })); return true } }, mia]
-  const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} prep={<DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={items} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  const [marks, setMarks] = useState(walk ? walkPlan.marks : liam.plan!.marks)
+  const kids: LiveKidDay[] = [
+    { ...liam, plan: { ...(walk ? walkPlan : liam.plan!), marks }, mark: async (id, m) => { setMarks(({ [id]: _, ...rest }) => (m === null ? rest : { ...rest, [id]: m })); return true } },
+    walk ? { ...mia, plan: { ...walkPlan, blocks: [walkBlocks[0], walkBlocks[4]] } } : mia,
+  ]
+  const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' && !walk ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} prep={!walk && <DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={timed} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
     onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)
       setTimeout(() => {
-        const script = several?.steps ?? (family ? kidSteps : steps)
+        const script = several?.steps ?? (walk ? walkSteps : family ? kidSteps : steps)
         const s = script[n.current++ % script.length]
         setChangeSet({ key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) })
         add('assistant', s.say); setBusy(false)
