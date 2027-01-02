@@ -13,7 +13,7 @@ import { kidLanes, kidMinutes, layout, type Placed } from '@/lib/today/magicTime
 import { formatTimeLong } from '@/lib/timeUtils'
 import { Bricks, brickColor } from './Bricks'
 import { KidTray } from './KidTray'
-import { KidPicture } from '@/components/family/KidPicture'
+import { activityIcon } from '@/lib/today/activityIcon'
 import '@/styles/magic-timeline.css'
 
 const PERIODS = { Morning: Sunrise, Afternoon: Sun, Evening: MoonStar }
@@ -262,6 +262,11 @@ function Overlay({ part, event, active, children }: { part: Part; event: Placed[
   </div>
 }
 
+function ActivityPicture({ title }: { title: string }) {
+  const { icon, tint } = activityIcon(title)
+  return <span className="mt-pic" data-icon={icon} style={{ background: tint }} aria-hidden="true" />
+}
+
 function TimelineCard({ placed: p, active, past, family, ask, picked, pictures, actions, onOpen }: {
   placed: Placed; active: (card: Placed['card']) => boolean; past: boolean; family: boolean
   ask: (part: Part) => (() => void) | undefined; picked: { kid: string; block: string } | null
@@ -283,7 +288,7 @@ function TimelineCard({ placed: p, active, past, family, ask, picked, pictures, 
   return <li data-key={card.key} data-lane={p.lane} className={cls} style={{ top: p.top, height: p.height, ['--lane' as string]: p.lane, ['--span' as string]: p.span }}>
     <div className="mt-face">
       <div className="mt-main">
-        {pictures && !card.small && <KidPicture room={card.room} className="mt-pic" />}
+        {pictures && !card.small && <ActivityPicture title={card.title} />}
         <div className="mt-words">
           <span className="sr-only">{formatTimeLong(card.start)}{!family && p.lane > 0 ? `, ${who}` : ''}</span>
           {onOpen ? <button type="button" className="ld-open" onClick={onOpen}>{words}</button> : words}

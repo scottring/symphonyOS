@@ -39,8 +39,9 @@
 .is-stacked .mt-card::after { content: ''; position: absolute; inset: auto 12px 0; height: 1px; background: #163c4217; pointer-events: none; }
 .is-stacked .mt-card:last-child::after { display: none; }
 .mt-main { display: flex; align-items: center; gap: 14px; }
-.mt-pic { flex: none; position: relative; display: block; overflow: hidden; width: 82px; height: 54px; container-type: size; border-radius: 10px; background: #e8c79a; }
-.mt-pic img { position: absolute; left: 50%; top: 50%; max-width: none; width: max(calc(100cqw / var(--w)), calc(150cqh / var(--h))); }
+/* The drawing comes from CSS, so it is never part of the card's words. */
+.mt-pic { flex: none; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 16px; font-size: 32px; line-height: 1; }
+.mt-pic::before { content: attr(data-icon); font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
 .mt-words { flex: 1; overflow-wrap: anywhere; }
 .mt-card .ld-title { display: inline; vertical-align: middle; font: 600 21px/1.14 var(--font-family-display); letter-spacing: -.012em; }
 .mt-card.is-small .ld-title { font: 500 16px/1.3 var(--font-family-sans); }
@@ -55,7 +56,7 @@
 .mt-card:has(.ld-open:hover, .mt-reward:hover) { background: #fff9; }
 .mt-card.is-layered, .mt-card.is-now { background: #fff; box-shadow: 0 1px 2px #163c4210, 0 3px 14px #163c4210; }
 .mt-card.is-layered .mt-face { padding: 14px; }
-.mt-card.is-layered .mt-pic { width: 122px; height: 72px; }
+.mt-card.is-layered .mt-pic { width: 68px; height: 68px; border-radius: 19px; font-size: 41px; }
 .mt-card.is-layered .ld-title { font-size: 25px; }
 .mt-card.is-past .mt-pic { filter: saturate(.84); }
 .mt-card.is-clash .ld-tag { background: #fbe3cd; color: #7d3a06; }
@@ -130,7 +131,7 @@
 .mt-card.is-kid:not(.is-both) button.mt-reward::after { content: ''; position: absolute; inset: 0; border-radius: 13px; }
 @container activity (max-width: 700px) {
   .mt-main { gap: 10px; flex-wrap: wrap; }
-  .mt-pic { width: 65px; height: 50px; }
+  .mt-pic { width: 50px; height: 50px; font-size: 30px; }
   .mt-card .ld-title { font-size: 19px; }
   .mt-words { flex-basis: 145px; }
   .mt-who { width: auto; }
@@ -143,7 +144,7 @@
   .mt-card.is-layered .mt-who { max-width: none; }
   .mt-face, .mt-card.is-layered .mt-face { padding: 10px 8px; }
   .mt-main { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; }
-  .mt-main .mt-pic, .mt-card.is-layered .mt-pic { width: 58px; height: 50px; grid-column: 1; grid-row: 1; align-self: start; }
+  .mt-main .mt-pic, .mt-card.is-layered .mt-pic { width: 48px; height: 48px; border-radius: 14px; font-size: 29px; grid-column: 1; grid-row: 1; align-self: start; }
   .mt-words { grid-row: 1; grid-column: 2; }
   .mt-main:not(:has(.mt-pic)) .mt-words { grid-column: 1 / -1; }
   .mt-card .ld-title, .mt-card.is-layered .ld-title { font-size: 18px; }
