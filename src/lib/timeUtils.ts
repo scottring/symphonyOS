@@ -237,6 +237,20 @@ export function inferMealTime(title: string): { section: TimeOfDay; hour: number
   return null
 }
 
+const MEAL_FIRST = /^(?:\S+\s+)?(?:dinner|supper|lunch|breakfast|brunch)\b/i
+const DOING = /^(?:plan|buy|cook|make|order|book|invite|ask|prep|prepare|get|pick|shop|start|defrost|thaw|reserve|call|email|text|decide|choose|pay|cancel|confirm|schedule|organi[sz]e|clean|pack|bring|send|find|check|set)\b/i
+
+/**
+ * The meal time an all-day item stands at. A calendar entry that mentions a
+ * meal is that meal. A to-do is only when it is named for it ("Dinner with
+ * the neighbours", "Family dinner"): "Invite them to dinner tonight" is a
+ * thing to do before the dinner, with no time of its own.
+ */
+export function mealTimeOf(item: Pick<TimelineItem, 'type' | 'title'>): ReturnType<typeof inferMealTime> {
+  if (item.type === 'task' && !(MEAL_FIRST.test(item.title.trim()) && !DOING.test(item.title.trim()))) return null
+  return inferMealTime(item.title)
+}
+
 /**
  * A span of minutes, written the way a person says it: "45 min", "90 min",
  * "2 hr", "6 hr 40 min". Stays in minutes below two hours, where minutes are
@@ -265,7 +279,7 @@ export function formatDurationMinutes(minutes: number): string {
 export function effectiveStartTime(item: TimelineItem): Date | null {
   if (!item.startTime) return null
   if (!item.allDay) return item.startTime
-  const inferred = inferMealTime(item.title)
+  const inferred = mealTimeOf(item)
   if (!inferred) return null
   const d = new Date(item.startTime)
   d.setHours(inferred.hour, inferred.minute, 0, 0)
@@ -282,7 +296,7 @@ export function getDaySection(item: TimelineItem): DaySection {
 
   // For all-day events, check if it's a meal event that should be placed in a time section
   if (item.allDay) {
-    const inferred = inferMealTime(item.title)
+    const inferred = mealTimeOf(item)
     if (inferred) {
       return inferred.section
     }

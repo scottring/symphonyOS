@@ -206,6 +206,33 @@ describe('TodayPicture', () => {
     expect(screen.getByText('No plans')).toBeVisible()
   })
 
+  // Scott, 2027-01-02: "No plans" over a day with skating at 3 and dinner at 6.
+  it('counts a to-do with a start and an end as a plan', () => {
+    const skating = item({ id: 'task-sk', type: 'task', title: 'Ice skating with the kids', startTime: day(15), endTime: day(17) })
+    const call = item({ id: 'task-call', type: 'task', title: 'Call the bank', startTime: day(10) })
+    setup({ sentence: null, dayItems: [skating, call], now: day(8) })
+    expect(screen.getByText('Up next · 3:00 PM')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Ice skating with the kids' })).toBeVisible()
+    expect(screen.queryByText('No plans')).toBeNull()
+    cleanup()
+    // A bare time is a to-do, not a plan.
+    setup({ sentence: null, dayItems: [call], now: day(8) })
+    expect(screen.getByText('No plans')).toBeVisible()
+  })
+
+  it('says a one-off counts as the routine it looks like, and warns once they are kept apart', () => {
+    const outing = item({ id: 'routine-out', type: 'routine', title: 'Family outing: walk, bike ride or hike', startTime: day(8), assignedTo: 'm-iris', originalRoutine: { id: 'out' } as TimelineItem['originalRoutine'] })
+    const walk = item({ id: 'task-walk', type: 'task', title: 'Family walk', startTime: day(8), endTime: day(9, 30), assignedTo: 'm-iris' })
+    const whoOf = (i: TimelineItem) => (i.assignedTo ? [i.assignedTo] : [])
+    setup({ sentence: null, dayItems: [outing, walk], whoOf, onSkipRoutine: vi.fn() })
+    expect(screen.getByText('Today’s Family walk counts as this')).toBeVisible()
+    expect(screen.queryByText(/Clashes with/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Skip Family outing/ })).toBeNull()
+    cleanup()
+    setup({ sentence: null, dayItems: [outing, walk], whoOf, onSkipRoutine: vi.fn(), said: () => 'apart' })
+    expect(screen.getByText(/Clashes with Family walk/)).toBeVisible()
+  })
+
   it('never calls a day clear when the calendar could not be read', () => {
     setup({ sentence: null, dayItems: [], calendarState: 'down' })
     expect(screen.getAllByText('Can’t reach the calendar right now')).toHaveLength(2)

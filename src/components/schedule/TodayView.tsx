@@ -22,7 +22,7 @@ import { unhomedRoutines } from '@/lib/week/unhomedRoutines'
 import { useWeekInstances } from '@/components/home/week/useWeekInstances'
 import { localYmd } from '@/lib/cadence/config'
 import { useTimelineHidden } from '@/hooks/useTimelineHidden'
-import { pairOf } from '@/lib/today/sameThing'
+import { pairOf, saidOf } from '@/lib/today/sameThing'
 import { hiddenOf } from '@/lib/today/timelineHidden'
 import { shortTitle } from '@/lib/today/shortTitle'
 import { useSearchParams } from 'react-router-dom'
@@ -284,6 +284,7 @@ export function TodayView({
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
   const { hidden, setHidden } = useTimelineHidden(userId, localYmd(viewedDate), !!liveTalk)
+  const saidPair = useCallback((routineId: string, title: string) => saidOf(hidden, routineId, title), [hidden])
   const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk && !stretch)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(userId, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
@@ -452,7 +453,7 @@ export function TodayView({
       comingUp={comingUpItems}
       loading={loading}
       peopleOf={item => peopleIdsOf(item).flatMap(id => familyMembers.find(m => m.id === id) ?? [])}
-      whoOf={whoOf}
+      whoOf={whoOf} said={saidPair}
       actionsFor={actionsFor}
       onSkipRoutine={(item) => { if (item.originalRoutine) void hideForToday(item.originalRoutine.id, item.title, viewedDate) }}
       onSelect={handleSelectItem}

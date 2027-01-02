@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Task } from '@/types/task'
-import { choiceHeading, isChoiceOp, opRow, opScope, opWhen, opWrite, type ChangeOp } from './changeCard'
+import { choiceHeading, isChoiceOp, opRow, opScope, opWhen, opWrite, takenBack, type ChangeOp } from './changeCard'
 
 const today = new Date(2026, 9, 14, 8, 0) // Wed Oct 14
 const op = (x: Partial<ChangeOp>): ChangeOp => ({ key: 'k', op: 'place', title: 'Reply to Christian', ...x })
@@ -125,5 +125,15 @@ describe('log and plan rows', () => {
       expect(choiceHeading(ev({ ...opt, op: kind }))).toBe('Redo the bathrooms · Contractor')
       expect(choiceHeading(ev({ ...goal, op: kind }))).toBe('Redo the bathrooms')
     }
+  })
+})
+
+describe('takenBack', () => {
+  const dinner = op({ key: 'a', op: 'add', title: 'Dinner with the neighbours', time: '18:00' })
+  const walk = op({ key: 'b', op: 'add', title: 'Morning walk', time: '08:00' })
+  const move = op({ key: 'c', op: 'place', taskId: 't1', title: 'Call the bank' })
+  it('names what the step back took off, and nothing that stayed', () => {
+    expect(takenBack({ key: 's2', title: '3 changes', ops: [dinner, walk, move] }, { key: 's1', title: '1 change', ops: [{ ...dinner, key: 'z', time: '18:30' }] })).toEqual(['Morning walk', 'Call the bank'])
+    expect(takenBack({ key: 's1', title: '1 change', ops: [dinner] }, null)).toEqual(['Dinner with the neighbours'])
   })
 })

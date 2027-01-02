@@ -13,6 +13,11 @@ describe('routineClashes', () => {
   it('names the thing a routine starts in the middle of', () => {
     expect(find(pickup(), skating()).get('routine-ffg')).toEqual({ with: 'Ice skating', start: at(16, 30), end: at(17, 30) })
   })
+  it('marks that day’s version of the routine instead of warning about it', () => {
+    const alike = (r: TimelineItem, o: TimelineItem) => r.title.includes('FFG') && o.title === 'Ice skating'
+    expect(routineClashes(agendaEntries([pickup(), skating()]), (i) => i.owners ?? [], alike).get('routine-ffg')).toMatchObject({ with: 'Ice skating', same: true })
+    expect(routineClashes(agendaEntries([pickup(), skating()]), (i) => i.owners ?? [], () => false).get('routine-ffg')).not.toHaveProperty('same')
+  })
   it('leaves alone other people’s things, and things nobody is named on', () => {
     expect(find(pickup(), skating({ owners: ['iris'] })).size).toBe(0)
     expect(find(pickup(), skating({ owners: [] })).size).toBe(0)

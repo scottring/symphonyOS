@@ -396,6 +396,28 @@ describe('change sets', () => {
     expect(activity().takeChangeCard()).toMatchObject({ state: 'pending' })
   })
 
+  it('tells the next turn what a step back took off the draft, until a new draft arrives', () => {
+    const { activity } = mountActivity({})
+    const walk = { key: 's2:2', op: 'add' as const, title: 'Morning walk', date: '2026-10-17', time: '08:00' }
+    act(() => activity().setChangeSet({ ...set('s2'), ops: [...set('s2').ops, walk] }))
+    act(() => activity().setChangeSet(set('s1'), ['Morning walk']))
+    expect(activity().takeChangeCard()).toMatchObject({ state: 'pending', undone: ['Morning walk'] })
+    // Said again until they speak and a new draft answers.
+    expect(activity().takeChangeCard()).toMatchObject({ undone: ['Morning walk'] })
+    act(() => activity().setChangeSet(set('s3')))
+    expect(activity().takeChangeCard()).not.toHaveProperty('undone')
+  })
+
+  it('tells the next turn a saved draft was taken back whole', async () => {
+    const applyChanges = vi.fn(async () => ({ ok: true as const, ids: ['a', 'b'], undo: async () => true }))
+    const { activity } = mountActivity({ applyChanges })
+    act(() => activity().setChangeSet(set('s1')))
+    await act(async () => { await activity().approveChangeSet() })
+    await act(async () => { await activity().undo() })
+    expect(activity().takeChangeCard()).toMatchObject({ state: 'undone', title: '2 changes', ops: [{ title: 'Paper mail' }, { title: 'Call the bank' }] })
+    expect(activity().takeChangeCard()).toBeUndefined()
+  })
+
   it('a failed Approve leaves the card pending', async () => {
     const applyChanges = vi.fn(async () => ({ ok: false as const, reason: 'failed' as const }))
     const { activity } = mountActivity({ applyChanges })

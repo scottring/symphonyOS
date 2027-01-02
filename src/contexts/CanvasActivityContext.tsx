@@ -41,6 +41,8 @@ export interface CanvasReceipt {
   /** Failed operations, by name, when known. */
   failures: string[]
   undoable: boolean
+  /** It was saved, and Undo then took all of it back. */
+  undone?: true
   canRetry: boolean
   /** Number of operations in an explicitly saved review card. */
   changeCount?: number
@@ -124,7 +126,8 @@ export interface CanvasActivity {
   setProposalState: (key: string, state: CanvasProposal['state']) => void
   removeProposal: (key: string) => void
   changeSet: PendingChangeSet | null
-  setChangeSet: (set: ChangeSet) => void
+  /** `undone`: what this step back took off the draft, by name. */
+  setChangeSet: (set: ChangeSet, undone?: readonly string[]) => void
   dismissChangeSet: () => void
   /** 'questions': every row waits on an answer, so nothing was tried: no
    *  receipt, the last Undo kept, nothing told to the next turn. */
@@ -294,11 +297,15 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
     void Promise.resolve(refetch()).finally(() => setTimeout(finishDiff, SETTLE_MS))
   }, [refetch, finishDiff])
 
+  /** The draft the latest receipt saved, while Undo can still take it back. */
+  const savedSetRef = useRef<ChangeSet | null>(null)
+  const cardNoteRef = useRef<ChangeCardNote | null>(null)
   const run = useCallback(async (label: string, command: () => Promise<boolean | void | string | undefined>, options?: CommandOptions) => {
     const key = nextKey()
     turnRef.current = null
     undoRef.current = null
     retryRef.current = options?.retry ?? null
+    savedSetRef.current = null
     setReceipt({ key, source: 'manual', state: 'saving', request: label, summary: 'Saving…', changes: [], failures: [], undoable: false, canRetry: false, changeCount: options?.changeCount })
     let ok = false
     try {
@@ -327,8 +334,11 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
       const ok = await fn()
       // false: some of it was put back and some was not (a row someone else
       // changed since is left as they left it), so never "nothing changed".
-      setReceipt((r) => r && r.key === key ? { ...r, state: ok === false ? 'failed' : 'saved', summary: ok === false ? "Couldn't undo all of it. Check the page." : 'Undone', changes: ok === false ? r.changes : [] } : r)
+      setReceipt((r) => r && r.key === key ? { ...r, state: ok === false ? 'failed' : 'saved', summary: ok === false ? "Couldn't undo all of it. Check the page." : 'Undone', changes: ok === false ? r.changes : [], ...(ok === false ? {} : { undone: true as const }) } : r)
       void refetch()
+      // A saved draft taken back whole: tell Symphony, or it goes on as if saved.
+      if (ok !== false && savedSetRef.current) cardNoteRef.current = changeCardNote(savedSetRef.current, 'undone')
+      savedSetRef.current = null
       return ok === false ? 'failed' as const : 'undone' as const
     } catch (error) {
       const recoverable = error instanceof Error && error.name === 'UndoOutcomeUnknown'
@@ -369,9 +379,12 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
   // Only a card still waiting survives a reload; saving/failed states do not.
   useEffect(() => { if (persistKey && restoredFor.current === persistKey) writePendingCard(persistKey, changeSet) }, [persistKey, changeSet])
   // What became of the last card, until a turn has been told.
-  const cardNoteRef = useRef<ChangeCardNote | null>(null)
-  const setChangeSet = useCallback((set: ChangeSet) => {
+  // Taken off the waiting draft with Undo. Symphony's history still says it
+  // drafted them, so without this it puts them back on its next draft.
+  const undoneRef = useRef<string[]>([])
+  const setChangeSet = useCallback((set: ChangeSet, undone?: readonly string[]) => {
     cardNoteRef.current = null
+    undoneRef.current = undone ? [...new Set([...undoneRef.current, ...undone])] : []
     setPending((prev) => {
       // The same set re-announced while it is being saved stays saving.
       if (prev && prev.key === set.key && (prev.state === 'saving' || prev.state === 'partial')) return prev
@@ -381,6 +394,7 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
   const dismissChangeSet = useCallback(() => {
     const cur = pendingRef.current
     if (cur) cardNoteRef.current = changeCardNote(cur, 'dismissed')
+    undoneRef.current = []
     setPending(null)
   }, [])
   const takeChangeCard = useCallback((): ChangeCardNote | undefined => {
@@ -389,7 +403,7 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
     const note = cardNoteRef.current
     if (note) { cardNoteRef.current = null; return note }
     const cur = pendingRef.current
-    return cur ? changeCardNote(cur, 'pending') : undefined
+    return cur ? { ...changeCardNote(cur, 'pending'), ...(undoneRef.current.length ? { undone: undoneRef.current } : {}) } : undefined
   }, [])
   const approvingRef = useRef(false)
   const approveChangeSet = useCallback(async (onResult?: (state: 'saved' | 'partial' | 'failed' | 'questions') => void) => {
@@ -422,7 +436,7 @@ export function CanvasActivityProvider({ children, snapshot, writers, refetch, r
       return true
     }, opts)
     onResult?.(ok ? 'saved' : opts.failureState ?? 'failed')
-    if (ok) cardNoteRef.current = changeCardNote(set, 'approved')
+    if (ok) { cardNoteRef.current = changeCardNote(set, 'approved'); savedSetRef.current = set; undoneRef.current = [] }
     // Only touch the card if it is still the one that was saved; a newer set
     // that arrived meanwhile stays as it is.
     // Rows with a question stay open, on their own, until they are answered.

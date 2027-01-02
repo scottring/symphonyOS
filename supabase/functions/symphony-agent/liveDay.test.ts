@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CANVAS_WRITE_TOOLS } from './canvasEvents'
 import { changeSetFromInput } from './changeSet'
-import { LIVE_DAY_TOOLS, OTHERS_WORDS, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
+import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, OTHERS_WORDS, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
 
 type Row = Record<string, unknown>
 /** Enough of the query builder for these reads; records what was asked. */
@@ -78,6 +78,17 @@ describe('live day', () => {
   })
   it('a failed read of the notes never stops the talk', async () => {
     expect(await liveDayBackground({ from: () => { throw new Error('down') } }, 'me', '2027-01-05', '2027-01-05')).toBe('')
+  })
+})
+
+describe('what the talk is told about the draft', () => {
+  // 2027-01-02: a walk taken off the draft with Undo came back, "re-added", with the next thing said.
+  it('never puts back what was taken off with Undo, and puts whole-family things on everyone', () => {
+    expect(LIVE_DAY_PROMPT).toMatch(/not on the waiting card was taken back on purpose: never put it back/)
+    expect(LIVE_DAY_PROMPT).toMatch(/never say you "re-added" anything/)
+    expect(LIVE_DAY_PROMPT).toMatch(/With no note about a waiting card, nothing is waiting/)
+    expect(LIVE_DAY_PROMPT).toMatch(/every household member in assignees and context family/)
+    expect(LIVE_DAY_PROMPT).toMatch(/A thing to do before an event .* is its own add with no time/)
   })
 })
 

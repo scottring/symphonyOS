@@ -3,6 +3,7 @@ import {
   isNow, isSoon, isLaterToday, isPast, getTimeSection, formatTime, formatTimeLong,
   formatTimeRangeLong, getSectionForHour, getDaySectionLabel, getTimeOfDay, groupByDaySection,
   DAY_SECTION_BOUNDS, TIMED_SECTIONS, type DaySection,
+  effectiveStartTime, getDaySection,
 } from './timeUtils'
 import type { TimelineItem } from '@/types/timeline'
 
@@ -336,5 +337,27 @@ describe('groupByDaySection — All Day manual order', () => {
     })
     const groups = groupByDaySection([timed('late', 11), timed('early', 9)])
     expect(groups.morning.map((i) => i.id)).toEqual(['early', 'late'])
+  })
+})
+
+describe('a meal time for an all-day thing', () => {
+  const midnight = new Date(2027, 0, 2)
+  const allDay = (type: TimelineItem['type'], title: string) => ({ id: `${type}-1`, type, title, startTime: midnight, endTime: null, completed: false, allDay: true }) as TimelineItem
+
+  it('stands a to-do named for the meal at the meal', () => {
+    expect(effectiveStartTime(allDay('task', 'Dinner with the neighbours'))?.getHours()).toBe(18)
+    expect(effectiveStartTime(allDay('task', 'Family brunch'))?.getHours()).toBe(8)
+    expect(getDaySection(allDay('task', 'Dinner with the neighbours'))).toBe('evening')
+  })
+
+  it('leaves a to-do that only mentions a meal without a time', () => {
+    for (const title of ['Invite the neighbours to dinner tonight', 'Buy bread for lunch', 'Plan dinner', 'Order brunch supplies']) {
+      expect(effectiveStartTime(allDay('task', title))).toBeNull()
+      expect(getDaySection(allDay('task', title))).toBe('allday')
+    }
+  })
+
+  it('still reads a calendar entry that mentions a meal as the meal', () => {
+    expect(effectiveStartTime(allDay('event', 'Grandparents over for dinner'))?.getHours()).toBe(18)
   })
 })

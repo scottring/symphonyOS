@@ -7,6 +7,7 @@ import type { ComponentProps } from 'react'
 import type { TimelineItem } from '@/types/timeline'
 import { LiveDay } from './LiveDay'
 import { liveDayAt } from '@/contexts/LiveTalkContext'
+import { CanvasActivityProvider, useCanvasActivity, type CanvasActivity } from '@/contexts/CanvasActivityContext'
 
 vi.mock('@/hooks/useTranscription', () => ({ useTranscription: () => ({ isSupported: false, isTranscribing: false, transcript: [], startTranscription: () => {}, stopTranscription: () => {} }) }))
 
@@ -180,6 +181,22 @@ describe('LiveDay', () => {
     localStorage.clear()
   })
 
+  it('tells Symphony what Undo took off the draft, so it does not come back', async () => {
+    const held: { now?: CanvasActivity } = {}
+    const Probe = ({ onReady }: { onReady: (a: CanvasActivity) => void }) => { onReady(useCanvasActivity()); return null }
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const props = { talk, viewedDate: new Date(2027, 0, 9), isToday: false, items: [], todo: [], actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    render(<CanvasActivityProvider snapshot={{ tasks: [], goals: [] }} writers={{ deleteTask: vi.fn(), updateTask: vi.fn(), deleteGoal: vi.fn(), updateGoal: vi.fn() }} refetch={vi.fn()}><LiveDay {...props} /><Probe onReady={(a) => { held.now = a }} /></CanvasActivityProvider>)
+    const dinner = { key: 'a', op: 'add' as const, title: 'Dinner with the neighbours', date: '2027-01-09', time: '18:00' }
+    const walk = { key: 'b', op: 'add' as const, title: 'Morning walk', date: '2027-01-09', time: '08:00' }
+    act(() => held.now!.setChangeSet({ key: 's1', title: '1 change', ops: [dinner] }))
+    act(() => held.now!.setChangeSet({ key: 's2', title: '2 changes', ops: [dinner, walk] }))
+    expect(document.querySelectorAll('.mgd-moment')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(document.querySelectorAll('.mgd-moment')).toHaveLength(1)
+    expect(held.now!.takeChangeCard()).toMatchObject({ state: 'pending', ops: [{ title: 'Dinner with the neighbours' }], undone: ['Morning walk'] })
+  })
+
   it('redraws as they talk, steps back one change, and saves only when told', async () => {
     render(<LiveDaySample />)
     expect(screen.getByRole('status')).toHaveTextContent('As planned now')
@@ -206,6 +223,11 @@ describe('LiveDay', () => {
     // The answer about the draft is over once it is kept.
     expect(screen.queryByText(/Moved to 12:45|Pickup moves/)).toBeNull()
     expect(screen.getByText('Saved.')).toBeInTheDocument()
+    // Taking the save back says so: it no longer reads "Saved".
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('As planned now'))
+    expect(screen.queryByText('Saved.')).toBeNull()
+    expect(screen.getByText('Taken back. What should we change?')).toBeInTheDocument()
   })
 
   it('Start over puts the day back as planned', async () => {

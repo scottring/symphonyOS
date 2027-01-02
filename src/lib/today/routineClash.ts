@@ -7,7 +7,7 @@
 import type { AgendaEntry } from './agenda'
 import { displayTitle } from './displayTitle'
 
-export interface RoutineClash { with: string; start: Date; end: Date }
+export interface RoutineClash { with: string; start: Date; end: Date; /** Not in its way: it is that day's version of the routine. */ same?: true }
 
 /** Minutes left of the other thing below which it is a hand-over, not a clash. */
 const SLACK_MS = 5 * 60_000
@@ -15,9 +15,11 @@ const SLACK_MS = 5 * 60_000
 /**
  * The routines whose start falls inside something with a real start and end,
  * for someone they share. `whoOf` names the people on an item; nobody named
- * means we don't know whose it is, so it never clashes.
+ * means we don't know whose it is, so it never clashes. `alike` says the
+ * other thing is the routine itself under that day's name (a family walk on
+ * the morning of the weekly family outing): marked, not warned about.
  */
-export function routineClashes(entries: readonly AgendaEntry[], whoOf: (item: AgendaEntry['item']) => readonly string[]): Map<string, RoutineClash> {
+export function routineClashes(entries: readonly AgendaEntry[], whoOf: (item: AgendaEntry['item']) => readonly string[], alike?: (routine: AgendaEntry['item'], other: AgendaEntry['item']) => boolean): Map<string, RoutineClash> {
   const out = new Map<string, RoutineClash>()
   const isRoutine = (e: AgendaEntry) => e.item.type === 'routine' || e.item.type === 'routine-collection'
   const busy = entries
@@ -28,7 +30,7 @@ export function routineClashes(entries: readonly AgendaEntry[], whoOf: (item: Ag
     const who = whoOf(r.item)
     const at = r.start.getTime()
     const hit = busy.find((b) => b.start.getTime() <= at && b.end.getTime() - at > SLACK_MS && whoOf(b.item).some((id) => who.includes(id)))
-    if (hit) out.set(r.item.id, { with: displayTitle(hit.item.title), start: hit.start, end: hit.end })
+    if (hit) out.set(r.item.id, { with: displayTitle(hit.item.title), start: hit.start, end: hit.end, ...(alike?.(r.item, hit.item) ? { same: true as const } : {}) })
   }
   return out
 }

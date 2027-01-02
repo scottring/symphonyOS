@@ -89,7 +89,8 @@ export function TodayWork({ page, timed, clashes, overlaps, filter, onFilter }: 
       {warning}
       <span className="tp-todo-sub">{formatTimeLong(time.start)}{time.hasEnd && ' – ' + formatTimeLong(time.end)}{i.location && ' · ' + i.location}</span>
       {i.subtitle && <span className="tp-todo-sub">{i.subtitle}</span>}
-      {clash ? <span className="tp-stop-warn">Clashes with {clash.with}, {sayClock(clash.start)} to {sayClock(clash.end)}</span>
+      {clash?.same ? <span className="tp-todo-sub">Today’s {clash.with} counts as this</span>
+        : clash ? <span className="tp-stop-warn">Clashes with {clash.with}, {sayClock(clash.start)} to {sayClock(clash.end)}</span>
         : overlap && <span className="tp-stop-warn">Overlaps {overlap.with} by {overlap.minutes} min</span>}
     </>
   }
@@ -138,7 +139,7 @@ export function TodayWork({ page, timed, clashes, overlaps, filter, onFilter }: 
         onHide={hide}
         extraAction={i => i === pendingFold
           ? undo(i)
-          : clashes.has(i.id) && onSkipRoutine && <button type="button" className="tp-stop-skip" onClick={() => onSkipRoutine(i)} aria-label={'Skip ' + displayTitle(i.title) + ' this time'}>Skip this time</button>} />
+          : clashes.has(i.id) && !clashes.get(i.id)!.same && onSkipRoutine && <button type="button" className="tp-stop-skip" onClick={() => onSkipRoutine(i)} aria-label={'Skip ' + displayTitle(i.title) + ' this time'}>Skip this time</button>} />
       {!!lateRows.length && <section className="tp-late-work" aria-labelledby="tp-late">
         <h3 id="tp-late">Late <span className="tp-number">{lateRows.filter(i => i !== pendingFold).length}</span></h3>
         <TodoList {...shared} items={lateRows.slice(0, LATE_SHOWN)} onHide={hide} extraAction={i => i === pendingFold && undo(i)} />

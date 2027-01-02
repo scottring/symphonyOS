@@ -9,7 +9,7 @@ import { ArrowUp, Check, ChevronLeft, ChevronRight, Eye, Lightbulb, Mic, Sparkle
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
-import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
+import { takenBack, toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
 import { draftAdd, forPeople } from '@/lib/today/joinIn'
 import { awayIn } from '@/lib/today/putAway'
@@ -112,7 +112,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
 
   const saving = changeSet?.state === 'saving'
   const stuck = changeSet?.state === 'partial' && !changeSet.recoverable
-  const saved = !changeSet && receipt?.source === 'manual' && receipt.state === 'saved'
+  const saved = !changeSet && receipt?.source === 'manual' && receipt.state === 'saved' && !receipt.undone
   const canSave = !!changeSet && !saving && !stuck && !talk.busy && toApply(changeSet.ops).length > 0
   const state = saving ? 'Saving…' : changeSet?.state === 'partial' ? 'Partly saved' : changeSet ? 'Not saved yet' : saved ? 'Saved' : 'As planned now'
 
@@ -122,7 +122,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const stepBack = () => {
     if (!changeSet) { void undo(); return }
     setDrafts(drafts.slice(0, -1))
-    if (earlier) setChangeSet(earlier)
+    if (earlier) setChangeSet(earlier, takenBack(changeSet, earlier))
     else dismissChangeSet()
   }
 

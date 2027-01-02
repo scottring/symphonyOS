@@ -7,6 +7,7 @@ import { FAMILY_COLORS } from '@/types/family'
 import type { ForwardItem } from '@/lib/today/forwardLook'
 import { agendaEntries } from '@/lib/today/agenda'
 import { routineClashes, type RoutineClash } from '@/lib/today/routineClash'
+import { sameThing, type PairKind } from '@/lib/today/sameThing'
 import { displayTitle } from '@/lib/today/displayTitle'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { useTravelTime } from '@/hooks/useTravelTime'
@@ -65,6 +66,8 @@ export interface TodayPictureProps {
   /** Who a thing is for, the viewer included: decides whether a routine and
    *  something else on the day are in each other's way. */
   whoOf?: (item: TimelineItem) => readonly string[]
+  /** What they said about a routine and a thing that looks like it (Keep both, or the same). */
+  said?: (routineId: string, title: string) => PairKind | undefined
   /** The controls on a thing's own card (CardActions.tsx). */
   actionsFor?: (item: TimelineItem) => ReactNode
   /** Skip a routine on the viewed day only. */
@@ -131,8 +134,16 @@ export function TodayPicture(props: TodayPictureProps) {
 
   const entries = useMemo(() => agendaEntries(dayItems).sort((a, b) => a.start.getTime() - b.start.getTime()), [dayItems])
   const overlaps = useMemo(() => overlapsOf(entries), [entries])
-  const clashes = useMemo(() => (whoOf ? routineClashes(entries, whoOf) : new Map<string, RoutineClash>()), [entries, whoOf])
+  const { said } = props
+  // A one-off under another name is that day's version of the routine, not in its way.
+  const clashes = useMemo(() => (whoOf ? routineClashes(entries, whoOf, (r, o) => {
+    const told = r.originalRoutine && said?.(r.originalRoutine.id, displayTitle(o.title))
+    if (told) return told === 'same'
+    return !!r.startTime && !!o.startTime && sameThing({ title: r.title, start: r.startTime }, { title: o.title, start: o.startTime })
+  }) : new Map<string, RoutineClash>()), [entries, whoOf, said])
   const events = entries.filter(e => e.item.type === 'event')
+  // What the day is built around: the calendar, and anything else with a start and an end.
+  const plans = entries.filter(e => e.item.type === 'event' || (e.item.type === 'task' && e.hasEnd && !e.item.allDay))
   const timed = entries.filter(e => e.item.type !== 'event')
 
   // Narrowed by person or area. The line at the top stays the whole day's, so
@@ -145,7 +156,7 @@ export function TodayPicture(props: TodayPictureProps) {
   const coming = comingUp.filter((c) => keep({ owners: c.owners ?? [], context: c.context }))
   const offCalendar = events.length + otherAllDay.length + specials.length - shownEvents.length - allDay.length - shownSpecials.length
 
-  const next = events.find(e => !isToday || (e.end > now && !e.item.completed && !e.item.skipped))
+  const next = plans.find(e => !isToday || (e.end > now && !e.item.completed && !e.item.skipped))
   const under = !!next && isToday && next.start <= now
   const weekday = viewedDate.toLocaleDateString('en-US', { weekday: 'long' })
   const dateWords = viewedDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })
@@ -156,7 +167,7 @@ export function TodayPicture(props: TodayPictureProps) {
   const quiet = calendarState === 'down' ? 'Can’t reach the calendar right now'
     : calendarState === 'loading' || loading ? 'Loading your day…'
     : null
-  const headline = next ? displayTitle(next.item.title) : quiet ?? (events.length ? 'No more plans' : 'No plans')
+  const headline = next ? displayTitle(next.item.title) : quiet ?? (plans.length ? 'No more plans' : 'No plans')
   const clock = now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).split(/\s/)
 
   return (

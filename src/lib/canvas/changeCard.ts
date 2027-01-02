@@ -240,8 +240,11 @@ export const toApply = (ops: readonly ChangeOp[]) => ops.filter((op) => !isQuest
 export interface ChangeCardNote {
   /** Complete proposal-only onboarding state, preserved through corrections. */
   draft?: ChangeSet
-  state: 'pending' | 'approved' | 'dismissed'
+  /** undone: it was saved, and then they took the whole of it back. */
+  state: 'pending' | 'approved' | 'dismissed' | 'undone'
   title: string
+  /** Taken off the waiting draft with Undo since they last spoke, by name. */
+  undone?: string[]
   ops: { op: ChangeOpKind; title: string; where: string; taskId?: string; date?: string; time?: string; question?: string; eventId?: string; routineId?: string; toDate?: string; endsOn?: string; minutes?: number }[]
   /** Kid changes still waiting, whole: Symphony keeps them on the draft by itself. */
   kids?: KidChange[]
@@ -251,6 +254,14 @@ export interface ChangeCardNote {
 
 export function changeCardNote(set: ChangeSet, state: ChangeCardNote['state'], now = new Date()): ChangeCardNote {
   return { state, title: set.title, ops: set.ops.map((op) => ({ op: op.op, title: op.title, where: opRow(op, now).where, ...(op.taskId ? {taskId:op.taskId} : {}), ...(op.date ? {date:op.date} : {}), ...(op.time ? {time:op.time} : {}), ...(op.question ? {question:op.question} : {}), ...(op.eventId ? {eventId:op.eventId} : {}), ...(op.routineId ? {routineId:op.routineId} : {}), ...(op.toDate ? {toDate:op.toDate} : {}), ...(op.endsOn ? {endsOn:op.endsOn} : {}), ...(op.minutes ? {minutes:op.minutes} : {}) })), ...(state === 'pending' && set.ops.some((op) => op.kid) ? { kids: set.ops.flatMap((op) => (op.kid ? [op.kid] : [])) } : {}), at: now.toISOString() }
+}
+
+const opId = (op: ChangeOp) => `${op.op}|${op.taskId ?? op.routineId ?? op.eventId ?? op.title.trim().toLowerCase()}`
+
+/** What a step back took off the draft, by name. */
+export function takenBack(from: ChangeSet, to: ChangeSet | null): string[] {
+  const kept = new Set((to?.ops ?? []).map(opId))
+  return [...new Set(from.ops.filter((op) => !kept.has(opId(op))).map((op) => op.title))]
 }
 
 /** Tasks with their steps (and Today-group members) laid out flat. The app

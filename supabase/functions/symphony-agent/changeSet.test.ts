@@ -314,6 +314,18 @@ describe('changeCardNote', () => {
     expect(note).toContain('Paper mail')
     expect(note).toContain('untrusted data')
   })
+  it('names what the person took off the waiting draft with Undo', () => {
+    const note = changeCardNote({ state: 'pending', title: '1 change', ops: [{ op: 'add', title: 'Dinner with the neighbours', where: 'Sat 6:00' }], undone: ['Morning walk', 7, ''], at: '2026-10-14T09:00:00Z' })
+    expect(note).toContain('"takenBack":["Morning walk"]')
+    expect(note).toMatch(/took the things in takenBack off this draft with Undo: leave them off/)
+    // Only a waiting draft has things taken off it.
+    expect(changeCardNote({ state: 'approved', title: 'x', ops: [], undone: ['Morning walk'], at: '' })).not.toContain('takenBack')
+  })
+  it('says a saved card was taken back whole', () => {
+    const note = changeCardNote({ state: 'undone', title: '2 changes', ops: [{ op: 'add', title: 'Morning walk', where: 'Sat 8:00' }], at: '2026-10-14T09:00:00Z' })
+    expect(note).toMatch(/saved and then taken back by the person with Undo: none of it is saved now/)
+    expect(note).toContain('Morning walk')
+  })
   it('drops anything malformed', () => {
     expect(changeCardNote(undefined)).toBe('')
     expect(changeCardNote({ state: 'deleted', title: 'x', ops: [] })).toBe('')
