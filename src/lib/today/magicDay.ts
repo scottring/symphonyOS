@@ -149,7 +149,7 @@ const endOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 
 
 export const LANTERNS = 3
 export interface Lantern { key: string; itemId?: string; title: string; done: boolean; tag?: string; /** "Was due Wed, Dec 16". */ note?: string; /** Not for everyone's eyes. */ secret: boolean; learned?: Habit }
-export interface AwayRow { id: string; title: string; kind: 'due' | 'soon' | 'task' | 'routine'; note?: string }
+export interface AwayRow { id: string; title: string; kind: 'hidden' | 'due' | 'soon' | 'task' | 'routine'; note?: string }
 export interface Sorted { items: TimelineItem[]; todo: TimelineItem[]; lanterns: TimelineItem[]; away: AwayRow[] }
 
 /** What was brought back: a routine for good, a to-do for that day. */
@@ -157,11 +157,15 @@ export interface Kept { routine: (routineId: string) => boolean; task: (itemId: 
 
 /** Which of the day's saved things are in front of them. A thing the draft
  *  touches always is: they just talked about it. */
-export function sortDay({ items, todo, use, kept, touched, day, isToday, now }: {
+export function sortDay({ items: everything, todo: loose, use, kept, touched, hid, day, isToday, now }: {
   items: readonly TimelineItem[]; todo: readonly TimelineItem[]; use: RoutineUse; kept: Kept
   touched: (item: TimelineItem) => boolean; day: Date; isToday: boolean; now: Date
+  /** They hid it from their own timeline. */
+  hid?: (item: TimelineItem) => boolean
 }): Sorted {
   const away: AwayRow[] = []
+  const gone = (i: TimelineItem) => !!hid?.(i) && !touched(i) && !!away.push({ id: i.id, title: i.title, kind: 'hidden', note: isRoutineItem(i) ? 'Every time' : 'This day' })
+  const items = everything.filter((i) => !gone(i)), todo = loose.filter((i) => !gone(i))
   const show = (i: TimelineItem) => !isRoutineItem(i) || touched(i) || inUse(i, use, now, kept.routine)
   const timed = items.filter((i) => show(i) || (away.push({ id: i.id, title: i.title, kind: 'routine', note: i.startTime ? formatTimeLong(i.startTime) : undefined }), false))
 

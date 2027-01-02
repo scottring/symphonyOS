@@ -21,6 +21,9 @@ import { CalendarReconnectBanner } from '@/components/home/CalendarReconnectBann
 import { unhomedRoutines } from '@/lib/week/unhomedRoutines'
 import { useWeekInstances } from '@/components/home/week/useWeekInstances'
 import { localYmd } from '@/lib/cadence/config'
+import { useTimelineHidden } from '@/hooks/useTimelineHidden'
+import { hiddenOf } from '@/lib/today/timelineHidden'
+import { shortTitle } from '@/lib/today/shortTitle'
 import { useSearchParams } from 'react-router-dom'
 import { usePlannedDinners } from '@/hooks/usePlannedDinners'
 import { plannedMealHref } from '@/lib/mealDayRecipes'
@@ -279,6 +282,7 @@ export function TodayView({
   const canvasActivity = useCanvasActivity()
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
+  const { hidden, setHidden } = useTimelineHidden(userId, localYmd(viewedDate), !!liveTalk)
   const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk && !stretch)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(userId, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
@@ -390,7 +394,13 @@ export function TodayView({
           userId, members: familyMembers, meId, use: learned.use, tasks,
           allDay: journal.allDayEvents.flatMap((ev) => { const sp = parseSpecials(ev.title); return sp ? [] : [ev.title] }),
           prep: dayPrep ? { day: dayPrep, actions: prepActions, again: prepAgain, working: prepWorking } : null,
-          onShowRoutine: ctx.onUpdateRoutine && ((id, on) => showRoutine(ctx, (allRoutines ?? routines).find((r) => r.id === id), on)),
+          onShowRoutine: ctx.onUpdateRoutine && ((id) => showRoutine(ctx, (allRoutines ?? routines).find((r) => r.id === id))),
+          hidden,
+          onHide: (items, title, hide) => {
+            const things = items.map((i) => hiddenOf(i, localYmd(viewedDate)))
+            void setHidden(things, hide)
+            if (hide) ctx.onRegisterUndo?.(`“${shortTitle(title)}” is hidden${things.every((t) => t.day === null) ? ' from your timeline' : ' for this day'}`, () => void setHidden(things, false))
+          },
           onAdd: ctx.onCreateTaskParsed && (async (title, { day, time }) => {
             const [h, m] = (time ?? '0:0').split(':').map(Number)
             const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m)

@@ -25,7 +25,7 @@ describe('putPeople', () => {
 describe('showRoutine', () => {
   it('keeps it on the timeline for good, and Undo puts both switches back', () => {
     const w = { onUpdateRoutine: vi.fn(), onRegisterUndo: vi.fn<(m: string, undo: () => void) => void>() }
-    showRoutine(w, { id: 'r', name: 'Water plants', show_on_timeline: false } as Routine, true)
+    showRoutine(w, { id: 'r', name: 'Water plants', show_on_timeline: false } as Routine)
     expect(w.onUpdateRoutine).toHaveBeenCalledWith('r', { show_on_timeline: true, show_on_day_grid: true })
     w.onRegisterUndo.mock.calls[0][1]()
     expect(w.onUpdateRoutine).toHaveBeenLastCalledWith('r', { show_on_timeline: false, show_on_day_grid: false })

@@ -134,6 +134,7 @@ export function KidDayPlanner({ name, room, today, now, day, onDay, saved, last,
           <button type="button" aria-label={`Remove ${b.what || 'this part'}`} onClick={() => removeBlock(b.id)}><Trash2 size={18} aria-hidden="true" /></button>
           <input type="text" className="is-wide" aria-label="What it looks like" placeholder="What it looks like, in their words" maxLength={140} value={b.goal} onChange={(e) => setBlock(b.id, { goal: e.target.value })} />
           <label className="is-wide"><input type="checkbox" checked={b.earns} onChange={(e) => setBlock(b.id, { earns: e.target.checked })} />Can earn minutes</label>
+          {b.earns && <input type="text" className="is-wide" aria-label="A prize too" placeholder="A prize too, if you like" maxLength={80} value={b.prize ?? ''} onChange={(e) => setBlock(b.id, { prize: e.target.value })} />}
           {b.earns && <label className="is-wide">Worth <select value={worthOf(b)} onChange={(e) => setBlock(b.id, { worth: WORTHS.find((w) => w === Number(e.target.value) && w !== 20) })}>{WORTHS.map((w) => <option key={w} value={w}>{w} minutes</option>)}</select></label>}
         </div>
       </li>

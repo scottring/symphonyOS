@@ -3,7 +3,7 @@
 // away: a hard hour is none, and the next one starts fresh.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, Star, TvMinimalPlay } from 'lucide-react'
+import { Check, Pencil, Star, TvMinimalPlay } from 'lucide-react'
 import { blockClock, DAY_CAP, howOf, marksFor, type KidHow } from '@/lib/kids/kidDay'
 import { dealMinutes, OUTCOMES, OUTCOME_NAMES, type DealOutcome } from '@/lib/kids/kidDeals'
 import { kidPath, type PathStop } from '@/lib/today/kidPath'
@@ -13,7 +13,7 @@ import '@/styles/kid-tray.css'
 
 const NAMES: Record<KidHow, string> = { hard: 'Hard hour', help: 'With help', own: 'On their own' }
 
-export function KidTray({ lane, now, today, picked, onPick, onSay, busy }: {
+export function KidTray({ lane, now, today, picked, onPick, onSay, busy, onEdit }: {
   lane: KidLane
   now: Date
   today: string
@@ -22,6 +22,8 @@ export function KidTray({ lane, now, today, picked, onPick, onSay, busy }: {
   onPick: (blockId: string | null) => void
   onSay?: (words: string) => void
   busy: boolean
+  /** Change the goals and prizes by hand. */
+  onEdit?: () => void
 }) {
   const { kid, plan } = lane
   const [saving, setSaving] = useState(false)
@@ -46,9 +48,11 @@ export function KidTray({ lane, now, today, picked, onPick, onSay, busy }: {
         <p role="status" aria-label={`${kid.name}’s screen time`}><b>{kid.name}</b> · {words}</p>
         <Bricks of={DAY_CAP / 10} filled={minutes / 10} className="is-tray" />
       </div>
-      {onSay && plan.day === today && <span className="mt-help">
+      {(onEdit || (onSay && plan.day === today)) && <span className="mt-help">
+        {onEdit && <button type="button" className="is-edit" onClick={onEdit}><Pencil aria-hidden="true" /><span>Change goals<span className="mt-more"> and prizes</span></span></button>}
+        {onSay && plan.day === today && <>
         <button type="button" disabled={busy} onClick={() => onSay(`Give me a few ideas to help ${kid.name} with the next part of the day: what to encourage, what it could earn, and how to score it.`)}>Ideas?</button>
-        <button type="button" disabled={busy} onClick={() => onSay(`${kid.name} is having a hard moment right now. What do I do and say?`)}>Hard moment?</button>
+        <button type="button" disabled={busy} onClick={() => onSay(`${kid.name} is having a hard moment right now. What do I do and say?`)}>Hard moment?</button></>}
       </span>}
     </div>
     {path.stops.length > 0 && <Path stops={path.stops} name={kid.name} picked={part?.id ?? null} onPick={onPick} />}

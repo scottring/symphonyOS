@@ -16,12 +16,12 @@ export function putPeople(ctx: Pick<ScheduleActionsValue, 'onAssignTaskAll' | 'o
   ctx.onRegisterUndo?.(said, () => put([...before]))
 }
 
-/** Keep a routine on the timeline at its time, checked off or not, or go back
- *  to showing it only while they do it. It is the same switch as "On the
- *  timeline" on the routine's own page, so it holds on every device. */
-export function showRoutine(ctx: Pick<ScheduleActionsValue, 'onUpdateRoutine' | 'onRegisterUndo'>, routine: Routine | undefined, on: boolean) {
+/** Keep a routine on the timeline at its time, checked off or not. It is the
+ *  same switch as "On the timeline" on the routine's own page, so it holds for
+ *  everyone. Hiding it again is each person's own (timelineHidden.ts). */
+export function showRoutine(ctx: Pick<ScheduleActionsValue, 'onUpdateRoutine' | 'onRegisterUndo'>, routine: Routine | undefined) {
   if (!routine || !ctx.onUpdateRoutine) return
   const before = { show_on_timeline: routine.show_on_timeline, show_on_day_grid: !!routine.show_on_day_grid }
-  ctx.onUpdateRoutine(routine.id, on ? { show_on_timeline: true, show_on_day_grid: true } : { show_on_day_grid: false })
-  ctx.onRegisterUndo?.(on ? `“${routine.name}” stays on the timeline` : `“${routine.name}” shows only while you’re doing it`, () => ctx.onUpdateRoutine!(routine.id, before))
+  ctx.onUpdateRoutine(routine.id, { show_on_timeline: true, show_on_day_grid: true })
+  ctx.onRegisterUndo?.(`“${routine.name}” stays on the timeline`, () => ctx.onUpdateRoutine!(routine.id, before))
 }

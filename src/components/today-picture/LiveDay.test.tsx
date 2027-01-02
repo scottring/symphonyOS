@@ -65,13 +65,55 @@ describe('LiveDay', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Show “Family outing/ }))
     await userEvent.click(screen.getByRole('button', { name: '1 put away' }))
     await userEvent.click(screen.getByRole('button', { name: /^Show on timeline: Family outing/ }))
-    expect(onShowRoutine.mock.calls).toEqual([['r1', true], ['r1', true]])
+    expect(onShowRoutine.mock.calls).toEqual([['r1'], ['r1']])
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     rerender(<LiveDay {...props} items={[{ ...items[0], originalRoutine: { ...routine, show_on_day_grid: true } } as unknown as TimelineItem]} />)
     expect(screen.queryByRole('button', { name: /^Show “/ })).toBeNull()
-    await userEvent.click(document.querySelector<HTMLElement>('.mgd-moment button')!)
-    await userEvent.click(screen.getByRole('button', { name: 'Stop always showing it' }))
-    expect(onShowRoutine).toHaveBeenLastCalledWith('r1', false)
+  })
+  it('hides any one thing from its card, and brings it back from what is put away', async () => {
+    localStorage.clear()
+    const today = new Date(2027, 0, 2), at = new Date(2027, 0, 2, 10)
+    const items = [{ id: 'event-e1', type: 'event', title: 'Piano tuner', startTime: at, endTime: new Date(2027, 0, 2, 11), completed: false }] as unknown as TimelineItem[]
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const onHide = vi.fn()
+    const page = (hidden: { item: string; day: string | null }[]) => <LiveDay {...{ talk, viewedDate: today, isToday: true, items, todo: [], onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn(),
+      magic: { userId: 'u', members: [], use: new Map(), tasks: [], hidden, onHide } } as unknown as LiveDayProps} />
+    const { rerender } = render(page([]))
+    await userEvent.click(within(row('Piano tuner')).getByRole('button'))
+    await userEvent.click(screen.getByRole('button', { name: 'Hide from timeline' }))
+    expect(onHide).toHaveBeenLastCalledWith([items[0]], 'Piano tuner', true)
+    rerender(page([{ item: 'event-e1', day: '2027-01-02' }]))
+    expect(document.querySelector('.mgd-moment')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: '1 put away' }))
+    await userEvent.click(within(screen.getByRole('region', { name: 'You hid these' })).getByRole('button', { name: 'Bring back Piano tuner' }))
+    expect(onHide).toHaveBeenLastCalledWith([items[0]], 'Piano tuner', false)
+    // Hidden on that day only.
+    rerender(page([{ item: 'event-e1', day: '2027-01-01' }]))
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }))
+    expect(row('Piano tuner')).toBeInTheDocument()
+  })
+  it('changes a child’s goal, minutes and prize by hand, and never one already earned', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2027, 0, 5, 16, 20) })
+    try {
+      render(<LiveDaySample family />)
+      await userEvent.click(screen.getByRole('button', { name: /^L?Liam/ }))
+      await userEvent.click(screen.getByRole('button', { name: 'Change goals and prizes' }))
+      const sheet = within(screen.getByRole('dialog', { name: 'Liam’s goals and prizes' }))
+      expect(sheet.queryByRole('button', { name: /Build something/ })).toBeNull() // earned: stays
+      await userEvent.click(sheet.getByRole('button', { name: /Play outside/ }))
+      const form = within(sheet.getByRole('group', { name: 'Change Play outside' }))
+      await userEvent.click(form.getByRole('button', { name: '40' }))
+      await userEvent.type(form.getByLabelText(/A prize too/), 'I pick dessert.')
+      // A stray tap outside doesn't lose it.
+      await userEvent.keyboard('{Escape}')
+      expect(sheet.getByText('Your changes aren’t saved.')).toBeInTheDocument()
+      await userEvent.click(sheet.getByRole('button', { name: 'Keep changing' }))
+      await userEvent.click(sheet.getByRole('button', { name: 'Save' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      const path = within(screen.getByRole('list', { name: 'Liam’s path to screen time' }))
+      expect(path.getByText('Play outside').closest('li')).toHaveTextContent('Up to 40')
+      expect(path.getByText('Play outside').closest('li')).toHaveTextContent('I pick dessert.')
+    } finally { vi.useRealTimers() }
   })
   it('has no lists under the timeline', () => {
     render(<LiveDaySample family />)

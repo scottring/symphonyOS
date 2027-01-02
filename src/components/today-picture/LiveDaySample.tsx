@@ -94,9 +94,11 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   const [ticked, setTicked] = useState<string[]>([])
   const [on, setOn] = useState<Record<string, string[]>>({})
   const [marks, setMarks] = useState(walk ? walkPlan.marks : liam.plan!.marks)
+  const [own, setOwn] = useState<Record<string, KidDay>>({})
+  const save = (id: string): LiveKidDay['save'] => async (p) => { setOwn((o) => ({ ...o, [id]: { day: YMD, ...p } })); return 'saved' }
   const kids: LiveKidDay[] = [
-    { ...liam, plan: { ...(walk ? walkPlan : liam.plan!), marks }, mark: async (id, m) => { setMarks(({ [id]: _, ...rest }) => (m === null ? rest : { ...rest, [id]: m })); return true } },
-    walk ? { ...mia, plan: { ...walkPlan, blocks: [walkBlocks[0], walkBlocks[4]] } } : mia,
+    { ...liam, save: save(liam.id), plan: { ...(own[liam.id] ?? (walk ? walkPlan : liam.plan!)), marks }, mark: async (id, m) => { setMarks(({ [id]: _, ...rest }) => (m === null ? rest : { ...rest, [id]: m })); return true } },
+    walk ? { ...mia, plan: { ...walkPlan, blocks: [walkBlocks[0], walkBlocks[4]] } } : { ...mia, save: save(mia.id), ...(own[mia.id] ? { plan: own[mia.id] } : {}) },
   ]
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' && !walk ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
   return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} magic={family && !walk ? { ...sampleMagic, prep: prepOf } : walk ? sampleMagic : { ...sampleMagic, members: sampleMagic.members.slice(0, 2), prep: prepOf }} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={timed} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => on[i.id] ?? (i.assignedTo ? [i.assignedTo.toLowerCase()] : [])}

@@ -6,7 +6,7 @@
 // What shows is decided in lib/today/magicDay.ts, where in ribbons.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Archive, Check, Lock, MoonStar, Pause, Play, Sparkles, Star, Sun, Sunrise, TvMinimal } from 'lucide-react'
+import { Archive, Check, Lock, MoonStar, Pause, Pencil, Play, Sparkles, Star, Sun, Sunrise, TvMinimal } from 'lucide-react'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveDay } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
@@ -65,7 +65,7 @@ export interface MagicDayProps {
   /** Put exactly these people on it. Absent = the lines can't be pulled. */
   onPeople?: (moment: Moment, ids: string[], said: string) => void
   onHot?: (el: HTMLElement | null) => void
-  sheet: Omit<Parameters<typeof MagicSheet>[0], 'of' | 'onClose' | 'people' | 'now' | 'today' | 'ymd' | 'minutes' | 'onSay' | 'kidOf' | 'joinOf'>
+  sheet: Omit<Parameters<typeof MagicSheet>[0], 'of' | 'onClose' | 'people' | 'now' | 'today' | 'ymd' | 'minutes' | 'onSay' | 'kidOf' | 'joinOf' | 'onPlan' | 'onSaid'>
   children: ReactNode
 }
 
@@ -168,6 +168,10 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
   const [focus, setFocus] = useState<number | null>(null)
   const [open, setOpen] = useState<SheetOf | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
+  const plan = (kidId: string, part?: string) => {
+    const kid = kids.find((k) => k.id === kidId)
+    if (kid) setOpen({ kind: 'plan', kid, part, drafting: ops.some((o) => o.kid?.kind === 'day' && o.kid.kidId === kidId && o.kid.day === ymd) })
+  }
   const laneOf = (i: number | null) => (i === null ? undefined : lanes.find((l) => l.kid.id === people[i]?.id))
   const tray = laneOf(focus)
   // One person chosen: their ribbon stays in view beside what opens under it.
@@ -298,12 +302,12 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
     </div>
     <footer className="mgd-foot">
       <p className={`mgd-notice${notice ? '' : ' sr-only'}`} aria-live="polite">{notice}</p>
-      {tray && <div className="mgd-tray"><KidTray key={tray.kid.id} lane={tray} now={clock} today={today} picked={picked} onPick={setPicked} onSay={onSay} busy={busy} /></div>}
-      {!tray && focus !== null && people[focus]?.kid && <div className="mgd-tray mgd-noplan"><p>{people[focus].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[focus].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}>Make one</button></div>}
+      {tray && <div className="mgd-tray"><KidTray key={tray.kid.id} lane={tray} now={clock} today={today} picked={picked} onPick={setPicked} onSay={onSay} busy={busy} onEdit={tray.kid.save && ymd >= today ? () => plan(tray.kid.id) : undefined} /></div>}
+      {!tray && focus !== null && people[focus]?.kid && <div className="mgd-tray mgd-noplan"><p>{people[focus].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[focus].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}><Sparkles aria-hidden="true" />Ask Symphony for one</button>{ymd >= today && kids.find((k) => k.id === people[focus].id)?.save && <button type="button" className="is-quiet" onClick={() => plan(people[focus].id)}><Pencil aria-hidden="true" />Set it up myself</button>}</div>}
       {children}
       {away.length > 0 && <button type="button" className="mgd-away" onClick={() => setOpen({ kind: 'away' })}><Archive aria-hidden="true" />{away.length} put away</button>}
     </footer>
-    {open && <MagicSheet {...sheet} of={open.kind === 'moment' ? { kind: 'moment', moment: moments.find((m) => m.key === open.key), key: open.key } : open.kind === 'lantern' ? { kind: 'lantern', lantern: lanterns.find((l) => l.key === open.lantern.key) ?? open.lantern } : open}
+    {open && <MagicSheet key={open.kind} {...sheet} onPlan={plan} onSaid={setNotice} of={open.kind === 'moment' ? { kind: 'moment', moment: moments.find((m) => m.key === open.key), key: open.key } : open.kind === 'lantern' ? { kind: 'lantern', lantern: lanterns.find((l) => l.key === open.lantern.key) ?? open.lantern } : open}
       people={people} now={clock} today={today} ymd={ymd} minutes={minutesOf}
       joinOf={(m) => (onPeople && !shut(m) ? { always: always(m), set: (who, on) => join(m, who, on) } : undefined)} onSay={onSay} kidOf={(id) => lanes.find((l) => l.kid.id === id)} onClose={() => setOpen(null)} />}
   </div>

@@ -3,7 +3,7 @@
 // drawer of what was put away. One at a time, over the day.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Clock, Eye, EyeOff, MessageCircle, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Eye, EyeOff, MessageCircle, Pencil, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { howOf, marksFor, worthOf, type KidHow } from '@/lib/kids/kidDay'
 import { isOpenToMark } from '@/lib/today/kidMark'
@@ -11,18 +11,22 @@ import type { KidLane } from '@/lib/today/magicTimeline'
 import type { AwayRow, Lantern, Moment, Person } from '@/lib/today/magicDay'
 import type { Habit } from '@/lib/today/learned'
 import { formatTimeLong } from '@/lib/timeUtils'
+import type { LiveKidDay } from '@/lib/today/liveKids'
 import { Art } from './MagicDay'
+import { KidPlanEdit } from './KidPlanEdit'
 
 export type SheetOf =
   | { kind: 'moment'; key: string; moment?: Moment }
   | { kind: 'lantern'; lantern: Lantern }
   | { kind: 'away' }
   | { kind: 'prep'; card: ReactNode }
+  /** A kid's goals and prizes, by hand; `part` opens first. */
+  | { kind: 'plan'; kid: LiveKidDay; part?: string; drafting: boolean }
 
 const HOW: Record<KidHow, string> = { hard: 'Fresh start', help: 'With help', own: 'On their own' }
-const GROUPS = [['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
+const GROUPS = [['hidden', 'You hid these'], ['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
-export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onShowRoutine, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onClose }: {
+export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onHide, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onPlan, onSaid, onClose: shut }: {
   of: SheetOf
   people: readonly Person[]
   now: Date
@@ -35,7 +39,8 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
   actionsFor?: (item: TimelineItem) => ReactNode
   away: readonly AwayRow[]
   onBringBack: (row: AwayRow) => void
-  onShowRoutine?: (routineId: string, on: boolean) => void
+  /** Off this person's timeline, one tap from coming back. */
+  onHide?: (items: readonly TimelineItem[], title: string) => void
   onSelect: (id: string) => void
   onToggleDone?: (item: TimelineItem) => void
   /** Keep a learned idea on the day, or stop suggesting it. */
@@ -44,8 +49,16 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
   kidOf: (id: string) => KidLane | undefined
   /** Who can be put on it or taken off; absent when that isn't done here. */
   joinOf: (m: Moment) => { always: boolean; set: (who: number, on: boolean) => string | null } | undefined
+  /** Change a kid's plan by hand, at this part. */
+  onPlan: (kidId: string, part?: string) => void
+  /** Say it went in, after this closes. */
+  onSaid: (words: string) => void
   onClose: () => void
 }) {
+  // Typed changes aren't lost to a stray tap outside.
+  const [dirty, setDirty] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const onClose = () => (dirty && !asking ? setAsking(true) : shut())
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
@@ -74,12 +87,14 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
     </div>
   </>
 
+  const hide = (items: readonly TimelineItem[], title: string) => onHide && items.length > 0 && <button type="button" onClick={() => { onClose(); onHide(items, title) }}><EyeOff aria-hidden="true" />Hide from timeline</button>
+
   const controls = (item: TimelineItem | undefined, title: string, loose: boolean) => <>
     <div className="mgd-do">
       {item && onToggleDone && item.type !== 'event' && item.type !== 'routine-collection' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
       <button type="button" onClick={() => say(loose ? `Find a good time for “${title}”` : `About “${title}”: what should I know, and does the time still work?`)}>{loose ? <Clock aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}{loose ? 'Find a time' : 'Talk about it'}</button>
       {item && <button type="button" onClick={() => { onClose(); onSelect(item.id) }}><ArrowUpRight aria-hidden="true" />Everything about it</button>}
-      {item?.originalRoutine?.show_on_day_grid && onShowRoutine && <button type="button" onClick={() => { onClose(); onShowRoutine(item.originalRoutine!.id, false) }}><EyeOff aria-hidden="true" />Stop always showing it</button>}
+      {item && hide([item], title)}
     </div>
     {item && actionsFor && <div className="mgd-controls">{actionsFor(item)}</div>}
   </>
@@ -96,6 +111,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       {p.block.earns && p.block.prize && <p className="mgd-prize">{mark ? 'And' : 'Plus'}: {p.block.prize}</p>}
       {can ? <div role="group" aria-label={`How did ${p.name} do?`}>{marksFor(p.block).map((n) => <button key={n} type="button" aria-pressed={mark === n} disabled={saving} onClick={() => void run(lane!.kid.mark!(p.block.id, mark === n ? null : n))}><span>{HOW[howOf(p.block, n)]}</span><b>{n ? `+${n}` : '0'} min</b></button>)}</div>
         : p.block.earns && <p className="mgd-credit"><TvMinimal aria-hidden="true" />{mark === undefined ? `Up to ${worthOf(p.block)} min` : `${mark} min earned`}</p>}
+      {mark === undefined && lane?.kid.save && ymd >= today && <button type="button" className="mgd-goal-edit" onClick={() => onPlan(p.kidId, p.block.id)}><Pencil aria-hidden="true" />Change the goal or prize</button>}
     </section>
   })
 
@@ -110,6 +126,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       </li>)}</ul></section> })}
     </>
   } else if (of.kind === 'prep') body = <div className="mgd-prep"><h2 id="mgd-heading" className="sr-only">Prepared for you</h2>{of.card}</div>
+  else if (of.kind === 'plan') body = <KidPlanEdit kid={of.kid} ymd={ymd} today={today} now={now} at={of.part} drafting={of.drafting} onDirty={setDirty} onDone={(said) => { shut(); onSaid(said) }} />
   else if (of.kind === 'lantern') {
     const { lantern: l } = of
     body = l.learned ? learned(l.learned) : <>
@@ -147,7 +164,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
         {notes(m.key)}
         {goals(m)}
         {kids.length > 0 && <p className="mgd-tally" role="status"><TvMinimal aria-hidden="true" />{kids.map(([id, name]) => <span key={id}>{name}’s screen time <b>{minutes.get(id)} min</b></span>)}</p>}
-        {!m.steps && controls(item, m.card.title, false)}
+        {m.steps ? <div className="mgd-do">{hide(m.steps.flatMap((s) => itemOf(s.itemId) ?? []), m.title)}</div> : controls(item, m.card.title, false)}
       </>
     }
   }
@@ -163,6 +180,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
     <section ref={box} className={`mgd-sheet is-${of.kind}`} role="dialog" aria-modal="true" aria-labelledby="mgd-heading">
       <button type="button" className="mgd-close" aria-label="Close" onClick={onClose}><X aria-hidden="true" /></button>
       {body}
+      {asking && dirty && <div className="mgd-asking" role="alert"><p>Your changes aren’t saved.</p><div className="mgd-do"><button type="button" onClick={() => setAsking(false)}>Keep changing</button><button type="button" onClick={shut}>Drop them</button></div></div>}
       {failed && <p className="mgd-error" role="alert">That didn’t save. Check the connection and try again.</p>}
     </section>
   </div>

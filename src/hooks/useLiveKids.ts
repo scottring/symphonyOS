@@ -4,8 +4,9 @@ import { useEffect, useMemo } from 'react'
 import type { FamilyMember } from '@/types/family'
 import type { KidDay } from '@/lib/kids/kidDay'
 import type { KidDeal } from '@/lib/kids/kidDeals'
+import { planMoved } from '@/lib/kids/planMoved'
 import { kidBedroom } from '@/lib/kids/kidPicture'
-import { markKidHour, readKidDays, usePolled } from '@/lib/kids/useKidDay'
+import { markKidHour, readKidDays, saveKidDay, usePolled } from '@/lib/kids/useKidDay'
 import { closeKidDeal, readKidDeals } from '@/lib/kids/useKidDeals'
 import type { LiveKidDay } from '@/lib/today/liveKids'
 import { memberShape } from '@/lib/wall/memberPageModel'
@@ -40,6 +41,13 @@ export function useLiveKids(members: readonly FamilyMember[], ymd: string, on: b
     return {
       id: k.id, name, room: kidBedroom(name, i, town), ...(plan ? { plan } : {}), ...(mine ? { near: mine.days, deals: mine.deals } : {}),
       mark: (blockId, minutes) => then(markKidHour(k.id, k.user_id, ymd, blockId, minutes)),
+      save: async (plan, over) => {
+        // Someone may have changed or marked it meanwhile: look first.
+        const now = await readKidDays(k.id, ymd, 0)
+        if (!now) return 'failed'
+        if (planMoved(now.find((d) => d.day === ymd && d.blocks.length > 0), over)) { await refetch(); return 'changed' }
+        return await then(saveKidDay(k.id, k.user_id, ymd, plan, plan.marks)) ? 'saved' : 'failed'
+      },
       close: (dealId, outcome) => then(closeKidDeal(dealId, outcome)),
     }
   }), [kids, saved, town, ymd, refetch])

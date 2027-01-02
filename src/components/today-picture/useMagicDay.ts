@@ -10,7 +10,8 @@ import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { DayPrep } from '@/lib/today/dayPrep'
 import { prepLines } from '@/lib/today/prepLines'
 import { LANTERNS, noteFor, noteOf, ribbonPeople, sortDay, type AwayRow, type Lantern } from '@/lib/today/magicDay'
-import { weekdayHabits, type Habit, type RoutineUse } from '@/lib/today/learned'
+import { inUse, weekdayHabits, type Habit, type RoutineUse } from '@/lib/today/learned'
+import { isHidden, type Hidden } from '@/lib/today/timelineHidden'
 import { readKept, saveKept, type MagicKept } from '@/lib/today/magicKept'
 import type { LiveDay } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
@@ -28,11 +29,15 @@ export interface MagicInput {
   tasks: readonly Task[]
   allDay?: readonly string[]
   prep?: { day: DayPrep; actions?: PrepActions; again?: () => void; working?: boolean } | null
-  /** Keep a routine on the timeline for good, for everyone, or stop. */
-  onShowRoutine?: (routineId: string, on: boolean) => void
+  /** Keep a routine on the timeline for good, for everyone. */
+  onShowRoutine?: (routineId: string) => void
+  /** What they hid from their own timeline, and how to hide or bring back. */
+  hidden?: readonly Hidden[]
+  onHide?: (items: readonly TimelineItem[], title: string, hide: boolean) => void
   onAdd?: (title: string, at: { day: Date; time?: string }) => Promise<boolean>
 }
 
+const NO_HIDDEN: readonly Hidden[] = []
 const NO_TASKS: readonly Task[] = [], NO_MEMBERS: readonly FamilyMember[] = []
 const touches = (i: TimelineItem, ops: readonly ChangeOp[]) => {
   const id = i.id.replace(/^task-/, ''), routine = routineIdOfRow(i.id)
@@ -49,10 +54,12 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
   // Nobody told the page what the family does: everything shows.
   const use = magic ? magic.use : 'unknown'
 
+  const hidden = magic?.hidden ?? NO_HIDDEN
   const sorted = useMemo(() => sortDay({
+    hid: (i) => isHidden(i, ymd, hidden),
     items, todo, use, day: viewedDate, isToday, now: new Date(), touched: (i) => touches(i, ops),
     kept: { routine: (id) => kept.routines.includes(id), task: (id) => !!kept.tasks[ymd]?.includes(id) },
-  }), [items, todo, use, viewedDate, isToday, ops, kept, ymd])
+  }), [items, todo, use, viewedDate, isToday, ops, kept, ymd, hidden])
 
   const members = magic?.members ?? NO_MEMBERS, meId = magic?.meId
   const people = useMemo(() => {
@@ -104,10 +111,18 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
     const { by } = notes(day)
     return {
       ...on, away: sorted.away, itemOf: (id) => (id ? all.get(id) : undefined), notesFor: (key) => by.get(key) ?? [],
-      onShowRoutine: magic?.onShowRoutine,
+      onHide: magic?.onHide && ((items, title) => magic.onHide!(items, title, true)),
       onBringBack: (row: AwayRow) => {
-        const routine = row.kind === 'routine' ? all.get(row.id)?.originalRoutine?.id : undefined
-        if (routine && magic?.onShowRoutine) { magic.onShowRoutine(routine, true); return }
+        const item = all.get(row.id)
+        if (row.kind === 'hidden') { 
+          if (!item) return
+          magic?.onHide?.([item], item.title, false)
+          // Hidden, and nobody has done it lately either: back means shown.
+          if (item.originalRoutine && !inUse(item, use, new Date(), (id) => kept.routines.includes(id))) magic?.onShowRoutine?.(item.originalRoutine.id)
+          return
+        }
+        const routine = row.kind === 'routine' ? item?.originalRoutine?.id : undefined
+        if (routine && magic?.onShowRoutine) { magic.onShowRoutine(routine); return }
         keep(routine ? { ...kept, routines: [...new Set([...kept.routines, routine])] } : { ...kept, tasks: { ...kept.tasks, [ymd]: [...new Set([...(kept.tasks[ymd] ?? []), row.id])] } })
       },
       onHabit: async (h: Habit, what) => {
