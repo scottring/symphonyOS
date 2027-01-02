@@ -17,6 +17,12 @@ extension DemoMode {
         return [[guitar], [guitar, boxing, passport], [shorter, boxing, passport]].enumerated().map { LiveDraft(key: "demo-\($0.offset)", title: "The day", ops: $0.element) }
     }
 
+    /// All but one is still done, so there is something to bring back.
+    static func keptRoutines(_ all: [Routine]) -> Set<String> {
+        let gone = all.filter { $0.timeOfDay != nil }.min { $0.name < $1.name }?.id
+        return Set(all.filter { $0.id != gone }.map { $0.id.uuidString.lowercased() })
+    }
+
     private static let liamParts: [LiveKid.Part] = (CommandLine.arguments.contains("-TwoKids") ? [
         .init(id: "w1", start: "13:00", what: "Walk to the river", goal: "I stay where you can see me.", earns: true),
         .init(id: "w2", start: "14:00", what: "Walk home", goal: "I keep going when I’m tired.", earns: true)] : []) + [

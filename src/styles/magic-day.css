@@ -109,6 +109,7 @@
   & .mgd-credit { display: flex; align-items: center; justify-content: center; gap: 4px; color: var(--spark); font-size: 12px; line-height: 1.25; white-space: nowrap; }
   & .mgd-moment.is-changed .mgd-credit { color: #7d4a12; } & .mgd-credit svg { width: 13px; height: 13px; }
   & .mgd-change { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  & .mgd-change.is-for { display: flex; align-items: center; justify-content: center; gap: 4px; opacity: .85; } & .mgd-change.is-for svg { flex: none; width: 13px; height: 13px; } & .mgd-change.is-for > span { overflow: hidden; text-overflow: ellipsis; }
   & .mgd-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--night); transform: translate(-50%, -50%); pointer-events: none; }
 
   /* Pulling a person's line onto something they are joining. */
@@ -199,6 +200,7 @@
   & .mgd-goal [role=group] button, & .mgd-steps button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 14px; border-radius: 13px; background: #ffffff0f; opacity: 1; }
   & .mgd-goal [role=group] button b, & .mgd-steps small { margin-left: auto; color: var(--spark); white-space: nowrap; font-size: 14px; }
   & .mgd-goal [role=group] button:is(:hover, [aria-pressed=true]) { background: #ffffff24; } & .mgd-goal [aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--spark); }
+  & .mgd-counts { display: flex; align-items: flex-start; gap: 8px; } & .mgd-counts svg { flex: none; width: 18px; height: 18px; margin-top: 3px; }
   & .mgd-goal .mgd-credit { justify-content: flex-start; color: var(--spark); }
   & .mgd-steps li { margin-top: 6px; } & .mgd-tick2 { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--spark); } & .mgd-steps [aria-pressed=true] .mgd-tick2 { background: var(--spark); color: #1b3448; } & .mgd-tick2 svg { width: 15px; height: 15px; }
   & .mgd-sheet .mgd-tally { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--hair); color: var(--spark); }

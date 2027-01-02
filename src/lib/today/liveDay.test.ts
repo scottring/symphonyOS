@@ -35,6 +35,20 @@ describe('buildLiveDay', () => {
     expect(d.also).toEqual([])
   })
 
+  it('shows one card for a routine and that day’s version of it, drafted or saved', () => {
+    const outing = item({ id: 'routine-r2', type: 'routine', title: 'Family outing: walk, bike ride or hike', startTime: at(8), originalRoutine: { id: 'r2' } as TimelineItem['originalRoutine'] })
+    const walk = op({ op: 'add', title: 'Family walk', date: '2027-01-05', time: '08:00', minutes: 90 })
+    const d = build(set(walk), { items: [outing] })
+    expect(cards(d)).toHaveLength(1)
+    expect(card(d, 'Family walk')).toMatchObject({ tone: 'changed', tag: 'New', standsFor: { routineId: 'r2', itemId: 'routine-r2', routine: outing.title, title: 'Family walk' } })
+    expect(cards(build(set(walk), { items: [outing], said: () => 'apart' }))).toHaveLength(2)
+    // By another name it can't tell, so both show until they say.
+    const zoo = item({ id: 'event-z', type: 'event', title: 'Zoo trip', startTime: at(8), endTime: at(11) })
+    const two = build(null, { items: [{ ...outing, assignedTo: 'kid' }, { ...zoo, assignedTo: 'kid' }] })
+    expect(card(two, 'Zoo trip')?.maybe).toMatchObject({ routineId: 'r2', title: 'Zoo trip' })
+    expect(cards(build(null, { items: [outing, zoo], said: () => 'same' })).map((c) => c.title)).toEqual(['Zoo trip'])
+  })
+
   it('moves an appointment and keeps its length', () => {
     const d = build(set(op({ op: 'event_move', title: 'Tax call', eventId: 'g2', date: '2027-01-05', time: '11:00' })))
     expect(card(d, 'Tax call')).toMatchObject({ key: 'event-g2', start: at(11), end: at(11, 45), tag: 'Moved from 2:00 PM' })

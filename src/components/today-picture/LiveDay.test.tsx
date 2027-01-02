@@ -114,6 +114,25 @@ describe('LiveDay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Close' }))
     expect(row('Piano tuner')).toBeInTheDocument()
   })
+  it('joins that day’s version of a routine to it, checks off both, and keeps both when told', async () => {
+    localStorage.clear()
+    const today = new Date(2027, 0, 2), at = new Date(2027, 0, 2, 8)
+    const walk = { id: 'task-w', type: 'task', title: 'Family walk', startTime: at, completed: false }, outing = { id: 'routine-o', type: 'routine', title: 'Family outing: walk or hike', startTime: at, completed: false, originalRoutine: { id: 'o' } }
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const onPair = vi.fn(), onToggleDone = vi.fn()
+    const page = (hidden: { item: string; day: string | null }[]) => <LiveDay {...{ talk, viewedDate: today, isToday: true, items: [walk, outing], todo: [], onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn(), onToggleDone,
+      magic: { userId: 'u', members: [], use: 'unknown', tasks: [], hidden, onPair } } as unknown as LiveDayProps} />
+    const { rerender } = render(page([]))
+    expect(document.querySelectorAll('.mgd-moment')).toHaveLength(1)
+    await userEvent.click(document.querySelector('.mgd-moment button')!)
+    await userEvent.click(screen.getByRole('button', { name: /done/i }))
+    expect(onToggleDone.mock.calls.map(([i]) => i.id)).toEqual(['task-w', 'routine-o'])
+    await userEvent.click(document.querySelector('.mgd-moment button')!)
+    await userEvent.click(screen.getByRole('button', { name: 'Keep both' }))
+    expect(onPair).toHaveBeenCalledWith('apart', expect.objectContaining({ routineId: 'o', title: 'Family walk' }))
+    rerender(page([{ item: 'apart:o:family walk', day: null }]))
+    expect(document.querySelectorAll('.mgd-moment')).toHaveLength(2)
+  })
   it('changes a child’s goal, minutes and prize by hand, and never one already earned', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true, now: new Date(2027, 0, 5, 16, 20) })
     try {

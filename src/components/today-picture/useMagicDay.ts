@@ -12,8 +12,9 @@ import { prepLines } from '@/lib/today/prepLines'
 import { LANTERNS, aboutWho, noteFor, noteOf, ribbonPeople, sortDay, type AwayRow, type Lantern } from '@/lib/today/magicDay'
 import { inUse, weekdayHabits, type Habit, type RoutineUse } from '@/lib/today/learned'
 import { isHidden, type Hidden } from '@/lib/today/timelineHidden'
+import { saidOf, type PairKind } from '@/lib/today/sameThing'
 import { readKept, saveKept, type MagicKept } from '@/lib/today/magicKept'
-import type { LiveDay } from '@/lib/today/liveDay'
+import type { LiveDay, Pair } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
 import { routineIdOfRow } from '@/components/schedule/todayPreview'
 import { localYmd } from '@/lib/cadence/config'
@@ -34,6 +35,8 @@ export interface MagicInput {
   /** What they hid from their own timeline, and how to hide or bring back. */
   hidden?: readonly Hidden[]
   onHide?: (items: readonly TimelineItem[], title: string, hide: boolean) => void
+  /** Two that look alike: keep both, or show one. Remembered for next time. */
+  onPair?: (kind: PairKind, pair: Pair) => void
   onAdd?: (title: string, at: { day: Date; time?: string }) => Promise<boolean>
 }
 
@@ -69,6 +72,7 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
   const theirs = useCallback((title: string, item?: TimelineItem) => !only.length || aboutWho({ title, itemId: item?.id }, (item && whoOf?.(item)) ?? [], people, mine).some((id) => only.includes(id)), [only, whoOf, people, mine])
 
   const hidden = magic?.hidden ?? NO_HIDDEN
+  const said = useCallback((routineId: string, title: string) => saidOf(hidden, routineId, title), [hidden])
   const sorted = useMemo(() => sortDay({
     hid: (i) => isHidden(i, ymd, hidden), theirs: (i) => theirs(i.title, i),
     items, todo, use, day: viewedDate, isToday, now: new Date(), touched: (i) => touches(i, ops),
@@ -116,6 +120,7 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
     const { by } = notes(day)
     return {
       ...on, away: sorted.away, itemOf: (id) => (id ? all.get(id) : undefined), notesFor: (key) => by.get(key) ?? [],
+      onPair: magic?.onPair,
       onHide: magic?.onHide && ((items, title) => magic.onHide!(items, title, true)),
       onBringBack: (row: AwayRow) => {
         const item = all.get(row.id)
@@ -136,5 +141,5 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
       },
     }
   }
-  return { items: sorted.items, todo: sorted.todo, page, sheet }
+  return { items: sorted.items, todo: sorted.todo, said, page, sheet }
 }

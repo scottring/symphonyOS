@@ -32,7 +32,7 @@ export interface Ribbons {
   end: number
 }
 
-const extras = (m: Moment) => (m.parts.some((p) => p.block.earns) || m.screen ? 1 : 0) + (m.card.tag && m.card.tone ? 1 : 0)
+const extras = (m: Moment) => (m.parts.some((p) => p.block.earns) || m.screen ? 1 : 0) + ((m.card.tag && m.card.tone) || m.card.standsFor ? 1 : 0)
 const lineCount = (title: string, per: number, max: number) => {
   let lines = 1, used = 0
   for (const w of title.split(/\s+/)) { if (used && used + 1 + w.length > per) { lines++; used = 0 } used += (used ? 1 : 0) + w.length }

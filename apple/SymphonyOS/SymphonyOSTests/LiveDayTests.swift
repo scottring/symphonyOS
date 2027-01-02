@@ -312,6 +312,33 @@ final class LiveKidTests: XCTestCase {
         return #"[{"blocks":\#(blocks),"earns_for":"\#(today)","tomorrow":""}]"#
     }
 
+    func testAPlanChangedByHandKeepsItsMinutesAndPrize() async {
+        let w = Wire(); w.tables["kid_days"] = saved([snack, dinner])
+        let save = LiveDaySave(wire: w, userId: UUID()), kid = LiveKidDay(id: "liam", name: "Liam", room: "eroom", plan: plan([snack, dinner]), owner: "o")
+        var big = dinner; big.worth = 60; big.prize = "I pick the music."
+        var d = KidPlanDraft(kid, day: today); d.plan.blocks = [snack, big]
+        let went = await save.savePlan(kid, today, d.tidy, was: d.was)
+        XCTAssertEqual(went, .saved); XCTAssertEqual(w.writes, ["POST kid_days"])
+        let blocks = w.calls.last?.body["blocks"] as? [[String: Any]]
+        XCTAssertEqual(blocks?.last?["worth"] as? Int, 60); XCTAssertEqual(blocks?.last?["prize"] as? String, "I pick the music."); XCTAssertNil(blocks?.first?["worth"])
+        // Marked since it was opened: their plan isn't written over.
+        w.calls = []; w.tables["kid_day_marks"] = #"[{"block_id":"b1","minutes":20}]"#
+        let again = await save.savePlan(kid, today, d.tidy, was: d.was)
+        XCTAssertEqual(again, .changed); XCTAssertEqual(w.writes, [])
+    }
+
+    func testHidingWritesOneRowOfTheirOwn() async {
+        let w = Wire(), me = UUID(), save = LiveDaySave(wire: w, userId: me)
+        let routine = await save.setHidden(.init(item: "routine:r1", day: nil), true), back = await save.setHidden(.init(item: "routine:r1", day: nil), false)
+        XCTAssertTrue(routine && back)
+        XCTAssertEqual(w.calls.map { "\($0.method) \($0.table)" }, ["POST timeline_hidden", "DELETE timeline_hidden"])
+        XCTAssertEqual(w.calls[0].body["user_id"] as? String, me.uuidString.lowercased()); XCTAssertTrue(w.calls[0].body["day"] is NSNull)
+        XCTAssertEqual(w.calls[1].query, ["user_id": "eq.\(me.uuidString.lowercased())", "item": "eq.routine:r1", "day": "is.null"])
+        w.trouble = { _ in throw LiveDaySave.Refused(status: 500) }
+        let hidden = await save.hidden(on: today), use = await save.routineUse()
+        XCTAssertNil(hidden); XCTAssertEqual(use, .unknown)
+    }
+
     func testAKidsChangeStandsInThePictureAndNeedsEveryWordShown() {
         let note = LiveKid(kind: "note", kidId: "liam", kidName: "Liam", owner: "o", day: today, note: "Ana was here.")
         let d = draft(op(moved), op(note))

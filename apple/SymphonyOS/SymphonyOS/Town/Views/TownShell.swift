@@ -67,6 +67,7 @@ struct TownShell: View {
     @State private var talk = LiveDayTalk()
     @State private var talking = false
     @State private var kidDays: [LiveKidDay] = []
+    @State private var shelf = DayShelf()
     @AppStorage(TownWho.key) private var whose = ""
     /// The phone's list over the town: just what's lit, or pulled up.
     @State private var sheetUp = false
@@ -636,10 +637,27 @@ struct TownShell: View {
                     places: Dictionary(uniqueKeysWithValues: tasks.compactMap { t in t.place.map { (t.id, $0) } }),
                     dinner: domain == nil || domain == "family" ? dinners.dinner(on: date)?.title : nil,
                     kids: kidDays, onMark: { await markKid($0, $1, $2) },
+                    people: DayPerson.of(members, kids: kidDays, me: me?.uuidString.lowercased()), me: me?.uuidString.lowercased(), shelf: shelf,
+                    created: Dictionary(routines.map { ($0.id, $0.createdAt) }, uniquingKeysWith: { a, _ in a }), onPlan: { await savePlan($0) },
                     calendar: calendar.items(for: date) == nil ? .loading : .ready, userId: userId,
                     onStep: { step($0) }, onClose: { talking = false })
             .environment(desk)
             .task(id: date) { kidDays = []; await readKids() }
+            .task(id: date) {
+                #if DEBUG
+                if DemoMode.isOn { shelf.demo(away: DemoMode.keptRoutines(routines)); return }
+                #endif
+                await shelf.load(LiveDaySave(wire: LiveDayServer(), userId: userId), on: PlanCalendar.ymd(date))
+            }
+    }
+
+    private func savePlan(_ d: KidPlanDraft) async -> LiveDaySave.PlanSave {
+        #if DEBUG
+        if DemoMode.isOn { for i in kidDays.indices where kidDays[i].id == d.kid.id { kidDays[i].plan = d.tidy }; return .saved }
+        #endif
+        let went = await LiveDaySave(wire: LiveDayServer(), userId: userId).savePlan(d.kid, d.day, d.tidy, was: d.was)
+        if went == .saved { await readKids() }
+        return went
     }
 
     /// The kids' days as saved, for the day being talked through. Unread, they are simply not shown.

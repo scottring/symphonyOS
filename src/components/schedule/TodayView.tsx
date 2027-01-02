@@ -22,6 +22,7 @@ import { unhomedRoutines } from '@/lib/week/unhomedRoutines'
 import { useWeekInstances } from '@/components/home/week/useWeekInstances'
 import { localYmd } from '@/lib/cadence/config'
 import { useTimelineHidden } from '@/hooks/useTimelineHidden'
+import { pairOf } from '@/lib/today/sameThing'
 import { hiddenOf } from '@/lib/today/timelineHidden'
 import { shortTitle } from '@/lib/today/shortTitle'
 import { useSearchParams } from 'react-router-dom'
@@ -400,6 +401,13 @@ export function TodayView({
             const things = items.map((i) => hiddenOf(i, localYmd(viewedDate)))
             void setHidden(things, hide)
             if (hide) ctx.onRegisterUndo?.(`“${shortTitle(title)}” is hidden${things.every((t) => t.day === null) ? ' from your timeline' : ' for this day'}`, () => void setHidden(things, false))
+          },
+          onPair: (kind, p) => {
+            const now = pairOf(kind, p.routineId, p.title), other = pairOf(kind === 'apart' ? 'same' : 'apart', p.routineId, p.title)
+            const had = hidden.some((h) => h.item === other.item)
+            void (async () => { if (had) await setHidden([other], false); await setHidden([now], true) })()
+            ctx.onRegisterUndo?.(kind === 'apart' ? `“${shortTitle(p.routine)}” and “${shortTitle(p.title)}” both show` : `“${shortTitle(p.title)}” now counts as “${shortTitle(p.routine)}”`,
+              () => void (async () => { await setHidden([now], false); if (had) await setHidden([other], true) })())
           },
           onAdd: ctx.onCreateTaskParsed && (async (title, { day, time }) => {
             const [h, m] = (time ?? '0:0').split(':').map(Number)

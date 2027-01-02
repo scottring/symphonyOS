@@ -14,6 +14,14 @@ struct LiveDayPage: View {
     var kids: [LiveKidDay] = []
     /// How one hour of a kid's went, saved at once: kid, part, minutes.
     var onMark: ((String, String, Int?) async -> Bool)?
+    /// Whose lines can be picked, and which of them is the person holding the phone.
+    var people: [DayPerson] = []
+    var me: String?
+    var shelf = DayShelf()
+    /// When each routine was made: a new one gets time to prove itself.
+    var created: [UUID: Date] = [:]
+    /// Keeps a kid's plan changed by hand.
+    var onPlan: ((KidPlanDraft) async -> LiveDaySave.PlanSave)?
     let calendar: TodayWords.Calendar
     let userId: UUID
     let onStep: (Int) -> Void
@@ -22,6 +30,9 @@ struct LiveDayPage: View {
     @Environment(\.accessibilityReduceMotion) private var calm
     @State private var words = ""
     @State private var opened: TimelineItem?
+    @State private var planning: Planning?
+    @State private var shelfOpen = false
+    private struct Planning: Identifiable { let draft: KidPlanDraft; let drafting: Bool; var id: String { draft.kid.id + draft.day } }
     @State private var saidHeight: CGFloat = 0
     @FocusState private var typing: Bool
     #if os(iOS)
@@ -36,8 +47,8 @@ struct LiveDayPage: View {
     private var isToday: Bool { PlanCalendar.calendar.isDateInToday(date) }
 
     var body: some View {
-        let day = talk.held ?? LiveDay.make(day: date, items: items, draft: talk.draft, places: places, before: talk.before, kids: kids)
-        let magic = MagicDay.make(day, kids: kids, draft: talk.draft, on: PlanCalendar.ymd(date))
+        let day = talk.held ?? LiveDay.make(day: date, items: sorted.items, draft: talk.draft, places: places, before: talk.before, kids: kids, said: said)
+        let magic = MagicDay.make(day, kids: kids, draft: talk.draft, on: ymd).only(Set(shelf.picked), people, me: me)
         GeometryReader { room in
             let beside = room.size.width >= 600 && room.size.width > room.size.height
             if beside {
@@ -62,7 +73,23 @@ struct LiveDayPage: View {
         .background(Color.livePaper.ignoresSafeArea())
         .foregroundStyle(Color.liveInk)
         .preferredColorScheme(.light)
-        .sheet(item: $opened) { OpenedItemSheet(item: $0, date: date, userId: userId) }
+        .sheet(item: $opened) { item in
+            OpenedItemSheet(item: item, date: date, userId: userId).safeAreaInset(edge: .bottom) {
+                Button { opened = nil; shelf.hide(item, on: ymd) } label: {
+                    Label("Hide from timeline", systemImage: "eye.slash").font(.dm(16)).foregroundStyle(Color.liveJade).padding(.horizontal, 18).frame(minHeight: 48)
+                        .background(.white, in: Capsule()).overlay { Capsule().strokeBorder(Color(hex: 0xB9C5C0)) }.shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+                }
+                .buttonStyle(.plain).padding(.bottom, 8).accessibilityHint(item.type == .routine ? "Every time, only for you" : "For this day, only for you")
+            }
+        }
+        .sheet(item: $planning) { p in
+            KidPlanSheet(draft: p.draft, isToday: isToday, drafting: p.drafting) { d in
+                let went = await onPlan?(d) ?? .failed
+                if went == .saved { shelf.say("\(d.kid.name)’s plan is saved."); buzz() }
+                return went
+            }
+        }
+        .sheet(isPresented: $shelfOpen) { DayShelfSheet(away: sorted.away) { bringBack($0) } }
         #if os(iOS)
         .onAppear { ear.onSay = { heard($0) } }
         .onDisappear { ear.stop(sending: false) }
@@ -76,12 +103,36 @@ struct LiveDayPage: View {
         .onChange(of: talk.state) { _, now in AccessibilityNotification.Announcement(now).post() }
     }
 
+    private var ymd: String { PlanCalendar.ymd(date) }
+    private var sorted: DaySort.Sorted {
+        DaySort.sort(items, on: ymd, hidden: shelf.hidden, use: shelf.use, kept: shelf.kept, created: created, touched: { LiveDay.touches($0, talk.draft, on: ymd) })
+    }
+    private func said(_ routine: UUID, _ title: String) -> SameThing.Said? { SameThing.said(shelf.hidden, routine, title) }
+    private func bringBack(_ a: DaySort.Away) {
+        let item = items.first { $0.id == a.id }
+        shelf.bringBack(a, item, on: ymd, created: item.flatMap { created[$0.entityId] })
+    }
+    /// Nil on a day that is over, where a plan is history.
+    private func plan(_ kid: LiveKidDay) -> (() -> Void)? {
+        guard onPlan != nil, ymd >= PlanCalendar.ymd(Date()), talk.saving == .none else { return nil }
+        return { planning = Planning(draft: KidPlanDraft(kid, day: ymd), drafting: talk.draft?.ready.contains { $0.kid?.kind == "day" && $0.kid?.kidId == kid.id && $0.kid?.day == ymd } == true) }
+    }
+    /// The to-dos without a time, for the people picked.
+    private func loose(_ day: LiveDay) -> [LiveDay.Loose] {
+        guard !shelf.picked.isEmpty else { return day.loose }
+        let picked = Set(shelf.picked), by = Dictionary(items.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        return day.loose.filter { l in
+            l.tag != nil || !DaySort.about(l.title, named: l.itemId.flatMap { by[$0]?.assignedTo.map { $0.uuidString.lowercased() } } ?? [], people, me: me).isDisjoint(with: picked)
+        }
+    }
+
     // MARK: The day
 
     private func picture(_ day: LiveDay, _ magic: MagicDay, wide: Bool) -> some View {
         VStack(spacing: 0) {
             if talk.messages.isEmpty { hero(wide: wide) } else { strip(wide: wide) }
             if let say = sayTo { hardMinute(say) }
+            if people.count > 1 && !typing { DayPeopleBar(people: people, picked: Binding(get: { shelf.picked }, set: { shelf.picked = $0 })) }
             ScrollViewReader { scroll in
                 ScrollView {
                     contents(day, magic, wide: wide)
@@ -96,24 +147,33 @@ struct LiveDayPage: View {
                 // Again once the kids' days are in: what is happening now may be theirs.
                 .task(id: "\(PlanCalendar.ymd(date)) \(magic.lanes.count) \(calendar == .loading)") { await showNow(scroll) }
             }
+            if let s = shelf.said { told(s) }
+            noPlan(magic.lanes)
             minutesBar(magic.lanes)
         }
+        .animation(calm ? nil : .easeInOut(duration: 0.25), value: shelf.said?.words)
         .accessibilityElement(children: .contain).accessibilityLabel("The day")
     }
 
     private func contents(_ day: LiveDay, _ magic: MagicDay, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if calendar == .loading { quiet("Reading your calendar…") }
-            else if magic.sections.isEmpty { quiet("Nothing has a time yet. The whole day is open.") }
+            else if magic.sections.isEmpty { quiet(shelf.picked.isEmpty ? "Nothing has a time yet. The whole day is open." : "Nothing with a time for \(people.filter { shelf.picked.contains($0.id) }.map(\.name).formatted(.list(type: .and))).") }
             if !magic.sections.isEmpty {
                 MagicDayView(day: magic, wide: wide, isToday: isToday, opens: canOpen,
-                             onOpen: open, onMark: marker)
+                             onOpen: open, onPair: talk.saving == .none ? { shelf.tell($0, $1) } : nil, onMark: marker)
             }
-            if !day.loose.isEmpty { list("Any time", day.loose.map { ($0.id, $0.title, $0.tag, $0.done, $0.itemId) }) }
+            let untimed = loose(day)
+            if !untimed.isEmpty { list("Any time", untimed.map { ($0.id, $0.title, $0.tag, $0.done, $0.itemId) }) }
             ForEach(day.kids) { kidNote($0) }
             if !day.also.isEmpty { list("Also changing", day.also.map { ($0.id, $0.title, $0.where_, false, nil) }) }
             if let dinner {
                 (Text("Dinner  ").font(.dm(16)) + Text(dinner).font(.bodyLarge)).padding(.top, 14)
+            }
+            let away = sorted.away.count
+            if away > 0 {
+                Button { shelfOpen = true } label: { Label("\(away) put away", systemImage: "archivebox").font(.dm(15)).foregroundStyle(Color.liveSoft).frame(minHeight: 44).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).padding(.top, 6).accessibilityIdentifier("live.away")
             }
         }
     }
@@ -126,15 +186,44 @@ struct LiveDayPage: View {
     }
     /// What is happening, or the last thing that began, once the morning's first things are over.
     private var nowRow: String? {
-        let day = LiveDay.make(day: date, items: items, draft: talk.draft, places: places, before: talk.before, kids: kids)
+        let day = LiveDay.make(day: date, items: sorted.items, draft: talk.draft, places: places, before: talk.before, kids: kids, said: said)
         let rows = MagicDay.make(day, kids: kids, draft: talk.draft, on: PlanCalendar.ymd(date)).rows, begun = rows.filter { $0.card.start <= Date() }
         return begun.count > 2 ? begun.last?.id : nil
     }
     @ViewBuilder private func minutesBar(_ lanes: [MagicDay.Lane]) -> some View {
         if !lanes.isEmpty && !typing {
             let ask: ((String) -> Void)? = isToday && talk.canTalk ? { hardMoment($0) } : nil
-            KidMinutesBar(lanes: lanes, onHard: ask)
+            KidMinutesBar(lanes: lanes, onEdit: lanes.contains { plan($0.kid) != nil } ? { plan($0)?() } : nil, onHard: ask)
         }
+    }
+    /// A kid picked who has no plan that day: two ways to one.
+    @ViewBuilder private func noPlan(_ lanes: [MagicDay.Lane]) -> some View {
+        let has = Set(lanes.map(\.kid.id))
+        if !typing, let kid = shelf.picked.reversed().compactMap({ id in kids.first { $0.id == id } }).first(where: { !has.contains($0.id) }), let set = plan(kid) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("\(kid.name) has no path to screen time \(isToday ? "today" : "on this day") yet.").font(.bodyLarge).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Button { say("Plan \(kid.name)’s \(isToday ? "day, from now on" : "day"): the times screen time can be earned, what earns it each time, and when to use it.") } label: {
+                        Text("Ask Symphony").font(.dm(15)).foregroundStyle(.white).padding(.horizontal, 14).frame(minHeight: 44).background(Color.liveKid, in: Capsule())
+                    }
+                    .disabled(!talk.canTalk)
+                    Button(action: set) { Text("Set it up myself").font(.dm(15)).foregroundStyle(Color.liveKid).padding(.horizontal, 14).frame(minHeight: 44).background(Color.liveKidPale, in: Capsule()) }
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white).overlay(alignment: .top) { Rectangle().fill(Color.liveRule).frame(height: 1) }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+    private func told(_ s: (words: String, undo: (() -> Void)?)) -> some View {
+        HStack(spacing: 10) {
+            Text(s.words).font(.bodyMediumBold).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
+            if let undo = s.undo { Button("Undo") { shelf.hush(); undo() }.font(.dm(16)).padding(.horizontal, 12).frame(minHeight: 44).background(.white.opacity(0.18), in: Capsule()) }
+        }
+        .buttonStyle(.plain).foregroundStyle(.white).padding(.horizontal, 14).padding(.vertical, 6).frame(minHeight: 48).background(Color.liveInk)
+        .onAppear { AccessibilityNotification.Announcement(s.words).post() }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
     private func canOpen(_ id: String) -> Bool { talk.saving != .saving && items.contains { $0.id == id } }
     private func open(_ id: String) { opened = items.first { $0.id == id } }
@@ -290,6 +379,16 @@ struct LiveDayPage: View {
                     VStack(alignment: .leading, spacing: 10) {
                         if talk.messages.isEmpty && !talk.busy { starting(docked: docked) }
                         ForEach(Array(said.enumerated()), id: \.offset) { _, m in bubble(m) }
+                        // It spoke of a routine the timeline doesn't show: one tap shows it.
+                        if !talk.busy, let last = talk.messages.last, last.role == "assistant" {
+                            ForEach(DaySort.away(in: last.content, sorted.away)) { a in
+                                Button { bringBack(a) } label: {
+                                    Label("Show “\(DaySort.short(a.title))” on the timeline", systemImage: "eye").font(.dm(15)).foregroundStyle(Color.liveJade)
+                                        .padding(.horizontal, 14).frame(minHeight: 44).background(Color(hex: 0xEAF4EF), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
                         if talk.busy { HStack(spacing: 8) { ProgressView(); Text("Thinking…").font(.bodyMedium).foregroundStyle(Color.liveSoft) } }
                         if let p = talk.problem ?? talk.beyondPhone {
                             Text(p).font(.bodyMediumBold).foregroundStyle(Color(hex: 0x8A2F1B)).fixedSize(horizontal: false, vertical: true)

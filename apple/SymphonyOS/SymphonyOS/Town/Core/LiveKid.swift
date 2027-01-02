@@ -77,7 +77,7 @@ struct LiveKid: Codable, Equatable, Sendable {
     /// Every word of it, a line each.
     var lines: [String] {
         switch kind {
-        case "day": return changes.map { "\(Self.clock($0.part.start)) \($0.part.what)\($0.part.goal.isEmpty ? "" : ": \($0.part.goal)") \($0.part.reward) (\($0.tag))" } + dayLines
+        case "day": return changes.map { "\(Self.clock($0.part.start)) \($0.part.what)\($0.part.goal.isEmpty ? "" : ": \($0.part.goal)")\($0.part.reward) (\($0.tag))" } + dayLines
         case "deal": return deal.map { ($0.promises + [$0.alwaysOk, "Worth \($0.worth) minutes\($0.earnsFor == $0.day ? "" : ", for the next day")"]).filter { !$0.isEmpty } } ?? []
         case "outcome": return [["did": "Did it", "help": "With help", "not": "Not this time"][outcome ?? ""] ?? ""]
         default: return note.map { [$0] } ?? []

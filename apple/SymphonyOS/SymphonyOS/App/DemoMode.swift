@@ -319,6 +319,7 @@ enum DemoMode {
         let alex = member("Alex", "A", "blue", 0)
         alex.authUserId = me
         let iris = member("Iris", "I", "pink", 1)
+        for grown in [alex, iris] { grown.roleLabel = "parent" }
         let liam = member("Liam", "L", "teal", 2)
         let mia = member("Mia", "M", "orange", 3)
 
@@ -458,6 +459,14 @@ enum DemoMode {
         routine("Sort the recycling and take the bins down to the curb",
                 RecurrencePattern(type: "weekly", days: [tomorrowKey]), "family", liam)
         routine("Water the front garden beds", RecurrencePattern(type: "weekly", days: [tomorrowKey]), "family", liam)
+        // Debug: `-LiveAlike` adds a routine with today's version of it beside it, and one nobody does any more.
+        if CommandLine.arguments.contains("-LiveAlike") {
+            routine("Family outing: walk, bike ride or hike", RecurrencePattern(type: "weekly", days: [todayKey]), time: "08:00", "family", alex)
+            routine("After-lunch stretch", RecurrencePattern(type: "weekly", days: [todayKey]), time: "13:00", "personal", alex)
+            task("Family walk", "family", alex, on: cal.date(bySettingHour: 8, minute: 0, second: 0, of: today), allDay: false, created: 220)
+            try? ctx.save()
+            for r in (try? ctx.fetch(FetchDescriptor<Routine>())) ?? [] { r.createdAt = PlanCalendar.addDays(today, -90) }
+        }
         routine("Check the bike tires", RecurrencePattern(type: "weekly", days: [tomorrowKey]), "family", alex)
 
         try? ctx.save()

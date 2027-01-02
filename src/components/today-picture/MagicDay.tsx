@@ -6,7 +6,7 @@
 // What shows is decided in lib/today/magicDay.ts, where in ribbons.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Archive, Check, Lock, MoonStar, Pause, Pencil, Play, Sparkles, Star, Sun, Sunrise, TvMinimal, Users } from 'lucide-react'
+import { Archive, Check, Lock, Merge, MoonStar, Pause, Pencil, Play, Sparkles, Star, Sun, Sunrise, TvMinimal, Users } from 'lucide-react'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveDay } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
@@ -33,6 +33,8 @@ const SKY_KEY = 'symphony-magic-sky'
 const readSky = (): Pick | null => { try { const v = localStorage.getItem(SKY_KEY); return SKIES.some(([s]) => s === v) ? v as Pick : null } catch { return null } }
 
 const calm = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+/** It stands for a routine, and nothing more pressing needs the line. */
+const standing = (m: Moment) => !!m.card.standsFor && (!m.card.tone || m.card.tag === 'New')
 const clockWords = (a: Date, b: Date | null) => {
   const from = formatTimeLong(a), to = b && formatTimeLong(b)
   if (!to) return from
@@ -294,12 +296,12 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, only,
                 const t = line.tiles[i], on = !!shown && m.start <= shown && shown < m.end, over = !!shown && m.end <= shown
                 return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', m.key === upNext ? 'is-next' : '', pull ? (held === m && !shut(m) ? (pull.away ? 'is-leaving' : m.who.includes(pull.who) ? '' : 'is-joining') : shut(m) ? 'is-shut' : '') : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
                   style={{ ...place((t.a + t.b) / 2, t.mid), width: phone ? t.size : t.b - t.a, height: phone ? t.b - t.a : t.size, opacity: !focus.length || m.who.some(inView) ? undefined : 0.35 }}>
-                  <button type="button" onClick={() => setOpen({ kind: 'moment', key: m.key })} aria-label={`${clockWords(m.start, m.card.hasEnd ? m.end : null)}, ${m.title}, ${m.who.map((w) => people[w]?.name).join(' and ')}${m.card.tag && m.card.tone ? `, ${m.card.tag}` : ''}${m.card.done ? ', done' : ''}${m.learned ? ', Symphony’s idea' : ''}`}>
+                  <button type="button" onClick={() => setOpen({ kind: 'moment', key: m.key })} aria-label={`${clockWords(m.start, m.card.hasEnd ? m.end : null)}, ${m.title}, ${m.who.map((w) => people[w]?.name).join(' and ')}${m.card.tag && m.card.tone ? `, ${m.card.tag}` : ''}${m.card.standsFor ? `, counts as ${m.card.standsFor.routine}` : ''}${m.card.done ? ', done' : ''}${m.learned ? ', Symphony’s idea' : ''}`}>
                     <Art title={m.title} />
                     <span className="mgd-when">{m.card.done && <Check aria-hidden="true" />}{m.learned && <Star aria-hidden="true" />}{clockWords(m.start, m.card.hasEnd && !m.small ? m.end : null)}</span>
                     <span className="mgd-what" style={{ WebkitLineClamp: t.lines }}>{m.title}</span>
                     <Credit moment={m} />
-                    {m.card.tag && m.card.tone && <span className="mgd-change">{m.card.tone === 'clash' ? 'Overlaps' : m.card.tag}</span>}
+                    {standing(m) ? <span className="mgd-change is-for"><Merge aria-hidden="true" /><span>{shortTitle(m.card.standsFor!.routine)}</span></span> : m.card.tag && m.card.tone && <span className="mgd-change">{m.card.tone === 'clash' ? 'Overlaps' : m.card.tag}</span>}
                   </button>
                   {m.who.flatMap((w) => [0, 1].map((side) => <i key={`${w}${side}`} className="mgd-dot" aria-hidden="true" style={{ background: ink(w), ...(phone ? { left: `calc(50% + ${t.off[w]}px)`, top: `${side * 100}%` } : { top: `calc(50% + ${t.off[w]}px)`, left: `${side * 100}%` }) }} />))}
                 </li>

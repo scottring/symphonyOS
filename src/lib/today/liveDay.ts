@@ -10,6 +10,7 @@ import type { ChangeOp, ChangeSet } from '@/lib/canvas/changeCard'
 import { opRow } from '@/lib/canvas/changeCard'
 import { overlapsOf } from '@/components/schedule/TodayAgenda'
 import { routineIdOfRow } from '@/components/schedule/todayPreview'
+import { sameThing, type PairKind } from './sameThing'
 import { localYmd } from '@/lib/cadence/config'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { agendaEntries, type AgendaEntry } from './agenda'
@@ -44,7 +45,13 @@ export interface LiveCard {
   tag?: string
   /** A kid's part of the day, not the person's own. */
   kid?: string
+  /** The routine this is today's version of: one card for both. */
+  standsFor?: Pair
+  /** Overlaps a routine, and may be the same thing by a name we can't tell. */
+  maybe?: Pair
 }
+/** A routine, and the thing that stands for it. */
+export interface Pair { routineId: string; itemId: string; routine: string; title: string }
 export interface LiveOpen { kind: 'open'; key: string; start: Date; end: Date }
 export interface LiveLoose { key: string; itemId?: string; title: string; done: boolean; tag?: string }
 
@@ -108,13 +115,15 @@ export interface LiveDayInput {
   today?: string
   /** Talking through several days: a thing moved here, as it stands on its own day. */
   elsewhere?: (op: ChangeOp) => { item: TimelineItem; from: Date } | undefined
+  /** What they said about a routine and a thing that looks like it. */
+  said?: (routineId: string, title: string) => PairKind | undefined
 }
 
-export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], today, elsewhere }: LiveDayInput): LiveDay {
+export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], today, elsewhere, said }: LiveDayInput): LiveDay {
   const ymd = localYmd(day)
   const ops = set?.ops ?? []
   const shown = new Set<string>()
-  const timed: { item: TimelineItem; key: string; tag?: string }[] = []
+  let timed: { item: TimelineItem; key: string; tag?: string }[] = []
   const loose: LiveLoose[] = []
 
   // A new thing in the draft says itself who it is for.
@@ -188,6 +197,29 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
       place, start, start && length > 0 ? new Date(start.getTime() + length) : null, tag, isNew ? undefined : old?.id ?? key)
   }
 
+  // That day's version of a routine stands for it. A routine the draft itself
+  // changes is left as they said.
+  const pair = (r: TimelineItem, title: string): Pair => ({ routineId: routineIdOfRow(r.id)!, itemId: r.id, routine: displayTitle(r.title), title })
+  const everyone = (i: TimelineItem) => /\bfamily\b/i.test(i.title)
+  const together = (a: TimelineItem, b: TimelineItem) => {
+    if (everyone(a) || everyone(b)) return true
+    const x = peopleOf?.(a) ?? [], y = peopleOf?.(b) ?? []
+    return !x.length || !y.length || x.some((id) => y.includes(id))
+  }
+  const standsFor = new Map<string, Pair>()
+  for (const r of timed.filter((t) => routineIdOfRow(t.item.id) && !t.tag)) {
+    const like = (o: (typeof timed)[number]) => {
+      if (routineIdOfRow(o.item.id) || standsFor.has(o.key)) return false
+      const told = said?.(routineIdOfRow(r.item.id)!, displayTitle(o.item.title))
+      if (told) return told === 'same' && Math.abs(o.item.startTime!.getTime() - r.item.startTime!.getTime()) <= 180 * 60_000
+      return together(r.item, o.item) && sameThing({ title: r.item.title, start: r.item.startTime! }, { title: o.item.title, start: o.item.startTime! })
+    }
+    const found = timed.filter(like).sort((a, b) => Math.abs(a.item.startTime!.getTime() - r.item.startTime!.getTime()) - Math.abs(b.item.startTime!.getTime() - r.item.startTime!.getTime()))[0]
+    if (found) standsFor.set(found.key, pair(r.item, displayTitle(found.item.title)))
+  }
+  const stoodFor = new Set([...standsFor.values()].map((p) => p.itemId))
+  timed = timed.filter((t) => !stoodFor.has(t.item.id))
+
   // Clashes are judged on the day as drafted, not as saved.
   const entries = agendaEntries(timed.map((t) => t.item))
   const overlaps = overlapsOf(entries)
@@ -204,6 +236,9 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     const title = displayTitle(item.title)
     const clash = item.completed || item.skipped ? undefined : clashOf(item.id) ?? others.get(title)
     const fromDraft = key.startsWith('add-')
+    const near = clash ? timed.find((t) => t.item !== item && displayTitle(t.item.title) === clash) : undefined
+    const mine = routineIdOfRow(item.id), theirs = near && routineIdOfRow(near.item.id)
+    const maybe = near && !tag?.startsWith('Moved') && !!mine !== !!theirs ? (mine ? pair(item, clash!) : pair(near.item, title)) : undefined
     return {
       kind: 'card', key, ...(fromDraft ? {} : { itemId: item.id }), title, start, end, hasEnd,
       people: peopleOf?.(item),
@@ -212,6 +247,8 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
       small: isRoutine(item) && !tag && !clash,
       done: item.completed || !!item.skipped,
       drafted: !!tag,
+      ...(standsFor.has(key) ? { standsFor: standsFor.get(key)! } : {}),
+      ...(maybe ? { maybe } : {}),
       ...(tag ? { tone: 'changed' as const, tag } : {}),
       ...(clash ? { tone: 'clash' as const, tag: tag ? `${tag} · Overlaps ${clash}` : `Overlaps ${clash}` } : {}),
     }

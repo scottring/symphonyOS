@@ -50,6 +50,62 @@ extension LiveDaySave {
         } catch { return false }
     }
 
+    enum PlanSave: Equatable { case saved, changed, failed }
+    /// A plan changed by hand. Refused when somebody changed or marked it since it was opened.
+    func savePlan(_ kid: LiveKidDay, _ day: String, _ plan: LiveKid.Plan, was: LiveKid.Plan?) async -> PlanSave {
+        do {
+            let now = try await kidPlan(kid.id, day), saved = now.flatMap { $0.blocks.isEmpty ? nil : $0 }
+            guard saved == nil ? was == nil : saved!.says(was) && saved!.marks == was!.marks else { return .changed }
+            var next = plan
+            if was == nil, let now { next.tomorrow = now.tomorrow }
+            try await saveDay(LiveKid(kind: "day", kidId: kid.id, kidName: kid.name, owner: kid.owner, day: day), next)
+            return .saved
+        } catch { return .failed }
+    }
+
+    private struct UseRow: Decodable { let entity_id, date: String }
+    private struct KeptRow: Decodable { let id: String }
+    private struct HiddenRow: Decodable { let item: String; let day: String? }
+
+    /// Which routines the family still does: the last four weeks of check-offs (web `useRoutineUse.ts`).
+    func routineUse() async -> DaySort.Use {
+        let today = now(), since = PlanCalendar.ymd(PlanCalendar.addDays(today, -DaySort.useDays)), page = 1000
+        var all: [(id: String, day: String)] = []
+        for n in 0..<6 {
+            let q = [("select", "entity_id,date"), ("entity_type", "eq.routine"), ("status", "eq.completed"), ("date", "gte.\(since)"), ("date", "lte.\(PlanCalendar.ymd(today))"),
+                     ("order", "date.desc,id"), ("limit", "\(page)"), ("offset", "\(n * page)")].map { URLQueryItem(name: $0.0, value: $0.1) }
+            guard let data = try? await wire.ask("GET", "rest/v1/actionable_instances", query: q, headers: [:], body: nil),
+                  let rows = try? JSONDecoder().decode([UseRow].self, from: data) else { return .unknown }
+            all += rows.map { ($0.entity_id, $0.date) }
+            if rows.count < page { break }
+        }
+        return .known(DaySort.countUse(all))
+    }
+    /// Routines kept on the timeline whatever was checked off; nil when it couldn't be read.
+    func keptRoutines() async -> Set<String>? {
+        let found: [KeptRow]? = try? await rows("routines", ["show_on_day_grid": "eq.true"], "id")
+        return found.map { Set($0.map { $0.id.lowercased() }) }
+    }
+    /// For good, and for everyone.
+    func keepRoutine(_ id: String) async -> Bool {
+        do { try await patch("routines", ["id": "eq.\(id)"], ["show_on_timeline": true, "show_on_day_grid": true]); return true } catch { return false }
+    }
+
+    private var mine: [String: String] { ["user_id": "eq.\(userId.uuidString.lowercased())"] }
+    /// What this person hid, for a day; nil when it couldn't be read.
+    func hidden(on ymd: String) async -> Set<DaySort.Hidden>? {
+        let found: [HiddenRow]? = try? await rows("timeline_hidden", mine.merging(["or": "(day.is.null,day.eq.\(ymd))"]) { a, _ in a }, "item,day")
+        return found.map { Set($0.map { .init(item: $0.item, day: $0.day) }) }
+    }
+    func setHidden(_ h: DaySort.Hidden, _ hide: Bool) async -> Bool {
+        do {
+            if hide { try await post("timeline_hidden", ["user_id": userId.uuidString.lowercased(), "item": h.item, "day": h.day.map { $0 as Any } ?? NSNull()]) }
+            else { try await remove("timeline_hidden", mine.merging(["item": "eq.\(h.item)", "day": h.day.map { "eq.\($0)" } ?? "is.null"]) { a, _ in a }) }
+            return true
+        } catch let e as Refused where e.code == "23505" { return true }        // already hidden
+        catch { return false }
+    }
+
     private func kidDeal(_ id: String) async throws -> (LiveKid.Deal, outcome: String?)? {
         let found: [DealRow] = try await rows("kid_deals", ["id": "eq.\(id)"], "id,day,title,promises,always_ok,worth,earns_for,outcome")
         return found.first.map { (LiveKid.Deal(id: $0.id, day: $0.day, title: $0.title, promises: $0.promises, alwaysOk: $0.always_ok ?? "", worth: $0.worth, earnsFor: $0.earns_for), $0.outcome) }
@@ -125,7 +181,12 @@ extension LiveDaySave {
         ["day": d.day, "title": d.title, "promises": d.promises, "always_ok": d.alwaysOk, "worth": d.worth, "earns_for": d.earnsFor]
     }
     private func saveDay(_ c: LiveKid, _ p: LiveKid.Plan) async throws {
-        let blocks: [[String: Any]] = p.blocks.map { ["id": $0.id, "start": $0.start, "what": $0.what, "goal": $0.goal, "earns": $0.earns] }
+        let blocks: [[String: Any]] = p.blocks.map { b in
+            var out: [String: Any] = ["id": b.id, "start": b.start, "what": b.what, "goal": b.goal, "earns": b.earns]
+            if let worth = b.worth { out["worth"] = worth }
+            if let prize = b.prize { out["prize"] = prize }
+            return out
+        }
         try await post("kid_days", ["user_id": c.owner, "family_member_id": c.kidId, "day": c.day, "blocks": blocks, "earns_for": p.earnsFor, "tomorrow": p.tomorrow, "updated_at": Self.iso(now())], over: "family_member_id,day")
     }
     private func mark(_ c: LiveKid, _ id: String, _ minutes: Int) async throws {

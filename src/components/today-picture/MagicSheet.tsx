@@ -3,11 +3,13 @@
 // drawer of what was put away. One at a time, over the day.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ArrowUpRight, Check, Clock, Eye, EyeOff, MessageCircle, Pencil, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
+import { ArrowUpRight, Check, Clock, Eye, EyeOff, Merge, MessageCircle, Pencil, Sparkles, Split, Star, TvMinimal, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { howOf, marksFor, worthOf, type KidHow } from '@/lib/kids/kidDay'
 import { isOpenToMark } from '@/lib/today/kidMark'
 import type { KidLane } from '@/lib/today/magicTimeline'
+import type { Pair } from '@/lib/today/liveDay'
+import type { PairKind } from '@/lib/today/sameThing'
 import type { AwayRow, Lantern, Moment, Person } from '@/lib/today/magicDay'
 import type { Habit } from '@/lib/today/learned'
 import { formatTimeLong } from '@/lib/timeUtils'
@@ -26,7 +28,7 @@ export type SheetOf =
 const HOW: Record<KidHow, string> = { hard: 'Fresh start', help: 'With help', own: 'On their own' }
 const GROUPS = [['hidden', 'You hid these'], ['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
-export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onHide, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onPlan, onSaid, onClose: shut }: {
+export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onHide, onPair, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onPlan, onSaid, onClose: shut }: {
   of: SheetOf
   people: readonly Person[]
   now: Date
@@ -41,6 +43,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
   onBringBack: (row: AwayRow) => void
   /** Off this person's timeline, one tap from coming back. */
   onHide?: (items: readonly TimelineItem[], title: string) => void
+  onPair?: (kind: PairKind, pair: Pair) => void
   onSelect: (id: string) => void
   onToggleDone?: (item: TimelineItem) => void
   /** Keep a learned idea on the day, or stop suggesting it. */
@@ -89,15 +92,21 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
 
   const hide = (items: readonly TimelineItem[], title: string) => onHide && items.length > 0 && <button type="button" onClick={() => { onClose(); onHide(items, title) }}><EyeOff aria-hidden="true" />Hide from timeline</button>
 
-  const controls = (item: TimelineItem | undefined, title: string, loose: boolean) => <>
+  const controls = (item: TimelineItem | undefined, title: string, loose: boolean, pair?: ReactNode, also?: TimelineItem) => <>
     <div className="mgd-do">
-      {item && onToggleDone && item.type !== 'event' && item.type !== 'routine-collection' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
+      {item && onToggleDone && item.type !== 'event' && item.type !== 'routine-collection' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); if (also && also.completed === item.completed) onToggleDone(also); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
       <button type="button" onClick={() => say(loose ? `Find a good time for “${title}”` : `About “${title}”: what should I know, and does the time still work?`)}>{loose ? <Clock aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}{loose ? 'Find a time' : 'Talk about it'}</button>
       {item && <button type="button" onClick={() => { onClose(); onSelect(item.id) }}><ArrowUpRight aria-hidden="true" />Everything about it</button>}
+      {pair}
       {item && hide([item], title)}
     </div>
     {item && actionsFor && <div className="mgd-controls">{actionsFor(item)}</div>}
   </>
+
+  /** Two that look alike, and the other way round. */
+  const pairing = ({ card: { standsFor, maybe } }: Moment) => onPair && (standsFor
+    ? <button type="button" onClick={() => { onClose(); onPair('apart', standsFor) }}><Split aria-hidden="true" />Keep both</button>
+    : maybe && <button type="button" onClick={() => { onClose(); onPair('same', maybe) }}><Merge aria-hidden="true" />Same thing, show one</button>)
 
   const notes = (key: string) => { const lines = notesFor(key); return lines.length > 0 && <section className="mgd-notes" aria-label="Prepared for you"><h3><Sparkles aria-hidden="true" />Prepared for you</h3><ul>{lines.map((l) => <li key={l}>{l}</li>)}</ul></section> }
 
@@ -154,6 +163,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
         {m.card.tag && m.card.tone && <p className={`mgd-flag is-${m.card.tone}`}>{m.card.tag}{m.card.tone === 'changed' && '. Not saved yet.'}</p>}
         {m.card.detail.replace(/^Until [^·]+(· )?/, '') && !m.parts.length && <p>{m.card.detail.replace(/^Until [^·]+(· )?/, '')}</p>}
         {m.screen && <p>{m.card.detail}</p>}
+        {m.card.standsFor && <p className="mgd-counts"><Merge aria-hidden="true" />Counts as your routine “{m.card.standsFor.routine}”.</p>}
         {m.steps && <ul className="mgd-steps">{m.steps.map((s) => { const i = itemOf(s.itemId); return <li key={`${s.itemId}${s.start.getTime()}`}><button type="button" aria-pressed={s.done} disabled={!i || !onToggleDone} onClick={() => i && onToggleDone?.(i)}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}{!m.twins && <small>{formatTimeLong(s.start)}</small>}</button></li> })}</ul>}
         {list.length > 0 && <ul className="mgd-steps">{list.map((s) => <li key={s.id}><button type="button" aria-pressed={s.done} disabled={!onToggleDone} onClick={() => onToggleDone?.({ ...item!, id: s.id, type: 'routine', title: s.title, completed: s.done })}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}</button></li>)}</ul>}
         {join && people.length > 1 && <div className="mgd-who" role="group" aria-label={`Who is on ${m.card.title}`}>
@@ -164,7 +174,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
         {notes(m.key)}
         {goals(m)}
         {kids.length > 0 && <p className="mgd-tally" role="status"><TvMinimal aria-hidden="true" />{kids.map(([id, name]) => <span key={id}>{name}’s screen time <b>{minutes.get(id)} min</b></span>)}</p>}
-        {m.steps ? <div className="mgd-do">{hide(m.steps.flatMap((s) => itemOf(s.itemId) ?? []), m.title)}</div> : controls(item, m.card.title, false)}
+        {m.steps ? <div className="mgd-do">{hide(m.steps.flatMap((s) => itemOf(s.itemId) ?? []), m.title)}</div> : controls(item, m.card.title, false, pairing(m), itemOf(m.card.standsFor?.itemId))}
       </>
     }
   }

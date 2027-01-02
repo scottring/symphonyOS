@@ -26,6 +26,8 @@ struct MagicDayView: View {
     let opens: (String) -> Bool
     let onOpen: (String) -> Void
     /// Saves how one hour went; nil when this can't be done now.
+    /// Says two that look alike are one thing, or two.
+    var onPair: ((SameThing.Said, LiveDay.Pair) -> Void)?
     let onMark: ((MagicDay.Part, Int?) async -> Bool)?
 
     @Environment(\.accessibilityReduceMotion) private var calm
@@ -136,6 +138,7 @@ struct MagicDayView: View {
         return line(time ? c.start : nil, dot: time ? (live ? .liveGold : Color(hex: 0x7C9A98)) : nil) {
             VStack(alignment: .leading, spacing: r.layered ? 8 : 4) {
                 main(r, named: !named(r))
+                pairing(c)
                 if let s = r.screen, s.minutes > 0 { Bricks(of: MagicDay.cap / 10, filled: s.minutes / 10).accessibilityHidden(true) }
                 if r.layered { ForEach(r.parts) { goal($0, in: r, now: now) } }
                 else {
@@ -156,6 +159,20 @@ struct MagicDayView: View {
             .overlay(alignment: .bottom) { if !card { Rectangle().fill(Color.liveInk.opacity(0.1)).frame(height: 1) } }
             .opacity(c.done ? 0.6 : 1)
             .accessibilityElement(children: .contain).accessibilityIdentifier("live.\(c.title)")
+        }
+    }
+
+    /// Two that look alike: one card for both, or a way to make it one.
+    @ViewBuilder private func pairing(_ c: LiveDay.Card) -> some View {
+        if let p = c.standsFor {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Counts as “\(DaySort.short(p.routine))”").font(.bodyMedium).foregroundStyle(Color.liveSoft).fixedSize(horizontal: false, vertical: true)
+                if let onPair { Button("Keep both") { onPair(.apart, p) }.font(.dm(15)).foregroundStyle(Color.liveJade).frame(minHeight: 44).accessibilityLabel("Keep both \(c.title) and \(DaySort.short(p.routine))") }
+            }
+            .buttonStyle(.plain).padding(.leading, pictureSize + 11)
+        } else if let p = c.maybe, let onPair, c.id != p.itemId {
+            Button("Same thing, show one") { onPair(.same, p) }.font(.dm(15)).foregroundStyle(Color.liveJade).frame(minHeight: 44).buttonStyle(.plain).padding(.leading, pictureSize + 11)
+                .accessibilityLabel("\(DaySort.short(p.routine)) is the same thing as \(c.title), show one")
         }
     }
 
@@ -260,6 +277,8 @@ struct MagicDayView: View {
 /// Each kid's screen time so far, a brick for every ten minutes, always in sight.
 struct KidMinutesBar: View {
     let lanes: [MagicDay.Lane]
+    /// Opens a kid's goals and prizes; nil when they can't be changed now.
+    var onEdit: ((LiveKidDay) -> Void)?
     /// Asks for help with a hard moment; nil when it isn't now.
     let onHard: ((String) -> Void)?
 
@@ -267,12 +286,15 @@ struct KidMinutesBar: View {
         HStack(spacing: 14) {
             ForEach(lanes, id: \.kid.id) { l in
                 let n = l.minutes, full = n >= MagicDay.cap
-                VStack(alignment: .leading, spacing: 4) {
-                    (Text(l.kid.name).font(.dm(15)) + Text(" · \(n) min\(full ? ", the most" : "")\(l.forTomorrow ? " for tomorrow" : "")").font(.bodyMedium))
+                let edit = onEdit.map { go in { go(l.kid) } }
+                Button { edit?() } label: { VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 5) { (Text(l.kid.name).font(.dm(15)) + Text(" · \(n) min\(full ? ", the most" : "")\(l.forTomorrow ? " for tomorrow" : "")").font(.bodyMedium))
                         .lineLimit(1).minimumScaleFactor(0.75).contentTransition(.numericText())
+                        if edit != nil { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)) } }
                     Bricks(of: MagicDay.cap / 10, filled: n / 10)
                 }
-                .frame(maxWidth: 230, alignment: .leading)
+                .frame(maxWidth: 230, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                .allowsHitTesting(edit != nil).accessibilityHint(edit == nil ? "" : "Change goals and prizes")
                 .accessibilityElement(children: .ignore).accessibilityLabel("\(l.kid.name)’s screen time: \(n) minutes earned\(l.forTomorrow ? " for tomorrow" : "")")
                 .accessibilityIdentifier("live.minutes.\(l.kid.name)")
             }

@@ -91,7 +91,13 @@ struct LiveDay: Equatable {
         var kid: String?
         /// Who an appointment is for, by id.
         var people: [String] = []
+        /// The routine this is today's version of: one card for both.
+        var standsFor: Pair?
+        /// Overlaps a routine, and may be the same thing by a name we can't tell.
+        var maybe: Pair?
     }
+    /// A routine, and the thing that stands for it.
+    struct Pair: Equatable { let routineId: UUID; let itemId, routine, title: String }
     struct Gap: Equatable { let id: String; let start: Date; let end: Date }
     enum Row: Identifiable, Equatable {
         case card(Card), open(Gap)
@@ -144,9 +150,12 @@ struct LiveDay: Equatable {
         }
     }
 
+    /// The draft says something about it.
+    static func touches(_ item: TimelineItem, _ draft: LiveDraft?, on ymd: String) -> Bool { draft.map { change(to: item, in: $0.ops, ymd) != nil } ?? false }
+
     /// `places`: where each task hangs in the town, by its id. `before`: `addTimes` of the draft before this one.
     static func make(day: Date, items: [TimelineItem], draft: LiveDraft?, places: [UUID: String] = [:], before: [String: String] = [:],
-                     kids: [LiveKidDay] = [], allKids: Bool = false, today: Date = Date()) -> LiveDay {
+                     kids: [LiveKidDay] = [], allKids: Bool = false, today: Date = Date(), said: (UUID, String) -> SameThing.Said? = { _, _ in nil }) -> LiveDay {
         let ymd = PlanCalendar.ymd(day)
         let all = draft?.ops ?? [], ops = all.filter { $0.kid == nil }
         var out = LiveDay()
@@ -210,18 +219,36 @@ struct LiveDay: Equatable {
             } else { out.loose.append(Loose(id: id, itemId: nil, title: op.title, done: false, tag: tag)) }
         }
 
+        // That day's version of a routine stands for it. A routine the draft itself changes is left as they said.
+        func pair(_ r: Timed, _ title: String) -> Pair? { r.itemId.flatMap { id in items.first { $0.id == id } }.map { Pair(routineId: $0.entityId, itemId: $0.id, routine: r.title, title: title) } }
+        func family(_ t: Timed) -> Bool { t.title.range(of: #"\bfamily\b"#, options: [.regularExpression, .caseInsensitive]) != nil }
+        var standsFor: [String: Pair] = [:]
+        for r in timed where r.type == .routine && r.tag == nil {
+            func apart(_ o: Timed) -> TimeInterval { abs(o.start.timeIntervalSince(r.start)) }
+            let found = timed.filter { o in
+                guard o.type != .routine, standsFor[o.id] == nil, let p = pair(r, o.title) else { return false }
+                if let told = said(p.routineId, o.title) { return told == .same && apart(o) <= 180 * 60 }
+                return (family(r) || family(o) || r.who.isEmpty || o.who.isEmpty || !Set(r.who).isDisjoint(with: o.who)) && SameThing.are(r.title, r.start, o.title, o.start)
+            }.min { apart($0) < apart($1) }
+            if let found { standsFor[found.id] = pair(r, found.title) }
+        }
+        let stoodFor = Set(standsFor.values.map(\.itemId))
+        timed.removeAll { stoodFor.contains($0.id) }
+
         let clash = clashes(timed)
         let cards = timed.map { t in
             let with = t.done ? nil : clash[t.id]
             let tag = [t.tag, with.map { "Overlaps \($0)" }].compactMap { $0 }.joined(separator: " · ")
             let place = t.location?.split(whereSeparator: { $0 == "," || $0.isNewline }).first.map { $0.trimmingCharacters(in: .whitespaces) }
+            let near = with.flatMap { w in timed.first { $0.id != t.id && $0.title == w } }
+            let maybe = near.flatMap { n in t.tag?.hasPrefix("Moved") == true || (t.type == .routine) == (n.type == .routine) ? nil : t.type == .routine ? pair(t, n.title) : pair(n, t.title) }
             return Card(id: t.id, itemId: t.itemId, title: t.title,
                         detail: [t.end.map { "Until \(TodayWords.clock($0))" }, place].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                         start: t.start, end: t.until, hasEnd: t.end != nil,
                         room: LiveRoom.of(title: t.title, place: t.place, context: t.context, type: t.type),
                         small: t.type == .routine && t.tag == nil && with == nil, done: t.done,
                         tone: with != nil ? .clash : t.tag != nil ? .changed : nil, tag: tag.isEmpty ? nil : tag,
-                        people: t.who.map { $0.uuidString.lowercased() })
+                        people: t.who.map { $0.uuidString.lowercased() }, standsFor: standsFor[t.id], maybe: maybe)
         }
 
         // Open stretches between things that take real time. A quick routine inside one doesn't break it up.
