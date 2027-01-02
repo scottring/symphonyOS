@@ -98,6 +98,9 @@ describe('LiveDay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Keep it' }))
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'))
     expect(screen.getByRole('button', { name: 'Undo' })).toBeEnabled()
+    // The answer about the draft is over once it is kept.
+    expect(screen.queryByText(/Moved to 12:45|Pickup moves/)).toBeNull()
+    expect(screen.getByText('Saved.')).toBeInTheDocument()
   })
 
   it('Start over puts the day back as planned', async () => {
@@ -107,6 +110,7 @@ describe('LiveDay', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Start over' }))
     expect(screen.getByRole('status')).toHaveTextContent('As planned now')
     expect(row('Leave for school pickup')).toHaveTextContent('5:15 PM')
+    expect(screen.getByText(/^Taken back/)).toBeInTheDocument()
   })
 })
 

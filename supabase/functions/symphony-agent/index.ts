@@ -16,7 +16,7 @@ import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
 import { kidDealAsk, kidDealFromReply, kidDealRequest } from './kidDealTalk.ts'
 import { kidCoachAsk, kidCoachFromReply, kidCoachRequest, readCoach } from './kidCoach.ts'
 import { type KidsNow, LIVE_KIDS_PROMPT, LIVE_KIDS_REWARDS_PROMPT, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
-import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
+import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, OTHERS_WORDS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
 import { loadPlanRefs } from './readPlan.ts'
@@ -1407,7 +1407,7 @@ async function callAnthropic(
   // Pointing at the page needs a client that sends what is on it.
   // On the wall, only the family-layer tools (wallMode.ts); desktop unchanged.
   // In a guided planning step (guideMode.ts): reads and the change card only, no web.
-  const dayTools = toolsForLiveDay(toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct), liveDay)
+  const dayTools = toolsForLiveDay(toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct), liveDay, webTouched)
   const symphonyTools = (liveKids ? withKidsTool(dayTools, liveKids === 'rewards') : dayTools).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
   const tools: unknown[] = [...symphonyTools, ...(repairingProposal || guide ? [] : web)]
   const res = await paidFetch('https://api.anthropic.com/v1/messages', {
@@ -1654,9 +1654,8 @@ Deno.serve(async (req) => {
   const guide = guided?.guide ?? null
   // cards: false — a client with no change card (the iPhone app; directMode.ts).
   const direct = isDirect(body.cards, surface, !!guide)
-  // Talking through one day as pictures (liveDay.ts): reads and the draft only, no web.
+  // Talking through one day as pictures (liveDay.ts): reads and the draft only.
   const live = liveDayFrom(body.liveDay, surface === null && !guide && !direct)
-  if (live) web = []
   if (!Array.isArray(incoming) || incoming.length === 0) return json({ error: 'messages is required' }, 400)
 
   // Who's who: inject the household roster so names like "Iris" or "Kaleb"
@@ -1778,6 +1777,9 @@ Deno.serve(async (req) => {
       // withholds the destructive tools. Never reset — a page read early in
       // a turn is still in context at the end of it.
       let webTouched = false
+      // Talking through a day: once mail or school messages are read, no web for
+      // the rest of this answer (liveDay.ts, OTHERS_WORDS).
+      let othersRead = false
       // Set once a web tool provisions a server-side container; carried on
       // every later request in this turn. Sticky — a container survives the
       // turn, and dropping it mid-turn is what triggers the 400.
@@ -1801,13 +1803,15 @@ Deno.serve(async (req) => {
         let turn = 0
         for (; turn < MAX_TURNS; turn++) {
           const callStarted = Date.now()
-          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct, !!live, kidsNow ? (live?.rewards ? 'rewards' : 'plain') : false)
+          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, othersRead ? [] : web, guide, direct, !!live, kidsNow ? (live?.rewards ? 'rewards' : 'plain') : false)
           trace.providerCalls++
           trace.providerMs += Date.now() - callStarted
           const { content, stop_reason } = res
           if (res.containerId) containerId = res.containerId
           let responseText = ''
           const toolResults: Array<Record<string, unknown>> = []
+          // Before anything in this response runs: the web may come after a mail read in it.
+          if (content.some(isWebBlock)) webTouched = true
           for (const block of content) {
             if (block.type === 'text' && block.text && stop_reason !== 'tool_use') {
               // Tool-call narration is internal. Accumulate final response blocks:
@@ -1818,10 +1822,10 @@ Deno.serve(async (req) => {
             } else if (isWebBlock(block)) {
               // Anthropic already ran this one — surface it so the pane says
               // "web_search" instead of stalling silently, and drop the fence.
-              if (!webTouched) webTouched = true
               if (block.type === 'server_tool_use' && block.name) send({ type: 'tool', name: block.name })
             } else if (block.type === 'tool_use' && block.name) {
               trace.tools.push(block.name)
+              if (live && !webTouched && OTHERS_WORDS.has(block.name)) othersRead = true
               send({ type: 'tool', name: block.name })
               let result:string
               if (trace.proposalRepairs > 0 && !proposalRepairToolAllowed(block.name)) {
@@ -1835,6 +1839,8 @@ Deno.serve(async (req) => {
               } else if (live && !LIVE_DAY_TOOLS.has(block.name)) {
                 // Never offered while a day is talked through; refused even if named anyway.
                 result = `Error: ${block.name} is not available while talking through a day. Put the change on the draft with symphony_propose_changes; the person saves it.`
+              } else if (live && webTouched && OTHERS_WORDS.has(block.name)) {
+                result = `Error: ${block.name} is not available in an answer that has read the web. Finish this one, say what is left, and read it when they reply.`
               } else if (block.name === READ_NOTE_TOOL.name) {
                 result = live ? fenceRetrieved(block.name, await readNote(tdb, block.input ?? {}, sourceNotes)) : `Error: unknown tool ${block.name}`
               } else if (block.name === SCRATCHPAD_TOOL.name) {

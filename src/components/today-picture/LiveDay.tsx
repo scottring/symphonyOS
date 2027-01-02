@@ -156,6 +156,12 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const answer = said.filter((m) => m.role === 'assistant').at(-1)
   const [putAway, setPutAway] = useState(answer?.id)
   const words4kid = answer && answer.id !== putAway ? sayTo(answer.content) : null
+  // Once a draft is kept or taken back, the words about it ("it's on the
+  // draft") are out of date: the page says what happened until the next answer.
+  const standing = changeSet ? 'draft' : saved ? `saved-${receipt.key}` : 'none'
+  const [settled, setSettled] = useState<{ standing: string; after?: string | null }>({ standing, after: null })
+  if (settled.standing !== standing) setSettled({ standing, after: answer?.id })
+  const outdated = !changeSet && !!answer && settled.after === answer.id
   const talkBox = useRef<HTMLDivElement>(null)
   useEffect(() => { talkBox.current?.scrollTo?.({ top: talkBox.current.scrollHeight }) }, [said.length, talk.busy])
 
@@ -194,7 +200,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     const { ideas, rest: last } = ideasIn(said.at(-1)?.role === 'assistant' ? said.at(-1)!.content.trim() : '')
     const heard = said.filter((m) => m.role === 'user').at(-1)?.content.trim()
     const wait = talk.arriving ? 'Like this…' : 'One moment…'
-    const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : last ? plainWords(last) : ideas.length ? 'Tap the one you like, or say what to change.' : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
+    const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : outdated ? (saved ? 'Saved.' : 'Taken back. What should we change?') : last ? plainWords(last) : ideas.length ? 'Tap the one you like, or say what to change.' : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
     const long = quote.length > QUOTE
     return <div className="ld is-magic" data-testid="live-day">
       <main aria-label="The day">

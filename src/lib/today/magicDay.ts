@@ -62,15 +62,26 @@ const NEAR = 60 * 60_000
  *  they are busy with, so it doesn't fill the hours on its own. */
 const lasts = (p: Placed) => (p.lane > 0 && !p.screen ? new Date(Math.min(p.card.end.getTime(), p.card.start.getTime() + 60 * 60_000)) : p.card.end)
 
+const namedIn = (words: string, people: readonly Person[]) => people.filter((p) => new RegExp(`(^|[^\\p{L}])${p.name.replace(/[^\p{L}\p{N} ]/gu, '')}($|[^\\p{L}])`, 'iu').test(words)).map((p) => p.id)
+
+/** The children a to-do is done with: "Skating with Ava", "Take the kids to the park". */
+function kidsAlong(title: string, people: readonly Person[]): string[] {
+  const along = title.match(/\b(?:with|take|bring)\b(.*)$/i)?.[1]
+  if (!along) return []
+  const kids = people.filter((p) => p.kid)
+  return /^\s+(?:the|both|both the|my|our)\s+(?:kids|twins|children)\b/i.test(along) ? kids.map((p) => p.id) : namedIn(along, kids)
+}
+
 /** Whose a thing is when nobody was put on it. Something of the family's is
  *  everyone's. A calendar event says so in its name: "Ava's recital" is hers,
- *  "Lunch with Ava" is yours and hers. Anything else is yours. */
+ *  "Lunch with Ava" is yours and hers. A to-do is yours, and a child's too
+ *  when you do it with them: "Skating with Ava", "Take the kids to the park". */
 export function whoIsIn(card: Pick<LiveCard, 'title' | 'itemId'>, people: readonly Person[], meId: string | null | undefined): string[] {
   const me = meId ? [meId] : []
   if (FAMILY.test(card.title)) return people.map((p) => p.id)
-  if (!card.itemId?.startsWith('event-')) return me
   const at = card.title.search(/\bwith\b/i), head = at < 0 ? card.title : card.title.slice(0, at)
-  const said = (words: string) => people.filter((p) => new RegExp(`(^|[^\\p{L}])${p.name.replace(/[^\p{L}\p{N} ]/gu, '')}($|[^\\p{L}])`, 'iu').test(words)).map((p) => p.id)
+  const said = (words: string) => namedIn(words, people)
+  if (!card.itemId?.startsWith('event-')) return [...me, ...kidsAlong(card.title, people)]
   const theirs = said(head)
   return theirs.length ? [...theirs, ...(at < 0 ? [] : said(card.title.slice(at)))] : [...me, ...said(card.title)]
 }
@@ -96,7 +107,7 @@ export function toMoments(placed: readonly Placed[], people: readonly Person[], 
     const named = p.card.people ?? []
     // The page puts what has nobody on it under your name (TodayView's whoOf).
     const nobody = !named.length || (named.length === 1 && named[0] === meId)
-    const own = p.card.kid && p.lane > 0 ? [] : nobody ? whoIsIn(p.card, people, meId) : named
+    const own = p.card.kid && p.lane > 0 ? [] : nobody ? whoIsIn(p.card, people, meId) : p.card.itemId?.startsWith('event-') ? named : [...named, ...kidsAlong(p.card.title, people)]
     const ids = [...own, ...p.parts.map((x) => x.kidId)]
     const who = [...new Set(ids.flatMap((id) => at.get(id) ?? []))].sort((a, b) => a - b)
     return {

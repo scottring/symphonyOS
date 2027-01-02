@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CANVAS_WRITE_TOOLS } from './canvasEvents'
 import { changeSetFromInput } from './changeSet'
-import { LIVE_DAY_TOOLS, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
+import { LIVE_DAY_TOOLS, OTHERS_WORDS, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay'
 
 type Row = Record<string, unknown>
 /** Enough of the query builder for these reads; records what was asked. */
@@ -42,10 +42,20 @@ describe('live day', () => {
     expect(toolsForLiveDay(tools, true).map((t) => t.name)).toEqual(['symphony_list_tasks', 'symphony_read_note'])
     expect(toolsForLiveDay(tools, false)).toBe(tools)
   })
-  it('the handler refuses writes, the web, and appointment moves elsewhere', () => {
+  it('reads the web or other people\'s messages in one answer, never both', () => {
+    const tools = [{ name: 'symphony_list_events' }, { name: 'symphony_search_email' }, { name: 'symphony_read_school_digest' }]
+    expect(toolsForLiveDay(tools, true, true).map((t) => t.name)).toEqual(['symphony_list_events', 'symphony_read_note'])
+    expect(toolsForLiveDay(tools, true, false)).toHaveLength(4)
+    for (const t of OTHERS_WORDS) expect(LIVE_DAY_TOOLS.has(t)).toBe(true)
+    const src = readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')
+    expect(src).toContain('othersRead ? [] : web')
+    expect(src).toContain('live && webTouched && OTHERS_WORDS.has(block.name)')
+    expect(src).toContain('if (live && !webTouched && OTHERS_WORDS.has(block.name)) othersRead = true')
+  })
+  it('the handler refuses writes and appointment moves elsewhere, and keeps the web on', () => {
     const src = readFileSync('supabase/functions/symphony-agent/index.ts', 'utf8')
     expect(src).toContain('live && !LIVE_DAY_TOOLS.has(block.name)')
-    expect(src).toContain('if (live) web = []')
+    expect(src).not.toContain('if (live) web = []')
     expect(src).toContain('movesEvents && !live')
     expect(src).toContain('surface === null && !guide && !direct')
   })

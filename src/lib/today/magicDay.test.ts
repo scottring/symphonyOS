@@ -124,6 +124,14 @@ describe('who is in a moment', () => {
     expect(who('Liam skating with Dana')).toEqual(['liam', 'dana'])
     expect(who('Miami call')).toEqual(['sam'])
     expect(who('Pick up Liam', 'task-1')).toEqual(['sam'])
+    // A to-do you do with a child is on their line too; with a grown-up it stays yours.
+    expect(who('Ice skating with Mia and Liam', 'task-1')).toEqual(['sam', 'mia', 'liam'])
+    expect(who('Take the kids to the park', 'task-1')).toEqual(['sam', 'mia', 'liam'])
+    // The same for whoever looks at the page, when it is on one grown-up's list.
+    expect(moments(card('Ice skating with Mia and Liam, Oak Rink', at(15), at(17), ['dana']))[0].who).toEqual([0, 2, 3])
+    expect(moments(card('Ice skating with Mia and Liam, Oak Rink', at(15), at(17), ['sam']))[0].who).toEqual([1, 2, 3])
+    expect(who('Settle the pickup with Dana', 'task-1')).toEqual(['sam'])
+    expect(who('Sign both kids up for camp', 'task-1')).toEqual(['sam'])
     // The page names you when nobody is named; a family thing is still everyone's.
     expect(moments(card('Family walk', at(8), at(10), ['sam']))[0].who).toEqual([0, 1, 2, 3])
   })
