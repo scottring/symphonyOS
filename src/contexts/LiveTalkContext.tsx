@@ -4,11 +4,14 @@
 
 import { createContext, useContext } from 'react'
 import type { ChatMessage } from '@/types/chat'
+import type { ChangeSet } from '@/lib/canvas/changeCard'
 
 export interface LiveTalk {
   messages: ChatMessage[]
   busy: boolean
   error: string | null
+  /** What was just said, already drawn while the answer is still coming. */
+  arriving?: ChangeSet | null
   send: (text: string) => void
   /** Begin a new conversation; the old one stays in chat history. */
   fresh: () => void

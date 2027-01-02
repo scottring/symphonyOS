@@ -88,6 +88,13 @@ const ALLOWED = new Map<string, string>([
       '(S3-11, 2026-09-25). It asks isEverydayRoutine rather than re-deriving ' +
       'the rule, so the sentence cannot drift from what Today does.',
   ],
+  [
+    'lib/today/learned.ts',
+    'Not a visibility rule of its own: for the magic timeline only, it sets the ' +
+      'flag before resolveRoutine for routines the family checked off on two or ' +
+      'more days in the last four weeks. Same declutter hack as useWallData.ts: ' +
+      'the kids\' bedtime is switched off for the old Today list and done nightly.',
+  ],
   ['components/surface/TapRoutinePanel.tsx', 'the tap panel that toggles the flags'],
   [
     'apps/tasks/TaskDetailPanel.tsx',

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { TimelineItem } from '@/types/timeline'
 import type { Task } from '@/types/task'
-import { countUse, inUse, weekdayHabits } from './learned'
-import { daySays, noteFor, sortDay, toMoments, type Moment, type Person } from './magicDay'
+import type { Routine } from '@/types/actionable'
+import { countUse, doneAnyway, inUse, weekdayHabits } from './learned'
+import { daySays, noteFor, sortDay, toMoments, whoIsIn, type Moment, type Person } from './magicDay'
 import { OPEN, ribbons } from './ribbons'
 import type { LiveCard } from './liveDay'
 import type { Placed } from './magicTimeline'
@@ -29,6 +30,14 @@ describe('what the family still does', () => {
     expect(shows({ ...routine('done'), completed: true })).toBe(true)
     expect(shows(routine('pin', { show_on_day_grid: true }))).toBe(true)
     expect(shows(routine('back'), (id) => id === 'back')).toBe(true)
+  })
+  it('brings in what is really done, though its Today switch is off', () => {
+    const r = (id: string, over: Partial<Routine> = {}) => ({ id, name: id, show_on_timeline: false, time_of_day: '19:30:00', parent_routine_id: null, ...over }) as Routine
+    const out = doneAnyway([r('bed'), r('teeth', { parent_routine_id: 'bed', time_of_day: null }), r('dinner'), r('tidy', { time_of_day: null })], new Map([['teeth', 16], ['dinner', 1], ['tidy', 5]]))
+    expect(out.routines.filter((x) => x.show_on_timeline).map((x) => x.id)).toEqual(['bed', 'teeth'])
+    // A list of steps is used when its steps are.
+    expect((out.use as Map<string, number>).get('bed')).toBe(16)
+    expect(doneAnyway([r('bed')], 'unknown').routines[0].show_on_timeline).toBe(false)
   })
   it('hides nothing when the history could not be read', () => {
     const { items, away } = sort({ items: [routine('x')], use: 'unknown' })
@@ -60,6 +69,11 @@ describe('the lanterns', () => {
     const list = ['a', 'b', 'c', 'd'].map((id) => todo(id, { scheduledFor: past }))
     expect(sort({ todo: list, touched: () => true }).lanterns).toHaveLength(4)
     expect(sort({ todo: list, kept: { ...never, task: (id) => id === 'task-c' } }).lanterns.map((i) => i.id)).toEqual(['task-c'])
+  })
+  it('does not call something due next week due now', () => {
+    const { lanterns, away } = sort({ todo: [...['a', 'b', 'c'].map((id) => todo(id, { dueOn: day })), todo('later', { dueOn: new Date(2027, 0, 12) })] })
+    expect(lanterns).toHaveLength(3)
+    expect(away.map((a) => [a.id, a.kind])).toEqual([['task-later', 'soon']])
   })
   it('loses nothing: everything open is a lantern or put away', () => {
     const list = [...Array(9)].map((_, i) => todo(`${i}`, i % 3 ? (i % 2 ? { dueOn: past } : { scheduledFor: past }) : {}))
@@ -102,11 +116,29 @@ describe('who is in a moment', () => {
     expect(moments({ ...card('Family walk', at(8), at(10), undefined), parts: [part] })[0].who).toEqual([0, 1, 2, 3])
     expect(moments({ ...card('Family walk', at(8), at(10), ['dana']), parts: [part] })[0].who).toEqual([0, 3])
   })
+  it('reads whose an event is from its name when nobody was put on it', () => {
+    const who = (title: string, itemId = 'event-1') => whoIsIn({ title, itemId }, people, 'sam')
+    expect(who('Mia’s recital')).toEqual(['mia'])
+    expect(who('Mia and Liam dentist')).toEqual(['mia', 'liam'])
+    expect(who('Lunch with Dana')).toEqual(['sam', 'dana'])
+    expect(who('Liam skating with Dana')).toEqual(['liam', 'dana'])
+    expect(who('Miami call')).toEqual(['sam'])
+    expect(who('Pick up Liam', 'task-1')).toEqual(['sam'])
+    // The page names you when nobody is named; a family thing is still everyone's.
+    expect(moments(card('Family walk', at(8), at(10), ['sam']))[0].who).toEqual([0, 1, 2, 3])
+  })
   it('gathers the steps of one bedtime, and nothing else', () => {
     const small = { small: true }
     const found = moments(card('Dinner', at(18), at(18, 45), undefined), card('Upstairs', at(19, 30), at(19, 30), ['mia', 'liam'], small), card('Read together', at(20), at(20), ['mia', 'liam'], small), card('Lights out', at(20, 30), at(20, 30), ['mia', 'liam'], small))
     expect(found.map((m) => m.title)).toEqual(['Dinner', 'Kids to bed'])
     expect(found[1].steps?.map((s) => s.title)).toEqual(['Upstairs', 'Read together', 'Lights out'])
+  })
+  it('joins one everyday thing two children do at once, and keeps a check for each', () => {
+    const small = (kid: string, done = false) => card('Puzzle round', at(18, 45), at(18, 45), [kid], { small: true, itemId: `routine-${kid}`, done })
+    const found = moments(small('mia', true), small('liam'), card('Kids Bedtime routine', at(19, 30), at(19, 30), ['mia', 'liam'], { small: true }))
+    expect(found.map((m) => [m.title, m.who])).toEqual([['Puzzle round', [2, 3]], ['Kids to bed', [2, 3]]])
+    expect(found[0].steps?.map((s) => [s.title, s.itemId, s.done])).toEqual([['Mia', 'routine-mia', true], ['Liam', 'routine-liam', false]])
+    expect(found[0].card.done).toBe(false)
   })
 })
 

@@ -20,7 +20,7 @@ export type SheetOf =
   | { kind: 'prep'; card: ReactNode }
 
 const HOW: Record<KidMark, string> = { 0: 'Fresh start', 10: 'With help', 20: 'On their own' }
-const GROUPS = [['due', 'Still due'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
+const GROUPS = [['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
 export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onSelect, onToggleDone, onHabit, onSay, kidOf, onClose }: {
   of: SheetOf
@@ -72,7 +72,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
 
   const controls = (item: TimelineItem | undefined, title: string, loose: boolean) => <>
     <div className="mgd-do">
-      {item && onToggleDone && item.type !== 'event' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
+      {item && onToggleDone && item.type !== 'event' && item.type !== 'routine-collection' && <button type="button" className="is-main" onClick={() => { onToggleDone(item); onClose() }}><Check aria-hidden="true" />{item.completed ? 'Not done after all' : 'Done'}</button>}
       <button type="button" onClick={() => say(loose ? `Find a good time for “${title}”` : `About “${title}”: what should I know, and does the time still work?`)}>{loose ? <Clock aria-hidden="true" /> : <MessageCircle aria-hidden="true" />}{loose ? 'Find a time' : 'Talk about it'}</button>
       {item && <button type="button" onClick={() => { onClose(); onSelect(item.id) }}><ArrowUpRight aria-hidden="true" />Everything about it</button>}
     </div>
@@ -120,6 +120,8 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
     else {
       const who = m.who.length === people.length && people.length > 1 ? 'Everyone' : m.who.map((i) => people[i]?.name).filter(Boolean).join(' and ')
       const item = m.steps ? undefined : itemOf(m.card.itemId)
+      // A list of steps: each one is checked off on its own.
+      const list = item?.collectionSteps?.flatMap((s) => s.doses.map((d, n) => ({ id: d.id, title: s.doses.length > 1 ? `${s.name} (${n + 1})` : s.name, done: d.completed }))) ?? []
       const kids = [...new Map(m.parts.map((p) => [p.kidId, p.name]))].filter(([id]) => minutes.has(id) && m.parts.some((p) => p.kidId === id && p.block.earns))
       body = <>
         <Art title={m.title} />
@@ -128,7 +130,8 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
         {m.card.tag && m.card.tone && <p className={`mgd-flag is-${m.card.tone}`}>{m.card.tag}{m.card.tone === 'changed' && '. Not saved yet.'}</p>}
         {m.card.detail.replace(/^Until [^·]+(· )?/, '') && !m.parts.length && <p>{m.card.detail.replace(/^Until [^·]+(· )?/, '')}</p>}
         {m.screen && <p>{m.card.detail}</p>}
-        {m.steps && <ul className="mgd-steps">{m.steps.map((s) => { const i = itemOf(s.itemId); return <li key={`${s.itemId}${s.start.getTime()}`}><button type="button" aria-pressed={s.done} disabled={!i || !onToggleDone} onClick={() => i && onToggleDone?.(i)}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}<small>{formatTimeLong(s.start)}</small></button></li> })}</ul>}
+        {m.steps && <ul className="mgd-steps">{m.steps.map((s) => { const i = itemOf(s.itemId); return <li key={`${s.itemId}${s.start.getTime()}`}><button type="button" aria-pressed={s.done} disabled={!i || !onToggleDone} onClick={() => i && onToggleDone?.(i)}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}{!m.twins && <small>{formatTimeLong(s.start)}</small>}</button></li> })}</ul>}
+        {list.length > 0 && <ul className="mgd-steps">{list.map((s) => <li key={s.id}><button type="button" aria-pressed={s.done} disabled={!onToggleDone} onClick={() => onToggleDone?.({ ...item!, id: s.id, type: 'routine', title: s.title, completed: s.done })}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}</button></li>)}</ul>}
         {notes(m.key)}
         {goals(m)}
         {kids.length > 0 && <p className="mgd-tally" role="status"><TvMinimal aria-hidden="true" />{kids.map(([id, name]) => <span key={id}>{name}’s screen time <b>{minutes.get(id)} min</b></span>)}</p>}

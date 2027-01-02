@@ -78,16 +78,18 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const top = drafts.at(-1)
   if (!changeSet && drafts.length) setDrafts([])
   else if (changeSet && top?.key !== changeSet.key) setDrafts([...drafts, changeSet])
-  const earlier = drafts.at(-1)?.key === changeSet?.key ? drafts.at(-2) : top
+  // The page moves as soon as a change is worked out, before the words about it.
+  const seen: ChangeSet | null = talk.arriving ?? changeSet
+  const earlier = drafts.at(-1)?.key === seen?.key ? drafts.at(-2) : top
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
-  const drawn = useMagicDay({ viewedDate, isToday, items, todo, ops: changeSet?.ops ?? NO_OPS, magic, kids })
-  const day = useMemo(() => buildLiveDay({ day: viewedDate, items: drawn.items, todo: drawn.todo, set: changeSet, whoOf, before, today: localYmd(new Date()) }), [viewedDate, drawn.items, drawn.todo, changeSet, whoOf, before])
+  const drawn = useMagicDay({ viewedDate, isToday, items, todo, ops: seen?.ops ?? NO_OPS, magic, kids })
+  const day = useMemo(() => buildLiveDay({ day: viewedDate, items: drawn.items, todo: drawn.todo, set: seen, whoOf, before, today: localYmd(new Date()) }), [viewedDate, drawn.items, drawn.todo, seen, whoOf, before])
   const stretch = several?.stretch
   const savedDays = several?.saved ?? NONE
   const today = localYmd(new Date())
-  const view = useMemo(() => (stretch ? buildStretch({ stretch, saved: savedDays, set: changeSet, whoOf, before, today }) : null), [stretch, savedDays, changeSet, whoOf, before, today])
-  const wasView = useMemo(() => (stretch && changeSet ? buildStretch({ stretch, saved: savedDays, set: earlier ?? null, whoOf, today }) : null), [stretch, savedDays, changeSet, earlier, whoOf, today])
+  const view = useMemo(() => (stretch ? buildStretch({ stretch, saved: savedDays, set: seen, whoOf, before, today }) : null), [stretch, savedDays, seen, whoOf, before, today])
+  const wasView = useMemo(() => (stretch && seen ? buildStretch({ stretch, saved: savedDays, set: earlier ?? null, whoOf, today }) : null), [stretch, savedDays, seen, earlier, whoOf, today])
   const changedDay = view && wasView ? hotDay(view, wasView) : undefined
   const mode = !stretch ? 'day' : isWeekend(stretch) ? 'weekend' : 'longer'
   const names = stretch ? stretchWords(stretch, today) : null
@@ -123,7 +125,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const hot = useRef<HTMLElement | null>(null)
 
   // Bring what just changed into view.
-  const draftKey = changeSet?.key
+  const draftKey = seen?.key
   useEffect(() => {
     if (!draftKey) return
     const box = scroller.current
@@ -191,12 +193,13 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   if (!view) {
     const last = said.at(-1)?.role === 'assistant' ? said.at(-1)!.content.trim() : ''
     const heard = said.filter((m) => m.role === 'user').at(-1)?.content.trim()
-    const quote = talk.busy ? (heard ? `“${heard}” One moment…` : 'One moment…') : last ? plainWords(last) : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
+    const wait = talk.arriving ? 'Like this…' : 'One moment…'
+    const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : last ? plainWords(last) : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
     const long = quote.length > QUOTE
     return <div className="ld is-magic" data-testid="live-day">
       <main aria-label="The day">
         {toSay}
-        <MagicDay key={firstDay} {...drawn.page(day)} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={changeSet?.ops ?? NO_OPS}
+        <MagicDay key={firstDay} {...drawn.page(day)} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={seen?.ops ?? NO_OPS}
           note={calendarNote} kicker={[...(magic?.allDay ?? []), ...(dinner ? [`${dinner} for dinner`] : [])]} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
           onSay={say} busy={talk.busy || saving}
           sheet={drawn.sheet(day, { actionsFor, onSelect, onToggleDone })}
@@ -262,7 +265,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
         <div className="ld-body">
           {range}
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
-          {view && <StretchDays view={view} hot={changedDay} draft={changeSet?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
+          {view && <StretchDays view={view} hot={changedDay} draft={seen?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
           {beside}
         </div>
       </main>

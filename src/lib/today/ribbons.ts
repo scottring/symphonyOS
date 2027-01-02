@@ -132,7 +132,7 @@ export function ribbons({ moments, people, width, phone, from, to }: RibbonInput
   })
 
   const ticks: Ribbons['ticks'] = []
-  const mark = (at: Date, p: number) => { if (ticks.every((t) => Math.abs(t.pos - p) >= (phone ? 30 : 64))) ticks.push({ at, pos: p }) }
+  const mark = (at: Date, p: number) => { if (ticks.every((t) => t.at.getTime() !== at.getTime() && Math.abs(t.pos - p) >= (phone ? 30 : 64))) ticks.push({ at, pos: p }) }
   moments.forEach((m, i) => mark(m.start, (tiles[i].a + tiles[i].b) / 2))
   for (const o of open) for (const h of [9, 12, 15, 18]) { const d = new Date(o.from); d.setHours(h, 0, 0, 0); if (d > o.from && d < o.to) mark(d, pos(d)) }
   ticks.sort((x, y) => x.pos - y.pos)
@@ -153,11 +153,14 @@ export function ribbons({ moments, people, width, phone, from, to }: RibbonInput
       const up = home - top < bottom - home ? top >= 6 : bottom > crossing - 6
       return [{ a: t.a - 4, b: t.b + 4, y: up ? top : bottom }]
     }).sort((x, y) => x.a - y.a)
-    const run = phone ? 40 : 86
+    const run = phone ? 40 : 86, wave = phone ? 150 : 210
     let n = 0
+    // A long quiet stretch still drifts, like water.
+    const drift = (to: number) => { while (to - u > wave * 1.5) bend(u + wave, home + sway * (n++ % 2 ? 1 : -0.8)) }
     for (const s of stops) {
       if (s.a - u > run * 1.7) {
         if (v !== home) bend(Math.min(u + run, s.a - run), home + sway * (n++ % 2 ? 1 : -0.6))
+        drift(s.a - run)
         bend(s.a - run, home - sway * (n % 2 ? 0.7 : -0.8))
       }
       bend(Math.max(s.a, u + 1), s.y)
@@ -165,7 +168,7 @@ export function ribbons({ moments, people, width, phone, from, to }: RibbonInput
     }
     const last = moments.length ? tiles.reduce((x, y) => (y.b > x.b ? y : x)) : null
     const together = last && moments[tiles.indexOf(last)].who.length === people && people > 1 && u >= last.b - 1
-    if (!together && end - u > run) bend(u + run, home)
+    if (!together && end - u > run) { bend(u + run, home); drift(end) }
     bend(end, together ? last.mid + last.off[p] * 1.15 : home)
     return d
   }

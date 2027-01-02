@@ -48,6 +48,8 @@ export interface Moment {
   small: boolean
   /** What one card stands for, when it stands for several. */
   steps?: { title: string; itemId?: string; start: Date; done: boolean }[]
+  /** The steps are people, each with their own check. */
+  twins?: boolean
   /** Symphony's idea, not theirs. */
   learned?: Habit
 }
@@ -60,15 +62,42 @@ const NEAR = 60 * 60_000
  *  they are busy with, so it doesn't fill the hours on its own. */
 const lasts = (p: Placed) => (p.lane > 0 && !p.screen ? new Date(Math.min(p.card.end.getTime(), p.card.start.getTime() + 60 * 60_000)) : p.card.end)
 
+/** Whose a thing is when nobody was put on it. Something of the family's is
+ *  everyone's. A calendar event says so in its name: "Ava's recital" is hers,
+ *  "Lunch with Ava" is yours and hers. Anything else is yours. */
+export function whoIsIn(card: Pick<LiveCard, 'title' | 'itemId'>, people: readonly Person[], meId: string | null | undefined): string[] {
+  const me = meId ? [meId] : []
+  if (FAMILY.test(card.title)) return people.map((p) => p.id)
+  if (!card.itemId?.startsWith('event-')) return me
+  const at = card.title.search(/\bwith\b/i), head = at < 0 ? card.title : card.title.slice(0, at)
+  const said = (words: string) => people.filter((p) => new RegExp(`(^|[^\\p{L}])${p.name.replace(/[^\p{L}\p{N} ]/gu, '')}($|[^\\p{L}])`, 'iu').test(words)).map((p) => p.id)
+  const theirs = said(head)
+  return theirs.length ? [...theirs, ...(at < 0 ? [] : said(card.title.slice(at)))] : [...me, ...said(card.title)]
+}
+
+/** The same everyday thing at the same time for two people is one moment they
+ *  share, with a check for each. */
+function pairUp(all: readonly Moment[], people: readonly Person[]): Moment[] {
+  const out: Moment[] = []
+  for (const m of all) {
+    const i = out.findIndex((x) => x.start.getTime() === m.start.getTime() && x.title.toLowerCase() === m.title.toLowerCase() && !x.card.tone && !m.card.tone && !x.parts.length && !m.parts.length && x.card.small && m.card.small)
+    if (i < 0) { out.push(m); continue }
+    const step = (x: Moment) => ({ title: x.who.map((w) => people[w]?.name).join(' and '), itemId: x.card.itemId, start: x.start, done: x.card.done })
+    const was = out[i], steps = [...(was.steps ?? [step(was)]), step(m)]
+    out[i] = { ...was, steps, twins: true, who: [...new Set([...was.who, ...m.who])].sort((a, b) => a - b), card: { ...was.card, done: steps.every((s) => s.done) } }
+  }
+  return out
+}
+
 /** The cards as moments. The steps of one bedtime are one moment. */
 export function toMoments(placed: readonly Placed[], people: readonly Person[], meId: string | null | undefined): Moment[] {
   const at = new Map(people.map((p, i) => [p.id, i]))
   const all = placed.map((p): Moment => {
-    const own = p.card.kid && p.lane > 0 ? [] : p.card.people ?? []
-    // Something of the family's with nobody named on it is everyone's; any
-    // other unnamed thing is yours, and stays yours when a child joins it.
-    const unnamed = p.lane > 0 || own.length ? [] : FAMILY.test(p.card.title) ? people.map((x) => x.id) : meId ? [meId] : []
-    const ids = [...own, ...unnamed, ...p.parts.map((x) => x.kidId)]
+    const named = p.card.people ?? []
+    // The page puts what has nobody on it under your name (TodayView's whoOf).
+    const nobody = !named.length || (named.length === 1 && named[0] === meId)
+    const own = p.card.kid && p.lane > 0 ? [] : nobody ? whoIsIn(p.card, people, meId) : named
+    const ids = [...own, ...p.parts.map((x) => x.kidId)]
     const who = [...new Set(ids.flatMap((id) => at.get(id) ?? []))].sort((a, b) => a - b)
     return {
       key: p.card.key, card: p.card, title: shortTitle(p.card.title), start: p.card.start, end: lasts(p), parts: p.parts, ...(p.screen ? { screen: p.screen } : {}),
@@ -77,10 +106,10 @@ export function toMoments(placed: readonly Placed[], people: readonly Person[], 
   }).sort((a, b) => a.start.getTime() - b.start.getTime())
   const out: Moment[] = []
   let bed: Moment | null = null
-  for (const m of all) {
+  for (const m of pairUp(all, people)) {
     const evening = m.start.getHours() >= 18 && m.card.small && !m.parts.length
     const last: Moment | undefined = bed?.steps ? { ...bed, start: bed.steps.at(-1)!.start } : bed ?? undefined
-    if (evening && last && m.start.getTime() - last.start.getTime() <= NEAR && (bed!.steps || BED.test(m.title) || BED.test(bed!.title))) {
+    if (evening && last && m.start.getTime() - last.start.getTime() <= NEAR && (bed!.steps || BED.test(bed!.title) || (BED.test(m.title) && m.start.getTime() - last.start.getTime() <= NEAR / 2))) {
       const step = (x: Moment) => ({ title: x.title, itemId: x.card.itemId, start: x.start, done: x.card.done })
       const steps = [...(bed!.steps ?? [step(bed!)]), step(m)]
       const who = [...new Set([...bed!.who, ...m.who])].sort((a, b) => a - b)
@@ -92,15 +121,19 @@ export function toMoments(placed: readonly Placed[], people: readonly Person[], 
       bed = joined
       continue
     }
-    out.push(m)
-    bed = evening ? m : null
+    // One list of bedtime steps is the same moment by another name.
+    const own = evening && /\bbedtime\b/i.test(m.title) && m.who.every((i) => people[i]?.kid) ? { ...m, title: 'Kids to bed' } : m
+    out.push(own)
+    bed = evening && !own.twins ? own : null
   }
   return out
 }
 
+const endOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59)
+
 export const LANTERNS = 3
 export interface Lantern { key: string; itemId?: string; title: string; done: boolean; tag?: string; /** "Was due Wed, Dec 16". */ note?: string; /** Not for everyone's eyes. */ secret: boolean; learned?: Habit }
-export interface AwayRow { id: string; title: string; kind: 'due' | 'task' | 'routine'; note?: string }
+export interface AwayRow { id: string; title: string; kind: 'due' | 'soon' | 'task' | 'routine'; note?: string }
 export interface Sorted { items: TimelineItem[]; todo: TimelineItem[]; lanterns: TimelineItem[]; away: AwayRow[] }
 
 /** What was brought back: a routine for good, a to-do for that day. */
@@ -123,7 +156,7 @@ export function sortDay({ items, todo, use, kept, touched, day, isToday, now }: 
     const t = i.originalTask
     if (!t || !isToday) return 2
     const late = t.completed ? null : lateSince(t, day)
-    if (t.dueOn && !t.completed) return late ? 3 : 1
+    if (t.dueOn && !t.completed) return late ? 3 : t.dueOn <= endOf(day) ? 1 : 2
     return late ? null : 2
   }
   const tasks: { i: TimelineItem; r: number; since: number }[] = []
@@ -145,7 +178,7 @@ export function sortDay({ items, todo, use, kept, touched, day, isToday, now }: 
   tasks.sort((a, b) => a.r - b.r || own(a.i) - own(b.i) || a.since - b.since)
   const must = tasks.filter((t) => t.r === 0).length, front = Math.max(LANTERNS, must)
   const lanterns = tasks.slice(0, front).map((t) => t.i)
-  const rest: AwayRow[] = tasks.slice(front).map(({ i }) => ({ id: i.id, title: i.title, kind: i.originalTask?.dueOn ? 'due' : 'task', note: noteOf(i, day) }))
+  const rest: AwayRow[] = tasks.slice(front).map(({ i }) => ({ id: i.id, title: i.title, kind: !i.originalTask?.dueOn ? 'task' : i.originalTask.dueOn <= endOf(day) ? 'due' : 'soon', note: noteOf(i, day) }))
   return { items: timed, todo: [...todo.filter((i) => lanterns.includes(i))], lanterns, away: [...rest, ...away] }
 }
 

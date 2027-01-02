@@ -557,7 +557,7 @@ function ShellLayoutInner({ children }: Props) {
     toolActivity={assistant.toolActivity} onSourceClick={setActiveNoteId}
     emptyHint={conversationContext.entityContext ? `Ask about ${conversationContext.entityContext.name}` : undefined} />;
   const liveTalk = live ? {
-    messages: assistant.messages, busy: assistant.loading, error: assistant.error,
+    messages: assistant.messages, busy: assistant.loading, error: assistant.error, arriving: assistant.arriving,
     send: (text: string) => { void assistant.sendMessage(text); }, fresh: resetConversation, onSourceClick: setActiveNoteId,
   } : null;
   const openConversation = () => { if (isMobile) setPhoneChatOpen(true); else showPane('ai'); };

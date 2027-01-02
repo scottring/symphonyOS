@@ -165,6 +165,11 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
   const [picked, setPicked] = useState<string | null>(null)
   const laneOf = (i: number | null) => (i === null ? undefined : lanes.find((l) => l.kid.id === people[i]?.id))
   const tray = laneOf(focus)
+  // One person chosen: their ribbon stays in view beside what opens under it.
+  useEffect(() => {
+    if (focus === null || phone) return
+    root.current?.querySelector<HTMLElement>('.mgd-scroll')?.scrollTo?.({ top: scene.current?.offsetHeight ?? 0, behavior: calm() ? 'auto' : 'smooth' })
+  }, [focus, phone])
   const ink = (i: number) => (lit ? people[i]?.day : people[i]?.night) ?? '#79baff'
   const minutesOf = useMemo(() => new Map(lanes.map((l) => [l.kid.id, kidMinutes(l).minutes])), [lanes])
 
@@ -181,6 +186,8 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
   }, [moments, phone])
 
   const says = daySays(moments, me, running ? shown : isToday ? clock : null)
+  // The next thing that is yours: lit like the sun on it.
+  const upNext = isToday && !running ? moments.find((m) => m.who.includes(me) && !m.card.done && m.start > clock)?.key : undefined
   const due = away.filter((a) => a.kind === 'due').length
   const place = (along: number, across: number): CSSProperties => (phone ? { top: along, left: across } : { left: along, top: across })
   const at = (w: number, n: number): CSSProperties => (phone ? { top: 0, left: w } : { top: w, left: n })
@@ -202,7 +209,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
             <div className="mgd-tools">
               <button type="button" className="mgd-play" aria-pressed={playing} onClick={() => { if (playing) setPlaying(false); else { setPlayed((p) => p ?? 0); setPlaying(true) } }}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{playing ? 'Pause' : running ? 'Keep going' : 'Play the day'}</button>
               {running && !playing && <button type="button" className="mgd-play" onClick={() => setPlayed(null)}>{isToday ? 'Back to now' : 'Stop'}</button>}
-              <div className="mgd-skies" role="group" aria-label="The light">{SKIES.map(([s, Icon]) => <button key={s} type="button" aria-label={s} title={s} aria-pressed={sky === s} onClick={() => chooseSky(s)}><Icon aria-hidden="true" /></button>)}</div>
+              <div className="mgd-skies" role="group" aria-label="The light">{SKIES.map(([s, Icon]) => <button key={s} type="button" aria-label={s} title={s} aria-pressed={sky === s} onClick={() => chooseSky(s)}><Icon aria-hidden="true" />{sky === s && <span>{s}</span>}</button>)}</div>
               {prepared && prepared.count > 0 && <button type="button" className="mgd-play" onClick={() => setOpen({ kind: 'prep', card: prepared.card })}><Sparkles aria-hidden="true" />{prepared.count} {prepared.count === 1 ? 'note' : 'notes'} ready</button>}
             </div>
           </div>
@@ -230,7 +237,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
               {!phone && line.ticks.map((t) => <time key={t.at.getTime()} className="mgd-tick" aria-hidden="true" style={{ left: t.pos }}>{formatTimeLong(t.at).replace(':00', '')}</time>)}
               <ol className="mgd-moments">{moments.map((m, i) => {
                 const t = line.tiles[i], on = !!shown && m.start <= shown && shown < m.end, over = !!shown && m.end <= shown
-                return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
+                return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', m.key === upNext ? 'is-next' : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
                   style={{ ...place((t.a + t.b) / 2, t.mid), width: phone ? t.size : t.b - t.a, height: phone ? t.b - t.a : t.size, opacity: focus === null || m.who.includes(focus) ? undefined : 0.35 }}>
                   <button type="button" onClick={() => setOpen({ kind: 'moment', key: m.key })} aria-label={`${clockWords(m.start, m.card.hasEnd ? m.end : null)}, ${m.title}, ${m.who.map((w) => people[w]?.name).join(' and ')}${m.card.tag && m.card.tone ? `, ${m.card.tag}` : ''}${m.card.done ? ', done' : ''}${m.learned ? ', Symphony’s idea' : ''}`}>
                     <Art title={m.title} />
@@ -249,6 +256,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
     </div>
     <footer className="mgd-foot">
       {tray && <div className="mgd-tray"><KidTray key={tray.kid.id} lane={tray} now={clock} today={today} picked={picked} onPick={setPicked} onSay={onSay} busy={busy} /></div>}
+      {!tray && focus !== null && people[focus]?.kid && <div className="mgd-tray mgd-noplan"><p>{people[focus].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[focus].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}>Make one</button></div>}
       {children}
       {away.length > 0 && <button type="button" className="mgd-away" onClick={() => setOpen({ kind: 'away' })}><Archive aria-hidden="true" />{away.length} put away</button>}
     </footer>

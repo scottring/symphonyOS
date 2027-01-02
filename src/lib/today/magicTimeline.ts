@@ -102,7 +102,7 @@ function eventFor(own: LiveCard[], kidId: string, part: LiveCard, block: KidDayB
 }
 
 /** The part of the day where earned minutes are used. */
-export const isScreenTime = (b: KidDayBlock) => !b.earns && !/\bno screens?\b/i.test(b.what) && (/\bscreen time\b/i.test(b.what) || (/\bscreens?\b/i.test(b.what) && /\bearned\b/i.test(b.goal)))
+export const isScreenTime = (b: KidDayBlock) => !b.earns && !/\bno screens?\b/i.test(b.what) && (/\bscreen time\b|^screens?\b(?! (off|away|done|down))/i.test(b.what) || (/\bscreens?\b/i.test(b.what) && /\bearned\b/i.test(b.goal)))
 
 const addMinutes = (start: string, n: number) => {
   const [h, m] = start.split(':').map(Number), t = Math.min(24 * 60 - 1, h * 60 + m + n)

@@ -651,8 +651,11 @@ it.each([false,true])('beta publishes a final card only after successful complet
  await waitFor(()=>expect(finish).toBeDefined())
  expect(changeSet).not.toHaveBeenCalled()
  expect(point).not.toHaveBeenCalled()
+ // The page may draw it already; there is nothing to save yet.
+ expect(result.current.arriving?.key).toBe('bike')
  expect(result.current.messages.at(-1)?.content).toBe('')
  await act(async()=>{finish();await pending})
  expect(changeSet).toHaveBeenCalledTimes(failed?0:1)
+ expect(result.current.arriving).toBeNull()
  expect(point).not.toHaveBeenCalled()
 })

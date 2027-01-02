@@ -6,6 +6,7 @@
 // PURE. Nothing here changes or deletes anything.
 
 import type { Task } from '@/types/task'
+import type { Routine } from '@/types/actionable'
 import type { TimelineItem } from '@/types/timeline'
 import { localYmd } from '@/lib/cadence/config'
 
@@ -26,6 +27,20 @@ export function countUse(rows: readonly { entity_id: string; date: string; statu
     days.set(id, (days.get(id) ?? new Set()).add(r.date))
   }
   return new Map([...days].map(([id, d]) => [id, d.size]))
+}
+
+/** The day's routines with what is really done brought in, whatever its Today
+ *  switch says: the kids' bedtime and the dog's breakfast were switched off to
+ *  tidy the old list, and are done nearly every day. A list of steps counts
+ *  the days its steps were done. Only things with a time: the rest would
+ *  only add to what is put away. */
+export function doneAnyway(routines: readonly Routine[], use: RoutineUse): { routines: Routine[]; use: RoutineUse } {
+  if (!use || use === 'unknown') return { routines: [...routines], use }
+  const all = new Map(use)
+  for (const r of routines) if (r.parent_routine_id) all.set(r.parent_routine_id, Math.max(all.get(r.parent_routine_id) ?? 0, use.get(r.id) ?? 0))
+  const back = (r: Routine) => r.show_on_timeline === false && !r.parent_routine_id && !!r.time_of_day && (all.get(r.id) ?? 0) >= ENOUGH
+  const lists = new Set(routines.filter(back).map((r) => r.id))
+  return { use: all, routines: routines.map((r) => (back(r) || (r.parent_routine_id && lists.has(r.parent_routine_id) && r.show_on_timeline === false) ? { ...r, show_on_timeline: true } : r)) }
 }
 
 export const isRoutineItem = (i: TimelineItem) => i.type === 'routine' || i.type === 'routine-collection'

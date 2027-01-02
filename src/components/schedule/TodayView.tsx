@@ -44,6 +44,7 @@ import { TodayPicture, type TodayPictureProps } from '@/components/today-picture
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
 import { useCarriedRoutines } from '@/hooks/useCarriedRoutines'
 import { lateItems } from '@/lib/today/late'
+import { doneAnyway } from '@/lib/today/learned'
 import { useHideForToday } from '@/components/routine/useHideForToday'
 import { splitDayRoutines } from '@/lib/today/dayRoutines'
 import { deferredInRoutineIds } from '@/lib/today/deferredRoutines'
@@ -172,10 +173,19 @@ export function TodayView({
     setSchoolShownDays((m) => ({ ...m, [schoolKey]: on }))
     try { if (on) localStorage.setItem(schoolKey, '1'); else localStorage.removeItem(schoolKey) } catch { /* private window: this visit only */ }
   }
+  const [dayParams, setDayParams] = useSearchParams()
+  const liveTalk = useLiveTalk()
+  // Several days at once: a weekend, a trip, a school break (stretch.ts).
+  const stretch = liveTalk && dayParams.get('live') === '1' ? stretchFrom(dayParams.get('from'), dayParams.get('to')) : null
+  // Which routines the family still does: what the magic timeline shows,
+  // those switched off for the old Today list included.
+  const routineUse = useRoutineUse(!!liveTalk && !stretch)
+  const magicOn = !!liveTalk && !stretch
+  const learned = useMemo(() => (magicOn ? doneAnyway(routines, routineUse) : { routines, use: routineUse }), [magicOn, routines, routineUse])
   const todayInput = useMemo(() => ({
     tasks,
     events,
-    routines,
+    routines: learned.routines,
     dateInstances,
     viewedDate,
     selectedAssignee: selectedAssignees ?? [],
@@ -192,7 +202,7 @@ export function TodayView({
     eventContextOverrides: ctx.eventContextOverrides,
     getDomainForCalendar: ctx.getDomainForCalendar,
     showSchoolRoutines,
-  }), [tasks, userId, events, routines, allRoutines, dateInstances, viewedDate, selectedAssignees, hideRoutines, layers, completedLingerCutoff,
+  }), [tasks, userId, events, learned.routines, routines, allRoutines, dateInstances, viewedDate, selectedAssignees, hideRoutines, layers, completedLingerCutoff,
       currentWeekStart, weekInstances, ctx.eventNotesMap, ctx.eventContextOverrides, ctx.getDomainForCalendar, showSchoolRoutines])
 
   const data = useTodayData(todayInput)
@@ -200,7 +210,6 @@ export function TodayView({
   // occurrence carries onto Today until ticked off or skipped.
   const carriedRoutines = useCarriedRoutines(allRoutines ?? routines, data.isToday)
 
-  const [dayParams, setDayParams] = useSearchParams()
   // Tonight's dinner beside the week and weather (Scott, 2026-10-14): the
   // meal plan's, the same the kitchen wall shows; else a "Dinner: …"
   // calendar event. It opens the recipe, or the meal plan.
@@ -269,11 +278,6 @@ export function TodayView({
   const canvasActivity = useCanvasActivity()
   const { hideForToday } = useHideForToday()
   const { changeSet } = canvasActivity
-  const liveTalk = useLiveTalk()
-  // Several days at once: a weekend, a trip, a school break (stretch.ts).
-  const stretch = liveTalk && dayParams.get('live') === '1' ? stretchFrom(dayParams.get('from'), dayParams.get('to')) : null
-  // Which routines the family still does: what the magic timeline shows.
-  const routineUse = useRoutineUse(!!liveTalk && !stretch)
   const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk && !stretch)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(userId, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
@@ -382,7 +386,7 @@ export function TodayView({
         todo={withLate(sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask))}
         dinner={dinner?.title}
         magic={{
-          userId, members: familyMembers, meId, use: routineUse, tasks,
+          userId, members: familyMembers, meId, use: learned.use, tasks,
           allDay: journal.allDayEvents.flatMap((ev) => { const sp = parseSpecials(ev.title); return sp ? [] : [ev.title] }),
           prep: dayPrep ? { day: dayPrep, actions: prepActions, again: prepAgain, working: prepWorking } : null,
           onAdd: ctx.onCreateTaskParsed && (async (title, { day, time }) => {

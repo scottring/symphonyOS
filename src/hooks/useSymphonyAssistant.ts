@@ -117,6 +117,9 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
   const sending = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [toolActivity, setToolActivity] = useState<string[]>([])
+  // The change as soon as it is drawn, while the answer is still being
+  // written. Only to look at: the card to save comes when the turn succeeds.
+  const [arriving, setArriving] = useState<ChangeSet | null>(null)
   const [sessions, setSessions] = useState<ChatSession[]>([])
   const [sessionsLoading, setSessionsLoading] = useState(!!persistKey)
   const [sessionsError,setSessionsError] = useState<string|null>(null)
@@ -393,7 +396,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
         onTool: (name) => { setToolActivity((prev) => [...prev, name]); turnObserver?.tool?.(name) },
         onToolResult: (result) => turnObserver?.toolResult?.(result),
         onProposal: (items) => { pendingProposals = items },
-        onChangeSet: (set) => { pendingCard = set },
+        onChangeSet: (set) => { pendingCard = set; setArriving(set) },
         // Beta: no live page pointing while the conversation is running.
         turnId,
         onReplyFallback: (reply) => {
@@ -424,6 +427,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
         if (pendingCard) turnObserver?.changeSet?.(pendingCard)
         if (pendingProposals) turnObserver?.proposal?.(pendingProposals)
       }
+      setArriving(null)
       setMessages(prev => prev.map(m => m.id === assistantId ? {...m, content:turn.text, sources:turn.sources} : m))
       const assistantSources: AgentSourceNote[] | undefined = turn.sources
 
@@ -439,6 +443,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
       // Even when the turn throws: a stuck flag would block every later turn
       // and every switch queued behind this one.
       setLoading(false)
+      setArriving(null)
       sending.current = false
       const next = pending.current
       pending.current = null
@@ -483,7 +488,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
   }, [resetSession])
 
   return {
-    messages, loading, error, toolActivity, sendMessage, sendTurn, retryLast, resetSession, newThread, openThread,
+    messages, loading, error, toolActivity, arriving, sendMessage, sendTurn, retryLast, resetSession, newThread, openThread,
     sessions, sessionsLoading, sessionsError, reloadSessions, activeSessionId, loadSession, deleteSession,
   }
 }

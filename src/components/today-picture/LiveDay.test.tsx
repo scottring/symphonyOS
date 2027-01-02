@@ -19,7 +19,7 @@ const say = async (text: string, reply: RegExp) => {
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await screen.findByText(reply, undefined, { timeout: 3000 })
 }
-const row = (title: string) => within(screen.getByLabelText('The day')).getByText(title).closest('li')!
+const row = (title: string) => within(screen.getByLabelText('The day')).getAllByText(title).map((el) => el.closest('li')!).find((li) => !li.closest('.mt-path'))!
 
 describe('LiveDay', () => {
   it('hangs what has no time as lanterns: open one to do it', async () => {
@@ -190,6 +190,10 @@ describe('LiveDay with a kid', () => {
       await userEvent.click(screen.getByRole('button', { name: /^L?Liam/ }))
       const tray = within(screen.getByRole('region', { name: 'How Liam’s day is going' }))
       expect(tray.getByRole('status')).toHaveTextContent('20 minutes earned')
+      // The path: what was earned and why, and when it is used.
+      const path = within(tray.getByRole('list', { name: 'Liam’s path to screen time' }))
+      expect(path.getByText('Build something').closest('li')).toHaveTextContent('+20 minYou did it on your own')
+      expect(path.getByText('Screen time').closest('li')).toHaveTextContent('Use 20 min')
       await userEvent.click(tray.getByRole('button', { name: /On their own/ }))
       expect(tray.getByRole('status')).toHaveTextContent('40 minutes earned')
       expect(row('Screen time')).toHaveTextContent('40 min')
@@ -217,6 +221,20 @@ describe('LiveDay with a kid', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(/^Nothing has changed\.$/)
     rerender(<LiveDay {...props} talk={talk('Something went wrong on my end.', 'The assistant connection dropped.')} />)
     expect(screen.getByRole('alert')).toHaveTextContent('try saying it again')
+  })
+
+  it('moves as soon as a change is worked out, offers to keep it only when the answer is in, and goes back if it fails', () => {
+    const items = [{ id: 'e', type: 'task', originalTask: { id: 'e' }, title: 'Lunch', startTime: new Date(2027, 0, 5, 12), endTime: new Date(2027, 0, 5, 13), completed: false }] as unknown as TimelineItem[]
+    const arriving = { key: 'a', title: 'Tuesday', ops: [{ key: 'a-0', op: 'add', title: 'Sledding', date: '2027-01-05', time: '15:00' }] }
+    const talk = (over: object) => ({ messages: [], send: vi.fn(), fresh: vi.fn(), busy: true, error: null, ...over }) as unknown as LiveDayProps['talk']
+    const props = { viewedDate: new Date(2027, 0, 5), isToday: false, items, todo: [], onSelect: vi.fn(), onToggleDone: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+    const { rerender } = render(<LiveDay {...props} talk={talk({})} />)
+    expect(screen.queryByText('Sledding')).toBeNull()
+    rerender(<LiveDay {...props} talk={talk({ arriving })} />)
+    expect(screen.getAllByText('Sledding').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
+    rerender(<LiveDay {...props} talk={talk({ busy: false, error: 'The assistant connection dropped.' })} />)
+    expect(screen.queryByText('Sledding')).toBeNull()
   })
 
   it('measures itself when the day arrives after it opens', () => {

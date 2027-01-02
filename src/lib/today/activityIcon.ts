@@ -55,6 +55,7 @@ const PLAIN: readonly Row[] = [
   [/\b(medicine|meds|dose|prescription|pharmacy|refill|vitamins?)\b/i, '💊', RED],
   [/\b(injection|vaccine|flu shot)\b/i, '💉', TEAL],
   [/\b(doctor|dr|clinic|hospital|neurology|mri|acupuncture|checkup|check-up|therap(y|ist)|ultrasound)\b/i, '🩺', TEAL],
+  [/\b(wake|waking|wake-up)\b/i, '🌅', ORANGE],
   [/\b(bed|bedtime|sleep|nap|lights out)\b/i, '🛏️', VIOLET],
   [/\b(pajamas|pjs)\b/i, '🌙', VIOLET],
   [/\b(screens?|tv|youtube)\b/i, '📺', VIOLET],
@@ -121,5 +122,7 @@ const firstSaid = (rows: readonly Row[], title: string): ActivityIcon | undefine
 }
 
 export function activityIcon(title: string): ActivityIcon {
+  // "My choice, no screens" is not screen time.
+  title = title.replace(/,?\s*\bno screens?\b/i, '')
   return firstSaid(PLAIN, title) ?? firstSaid(LOOSE, title) ?? OTHER
 }

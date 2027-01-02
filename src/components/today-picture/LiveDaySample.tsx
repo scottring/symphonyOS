@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import type { TimelineItem } from '@/types/timeline'
 import type { ChatMessage } from '@/types/chat'
-import type { ChangeOp } from '@/lib/canvas/changeCard'
+import type { ChangeOp, ChangeSet } from '@/lib/canvas/changeCard'
 import type { LiveKidDay } from '@/lib/today/liveKids'
 import type { KidDay } from '@/lib/kids/kidDay'
 import { samplePrep } from './sampleActions'
@@ -88,6 +88,7 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   const { setChangeSet } = useCanvasActivity()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [busy, setBusy] = useState(false)
+  const [arriving, setArriving] = useState<ChangeSet | null>(null)
   const n = useRef(0)
   const [ticked, setTicked] = useState<string[]>([])
   const [marks, setMarks] = useState(walk ? walkPlan.marks : liam.plan!.marks)
@@ -99,14 +100,16 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
   return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} magic={family && !walk ? { ...sampleMagic, prep: prepOf } : walk ? sampleMagic : { ...sampleMagic, members: sampleMagic.members.slice(0, 2), prep: prepOf }} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={timed} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo.toLowerCase()] : [])}
     onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
-    talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
+    talk={{ messages, busy, arriving, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
       add('user', text); setBusy(true)
       setTimeout(() => {
         const script = several?.steps ?? (walk ? walkSteps : family ? kidSteps : steps)
         const s = script[n.current++ % script.length]
-        setChangeSet({ key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) })
-        add('assistant', s.say); setBusy(false)
-      }, 500)
+        const set = { key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) }
+        // As the real one does: the page moves first, the words come after.
+        setArriving(set)
+        setTimeout(() => { setArriving(null); setChangeSet(set); add('assistant', s.say); setBusy(false) }, window.location.search.includes('slow') ? 4000 : 300)
+      }, 300)
     } }} /></SampleActions>
 }
 
