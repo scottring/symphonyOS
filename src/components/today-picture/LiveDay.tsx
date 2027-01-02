@@ -4,10 +4,8 @@
 // day drawn as pictures on the left, the conversation on the right, and the
 // pictures move as the draft changes. Nothing is saved until Save.
 
-import { TaskCheckbox } from '@/components/schedule/TaskCheckbox'
-import { lateWords } from '@/lib/today/late'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUp, ChevronLeft, ChevronRight, Mic, Square, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Mic, Sparkles, Square, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
@@ -19,7 +17,8 @@ import { saidRain } from '@/lib/today/magicTimeline'
 import { localYmd } from '@/lib/cadence/config'
 import { useHandsFree } from '@/hooks/useHandsFree'
 import { ChatMessage } from '@/components/chat/ChatMessage'
-import { MagicTimeline } from './MagicTimeline'
+import { MagicDay } from './MagicDay'
+import { useMagicDay, type MagicInput } from './useMagicDay'
 import { hotDay, RangeSwitch, StretchDays } from './StretchDays'
 import { DictationMicButton } from '@/components/common/DictationMicButton'
 import '@/styles/live-day.css'
@@ -33,8 +32,8 @@ export interface LiveDayProps {
   dinner?: string | null
   /** The calendar has not answered, so the day may be missing things. */
   calendarNote?: string | null
-  /** What was prepared ahead for the day (DayPrepCard.tsx). */
-  prep?: ReactNode
+  /** The family, what they do and what was prepared: what the day is drawn from (useMagicDay.ts). */
+  magic?: MagicInput
   whoOf?: (item: TimelineItem) => readonly string[]
   /** The controls on a card (CardActions.tsx). */
   actionsFor?: (item: TimelineItem) => ReactNode
@@ -55,6 +54,9 @@ export interface LiveDayProps {
 const STARTERS = ['What does the day look like?', 'Help me fit something in', 'What can wait?']
 const WEEKEND_STARTERS = ['What’s already planned?', 'Give me one idea for the open time', 'Keep one evening quiet']
 const LONGER_STARTERS = ['What’s already planned?', 'We’re going away', 'What needs doing before then?']
+const QUOTE = 190
+/** A reply as one plain line: no marks, lists or web addresses. */
+const plainWords = (s: string) => s.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/^[#>\-*\d. ]+(?=\S)/gm, '').replace(/[*_`]{1,3}/g, '').replace(/\s+/g, ' ').trim()
 const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 
@@ -68,7 +70,7 @@ function dayStarters(kids: readonly LiveKidDay[], isToday: boolean): string[] {
   return isToday ? ['We’re running half an hour late', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`] : ['What does the day look like?', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`]
 }
 
-export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, prep, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onToggleDone, onDateChange, onClose, talk }: LiveDayProps) {
+export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, magic, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onToggleDone, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
 
   // Each version of the draft, so Undo steps back one change at a time.
@@ -79,7 +81,8 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const earlier = drafts.at(-1)?.key === changeSet?.key ? drafts.at(-2) : top
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
-  const day = useMemo(() => buildLiveDay({ day: viewedDate, items, todo, set: changeSet, whoOf, before, today: localYmd(new Date()) }), [viewedDate, items, todo, changeSet, whoOf, before])
+  const drawn = useMagicDay({ viewedDate, isToday, items, todo, ops: changeSet?.ops ?? NO_OPS, magic, kids })
+  const day = useMemo(() => buildLiveDay({ day: viewedDate, items: drawn.items, todo: drawn.todo, set: changeSet, whoOf, before, today: localYmd(new Date()) }), [viewedDate, drawn.items, drawn.todo, changeSet, whoOf, before])
   const stretch = several?.stretch
   const savedDays = several?.saved ?? NONE
   const today = localYmd(new Date())
@@ -98,20 +101,6 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const firstDay = stretch?.from ?? localYmd(viewedDate)
   const also = view ? view.also : day.also
   const kidNotes = view ? view.kids : day.kids
-
-  const byId = useMemo(() => new Map([...todo, ...items].map((i) => [i.id, i])), [todo, items])
-  const lateOf = (id: string) => { const t = isToday ? byId.get(id)?.originalTask : undefined; return t && !t.completed ? lateWords(t, viewedDate) : null }
-  // A ticked row keeps its place: a list that closes up puts the next row under the finger.
-  const tick = (l: { itemId?: string; title: string; tag?: string }) => {
-    const item = l.itemId && !l.tag ? byId.get(l.itemId) : undefined
-    if (!onToggleDone || !item || (item.type !== 'task' && item.type !== 'routine')) return <span className="ld-tick" />
-    return <span className="ld-tick"><TaskCheckbox shape="circle" completed={item.completed} onToggleComplete={() => onToggleDone(item)} onToggleWaiting={() => {}}
-      label={`Mark ${l.title} ${item.completed ? 'not done' : 'done'}`} /></span>
-  }
-  const actions = (id: string | undefined, drafted: boolean) => {
-    const item = id && !drafted ? byId.get(id) : undefined
-    return item && actionsFor?.(item)
-  }
 
   const saving = changeSet?.state === 'saving'
   const stuck = changeSet?.state === 'partial' && !changeSet.recoverable
@@ -168,6 +157,86 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const talkBox = useRef<HTMLDivElement>(null)
   useEffect(() => { talkBox.current?.scrollTo?.({ top: talkBox.current.scrollHeight }) }, [said.length, talk.busy])
 
+  const trouble = refused ? `Nothing has changed.${changeSet ? ' What you drew is still here, and you can keep it.' : ''}` : 'That didn’t go through. Nothing has changed; try saying it again.'
+  const [reading, setReading] = useState(false)
+  const range = onRange && <RangeSwitch mode={mode} from={stretch?.from} to={stretch?.to} locked={!!changeSet}
+            onDay={() => onRange({ day: firstDay })} onWeekend={() => onRange(weekendOf(firstDay, today))} onLonger={() => onRange({ from: firstDay, to: shiftYmd(firstDay, 6) })}
+            onDates={(from, to) => { const next = stretchFrom(from, to) ?? (from !== stretch?.from && stretchFrom(from, shiftYmd(from, lengthOf(stretch!) - 1))); if (next) onRange(next) }} />
+  const beside = <>
+          {kidNotes.map((k) => <section key={k.key} className="ld-loose ld-kidnote" aria-label={k.title}>
+            <h2>{k.title}</h2>
+            <ul>{k.lines.map((l) => <li key={l}>{l}</li>)}</ul>
+            {k.hidden && <p>Only for you. They never see this.</p>}
+          </section>)}
+          {also.length > 0 && <section className="ld-loose" aria-label="Also changing">
+            <h2>Also changing</h2>
+            <ul>{also.map((a) => <li key={a.key} className="is-changed"><span>{a.title}</span><span className="ld-tag">{a.where}</span></li>)}</ul>
+          </section>}
+  </>
+  const spoken = <div className="ld-words" ref={talkBox} aria-live="polite">
+          {said.length === 0 && !talk.busy && <div className="ld-start">
+            <p>{mode === 'day' ? 'Tell me about the day. It changes' : mode === 'weekend' ? 'Tell me what you’d like the weekend to be. It changes' : 'Tell me about these days: a trip, a break, or just time off. They change'} as we talk, and nothing is saved until you say so.</p>
+            {(mode === 'day' ? dayStarters(kids, firstDay === today) : mode === 'weekend' ? WEEKEND_STARTERS : LONGER_STARTERS).map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
+          </div>}
+          {said.map((m) => <ChatMessage key={m.id} message={m} onSourceClick={talk.onSourceClick} />)}
+          {talk.busy && <p className="ld-wait" role="status">Thinking…</p>}
+          {talk.error && !talk.busy && <p className="ld-error" role="alert">{trouble}</p>}
+        </div>
+  const toSay = words4kid && <section className="ld-sayto" aria-live="polite" aria-label={`Say to ${words4kid.name}`}>
+          <p>Say to {words4kid.name}</p>
+          <h2>{words4kid.words}</h2>
+          <button type="button" onClick={() => setPutAway(answer!.id)}>Done</button>
+        </section>
+
+  if (!view) {
+    const last = said.at(-1)?.role === 'assistant' ? said.at(-1)!.content.trim() : ''
+    const heard = said.filter((m) => m.role === 'user').at(-1)?.content.trim()
+    const quote = talk.busy ? (heard ? `“${heard}” One moment…` : 'One moment…') : last ? plainWords(last) : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
+    const long = quote.length > QUOTE
+    return <div className="ld is-magic" data-testid="live-day">
+      <main aria-label="The day">
+        {toSay}
+        <MagicDay key={firstDay} {...drawn.page(day)} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={changeSet?.ops ?? NO_OPS}
+          note={calendarNote} kicker={[...(magic?.allDay ?? []), ...(dinner ? [`${dinner} for dinner`] : [])]} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
+          onSay={say} busy={talk.busy || saving}
+          sheet={drawn.sheet(day, { actionsFor, onSelect, onToggleDone })}
+          nav={<><button type="button" onClick={onClose}><ChevronLeft aria-hidden="true" />Today page</button><span>
+            <button type="button" onClick={() => page(-1)} disabled={!!changeSet} aria-label="Previous day"><ChevronLeft aria-hidden="true" /></button>
+            <button type="button" onClick={() => page(1)} disabled={!!changeSet} aria-label="Next day"><ChevronRight aria-hidden="true" /></button></span></>}>
+          <span className="sr-only" role="status">{state}</span>
+          {(also.length > 0 || kidNotes.length > 0) && <details className="mgd-also"><summary>{changeSet ? 'What else changes' : 'More about this day'} ({also.length + kidNotes.length})</summary>{beside}</details>}
+          {changeSet?.message && <p className="mgd-error" role="alert">{changeSet.message}</p>}
+          <div className="mgd-reply">
+            <p className="mgd-quote" aria-live="polite"><Sparkles aria-hidden="true" /><span>{long ? `${quote.slice(0, quote.lastIndexOf(' ', QUOTE))}…` : quote}</span></p>
+            {(long || said.length > 2) && <button type="button" className="mgd-all" onClick={() => setReading(true)}>{long ? 'Read it all' : 'Our talk'}</button>}
+            {(changeSet || (saved && receipt?.undoable)) && <div className="mgd-actions">
+              {changeSet && <button type="button" className="is-keep" disabled={!canSave} onClick={() => void approveChangeSet()}><Check aria-hidden="true" />{saving ? 'Saving…' : changeSet.recoverable ? 'Check save' : 'Keep it'}</button>}
+              <button type="button" onClick={stepBack} disabled={saving || talk.busy}><Undo2 aria-hidden="true" />Undo</button>
+              {drafts.length > 1 && <button type="button" onClick={dismissChangeSet} disabled={saving || talk.busy}>Start over</button>}
+            </div>}
+          </div>
+          {talk.error && !talk.busy && <p className="mgd-error" role="alert">{trouble}</p>}
+          {micNote && <p className="mgd-hint" role="status">{micNote}</p>}
+          <form className="mgd-write" onSubmit={submit}>
+            {mic.supported ? <button type="button" className="mgd-mic" aria-pressed={mic.listening} aria-label={mic.listening ? 'Stop listening' : 'Start talking'} onClick={() => (mic.listening ? mic.stop() : mic.start())}>{mic.listening ? <Square aria-hidden="true" /> : <Mic aria-hidden="true" />}</button>
+              : <DictationMicButton className="mgd-mic" title="Speak" onTranscript={(t) => setWords((w) => (w ? `${w} ${t}` : t))} />}
+            <label htmlFor="ld-say" className="sr-only">Talk to Symphony</label>
+            <input id="ld-say" value={mic.listening && mic.live ? mic.live : words} readOnly={mic.listening && !!mic.live} autoComplete="off" placeholder={mic.listening ? 'Listening. A pause sends it.' : 'What should we change?'} onChange={(e) => setWords(e.target.value)} />
+            <button type="submit" className="mgd-send" disabled={!words.trim() || talk.busy || saving} aria-label="Send"><ArrowUp aria-hidden="true" /></button>
+          </form>
+          <div className="mgd-under">
+            {changeSet && !saving && forTablet.length > 0 && <p className="mgd-hint">Keep it also puts {forTablet.join(' and ')} changes on their tablet.</p>}
+            {said.length === 0 && !changeSet && dayStarters(kids, firstDay === today).slice(0, 2).map((s) => <button key={s} type="button" disabled={talk.busy} onClick={() => say(s)}>{s}</button>)}
+            {onRange && !changeSet && <><button type="button" onClick={() => onRange(weekendOf(firstDay, today))}>Weekend</button><button type="button" onClick={() => onRange({ from: firstDay, to: shiftYmd(firstDay, 6) })}>Longer</button></>}
+          </div>
+        </MagicDay>
+      </main>
+      {reading && <div className="ld-reading" role="dialog" aria-modal="true" aria-label="Our talk" onKeyDown={(e) => { if (e.key === 'Escape') setReading(false) }} onClick={(e) => { if (e.target === e.currentTarget) setReading(false) }}>
+        <section className="ld-talk"><header><h2>Our talk</h2><button type="button" onClick={talk.fresh} disabled={talk.busy}>New talk</button><button type="button" autoFocus aria-label="Close" onClick={() => setReading(false)}><X size={20} aria-hidden="true" /></button></header>{spoken}</section>
+      </div>}
+    </div>
+  }
+
   return (
     <div className="ld" data-testid="live-day">
       <div className="ld-grid">
@@ -189,58 +258,19 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
             <span className={`ld-state${saved ? ' is-saved' : ''}`} role="status">{state}</span>
           </div>
         </header>
-        {words4kid && <section className="ld-sayto" aria-live="polite" aria-label={`Say to ${words4kid.name}`}>
-          <p>Say to {words4kid.name}</p>
-          <h2>{words4kid.words}</h2>
-          <button type="button" onClick={() => setPutAway(answer!.id)}>Done</button>
-        </section>}
+        {toSay}
         <div className="ld-body">
-          {onRange && <RangeSwitch mode={mode} from={stretch?.from} to={stretch?.to} locked={!!changeSet}
-            onDay={() => onRange({ day: firstDay })} onWeekend={() => onRange(weekendOf(firstDay, today))} onLonger={() => onRange({ from: firstDay, to: shiftYmd(firstDay, 6) })}
-            onDates={(from, to) => { const next = stretchFrom(from, to) ?? (from !== stretch?.from && stretchFrom(from, shiftYmd(from, lengthOf(stretch!) - 1))); if (next) onRange(next) }} />}
+          {range}
           {calendarNote && <p className="ld-quiet">{calendarNote}</p>}
           {view && <StretchDays view={view} hot={changedDay} draft={changeSet?.key} onSelect={onSelect} onOpenDay={(d) => onRange?.({ day: localYmd(d) })} />}
-          {!view && <>
-          {day.rows.length === 0 && !kids.some((kid) => kid.plan?.blocks.length) && !calendarNote && <p className="ld-quiet">Nothing has a time yet. The whole day is open.</p>}
-          <MagicTimeline key={firstDay} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={changeSet?.ops ?? NO_OPS} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
-            actionsFor={actions} onSelect={onSelect} onHot={(el) => { hot.current = el }} onSay={say} busy={talk.busy || saving} />
-          {prep && <div className="ld-prep">{prep}</div>}
-          {day.loose.length > 0 && <section className="ld-loose" aria-label="Any time">
-            <h2>Any time</h2>
-            <ul>{day.loose.map((l) => <li key={l.key} className={`${l.tag ? 'is-changed' : ''}${l.done ? ' is-done' : ''}`}>
-              {onToggleDone && tick(l)}
-              {l.itemId ? <button type="button" onClick={() => onSelect(l.itemId!)}><span className="ld-loose-name">{l.title}</span>{!l.tag && lateOf(l.itemId) && <small className="tp-late" style={{ display: 'block' }}>{lateOf(l.itemId)}</small>}</button> : <span>{l.title}</span>}
-              {l.tag ? <span className="ld-tag">{l.tag}</span> : <div className="ld-side">{actions(l.itemId, false)}</div>}
-            </li>)}</ul>
-          </section>}
-          </>}
-          {kidNotes.map((k) => <section key={k.key} className="ld-loose ld-kidnote" aria-label={k.title}>
-            <h2>{k.title}</h2>
-            <ul>{k.lines.map((l) => <li key={l}>{l}</li>)}</ul>
-            {k.hidden && <p>Only for you. They never see this.</p>}
-          </section>)}
-          {also.length > 0 && <section className="ld-loose" aria-label="Also changing">
-            <h2>Also changing</h2>
-            <ul>{also.map((a) => <li key={a.key} className="is-changed"><span>{a.title}</span><span className="ld-tag">{a.where}</span></li>)}</ul>
-          </section>}
-          {!view && dinner && <p className="ld-dinner"><b>Dinner</b> {dinner}</p>}
+          {beside}
         </div>
       </main>
 
       <aside className="ld-talk" aria-label="Conversation">
         <header><img src="/symphony-icon-192.png" alt="" /><h2>Symphony</h2>
           {said.length > 0 && <button type="button" onClick={talk.fresh} disabled={talk.busy}>New talk</button>}</header>
-        <div className="ld-words" ref={talkBox} aria-live="polite">
-          {said.length === 0 && !talk.busy && <div className="ld-start">
-            <p>{mode === 'day' ? 'Tell me about the day. It changes' : mode === 'weekend' ? 'Tell me what you’d like the weekend to be. It changes' : 'Tell me about these days: a trip, a break, or just time off. They change'} as we talk, and nothing is saved until you say so.</p>
-            {(mode === 'day' ? dayStarters(kids, firstDay === today) : mode === 'weekend' ? WEEKEND_STARTERS : LONGER_STARTERS).map((s) => <button key={s} type="button" onClick={() => say(s)}>{s}</button>)}
-          </div>}
-          {said.map((m) => <ChatMessage key={m.id} message={m} onSourceClick={talk.onSourceClick} />)}
-          {talk.busy && <p className="ld-wait" role="status">Thinking…</p>}
-          {talk.error && !talk.busy && <p className="ld-error" role="alert">{refused
-            ? `Nothing has changed.${changeSet ? ' What you drew is still here, and you can save it.' : ''}`
-            : 'That didn’t go through. Nothing has changed; try saying it again.'}</p>}
-        </div>
+        {spoken}
         <footer>
           {changeSet?.message && <p className="ld-error" role="alert">{changeSet.message}</p>}
           {(changeSet || (saved && receipt?.undoable)) && <div className="ld-actions">

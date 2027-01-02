@@ -61,21 +61,8 @@
 .is-done .ld-title { text-decoration: line-through; text-decoration-thickness: 1px; }
 .ld-gap { color: var(--soft); font-size: 15px; border-left: 2px dashed #b8cec7; margin-left: 16px; padding: 7px 14px; }
 .ld-quiet { color: var(--soft); font-size: 17px; margin: 0 0 14px; }
-.ld-loose { margin: 16px 0 0 92px; }
-.ld-loose h2 { margin: 0 0 6px; font: 600 20px/1.2 var(--font-family-display); }
-.ld-loose ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
-.ld-loose li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; min-height: 46px; border-bottom: 1px solid var(--rule); }
-.ld .ld-loose li > button { padding: 8px 0; text-align: left; font-weight: 500; color: inherit; flex: 1 1 180px; }
 .ld-tick { flex: none; width: 28px; display: grid; place-items: center; }
-.ld-loose .ld-tick button, .ld-loose .ld-tick button * { color: #fff; }
-.ld-loose li:has(.ld-tick) { column-gap: 8px; row-gap: 0; }
-.ld-loose li:has(.ld-tick) > button { flex-basis: calc(100% - 340px); min-width: 170px; }
 /* Too narrow for one line: the controls go under the title, in line with it. */
-@container ld ((max-width: 620px) or ((min-width: 860px) and (max-width: 1080px))) { .ld-loose li:has(.ld-tick) > button { flex-basis: calc(100% - 40px); } .ld-loose .ld-tick ~ .ld-side { margin-left: 30px; } .ld-loose .ld-tick ~ .ld-tag { margin-left: 36px; } }
-.ld-loose .is-done .ld-loose-name { text-decoration: line-through; text-decoration-thickness: 1px; }
-.ld-loose .ld-tag { margin: 0; flex: none; max-width: 50%; }
-.ld-dinner { margin: 18px 0 0 92px; font-size: 16px; }
-.ld-dinner b { color: var(--jade); margin-right: 6px; }
 
 .ld-talk { display: flex; flex-direction: column; min-height: 0; background: #fff; border-left: 1px solid var(--rule); }
 .ld-talk > header { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid #edf0ec; min-height: 65px; }
@@ -106,9 +93,7 @@
   .ld-time { text-align: left; padding: 0; }
   .is-open .ld-time { display: none; }
   .ld-gap { margin-left: 4px; }
-  .ld-loose, .ld-dinner { margin-left: 0; }
   .ld-pic img { width: calc(var(--w) * 1.7); }
-  .ld-loose { max-width: 760px; }
 }
 
 @container ld (max-width: 859px) {
@@ -126,7 +111,6 @@
   .ld-time { text-align: left; padding: 0; }
   .is-open .ld-time { display: none; }
   .ld-gap { margin-left: 4px; }
-  .ld-loose, .ld-dinner { margin-left: 0; }
 }
 @container ld (max-width: 1239px) { .ld-pic img { width: calc(var(--w) * 1.55); } }
 @container ld (max-width: 520px) { .ld-pic img { width: calc(var(--w) * 1.55); } }

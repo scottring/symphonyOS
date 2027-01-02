@@ -6,7 +6,8 @@ import type { LiveKidDay } from '@/lib/today/liveKids'
 import type { KidDay } from '@/lib/kids/kidDay'
 import { samplePrep } from './sampleActions'
 import { CanvasActivityProvider, useCanvasActivity } from '@/contexts/CanvasActivityContext'
-import { DayPrepCard } from './DayPrepCard'
+import type { MagicInput } from './useMagicDay'
+import type { FamilyMember } from '@/types/family'
 import { CardActions } from './CardActions'
 import { SampleActions, sampleOriginal } from './sampleActions'
 import { LiveDay } from './LiveDay'
@@ -75,6 +76,10 @@ const walkSteps: typeof steps = [
   { say: 'Liam earned 20 minutes on the way out. That gives him screen time from 5:00 to 5:20. The walk home is still open.', ops: [walkStep(true)] },
 ]
 
+const person = (id: string, name: string, color: string, role_label: string, display_order: number) => ({ id, name, color, role_label, display_order, initials: name[0], member_type: 'core', is_full_user: role_label === 'parent' }) as FamilyMember
+const sampleMagic: MagicInput = { userId: 'sample', meId: 'me', use: 'unknown', tasks: [], members: [person('ana-p', 'Dana', 'purple', 'parent', 0), person('me', 'You', 'blue', 'parent', 1), person('mia', 'Mia', 'orange', 'family', 2), person('liam', 'Liam', 'teal', 'family', 3)], onAdd: async () => true }
+const prepOf: MagicInput['prep'] = { day: samplePrep, actions: { userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true } }
+
 type Days = keyof typeof sampleStretch
 function Sample({ family, days }: { family: boolean; days?: Days }) {
   const walk = family && window.location.search.includes('walk')
@@ -91,7 +96,7 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
     walk ? { ...mia, plan: { ...walkPlan, blocks: [walkBlocks[0], walkBlocks[4]] } } : mia,
   ]
   const add = (role: ChatMessage['role'], content: string) => setMessages((m) => [...m, { id: crypto.randomUUID(), role, content, timestamp: new Date(), ...(role === 'assistant' && !walk ? { sources: [{ id: 'n1', title: 'Skating lessons, winter term' }, { id: 'n2', title: 'Family week' }] } : {}) }])
-  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} prep={!walk && <DayPrepCard open prep={samplePrep} actions={{ userId: 'sample', ymd: 'sample-live', items, onOpen: () => {}, onTalk: () => {}, onAdd: async () => true }} />} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={timed} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo] : [])}
+  return <SampleActions><LiveDay several={several?.several} onRange={family ? undefined : () => {}} kids={family ? kids : undefined} magic={family && !walk ? { ...sampleMagic, prep: prepOf } : walk ? sampleMagic : { ...sampleMagic, members: sampleMagic.members.slice(0, 2), prep: prepOf }} actionsFor={(i) => <CardActions item={i} people={i.assignedTo ? [i.assignedTo] : []} day={day} onOpen={() => {}} />} viewedDate={day} isToday={false} items={timed} todo={todo.map((i) => (ticked.includes(i.id) ? { ...i, completed: !i.completed } : i))} dinner="Soup and grilled cheese" whoOf={(i) => (i.assignedTo ? [i.assignedTo.toLowerCase()] : [])}
     onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
     talk={{ messages, busy, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {

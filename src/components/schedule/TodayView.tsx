@@ -38,6 +38,7 @@ import { LiveStretch } from '@/components/today-picture/LiveStretch'
 import { stretchFrom, type Stretch } from '@/lib/today/stretch'
 import { calendarDinner } from '@/lib/today/savedDays'
 import { useLiveKids } from '@/hooks/useLiveKids'
+import { useRoutineUse } from '@/hooks/useRoutineUse'
 import { useLiveTalk } from '@/contexts/LiveTalkContext'
 import { TodayPicture, type TodayPictureProps } from '@/components/today-picture/TodayPicture'
 import { TodayCarriedRoutines } from './TodayCarriedRoutines'
@@ -271,6 +272,8 @@ export function TodayView({
   const liveTalk = useLiveTalk()
   // Several days at once: a weekend, a trip, a school break (stretch.ts).
   const stretch = liveTalk && dayParams.get('live') === '1' ? stretchFrom(dayParams.get('from'), dayParams.get('to')) : null
+  // Which routines the family still does: what the magic timeline shows.
+  const routineUse = useRoutineUse(!!liveTalk && !stretch)
   const liveKids = useLiveKids(familyMembers, localYmd(viewedDate), !!liveTalk && !stretch)
   const { prep: dayPrep, again: prepAgain, working: prepWorking } = useDayPrep(userId, viewedDate, !calendarLoading && !calendarFetching)
   useTodayOpensOn(userId, meId)
@@ -378,7 +381,16 @@ export function TodayView({
         items={[...routineSplit.grid, ...routineSplit.quiet].filter((i) => !i.originalRoutine?.background)}
         todo={withLate(sections.flatMap((k) => [...(focusWork.active[k] ?? []), ...(focusWork.completed[k] ?? [])]).filter((i) => !i.isSubtask))}
         dinner={dinner?.title}
-        prep={dayPrep && <DayPrepCard key={viewedDate.toDateString()} prep={dayPrep} open actions={prepActions} again={prepAgain} working={prepWorking} />}
+        magic={{
+          userId, members: familyMembers, meId, use: routineUse, tasks,
+          allDay: journal.allDayEvents.flatMap((ev) => { const sp = parseSpecials(ev.title); return sp ? [] : [ev.title] }),
+          prep: dayPrep ? { day: dayPrep, actions: prepActions, again: prepAgain, working: prepWorking } : null,
+          onAdd: ctx.onCreateTaskParsed && (async (title, { day, time }) => {
+            const [h, m] = (time ?? '0:0').split(':').map(Number)
+            const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m)
+            return (await ctx.onCreateTaskParsed!({ title, scheduledFor: at, isAllDay: !time })) !== false
+          }),
+        }}
         calendarNote={calendarNote} onRange={setRange}
         kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onToggleDone={toggleDayItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
     )

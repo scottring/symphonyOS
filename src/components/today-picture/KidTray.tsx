@@ -1,4 +1,4 @@
-// How the kid's day is going (MagicTimeline.tsx): one question at a time, and
+// How the kid's day is going (MagicDay.tsx): one question at a time, and
 // the screen time it comes to. A tap is saved at once. Nothing takes minutes
 // away: a hard hour is none, and the next one starts fresh.
 
@@ -9,6 +9,7 @@ import { formatTimeLong } from '@/lib/timeUtils'
 import { dealMinutes, OUTCOMES, OUTCOME_NAMES, type DealOutcome } from '@/lib/kids/kidDeals'
 import { dealsToClose, kidMinutes, partToMark, type KidLane } from '@/lib/today/magicTimeline'
 import { Bricks } from './Bricks'
+import '@/styles/kid-tray.css'
 
 const NAMES: Record<KidMark, string> = { 0: 'Hard hour', 10: 'With help', 20: 'On their own' }
 

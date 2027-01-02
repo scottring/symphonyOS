@@ -1,0 +1,21 @@
+/* How a child's day is going (KidTray.tsx). */
+.mgd-tray { container: tray / inline-size; }
+.mt-tray { --kid: #494779; padding: 6px 12px; }
+.mt-sum { display: flex; align-items: center; gap: 12px 18px; }
+.mt-sum > div { display: flex; align-items: center; gap: 10px 16px; flex: 1; flex-wrap: wrap; }
+.mt-sum p { margin: 0; font-size: 14px; font-weight: 500; }
+.mt-bricks { flex: none; display: flex; gap: 4px; margin-top: 3px; }
+.mt-bricks i { display: block; position: relative; width: 16px; height: 10px; border-radius: 2px; background: var(--b, #c1c6d9); }
+.mt-bricks i::before { content: ''; position: absolute; inset: -3px 18% auto; height: 4px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, var(--b, #c1c6d9) 38%, transparent 38% 62%, var(--b, #c1c6d9) 62%); }
+.mt-sum .is-tray { flex: 1 1 130px; gap: 3px; max-width: 264px; }
+.mt-sum .is-tray i { flex: 1; height: 12px; }
+.mt-until { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--kid); }
+.ld.is-magic .mgd .mt-sum > button { font-size: 14px; font-weight: 600; min-height: 44px; padding: 6px; color: #0b5f54; }
+.mt-ask { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(360px, 1.45fr); align-items: center; gap: 8px 16px; padding-top: 8px; margin-top: 8px; border-top: 1px solid #1b304124; }
+.ld.is-magic .mgd .mt-ask h3 { font: 600 19px/1.15 var(--font-family-display); text-wrap: balance; }
+.mt-ask > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ld.is-magic .mgd .mt-ask button { min-height: 46px; padding: 6px 4px; text-align: center; background: #e9efe9; line-height: 1.15; font-size: 15px; font-weight: 600; border-radius: 10px; }
+.ld.is-magic .mgd .mt-ask button:hover { background: #d9eae2; }
+.ld.is-magic .mgd .mt-ask button[aria-pressed=true] { background: #0b5f54; color: #fff; }
+.mt-ask small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; }
+@container tray (max-width: 600px) { .mt-ask { grid-template-columns: minmax(0, 1fr); } .mt-sum { flex-wrap: wrap; } }
