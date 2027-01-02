@@ -328,14 +328,15 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
 
   /** One turn, with the server's verdict on what it did (turnOutcome.ts).
    *  Voice reads the outcome; the typed bar reads the text. */
-  const sendTurn = useCallback(async (text: string, attachment?: ChatAttachment, opts?: { turnId?: string; retry?: boolean }): Promise<{ text: string; outcome: TurnOutcome; error: string | null } | undefined> => {
+  const sendTurn = useCallback(async (text: string, attachment?: ChatAttachment, opts?: { turnId?: string; retry?: boolean; local?: AgentTurnResult }): Promise<{ text: string; outcome: TurnOutcome; error: string | null } | undefined> => {
     if ((!text.trim() && !attachment) || sending.current) return
     sending.current = true
     setLoading(true)
     try {
       // Resolve approval/Undo before starting a planner turn: turnStarted clears
       // the prior Undo receipt. These actions own their existing canvas receipt.
-      const localTurn = attachment ? null : await resolveAction?.(text)
+      // `local`: the page already read it (plainEntry.ts), so nothing is asked of the AI.
+      const localTurn = opts?.local ?? (attachment ? null : await resolveAction?.(text))
       const turnId = opts?.turnId ?? crypto.randomUUID()
       const retry = !!opts?.retry
       // A retry tells the same card again: it was taken for the first try.
@@ -456,7 +457,7 @@ export function useSymphonyAssistant(options?: UseSymphonyAssistantOptions) {
     }
   }, [surface, resolveAction, onPlanSaved, onWorkspace, workspaceContext, messages, onMutate, taskContext, sessionContext, liveDay, getCurrentUserMember, persistTurn, turnObserver, resetSession, newThread, openThread, startFreshThread])
 
-  const sendMessage = useCallback(async (text: string, attachment?: ChatAttachment, opts?: { turnId?: string; retry?: boolean }) => (await sendTurn(text, attachment, opts))?.text, [sendTurn])
+  const sendMessage = useCallback(async (text: string, attachment?: ChatAttachment, opts?: { turnId?: string; retry?: boolean; local?: AgentTurnResult }) => (await sendTurn(text, attachment, opts))?.text, [sendTurn])
 
   /** Send the last message again with the same turn id. */
   const retryLast = useCallback(async () => {

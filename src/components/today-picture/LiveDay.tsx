@@ -18,6 +18,8 @@ import type { Moment } from '@/lib/today/magicDay'
 import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
 import { ideasIn, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
 import { saidRain } from '@/lib/today/magicTimeline'
+import { readPlain, type PlainThing } from '@/lib/today/plainEntry'
+import { routineIdOfRow } from '@/components/schedule/todayPreview'
 import { localYmd } from '@/lib/cadence/config'
 import { useHandsFree } from '@/hooks/useHandsFree'
 import { ChatMessage } from '@/components/chat/ChatMessage'
@@ -67,6 +69,21 @@ const NONE: readonly SavedDay[] = []
 const shift = (d: Date, by: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + by)
 
 const NO_KIDS: readonly LiveKidDay[] = []
+
+/** What is on the day, as the plain-entry reader names it (plainEntry.ts). Steps, meals from the plan and
+ *  routine sets stay with Symphony. `kid`: someone with an hour-by-hour day is on it. */
+function plainThings(items: readonly TimelineItem[], kid: (item: TimelineItem) => boolean): PlainThing[] {
+  return items.flatMap((i): PlainThing[] => {
+    const at = { title: i.title, start: i.startTime, end: i.endTime, ...(kid(i) ? { kid: true } : {}) }
+    if (i.type === 'task') return i.isSubtask ? [] : [{ kind: 'task', id: i.id.replace(/^task-/, ''), ...at, ...(i.originalTask?.updatedAt ? { seen: i.originalTask.updatedAt.toISOString() } : {}) }]
+    if (i.type === 'event') {
+      const e = i.originalEvent, calendarId = e?.calendar_id ?? e?.calendarId
+      return e?.google_event_id && `event-${e.google_event_id}` === i.id ? [{ kind: 'event', id: e.google_event_id, ...at, ...(i.allDay ? { allDay: true } : {}), ...(calendarId ? { calendarId } : {}) }] : []
+    }
+    const id = i.type === 'routine' ? routineIdOfRow(i.id) : null
+    return id ? [{ kind: 'routine', id, ...at }] : []
+  })
+}
 const NO_OPS: ChangeSet['ops'] = []
 
 /** With a kid's day on screen, what parents say in the middle of one. */
@@ -153,7 +170,26 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   }, [draftKey])
 
   const [words, setWords] = useState('')
-  const say = (text: string) => { if (text.trim() && !talk.busy && !saving) { talk.send(text.trim()); setWords('') } }
+  // A plain entry ("Park walk 8am", "push dinner to 7") is read here, with no AI: the draft changes at
+  // once and the words stay in the talk. Anything else goes to Symphony as before.
+  const [free, setFree] = useState<{ text: string; reply: string; key?: string } | null>(null)
+  const say = (text: string) => {
+    const entry = text.trim()
+    if (!entry || talk.busy || saving) return
+    setWords('')
+    const planned = kids.filter((k) => k.plan?.day === firstDay).map((k) => k.id)
+    const read = talk.plain && !stretch && !stuck && firstDay >= today ? readPlain(entry, {
+      ymd: firstDay, ops: changeSet?.ops ?? NO_OPS, kidPlan: planned.length > 0, ...(isToday ? { now: new Date() } : {}),
+      things: plainThings([...drawn.items, ...drawn.todo], (i) => !!whoOf?.(i).some((id) => planned.includes(id))),
+      everyone: magic?.members.length ? shown.people.map((p) => ({ id: p.id, name: p.name })) : [], names: shown.people.map((p) => p.name).filter((n) => n !== 'You'),
+    }) : null
+    if (!read) { setFree(null); talk.send(entry); return }
+    const key = `plain-${drafts.length}-${Date.now()}`
+    if (read.ops.length) setChangeSet({ key, title: changeSet?.title ?? 'Changes to the day', ops: read.ops, ...(changeSet?.weekStart ? { weekStart: changeSet.weekStart } : {}) })
+    else dismissChangeSet()
+    setFree({ text: entry, reply: read.say, ...(read.ops.length ? { key } : {}) })
+    talk.plain!(entry, read.say)
+  }
   // Hands-free: a pause sends; what's said while it thinks or saves goes next.
   const waiting = useRef('')
   const quiet = !talk.busy && !saving
@@ -164,6 +200,16 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     : mic.problem === 'failed' ? 'The microphone stopped. Tap to try again, or type.' : mic.problem === 'idle' ? 'Stopped listening after a few quiet minutes.' : null
   const submit = (e: FormEvent) => { e.preventDefault(); say(words) }
   const said = talk.messages.filter((m) => m.content.trim())
+  // "Ask Symphony instead": what was read here comes back off the draft, then Symphony hears the same words.
+  const again = useRef<string | null>(null)
+  const readHere = !!free && !talk.busy && said.at(-1)?.role === 'assistant' && said.at(-1)?.content === free.reply
+  const askInstead = () => {
+    if (!free || talk.busy || saving) return
+    setFree(null)
+    if (changeSet && changeSet.key === free.key) { again.current = free.text; stepBack() } else talk.send(free.text)
+  }
+  const heldKey = changeSet?.key
+  useEffect(() => { const text = again.current; if (text) { again.current = null; send(text) } }, [heldKey, send])
   // The reply already says why (the day's AI limit): saying it again won't help.
   const refused = !!talk.error && said.at(-1)?.content === talk.error
   // Words for a hard minute, large, until put away or the next answer. Not
@@ -234,6 +280,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
           {changeSet?.message && <p className="mgd-error" role="alert">{changeSet.message}</p>}
           <div className="mgd-reply">
             <p className="mgd-quote" aria-live="polite"><Sparkles aria-hidden="true" /><span>{long ? `${quote.slice(0, quote.lastIndexOf(' ', QUOTE))}…` : quote}</span></p>
+            {readHere && <><span className="mgd-free">No AI used</span><button type="button" className="mgd-all" disabled={saving} onClick={askInstead}>Ask Symphony instead</button></>}
             {(long || said.length > 2) && <button type="button" className="mgd-all" onClick={() => setReading(true)}>{long ? 'Read it all' : 'Our talk'}</button>}
             {(changeSet || (saved && receipt?.undoable)) && <div className="mgd-actions">
               {changeSet && <button type="button" className="is-keep" disabled={!canSave} onClick={() => void approveChangeSet()}><Check aria-hidden="true" />{saving ? 'Saving…' : changeSet.recoverable ? 'Check save' : 'Keep it'}</button>}

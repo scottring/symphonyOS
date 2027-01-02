@@ -105,7 +105,7 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
     onPeople={(i, ids) => setOn((o) => ({ ...o, [i.id]: ids }))}
     onToggleDone={(i) => setTicked((t) => (t.includes(i.id) ? t.filter((x) => x !== i.id) : [...t, i.id]))}
     onSelect={() => {}} onDateChange={() => {}} onClose={() => {}}
-    talk={{ messages, busy, arriving, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, send: (text) => {
+    talk={{ messages, busy, arriving, error: null, fresh: () => setMessages([]), onSourceClick: () => {}, plain: (text, reply) => { add('user', text); setMessages((m) => [...m, { id: crypto.randomUUID(), role: 'assistant', content: reply, timestamp: new Date() }]) }, send: (text) => {
       add('user', text); setBusy(true)
       setTimeout(() => {
         const script = several?.steps ?? (walk ? walkSteps : family ? kidSteps : steps)

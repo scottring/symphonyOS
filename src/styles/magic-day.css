@@ -130,6 +130,7 @@
   & .mgd-actions { display: flex; align-items: center; gap: 5px; }
   & :is(.mgd-actions button, .mgd-all) { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 0 14px; border-radius: 24px; font-size: 14px; font-weight: 600; white-space: nowrap; }
   & .mgd-all { text-decoration: underline; text-underline-offset: 3px; }
+  & .mgd-free { padding: 2px 9px; border: 1px solid currentColor; border-radius: 12px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; color: var(--spark); }
   & :is(.mgd-actions button, .mgd-all):hover { background: #ffffff1a; }
   & .mgd-actions .is-keep { color: #1b3448; background: var(--spark); } & .mgd-actions .is-keep:hover { background: #fff0c7; }
   & button:disabled { opacity: .5; cursor: default; }

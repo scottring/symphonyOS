@@ -559,6 +559,7 @@ function ShellLayoutInner({ children }: Props) {
   const liveTalk = live ? {
     messages: assistant.messages, busy: assistant.loading, error: assistant.error, arriving: assistant.arriving,
     send: (text: string) => { void assistant.sendMessage(text); }, fresh: resetConversation, onSourceClick: setActiveNoteId,
+    plain: (text: string, reply: string) => { void assistant.sendMessage(text, undefined, { local: { text: reply, error: null, didWrite: false, outcome: { state: 'answered' as const, say: reply, writes: [] } } }); },
   } : null;
   const openConversation = () => { if (isMobile) setPhoneChatOpen(true); else showPane('ai'); };
 

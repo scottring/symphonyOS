@@ -198,6 +198,53 @@ describe('LiveDay', () => {
     expect(held.now!.takeChangeCard()).toMatchObject({ state: 'pending', ops: [{ title: 'Dinner with the neighbours' }], undone: ['Morning walk'] })
   })
 
+  it('reads a plain entry by itself, with no AI, and hands it to Symphony when asked', async () => {
+    const held: { now?: CanvasActivity } = {}
+    const Probe = ({ onReady }: { onReady: (a: CanvasActivity) => void }) => { onReady(useCanvasActivity()); return null }
+    const day = new Date(2031, 0, 11), at = new Date(2031, 0, 11, 10)
+    const items = [{ id: 'routine-r7', type: 'routine', title: 'Reading', startTime: at, endTime: null, completed: false, originalRoutine: { id: 'r7', name: 'Reading', show_on_day_grid: true } }] as unknown as TimelineItem[]
+    const send = vi.fn(), plain = vi.fn()
+    const tree = (messages: unknown[]) => {
+      const talk = { messages, send, plain, fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+      const props = { talk, viewedDate: day, isToday: false, items, todo: [], actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps
+      return <CanvasActivityProvider snapshot={{ tasks: [], goals: [] }} writers={{ deleteTask: vi.fn(), updateTask: vi.fn(), deleteGoal: vi.fn(), updateGoal: vi.fn() }} refetch={vi.fn()}><LiveDay {...props} /><Probe onReady={(a) => { held.now = a }} /></CanvasActivityProvider>
+    }
+    const type = async (text: string) => {
+      fireEvent.change(screen.getByLabelText('Talk to Symphony'), { target: { value: text } })
+      await userEvent.click(screen.getByRole('button', { name: 'Send' }))
+    }
+    const { rerender } = render(tree([]))
+
+    await type('Park walk 8am-930am')
+    const reply = 'Added “Park walk” at 8:00 AM, until 9:30 AM.'
+    expect(plain).toHaveBeenCalledWith('Park walk 8am-930am', reply)
+    expect(send).not.toHaveBeenCalled()
+    expect(held.now!.changeSet?.ops).toMatchObject([{ op: 'add', title: 'Park walk', date: '2031-01-11', time: '08:00', minutes: 90 }])
+    rerender(tree([{ id: 'u1', role: 'user', content: 'Park walk 8am-930am', timestamp: at }, { id: 'a1', role: 'assistant', content: reply, timestamp: at }]))
+    expect(screen.getByText('No AI used')).toBeInTheDocument()
+
+    // A second plain entry joins the first on the same draft; Undo takes back only the second.
+    await type('push reading to 11am')
+    expect(held.now!.changeSet?.ops.map((o) => o.op)).toEqual(['add', 'routine_move'])
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(held.now!.changeSet?.ops.map((o) => o.op)).toEqual(['add'])
+
+    // Anything that isn't plain is Symphony's, and the mark goes.
+    await type('What can wait?')
+    expect(send).toHaveBeenCalledWith('What can wait?')
+    expect(screen.queryByText('No AI used')).toBeNull()
+
+    // Ask Symphony instead: the entry comes back off the draft, and Symphony hears the same words.
+    send.mockClear()
+    await type('Food shopping')
+    rerender(tree([{ id: 'u2', role: 'user', content: 'Food shopping', timestamp: at }, { id: 'a2', role: 'assistant', content: 'Added “Food shopping” for any time today.', timestamp: at }]))
+    expect(held.now!.changeSet?.ops.map((o) => o.title)).toEqual(['Park walk', 'Food shopping'])
+    await userEvent.click(screen.getByRole('button', { name: 'Ask Symphony instead' }))
+    await waitFor(() => expect(send).toHaveBeenCalledWith('Food shopping'))
+    expect(held.now!.changeSet?.ops.map((o) => o.title)).toEqual(['Park walk'])
+    expect(held.now!.takeChangeCard()).toMatchObject({ state: 'pending', undone: ['Food shopping'] })
+  })
+
   it('redraws as they talk, steps back one change, and saves only when told', async () => {
     render(<LiveDaySample />)
     expect(screen.getByRole('status')).toHaveTextContent('As planned now')

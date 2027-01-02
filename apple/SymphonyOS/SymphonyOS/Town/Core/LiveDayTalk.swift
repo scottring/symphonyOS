@@ -36,6 +36,11 @@ final class LiveDayTalk {
     /// The day as it was drawn when a save or an Undo began: held still until the day has been read again.
     private(set) var held: LiveDay?
     @ObservationIgnored private var settled: (LiveDraft, String)?
+    /// The newest answer was read on the phone, with no AI (`PlainEntry`): the words, and the drafts as
+    /// they were before them, so Symphony can be asked instead.
+    private(set) var free: Free?
+    struct Free: Equatable { let text: String; let drafts: [LiveDraft]; let count: Int }
+    var readHere: Bool { !busy && saving == .none && free?.count == messages.count }
     @ObservationIgnored private var talkId = UUID()
 
     var draft: LiveDraft? { drafts.last }
@@ -64,10 +69,12 @@ final class LiveDayTalk {
     static func undoes(_ text: String) -> Bool { matches(text, #"^\s*undo(?: (?:that|it|the last change))?[.!]*\s*$"#) }
 
     /// False: it didn't go through, and the words are still the person's to send again.
-    func say(_ text: String, about date: Date, with s: Services) async -> Bool {
+    /// `plain`: what is on the day, so a plain entry can be read here instead of by the AI.
+    func say(_ text: String, about date: Date, with s: Services, plain: PlainEntry.Day? = nil) async -> Bool {
         let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty, canTalk else { return false }
         problem = nil
+        free = nil
         if canSave, Self.approves(words) {
             messages.append(.init(role: "user", content: words))
             await save(with: s)
@@ -79,6 +86,23 @@ final class LiveDayTalk {
             await undo(with: s)
             if problem == nil { messages.append(.init(role: "assistant", content: "Undone.")) }
             return true
+        }
+        if saving == .none, var here = plain {
+            here.ops = draft?.ops ?? []
+            if let read = PlainEntry.read(words, here) {
+                let was = drafts
+                messages.append(.init(role: "user", content: words))
+                day = date
+                if read.ops.isEmpty {
+                    if let draft { settled = (draft, "dismissed") }
+                    drafts = []
+                } else {
+                    take(LiveDraft(key: "plain-\(UUID().uuidString.lowercased())", title: draft?.title ?? "Changes to the day", ops: read.ops, weekStart: draft?.weekStart))
+                }
+                messages.append(.init(role: "assistant", content: read.say))
+                free = Free(text: words, drafts: was, count: messages.count)
+                return true
+            }
         }
         let mine = talkId
         messages.append(.init(role: "user", content: words))
@@ -108,6 +132,15 @@ final class LiveDayTalk {
         }
     }
 
+    /// The same words, to Symphony this time: what was read here comes back off first.
+    func askInstead(about date: Date, with s: Services) async -> Bool {
+        guard readHere, canTalk, let f = free, messages.count >= 2 else { return false }
+        free = nil
+        drafts = f.drafts
+        messages.removeLast(2)
+        return await say(f.text, about: date, with: s)
+    }
+
     private func take(_ draft: LiveDraft) {
         saving = .none
         receipt = nil
@@ -117,6 +150,7 @@ final class LiveDayTalk {
 
     func save(drawn: LiveDay? = nil, with s: Services) async {
         guard canSave, let draft else { return }
+        free = nil
         held = drawn
         problem = nil
         saving = .saving
@@ -141,6 +175,7 @@ final class LiveDayTalk {
     func undo(drawn: LiveDay? = nil, with s: Services) async {
         guard canUndo else { return }
         problem = nil
+        free = nil
         if let last = drafts.last {
             drafts.removeLast()
             if drafts.isEmpty { settled = (last, "dismissed") }
@@ -161,12 +196,12 @@ final class LiveDayTalk {
     func startOver() {
         guard !busy, saving == .none || saving == .stuck else { return }
         if let draft { settled = (draft, "dismissed") }
-        drafts = []; problem = nil; saving = .none
+        drafts = []; problem = nil; saving = .none; free = nil
     }
 
     func newTalk() {
         guard canTalk else { return }
         talkId = UUID()
-        messages = []; problem = nil
+        messages = []; problem = nil; free = nil
     }
 }

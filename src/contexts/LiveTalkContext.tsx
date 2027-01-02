@@ -13,6 +13,8 @@ export interface LiveTalk {
   /** What was just said, already drawn while the answer is still coming. */
   arriving?: ChangeSet | null
   send: (text: string) => void
+  /** Words the page read by itself, and what it did about them: kept in the talk, never sent to the AI. */
+  plain?: (text: string, reply: string) => void
   /** Begin a new conversation; the old one stays in chat history. */
   fresh: () => void
   onSourceClick: (noteId: string) => void

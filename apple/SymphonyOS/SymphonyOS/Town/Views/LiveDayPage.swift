@@ -412,6 +412,7 @@ struct LiveDayPage: View {
                                 .buttonStyle(.plain)
                             }
                         }
+                        if talk.readHere { readHere }
                         if talk.busy { HStack(spacing: 8) { ProgressView(); Text("Thinking…").font(.bodyMedium).foregroundStyle(Color.liveSoft) } }
                         if let p = talk.problem ?? talk.beyondPhone {
                             Text(p).font(.bodyMediumBold).foregroundStyle(Color(hex: 0x8A2F1B)).fixedSize(horizontal: false, vertical: true)
@@ -433,6 +434,17 @@ struct LiveDayPage: View {
             composer
         }
         .padding(.horizontal, 16).padding(.top, docked ? 12 : 14).padding(.bottom, 10)
+    }
+
+    /// Under an answer the phone read by itself: it cost nothing, and Symphony can still be asked.
+    private var readHere: some View {
+        HStack(spacing: 10) {
+            Text("NO AI USED").font(.dm(12)).fontWeight(.bold).kerning(0.6).foregroundStyle(Color.liveJade)
+                .padding(.horizontal, 9).padding(.vertical, 3).overlay(Capsule().stroke(Color.liveJade, lineWidth: 1))
+                .accessibilityLabel("No AI used").accessibilityIdentifier("live.free")
+            Button("Ask Symphony instead") { Task { _ = await talk.askInstead(about: date, with: services) } }
+                .font(.dm(15)).foregroundStyle(Color.liveJade).buttonStyle(.plain).frame(minHeight: 44).disabled(!talk.canTalk)
+        }
     }
 
     @ViewBuilder private func starting(docked: Bool) -> some View {
@@ -538,17 +550,27 @@ struct LiveDayPage: View {
         Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).foregroundStyle(ink).frame(width: 48, height: 48).background(fill, in: Circle())
     }
 
+    /// What is on the day, for an entry plain enough to read here (`PlainEntry`). Not for a day gone by.
+    private var plain: PlainEntry.Day? {
+        guard date >= PlanCalendar.calendar.startOfDay(for: Date()) else { return nil }
+        let planned = Set(kids.filter { $0.plan != nil }.map { $0.id.lowercased() })
+        let things = items.map { i in
+            PlainEntry.Thing(kind: i.type == .task ? .task : i.type == .routine ? .routine : .event, id: i.entityId.uuidString.lowercased(), title: i.title,
+                             start: i.isAllDay ? nil : i.startTime, kid: i.assignedTo.contains { planned.contains($0.uuidString.lowercased()) })
+        }
+        return PlainEntry.Day(ymd: PlanCalendar.ymd(date), things: things, names: people.map(\.name), several: people.count > 1, kidPlan: !planned.isEmpty, now: isToday ? Date() : nil)
+    }
     private func say(_ text: String) {
         guard talk.canTalk else { return }
         words = ""
         typing = false
-        Task { if await !talk.say(text, about: date, with: services), words.isEmpty { words = text } }
+        Task { if await !talk.say(text, about: date, with: services, plain: plain), words.isEmpty { words = text } }
     }
     #if os(iOS)
     /// Heard, not typed: what's typed stays where it is.
     private func heard(_ text: String) {
         guard talk.canTalk else { waiting = "\(waiting) \(text)".trimmingCharacters(in: .whitespaces); return }
-        Task { if await !talk.say(text, about: date, with: services), words.isEmpty { words = text } }
+        Task { if await !talk.say(text, about: date, with: services, plain: plain), words.isEmpty { words = text } }
     }
     #endif
     private func buzz() {
