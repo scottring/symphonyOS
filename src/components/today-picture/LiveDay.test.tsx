@@ -20,7 +20,8 @@ const say = async (text: string, reply: RegExp) => {
   await userEvent.click(screen.getByRole('button', { name: 'Send' }))
   await screen.findByText(reply, undefined, { timeout: 3000 })
 }
-const row = (title: string) => within(screen.getByLabelText('The day')).getAllByText(title).map((el) => el.closest('li')!).find((li) => !li.closest('.mt-path'))!
+// The line at the top can name the next thing too ("Piano tuner in 40 minutes"), and that is not a row.
+const row = (title: string) => within(screen.getByLabelText('The day')).getAllByText(title).map((el) => el.closest('li')).find((li) => li && !li.closest('.mt-path'))!
 
 describe('LiveDay', () => {
   it('hangs what has no time as lanterns: open one to do it', async () => {
