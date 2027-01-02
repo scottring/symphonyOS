@@ -73,15 +73,19 @@ struct LiveKid: Codable, Equatable, Sendable {
         }
     }
 
+    /// One part of a kid's day as a card.
+    static func card(kid id: String, _ name: String, room: String, _ b: Part, until: String?, tag: String?, changed: Bool, on ymd: String) -> LiveDay.Card? {
+        guard let start = LiveChange.moment(ymd, b.start) else { return nil }
+        let end = until.flatMap { LiveChange.moment(ymd, $0) }
+        return LiveDay.Card(id: "kid-\(id)-\(b.id)", itemId: nil, title: b.what, detail: b.goal, start: start, end: end ?? start.addingTimeInterval(30 * 60), hasEnd: end != nil,
+                            room: LiveKidDay.room(for: b.what, own: room), small: !changed, done: false, tone: changed ? .changed : nil, tag: tag, kid: name)
+    }
+
     /// The kids' cards for a day: what changes, and everything when `all`.
     static func cards(_ ops: [LiveChange], on ymd: String, kids: [LiveKidDay], all: Bool) -> [LiveDay.Card] {
         let drafts = ops.compactMap { $0.question == nil && $0.kid?.kind == "day" && $0.kid?.day == ymd ? $0.kid : nil }
         func card(_ id: String, _ name: String, _ room: String, _ b: Part, _ until: String?, _ tag: String?) -> LiveDay.Card? {
-            guard let start = LiveChange.moment(ymd, b.start) else { return nil }
-            let end = until.flatMap { LiveChange.moment(ymd, $0) }
-            return LiveDay.Card(id: "kid-\(id)-\(b.id)", itemId: nil, title: b.what, detail: b.goal, start: start, end: end ?? start.addingTimeInterval(30 * 60), hasEnd: end != nil,
-                                room: LiveKidDay.room(for: b.what, own: room), small: tag == nil, done: false, tone: tag == nil ? nil : .changed,
-                                tag: tag.map { "\(name) · \($0)" } ?? name, kid: name)
+            Self.card(kid: id, name, room: room, b, until: until, tag: tag.map { "\(name) · \($0)" } ?? name, changed: tag != nil, on: ymd)
         }
         var out = drafts.flatMap { c in
             let room = kids.first { $0.id == c.kidId }?.room ?? "kroom"
@@ -143,22 +147,19 @@ struct LiveKidDay: Equatable, Sendable {
     /// Their bedroom in the town.
     let room: String
     var plan: LiveKid.Plan?
-
-    /// "Lunch now. Reading at 1:00." For another day, how much of a plan there is.
-    func line(now hm: String?) -> String? {
-        guard let blocks = plan?.blocks.sorted(by: { $0.start < $1.start }), let first = blocks.first else { return nil }
-        guard let hm else { return "\(blocks.count) parts, from \(LiveKid.clock(first.start))" }
-        let next = blocks.first { $0.start > hm }
-        let said = [blocks.last { $0.start <= hm }.map { "\($0.what) now" }, next.map { "\($0.what) at \(LiveKid.clock($0.start))" }].compactMap { $0 }
-        return said.joined(separator: ". ")
-    }
+    /// The days beside it, by date, and the deals kept: both can add to the same screen time.
+    var near: [String: LiveKid.Plan] = [:]
+    var credits: [Credit] = []
+    /// The grown-up whose household the day is kept under.
+    var owner = ""
+    struct Credit: Equatable, Sendable { let earnsFor: String; let minutes: Int }
 
     /// The household's kids, each with the bedroom this family named after them, else the next one along.
     static func of(_ members: [FamilyMember], home: [TownMap.Room]) -> [LiveKidDay] {
         members.filter { $0.roleLabel != "parent" && !$0.isFullUser }.enumerated().map { i, m in
             let name = m.name.split(separator: " ").first.map(String.init) ?? m.name
             let own = home.first { $0.name.lowercased().split { !$0.isLetter }.contains(Substring(name.lowercased())) }?.id
-            return LiveKidDay(id: m.id.uuidString.lowercased(), name: name, room: own ?? ["kroom", "eroom"][i % 2])
+            return LiveKidDay(id: m.id.uuidString.lowercased(), name: name, room: own ?? ["kroom", "eroom"][i % 2], owner: m.userId.uuidString.lowercased())
         }
     }
 

@@ -63,13 +63,13 @@ final class TownUITests: XCTestCase {
         app.collectionViews.staticTexts["School"].firstMatch.tap()
         app.buttons["Studio"].tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.collectionViews.staticTexts["Clinic"].firstMatch.tap()
+        app.collectionViews.staticTexts["Health, exercise & nutrition"].firstMatch.tap()
         let on = app.switches["On your map"].firstMatch
         XCTAssertTrue(on.waitForExistence(timeout: 5)); on.switches.firstMatch.exists ? on.switches.firstMatch.tap() : on.tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["Done"].tap()
         XCTAssertTrue(app.buttons["Studio"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["School"].exists); XCTAssertFalse(app.buttons["Clinic"].exists)
+        XCTAssertFalse(app.buttons["School"].exists); XCTAssertFalse(app.buttons["Health, exercise & nutrition"].exists)
     }
 
     func testTheWelcomeLightsARoom() {

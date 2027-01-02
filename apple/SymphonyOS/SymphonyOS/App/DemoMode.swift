@@ -116,6 +116,7 @@ enum DemoMode {
         var out: [TimelineItem] = []
         if (2...6).contains(weekday) { out.append(event("School drop-off", 8, 0, minutes: 20)) }
         if (2...6).contains(weekday) { out.append(event("Boxing", 9, 0, minutes: 75)) }
+        if CommandLine.arguments.contains("-TwoKids") { out.append(event("Family walk", 13, 0, minutes: 150)) }
         if (2...6).contains(weekday) { out.append(event("Marta", 9, 30, minutes: 120)) }
         if weekday == 2 { out.append(event("Dentist — Mia", 15, 30, minutes: 45)) }
         if weekday == 7 { out.append(event("Soccer — Liam", 9, 0, minutes: 90)) }

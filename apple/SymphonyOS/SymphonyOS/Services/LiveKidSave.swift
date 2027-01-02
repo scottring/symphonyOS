@@ -17,6 +17,39 @@ extension LiveDaySave {
         let (d, m) = try await (days.first, marks)
         return d.map { LiveKid.Plan(blocks: $0.blocks.sorted { $0.start < $1.start }, tomorrow: $0.tomorrow ?? "", earnsFor: $0.earns_for, marks: Dictionary(m.map { ($0.block_id, $0.minutes) }, uniquingKeysWith: { a, _ in a })) }
     }
+    private struct NearRow: Decodable { let day: String; let blocks: [LiveKid.Part]; let earns_for: String; let tomorrow: String? }
+    private struct NearMark: Decodable { let day, block_id: String; let minutes: Int }
+    private struct CreditRow: Decodable { let worth: Int; let earns_for: String; let outcome: String? }
+
+    /// A kid's day with what else counts toward its screen time: the day before and after, and deals kept.
+    /// (web `useLiveKids.ts`). Throws when any of it can't be read, so a number is never half of one.
+    func read(_ kid: LiveKidDay, _ day: String) async throws -> LiveKidDay {
+        guard let at = LiveChange.moment(day, nil) else { return kid }
+        let days = [-1, 0, 1].map { PlanCalendar.ymd(PlanCalendar.addDays(at, $0)) }
+        let its = ["family_member_id": "eq.\(kid.id)", "day": "in.(\(days.joined(separator: ",")))"]
+        async let plans: [NearRow] = rows("kid_days", its, "day,blocks,earns_for,tomorrow")
+        async let marks: [NearMark] = rows("kid_day_marks", its, "day,block_id,minutes")
+        async let deals: [CreditRow] = rows("kid_deals", its, "worth,earns_for,outcome")
+        let (p, m, d) = try await (plans, marks, deals)
+        var out = kid
+        out.near = Dictionary(p.map { row in
+            (row.day, LiveKid.Plan(blocks: row.blocks.sorted { $0.start < $1.start }, tomorrow: row.tomorrow ?? "", earnsFor: row.earns_for,
+                                   marks: Dictionary(m.filter { $0.day == row.day }.map { ($0.block_id, $0.minutes) }, uniquingKeysWith: { a, _ in a })))
+        }, uniquingKeysWith: { a, _ in a })
+        out.plan = out.near[day].flatMap { $0.blocks.isEmpty ? nil : $0 }
+        out.credits = d.compactMap { d in d.outcome == "did" ? .init(earnsFor: d.earns_for, minutes: d.worth) : d.outcome == "help" ? .init(earnsFor: d.earns_for, minutes: d.worth / 2) : nil }
+        return out
+    }
+
+    /// How one hour went, saved at once like a tick. Nil takes the answer back.
+    func markHour(_ kid: LiveKidDay, _ day: String, _ block: String, _ minutes: Int?) async -> Bool {
+        do {
+            let its = ["family_member_id": "eq.\(kid.id)", "day": "eq.\(day)", "block_id": "eq.\(block)"]
+            if let minutes { try await mark(LiveKid(kind: "day", kidId: kid.id, kidName: kid.name, owner: kid.owner, day: day), block, minutes) } else { try await remove("kid_day_marks", its) }
+            return true
+        } catch { return false }
+    }
+
     private func kidDeal(_ id: String) async throws -> (LiveKid.Deal, outcome: String?)? {
         let found: [DealRow] = try await rows("kid_deals", ["id": "eq.\(id)"], "id,day,title,promises,always_ok,worth,earns_for,outcome")
         return found.first.map { (LiveKid.Deal(id: $0.id, day: $0.day, title: $0.title, promises: $0.promises, alwaysOk: $0.always_ok ?? "", worth: $0.worth, earnsFor: $0.earns_for), $0.outcome) }

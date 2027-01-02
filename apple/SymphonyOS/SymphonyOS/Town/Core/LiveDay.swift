@@ -89,6 +89,8 @@ struct LiveDay: Equatable {
         let tag: String?
         /// A kid's part of the day, not the person's own.
         var kid: String?
+        /// Who an appointment is for, by id.
+        var people: [String] = []
     }
     struct Gap: Equatable { let id: String; let start: Date; let end: Date }
     enum Row: Identifiable, Equatable {
@@ -218,7 +220,8 @@ struct LiveDay: Equatable {
                         start: t.start, end: t.until, hasEnd: t.end != nil,
                         room: LiveRoom.of(title: t.title, place: t.place, context: t.context, type: t.type),
                         small: t.type == .routine && t.tag == nil && with == nil, done: t.done,
-                        tone: with != nil ? .clash : t.tag != nil ? .changed : nil, tag: tag.isEmpty ? nil : tag)
+                        tone: with != nil ? .clash : t.tag != nil ? .changed : nil, tag: tag.isEmpty ? nil : tag,
+                        people: t.who.map { $0.uuidString.lowercased() })
         }
 
         // Open stretches between things that take real time. A quick routine inside one doesn't break it up.

@@ -17,14 +17,20 @@ extension DemoMode {
         return [[guitar], [guitar, boxing, passport], [shorter, boxing, passport]].enumerated().map { LiveDraft(key: "demo-\($0.offset)", title: "The day", ops: $0.element) }
     }
 
-    private static let liamParts: [LiveKid.Part] = [
+    private static let liamParts: [LiveKid.Part] = (CommandLine.arguments.contains("-TwoKids") ? [
+        .init(id: "w1", start: "13:00", what: "Walk to the river", goal: "I stay where you can see me.", earns: true),
+        .init(id: "w2", start: "14:00", what: "Walk home", goal: "I keep going when I’m tired.", earns: true)] : []) + [
         .init(id: "b1", start: "15:30", what: "Snack", goal: "I sit at the table and tell one thing about today.", earns: true),
         .init(id: "b2", start: "16:00", what: "Build something", goal: "I ask for help before I get upset.", earns: true),
         .init(id: "b3", start: "17:00", what: "Ball outside", goal: "I come in the first time I’m called.", earns: true),
+        .init(id: "b8", start: "17:45", what: "Screen time", goal: "I use the minutes I earned.", earns: false),
         .init(id: "b4", start: "18:30", what: "Dinner", goal: "I stay at the table until we’re done.", earns: true),
         .init(id: "b5", start: "20:00", what: "Bedtime", goal: "Pajamas, teeth, two chapters.", earns: false)]
-    private static func liamPlan(_ parts: [LiveKid.Part]) -> LiveKid.Plan { .init(blocks: parts.sorted { $0.start < $1.start }, tomorrow: "", earnsFor: PlanCalendar.ymd(Date())) }
-    static var liveKids: [LiveKidDay] { [LiveKidDay(id: "liam", name: "Liam", room: "kroom", plan: liamPlan(liamParts))] }
+    private static func liamPlan(_ parts: [LiveKid.Part]) -> LiveKid.Plan { .init(blocks: parts.sorted { $0.start < $1.start }, tomorrow: "", earnsFor: PlanCalendar.ymd(Date()), marks: ["b1": 20]) }
+    static var liveKids: [LiveKidDay] { [LiveKidDay(id: "liam", name: "Liam", room: "kroom", plan: liamPlan(liamParts))] + (CommandLine.arguments.contains("-TwoKids") ? [LiveKidDay(id: "mia", name: "Mia", room: "eroom", plan: .init(blocks: [
+        .init(id: "m1", start: "15:30", what: "Snack", goal: "I sit at the table and tell one thing about today.", earns: true),
+        .init(id: "m2", start: "16:00", what: "Reading", goal: "I pick a book and settle in.", earns: true),
+        .init(id: "m4", start: "18:30", what: "Dinner", goal: "I help set the table.", earns: true)], tomorrow: "", earnsFor: PlanCalendar.ymd(Date()), marks: ["m1": 10, "m2": 20]))] : []) }
 
     /// `-LiveKids`: dinner later for both, a friend over, and a hard minute.
     private static func family(on day: Date) -> [(LiveDraft, String)] {
@@ -33,7 +39,7 @@ extension DemoMode {
         func kid(_ parts: [LiveKid.Part]) -> LiveChange {
             LiveChange(key: "k", op: "kid_day", title: "Liam’s day, today", kid: LiveKid(kind: "day", kidId: "liam", kidName: "Liam", owner: "o", day: today, plan: liamPlan(parts), planWas: liamPlan(liamParts)))
         }
-        var later = liamParts; later[3].start = "19:00"
+        var later = liamParts; for i in later.indices where later[i].id == "b4" { later[i].start = "19:00" }
         let friend = later.filter { $0.id != "b2" } + [.init(id: "b6", start: "16:00", what: "Build something with Ana", goal: "I take turns and let Ana choose too.", earns: true),
                                                        .init(id: "b7", start: "16:45", what: "Quiet break", goal: "I take a few minutes on my own.", earns: true)]
         let note = LiveChange(key: "n", op: "kid_note", title: "A note about Liam’s day", kid: LiveKid(kind: "note", kidId: "liam", kidName: "Liam", owner: "o", day: today, note: "Ana here: a break after 45 minutes helps."))

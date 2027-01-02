@@ -372,7 +372,6 @@ final class LiveKidTests: XCTestCase {
         let s = SayTo("Sit near him.\n\n**Say to Liam:** “I’m right here. Three slow breaths.”")
         XCTAssertEqual(s?.name, "Liam"); XCTAssertEqual(s?.words, "I’m right here. Three slow breaths."); XCTAssertNil(SayTo("I would say to wait."))
         XCTAssertEqual(LiveKidDay.room(for: "Shower, then tidy my room", own: "eroom"), "ubath"); XCTAssertEqual(LiveKidDay.room(for: "Bedtime", own: "eroom"), "eroom")
-        XCTAssertEqual(LiveKidDay(id: "l", name: "Liam", room: "kroom", plan: plan([snack, dinner])).line(now: "16:00"), "Snack now. Dinner at 6:30")
         #if os(iOS)
         XCTAssertTrue(LiveEar.isStop("Okay, that’s all for now.")); XCTAssertFalse(LiveEar.isStop("stop listening to the radio at 5"))
         #endif

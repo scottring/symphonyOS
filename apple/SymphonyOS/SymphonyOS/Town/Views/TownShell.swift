@@ -635,7 +635,7 @@ struct TownShell: View {
         LiveDayPage(talk: talk, services: liveServices, date: date, items: day.timelineItems,
                     places: Dictionary(uniqueKeysWithValues: tasks.compactMap { t in t.place.map { (t.id, $0) } }),
                     dinner: domain == nil || domain == "family" ? dinners.dinner(on: date)?.title : nil,
-                    kids: kidDays,
+                    kids: kidDays, onMark: { await markKid($0, $1, $2) },
                     calendar: calendar.items(for: date) == nil ? .loading : .ready, userId: userId,
                     onStep: { step($0) }, onClose: { talking = false })
             .environment(desk)
@@ -650,9 +650,20 @@ struct TownShell: View {
         let on = PlanCalendar.ymd(date)
         let saver = LiveDaySave(wire: LiveDayServer(), userId: userId)
         var kids = LiveKidDay.of(members, home: TownMap.byId["home"]?.rooms ?? [])
-        for i in kids.indices { kids[i].plan = try? await saver.kidPlan(kids[i].id, on) }
+        // One that can't be read keeps what was on screen.
+        for i in kids.indices { kids[i] = (try? await saver.read(kids[i], on)) ?? kidDays.first { $0.id == kids[i].id } ?? kids[i] }
         guard on == PlanCalendar.ymd(date) else { return }
         kidDays = kids
+    }
+
+    private func markKid(_ id: String, _ block: String, _ minutes: Int?) async -> Bool {
+        #if DEBUG
+        if DemoMode.isOn { for i in kidDays.indices where kidDays[i].id == id { kidDays[i].plan?.marks[block] = minutes }; return true }
+        #endif
+        guard let kid = kidDays.first(where: { $0.id == id }) else { return false }
+        let ok = await LiveDaySave(wire: LiveDayServer(), userId: userId).markHour(kid, PlanCalendar.ymd(date), block, minutes)
+        if ok { await readKids() }
+        return ok
     }
 
     private var liveServices: LiveDayTalk.Services {
