@@ -136,6 +136,7 @@
 		5FFA75E8DF88D1E5172D2A03 /* MountainPageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CD638485AFC575A7D097C4 /* MountainPageView.swift */; };
 		61710E3386CF139725EF739E /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = 7E9B499A191F0220599C23CC /* Supabase */; };
 		617CDEF1FD91595ECF90DF11 /* TripHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 748E343A4C7CD909FB06F99C /* TripHelper.swift */; };
+		61A45C8D9B15195829297623 /* LakeDayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F25FD2B48D415A1083A7D0D /* LakeDayView.swift */; };
 		61EBDB3A7C44135DE1B7F406 /* SymphonyList.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFF39D03A032DEB889523B4 /* SymphonyList.swift */; };
 		64175D5F90913FCAE8FB9C8C /* SymphonyAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C24586EC1E7EE3706C1F0D39 /* SymphonyAgent.swift */; };
 		643E1691CD4A09CF3180B1D7 /* QuickCaptureBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12B34400FA4BE790C66C54FD /* QuickCaptureBar.swift */; };
@@ -199,6 +200,8 @@
 		924BE76EC6A35003332EAF78 /* WalkBannerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8FDDE639E062C6E13265AC2 /* WalkBannerViews.swift */; };
 		9253935FFF954C13B561FAF6 /* TownAsk.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0DA9EE7C1F008880F938082 /* TownAsk.swift */; };
 		94051EB5503A837C9F489B82 /* TownUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7607D59109BD4F908BD929E /* TownUITests.swift */; };
+		9449996EA73F7E0D7A15447A /* LakeDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91D791B5BA4BAA22E3D29B92 /* LakeDay.swift */; };
+		95A6233538F4239ADD63A0C4 /* LakeDayTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91B1A80552E6628A254D0413 /* LakeDayTests.swift */; };
 		95C88F1CF1EAAAC66D77A250 /* TriageController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39946BD93A7DD6FB74C15D93 /* TriageController.swift */; };
 		9629B1BFE3138DBA463C6A9C /* DayScaleTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 056F5BF746D2B10ED8954A53 /* DayScaleTests.swift */; };
 		974478A2BCD64DC6B9DE8293 /* RoutineMoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEC0B9818E92AB5B6E37390A /* RoutineMoveTests.swift */; };
@@ -517,6 +520,7 @@
 		3DD1BE1E7E379CBBA6DD1A49 /* AuthView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthView.swift; sourceTree = "<group>"; };
 		3E40DA63B5495F9F9971B614 /* CrimsonPro-Italic.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "CrimsonPro-Italic.ttf"; sourceTree = "<group>"; };
 		3EEAD798BB3703D90FF1A7FF /* DailyModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyModelTests.swift; sourceTree = "<group>"; };
+		3F25FD2B48D415A1083A7D0D /* LakeDayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LakeDayView.swift; sourceTree = "<group>"; };
 		3FCECAA1BF7A02A85614C2D0 /* DinnerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DinnerService.swift; sourceTree = "<group>"; };
 		42C8D344F1FFE6FCBEC7CFD0 /* WalkTopRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalkTopRow.swift; sourceTree = "<group>"; };
 		44038624BC009F46AAD9F544 /* TownIdeas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TownIdeas.swift; sourceTree = "<group>"; };
@@ -629,6 +633,8 @@
 		8F969B799D302BBB50A132BE /* StepFoldTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepFoldTests.swift; sourceTree = "<group>"; };
 		9031A67BD188FEA2743DE71D /* TaskViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskViewModel.swift; sourceTree = "<group>"; };
 		91980E464779ADF9B4FE89A3 /* SyncSerializationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncSerializationTests.swift; sourceTree = "<group>"; };
+		91B1A80552E6628A254D0413 /* LakeDayTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LakeDayTests.swift; sourceTree = "<group>"; };
+		91D791B5BA4BAA22E3D29B92 /* LakeDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LakeDay.swift; sourceTree = "<group>"; };
 		91E7DB757E79521EF9D28609 /* DailyWeekList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyWeekList.swift; sourceTree = "<group>"; };
 		929BC589EEE02B0452BF408A /* walk-bag.PLACEHOLDER.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = "walk-bag.PLACEHOLDER.wav"; sourceTree = "<group>"; };
 		930161C7A23CA025DB6279D3 /* DemoLaunch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoLaunch.swift; sourceTree = "<group>"; };
@@ -1055,6 +1061,7 @@
 				0FB73A37148AD0749BEA95E0 /* DayFeed.swift */,
 				B78C31C7415A7E1F50AE4535 /* DayPeople.swift */,
 				FB196A6CFD9F4CC8F8D7CC78 /* KidPlanDraft.swift */,
+				91D791B5BA4BAA22E3D29B92 /* LakeDay.swift */,
 				4933E747F12E914B41850D66 /* LiveDay.swift */,
 				72338FBB925B2BC24F047D5E /* LiveDayTalk.swift */,
 				0CEDD046515240CB522EEA5E /* LiveEar.swift */,
@@ -1326,6 +1333,7 @@
 			children = (
 				CFAA0B50009017A969F45E84 /* ControlRoom.swift */,
 				07E94125EC8E6B040165C6C9 /* DayShelfViews.swift */,
+				3F25FD2B48D415A1083A7D0D /* LakeDayView.swift */,
 				006601D9F7FB38EAB9A589C3 /* LiveDayPage.swift */,
 				079CEA0DC7DD41EEEADE3757 /* MagicDayView.swift */,
 				E8CB415BE9F28D1B5F27ECC1 /* StationRooms.swift */,
@@ -1386,6 +1394,7 @@
 				A932C77F9DCE9A3582897E6A /* GlanceToDoTests.swift */,
 				61E19EB4F8AFB3B2057038A2 /* HalfOpenTests.swift */,
 				FFBD3D3F56B5977EF795325A /* KidsDayTests.swift */,
+				91B1A80552E6628A254D0413 /* LakeDayTests.swift */,
 				C5CC4505BC409032899C2477 /* LiveDayTests.swift */,
 				870068535C6AD2FC19D5128D /* MagicDayTests.swift */,
 				217B2A6BEE77F0C6CE19306F /* MonthlyPositionTests.swift */,
@@ -1791,6 +1800,7 @@
 				2702FA26DA66FC30F7E2998C /* GlanceToDoTests.swift in Sources */,
 				B1DF56CB774764CFCF0C4D0A /* HalfOpenTests.swift in Sources */,
 				FFEBF46D1F1D0E3B9CF92CA9 /* KidsDayTests.swift in Sources */,
+				95A6233538F4239ADD63A0C4 /* LakeDayTests.swift in Sources */,
 				E5D950A740D50335C55188B4 /* LiveDayTests.swift in Sources */,
 				CFDBDCC38811E3B17701D3BA /* MagicDayTests.swift in Sources */,
 				BD782E62D9ADFC3814E41900 /* MonthlyPositionTests.swift in Sources */,
@@ -1956,6 +1966,8 @@
 				223A74C5F9A1FEB452F82582 /* KidPlanDraft.swift in Sources */,
 				7116D3D4691EF8548FBB957A /* KidsDaySpeech.swift in Sources */,
 				1690FBE53C27AFCE5C96D592 /* KidsDayView.swift in Sources */,
+				9449996EA73F7E0D7A15447A /* LakeDay.swift in Sources */,
+				61A45C8D9B15195829297623 /* LakeDayView.swift in Sources */,
 				DC508038463D97A603EAE64A /* LightHalfOpenView.swift in Sources */,
 				3360A1E6621562988155AD32 /* LightPlannerView.swift in Sources */,
 				67BBDDC49B57D7FDA1725D3E /* LightSpreadView.swift in Sources */,
