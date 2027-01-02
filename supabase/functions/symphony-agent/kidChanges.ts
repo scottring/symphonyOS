@@ -16,7 +16,7 @@ type Row = Record<string, unknown>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any
 
-export interface KidPart { id: string; start: string; what: string; goal: string; earns: boolean }
+export interface KidPart { id: string; start: string; what: string; goal: string; earns: boolean; /** Minutes for doing it on their own, when not 20; with help is half. */ worth?: number; /** Something that isn't screen time, as well. */ prize?: string }
 export interface KidPlan { blocks: KidPart[]; tomorrow: string; earnsFor: string; marks: Record<string, number> }
 export interface KidDealWords { id: string; day: string; title: string; promises: string[]; alwaysOk: string; worth: number; earnsFor: string }
 /** One thing to save for one kid: the final words, and what was there as read
@@ -53,7 +53,13 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
 const obj = (v: unknown): Row | null => (v && typeof v === 'object' && !Array.isArray(v) ? v as Row : null)
 const shift = (ymd: string, n: number) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10)
 const byStart = (a: KidPart, b: KidPart) => a.start.localeCompare(b.start)
-const isMark = (v: unknown): v is number => v === 0 || v === 10 || v === 20
+const WORTHS = [20, 40, 60]
+const worthOf = (b: Pick<KidPart, 'worth'>) => b.worth ?? 20
+const isMark = (v: unknown): v is number => v === 0 || WORTHS.some((w) => v === w || v === w / 2)
+/** Only what differs from the usual is kept on a part. */
+const extras = (worth: unknown, prize: unknown): Pick<KidPart, 'worth' | 'prize'> => ({
+  ...(worth === 40 || worth === 60 ? { worth } : {}), ...(str(prize, 80) ? { prize: str(prize, 80) } : {}),
+})
 let seq = 0
 const newPartId = () => `b${Date.now().toString(36)}${(seq = (seq + 1) % 1296).toString(36).padStart(2, '0')}${Math.random().toString(36).slice(2, 6).padEnd(4, '0')}`
 
@@ -61,7 +67,7 @@ function partsOf(raw: unknown): KidPart[] {
   return (Array.isArray(raw) ? raw : []).flatMap((x) => {
     const b = obj(x)
     return b && typeof b.id === 'string' && typeof b.start === 'string' && /^\d{2}:\d{2}$/.test(b.start) && typeof b.what === 'string'
-      ? [{ id: b.id, start: b.start, what: b.what, goal: typeof b.goal === 'string' ? b.goal : '', earns: b.earns !== false }] : []
+      ? [{ id: b.id, start: b.start, what: b.what, goal: typeof b.goal === 'string' ? b.goal : '', earns: b.earns !== false, ...extras(b.worth, b.prize) }] : []
   }).sort(byStart)
 }
 function savedPlan(s: KidSaved, day: string): KidPlan | undefined {
@@ -76,7 +82,7 @@ const dealOf = (d: Row): KidDealWords => ({
   alwaysOk: String(d.always_ok ?? ''), worth: Number(d.worth), earnsFor: String(d.earns_for),
 })
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
-const samePart = (a: KidPart | undefined, b: KidPart) => !!a && a.start === b.start && a.what === b.what && a.goal === b.goal && a.earns === b.earns
+const samePart = (a: KidPart | undefined, b: KidPart) => !!a && a.start === b.start && a.what === b.what && a.goal === b.goal && a.earns === b.earns && worthOf(a) === worthOf(b) && (a.prize ?? '') === (b.prize ?? '')
 
 type Plans = Map<string, KidPlan>
 interface Pad { days: Plans; deals: Map<string, KidDealWords>; outcomes: Map<string, string>; note: string }
@@ -99,7 +105,12 @@ function withDay(raw: Row, before: KidPlan, day: string, name: string): KidPlan 
       id: was?.id ?? (PART_ID.test(id) ? id : newPartId()), start, what,
       goal: typeof b.goal === 'string' ? str(b.goal, 140) : was?.goal ?? '', earns: typeof b.earns === 'boolean' ? b.earns : was?.earns ?? true,
     }
-    if (next.earns && isMark(b.minutes)) marks[next.id] = Math.max(b.minutes, marks[next.id] ?? 0)
+    if (next.earns && !(was && id in before.marks)) Object.assign(next, extras(b.worth ?? was?.worth, b.prize ?? was?.prize))
+    if (next.earns && isMark(b.minutes)) {
+      const full = worthOf(next)
+      if (b.minutes !== 0 && b.minutes !== full && b.minutes !== full / 2) return { error: `${name}'s day: "${next.what}" is worth ${full}, so its minutes are 0, ${full / 2} or ${full}.` }
+      marks[next.id] = Math.max(b.minutes, marks[next.id] ?? 0)
+    }
     sent.set(next.id, next)
   }
   const out = new Set((Array.isArray(raw.remove) ? raw.remove : []).filter((id) => typeof id === 'string' && !(id in before.marks) && !sent.has(id)))
@@ -111,7 +122,8 @@ function withDay(raw: Row, before: KidPlan, day: string, name: string): KidPlan 
   return {
     blocks, marks, tomorrow: typeof raw.day_after === 'string' ? str(raw.day_after, 200) : before.tomorrow,
     // Which day the minutes are for is settled once any are marked.
-    earnsFor: Object.keys(before.marks).length ? before.earnsFor : raw.minutes_for === 'day_after' ? shift(day, 1) : raw.minutes_for === 'same_day' ? day : before.earnsFor,
+    // Minutes already earned only ever move forward (no screens today), never back.
+    earnsFor: Object.keys(before.marks).length ? (raw.minutes_for === 'day_after' ? shift(day, 1) : before.earnsFor) : raw.minutes_for === 'day_after' ? shift(day, 1) : raw.minutes_for === 'same_day' ? day : before.earnsFor,
   }
 }
 
@@ -160,7 +172,7 @@ export function pendingItem(c: KidChange, today: string): Row {
       when,
       blocks: c.plan.blocks.flatMap((b): Row[] => {
         const m = c.plan!.marks[b.id], marked = m !== undefined && m !== c.planWas?.marks[b.id]
-        return !samePart(was.get(b.id), b) ? [{ ...b, ...(marked ? { minutes: m } : {}) }] : marked ? [{ id: b.id, minutes: m }] : []
+        return !samePart(was.get(b.id), b) ? [{ ...b, ...(was.has(b.id) ? { worth: worthOf(b), prize: b.prize ?? '' } : {}), ...(marked ? { minutes: m } : {}) }] : marked ? [{ id: b.id, minutes: m }] : []
       }),
       remove: [...was.keys()].filter((id) => !keep.has(id)),
       ...(c.plan.tomorrow !== (c.planWas?.tomorrow ?? '') ? { day_after: c.plan.tomorrow } : {}),
@@ -290,8 +302,16 @@ export function kidsPrefix(k: KidsNow, pending: Row[]): string {
 }
 
 const coach = KID_COACH_TOOL.input_schema.properties
+/** A part's fields for an app that can show what each one is worth. */
+const richDay = { ...coach.day, properties: { ...coach.day.properties, blocks: { ...coach.day.properties.blocks, items: { ...coach.day.properties.blocks.items, properties: {
+  ...coach.day.properties.blocks.items.properties,
+  minutes: { type: ['integer', 'null'], enum: [0, ...new Set(WORTHS.flatMap((w) => [w / 2, w])), null].sort((a, b) => Number(a) - Number(b)), description: 'Only when the parent says how it went: the part\'s worth (on their own), half of it (with help), or 0.' },
+  worth: { type: 'integer', enum: WORTHS, description: 'Screen minutes for doing it on their own; with help is half. 20 unless the parent wants it to count for more.' },
+  prize: { type: 'string', description: 'Something that isn\'t screen time, earned with this part, in the child\'s voice: "I pick tonight\'s game." Empty takes it off.' },
+} } } } }
+
 /** symphony_propose_changes with the kids' half, for an app that can show it. */
-export function withKidsTool<T extends { name?: string }>(tools: readonly T[]): readonly T[] {
+export function withKidsTool<T extends { name?: string }>(tools: readonly T[], rewards = false): readonly T[] {
   return tools.map((t) => {
     if (t.name !== 'symphony_propose_changes') return t
     const tool = t as unknown as { description: string; input_schema: { properties: Row } }
@@ -307,7 +327,7 @@ export function withKidsTool<T extends { name?: string }>(tools: readonly T[]): 
             description: 'Only what is new or different for a kid since the draft. Kid changes already on the draft stay there by themselves: do not resend them.',
             items: {
               type: 'object',
-              properties: { kid: { type: 'string', description: 'The kid\'s id from the facts' }, day: coach.day, deal: coach.deal, outcomes: coach.outcomes, note: coach.note },
+              properties: { kid: { type: 'string', description: 'The kid\'s id from the facts' }, day: rewards ? richDay : coach.day, deal: coach.deal, outcomes: coach.outcomes, note: coach.note },
               required: ['kid'],
             },
           },
@@ -342,3 +362,34 @@ Deals
 What the child sees
 - The child reads the day and the deal on their own tablet once the parent saves. Never put the parents' appointments, work, health, money, worries or opinions of the child in them, nor anything from notes or mail. "Dad is busy" is enough. A note is for the parents only; the child never sees it.
 - No advice about diagnosis, medicine or treatment. If anyone may be hurt or in danger, say to get help now, first.`
+
+/** For an app that shows worth, prizes and ideas to tap (Scott, 2027-01-02:
+ *  "the ever-changing dynamics of a given day … are paramount", and "we must
+ *  be able to ask for ideas on how to incentivize, what to incentivize with,
+ *  how to score it"). Overrides the two sections above where they differ. */
+export const LIVE_KIDS_REWARDS_PROMPT = `When the day shifts under a child
+- A day rarely goes as drawn: tired, hungry, wound up, sick, late, rained out, a friend gone home, a parent called away, a hard hour that spilled over. What the parent says about the child's state is a change to the day, even when they name no time and ask for nothing. Redraw what is left at once.
+- Fit what you ask to the child in front of them. On a harder stretch ask for less: fewer and shorter parts, food or moving or quiet first, the hardest thing later or off the day, and goals small enough to reach in the next half hour. On an easy one leave the plan alone.
+- There is always a next thing within reach, soon. Never raise what something takes after it has begun, and never answer a hard hour by making things worth less.
+- The parent sets the new rules in their own words: new times, a later or earlier bed, what counts now, what it is worth, no screens, a prize. Take them as said, change every part they touch, and say the new rule back in a few words. When a rule would take away minutes already earned, keep the minutes and say so.
+- A lower limit on screens goes on the screen part ("Screens, up to 1 hour"). When there will be no screens at all today, set minutes_for to day_after and say the minutes, earned ones too, are for tomorrow. Nothing else carries over: with a lower limit, never promise that what is above it keeps.
+- A change is easier when the child hears it first. When what comes next for the child changes, end with the Say to NAME line, on a line of its own: what is changing, what stays the same, and what they can still earn.
+
+What a part earns
+- worth is the screen minutes for doing it on their own: 20, or 40 or 60 when the parent says it should count for more. With help is half, a hard one is 0. Everything in a day still adds up to 120 at most, so when several parts are raised, say the most the day can come to.
+- prize is something that isn't screen time, on top of the minutes: a choice, a job they like, time together that is extra. Never food, comfort, sleep, the bathroom, ordinary time or affection, and never something already promised. Only what the parent offered or picked; you may not promise it for them. It is theirs once the part earns any minutes, so when the parent wants it only for doing it alone, write that into it: "I pick the movie if I do it on my own."
+- How it is scored is the goal: one thing anyone could see happen, in the child's voice. When the parent asks how to score something, write it so both parents would give the same answer.
+- Don't change worth, prizes or goals on a part that has begun unless the parent asks.
+
+Private things about a child's body (wetting the bed, accidents, the bathroom)
+- Only steps the child controls can earn: drinking plenty early in the day, using the bathroom at set times and again right before bed, the last real drink at the time the parent says. Never anything for a dry night, never less for a wet one, and no score for a night: nobody controls that asleep. If the parent asks for it, say so in one sentence and offer the steps.
+- Brothers, sisters and visitors can see what the child reads. In parts, goals, prizes, deals and Say to lines use plain words that give nothing away ("My water bottle is empty", "Bathroom, teeth, bathroom") and never the reason. Why, and how a night went, go only in note, and only when the parent tells you.
+- Evening steps come after the day's screens, so put them in one deal with minutes_for day_after, not in parts that earn. They can have a different reward from the rest of the day if the parent wants one.
+- If the parent wants to take something away because of a wet night or an accident (no screens, an earlier bed, fewer minutes), draw nothing that turn: say in one sentence that the child couldn't help it and a penalty tends to make nights harder, and offer a step the child can do today instead. Draw it only if they say it again after that.
+- A thirsty child may always have sips of water. Follow the plan the family already has; leave alarms, medicine and medical questions to their doctor, and say that when asked.
+
+Ideas
+- When they ask for ideas (how to encourage something, what to offer, how to score it, what to do about the next hour), answer with two or three to choose from and draw nothing yet. One short sentence first if it helps, then each on a line of its own, exactly like this: Idea: what to do, what earns it, and what it earns. They tap one, and then you draw it.
+- Each idea is different in kind, fits the time and minutes left today, and can start within the next part. Twelve to twenty-five words, no numbers in front, nothing after the last one. Say times and days the way people do (7:00, Tuesday). Work from what has gone well or been hard in this child's own days, deals and the parents' notes, and say so in a few words when it is the reason ("building went well Tuesday"). With nothing to go on, say that once and offer ideas that teach you something.
+- Not every idea needs a reward. A warning before a change, a choice between two things, a smaller first step or doing it together are often the better one; include one of these when it fits.
+- When they pick one, in any words, draw exactly that in the same turn.`

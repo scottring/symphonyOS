@@ -1,5 +1,5 @@
 // Disposable local PostgreSQL check for migrations 20261231170000_kid_days.sql
-// and 20270101170000_kid_deals.sql.
+// 20270101170000_kid_deals.sql and 20270102120000_kid_rewards.sql.
 //
 // Run: node scripts/test-kid-days.mjs --pg-bin /opt/homebrew/opt/postgresql@17/bin
 //
@@ -28,7 +28,7 @@ let n = 0, up = false
 const check = (name, run) => { run(); n++; console.log(`PASS ${name}`) }
 try {
   execFileSync(join(bin, 'initdb'), ['-D', cluster, '-U', 'postgres', '--auth=trust', '--no-locale'], { stdio: 'ignore' })
-  execFileSync(join(bin, 'pg_ctl'), ['-D', cluster, '-l', join(root, 'log'), '-o', `-k ${root} -h '' -p 55452`, '-w', 'start'], { stdio: 'ignore' })
+  execFileSync(join(bin, 'pg_ctl'), ['-D', cluster, '-l', join(root, 'log'), '-o', `-k ${root} -h '' -p 55452`, '-w', 'start'], { stdio: 'ignore', env: { ...process.env, LC_ALL: 'C' } })
   up = true
   sql(`create role anon; create role authenticated; create schema auth; grant usage on schema auth, public to anon, authenticated;
     create table auth.users(id uuid primary key);
@@ -79,6 +79,9 @@ try {
   check('an unpaired tablet stops seeing it', () => { sql(`update public.household_displays set revoked_at = now() where user_id = '${KTAB}'`); assert.equal(as(KTAB, 'select count(*) from public.kid_days'), '0') })
   check('another household can’t write, nor point a row at our kid', () => { refused(OTHER, plan(DAD, KALEB, '2027-01-04')); refused(OTHER, plan(OTHER, KALEB, '2027-01-04')); refused(DAD, plan(DAD, THEIRS)); refused(OTHER, mark(OTHER, KALEB, 'z', 20)) })
   check('only 0, 10 or 20', () => refused(DAD, mark(DAD, KALEB, 'c', 60)))
+  const up3 = file('20270102120000_kid_rewards.sql'); sql(up3); sql(up3)
+  check('rewards: a part can earn up to 60, and nothing odd', () => { for (const [i, m] of [30, 40, 60].entries()) as(DAD, mark(DAD, KALEB, `w${i}`, m)); refused(DAD, mark(DAD, KALEB, 'x', 50)); refused(DAD, mark(DAD, KALEB, 'x', 120)); refused(KTAB, mark(DAD, KALEB, 'x', 40)); assert.equal(as(DAD, 'select minutes from public.kid_day_marks where block_id = \'a\''), '20') })
+  check('rewards: rolling back never lowers what was earned', () => { assert.throws(() => sql(file('rollback/20270102120000_kid_rewards.down.sql'))); assert.equal(as(DAD, 'select max(minutes) from public.kid_day_marks'), '60') })
   check('signed out sees nothing', () => assert.throws(() => sql('set role anon; select * from public.kid_days')))
   check('deals roll back', () => { sql(file('rollback/20270101170000_kid_deals.down.sql')); assert.equal(sql("select to_regclass('public.kid_deals') is null"), 't') })
   check('rolls back', () => { sql(file('rollback/20261231170000_kid_days.down.sql')); assert.equal(sql("select to_regclass('public.kid_days') is null"), 't') })

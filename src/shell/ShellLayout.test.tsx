@@ -721,7 +721,7 @@ describe('a day open for talking', () => {
     renderAt('/today?live=1&date=2027-01-05', <Page />)
     fireEvent.click(screen.getByText('talk here'))
     expect(assistantState.sendMessage).toHaveBeenCalledWith('Move pickup')
-    expect(assistantState.options?.liveDay).toEqual({ date: '2027-01-05', cancels: true, kids: true, spans: true })
+    expect(assistantState.options?.liveDay).toEqual({ date: '2027-01-05', cancels: true, kids: true, rewards: true, spans: true })
     expect(screen.queryByLabelText('Message Symphony')).toBeNull()
   })
   it('tells Symphony the whole stretch when several days are open', () => {

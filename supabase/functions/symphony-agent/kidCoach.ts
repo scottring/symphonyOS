@@ -78,7 +78,7 @@ export function coachFacts(rows: CoachRows, today: string, tz: string): Record<s
     deals: rows.deals.slice(0, 12).map(deal),
     earlier_days: rows.days.filter((d) => String(d.day) < today).slice(0, 10).map((d) => {
       const marks = marksOf(d.day)
-      return { date: d.day, parts: blocksOf(d).map((b) => `${b.start} ${b.what}${marks.has(String(b.id)) ? `: ${marks.get(String(b.id))} of 20 minutes` : ''}`) }
+      return { date: d.day, parts: blocksOf(d).map((b) => `${b.start} ${b.what}${marks.has(String(b.id)) ? `: ${marks.get(String(b.id))} of ${Number(b.worth) || 20} minutes` : ''}`) }
     }),
     parents_notes: rows.notes.slice(0, 14).map((n) => `${n.day}: ${text(n.note, 500)}`),
   }

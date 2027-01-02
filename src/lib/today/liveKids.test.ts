@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildLiveDay, type LiveCard } from './liveDay'
-import { kidCards, sayTo, type LiveKidDay } from './liveKids'
+import { ideasIn, kidCards, sayTo, type LiveKidDay } from './liveKids'
 
 const T = '2027-01-05', day = new Date(2027, 0, 5)
 const part = (id: string, start: string, what: string) => ({ id, start, what, goal: `I do ${what}.`, earns: true })
@@ -29,6 +29,9 @@ describe('kids in the day\'s picture', () => {
     expect(sayTo('Sit near him.\n\nSay to Liam: “I’m right here.”')).toEqual({ name: 'Liam', words: 'I’m right here.' })
     expect(sayTo('**Say to Liam:** Three slow breaths.')).toEqual({ name: 'Liam', words: 'Three slow breaths.' })
     expect(sayTo('What should I say to him: nothing yet')).toBeNull()
+    expect(sayTo('The TV part is free play now. Say to Liam: No TV today.')).toEqual({ name: 'Liam', words: 'No TV today.' })
+    expect(ideasIn('Music helped Tuesday.\nIdea: Pick the song.\n2. **Idea:** Race the timer.')).toEqual({ ideas: ['Pick the song.', 'Race the timer.'], rest: 'Music helped Tuesday.' })
+    expect(ideasIn('No idea: ask him.')).toEqual({ ideas: [], rest: 'No idea: ask him.' })
   })
 })
 

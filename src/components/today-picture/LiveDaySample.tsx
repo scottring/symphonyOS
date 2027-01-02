@@ -58,10 +58,10 @@ const walkItems = [
   item({ id: 'event-walk', type: 'event', title: 'Family walk', startTime: at(8), endTime: at(10), location: 'Riverside Park' }),
   item({ id: 'event-lunch', type: 'event', title: 'Lunch', startTime: at(12), endTime: at(13) }),
 ]
-const walkBlocks = [
+const walkBlocks: KidDay['blocks'] = [
   { id: 'start', start: '07:30', what: 'Breakfast', goal: 'I get my shoes and water bottle ready.', earns: false },
   { id: 'out', start: '08:00', what: 'Walk to the river', goal: 'I stay close and stop at each crossing.', earns: true },
-  { id: 'back', start: '09:00', what: 'Walk home', goal: 'I take turns picking the way home.', earns: true },
+  { id: 'back', start: '09:00', what: 'Walk home', goal: 'I take turns picking the way home.', earns: true, worth: 40, prize: 'I pick the music at lunch.' },
   { id: 'read', start: '10:00', what: 'Reading', goal: 'I pick a book and settle in.', earns: true },
   { id: 'play', start: '11:00', what: 'Free play', goal: 'Just fun.', earns: false },
   { id: 'watch', start: '17:00', what: 'Screen time', goal: '', earns: false },
@@ -72,8 +72,9 @@ const walkStep = (earned: boolean): Omit<ChangeOp, 'key'> => ({
     planWas: walkPlan, plan: { ...walkPlan, blocks: walkBlocks, marks: earned ? { out: 20 } : {} } },
 })
 const walkSteps: typeof steps = [
-  { say: 'I added a goal for each hour of the walk. Liam can earn up to 20 minutes on the way out and another 20 on the way home.', ops: [walkStep(false)] },
+  { say: 'I added a goal for each hour of the walk. Liam can earn up to 20 minutes on the way out and up to 40 on the way home, and then he picks the music.', ops: [walkStep(false)] },
   { say: 'Liam earned 20 minutes on the way out. That gives him screen time from 5:00 to 5:20. The walk home is still open.', ops: [walkStep(true)] },
+  { say: 'Turns went well on the walk, so these build on that.\nIdea: He chooses the book and reads on his own until lunch, and it earns 20 minutes.\nIdea: You read one page, he reads the next. With help still earns 10.\nIdea: No reward: a five-minute warning, then he picks where to sit.', ops: [] },
 ]
 
 const person = (id: string, name: string, color: string, role_label: string, display_order: number) => ({ id, name, color, role_label, display_order, initials: name[0], member_type: 'core', is_full_user: role_label === 'parent' }) as FamilyMember
@@ -107,8 +108,8 @@ function Sample({ family, days }: { family: boolean; days?: Days }) {
         const s = script[n.current++ % script.length]
         const set = { key: `sample-${n.current}`, title: 'Tuesday', ops: s.ops.map((o, i) => ({ ...o, key: `sample-${n.current}-${i}` }) as ChangeOp) }
         // As the real one does: the page moves first, the words come after.
-        setArriving(set)
-        setTimeout(() => { setArriving(null); setChangeSet(set); add('assistant', s.say); setBusy(false) }, window.location.search.includes('slow') ? 4000 : 300)
+        if (set.ops.length) setArriving(set)
+        setTimeout(() => { setArriving(null); if (set.ops.length) setChangeSet(set); add('assistant', s.say); setBusy(false) }, window.location.search.includes('slow') ? 4000 : 300)
       }, 300)
     } }} /></SampleActions>
 }

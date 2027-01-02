@@ -83,7 +83,15 @@ export function kidNotes(ops: readonly ChangeOp[], ymd: string, today: string): 
 /** "Say to NAME: …" on a line of its own (LIVE_KIDS_PROMPT): the words for a
  *  hard minute, shown large. The newest answer's only. */
 export function sayTo(reply: string): { name: string; words: string } | null {
-  const m = /^[ \t>*_]*say to ([^\n:]{1,40}):[*_ \t]*(\S[^\n]*)$/im.exec(reply)
+  const m = /(?:^|[.!?][ \t]+)[ \t>*_]*say to ([^\n:]{1,40}):[*_ \t]*(\S[^\n]*)$/im.exec(reply)
   const words = m?.[2].replace(/^["“*_]+|["”*_]+$/g, '').trim()
   return m && words ? { name: m[1].replace(/[*_]/g, '').trim(), words } : null
+}
+
+const IDEA = /^[ \t>*_\-\d.)]*idea(?: \d)?:[*_ \t]*(\S[^\n]*)$/gim
+/** "Idea: …" lines (LIVE_KIDS_REWARDS_PROMPT), each one to tap, and the reply
+ *  without them. The newest answer's only. */
+export function ideasIn(reply: string): { ideas: string[]; rest: string } {
+  const ideas = [...reply.matchAll(IDEA)].map((m) => m[1].replace(/[*_]+/g, '').trim()).filter(Boolean).slice(0, 4)
+  return { ideas, rest: ideas.length ? reply.replace(IDEA, '').trim() : reply }
 }

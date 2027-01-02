@@ -15,7 +15,7 @@ import { PROPOSE_CHANGES_TOOL, changeCardNote, changeSetFromInput, resolveRefs }
 import { kidDayAsk, kidDayFromReply, kidDayRequest } from './kidDayTalk.ts'
 import { kidDealAsk, kidDealFromReply, kidDealRequest } from './kidDealTalk.ts'
 import { kidCoachAsk, kidCoachFromReply, kidCoachRequest, readCoach } from './kidCoach.ts'
-import { type KidsNow, LIVE_KIDS_PROMPT, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
+import { type KidsNow, LIVE_KIDS_PROMPT, LIVE_KIDS_REWARDS_PROMPT, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
 import { LIVE_DAY_PROMPT, LIVE_DAY_TOOLS, READ_NOTE_TOOL, liveDayBackground, liveDayFrom, liveDayPrefix, readNote, resolveEventMoves, toolsForLiveDay } from './liveDay.ts'
 import { type GuideTurnContext, guideForTurn, guidePromptBlock, guideToolAllowed, sessionPromptBlock, stepCard, toolsForGuide } from './guideMode.ts'
 import { READ_WEEK_TOOL, local, readCalendarCoverage, shapeWeek, weekWindow } from './readWeek.ts'
@@ -1398,7 +1398,7 @@ async function callAnthropic(
   guide: GuideTurnContext | null = null,
   direct = false,
   liveDay = false,
-  liveKids = false,
+  liveKids: false | 'plain' | 'rewards' = false,
 ): Promise<{ content: AnthropicBlock[]; stop_reason: string; containerId: string | null }> {
   // Symphony's own tools first (minus the destructive ones once the web has
   // been read), then Anthropic's server-side web tools. The cache breakpoint
@@ -1408,7 +1408,7 @@ async function callAnthropic(
   // On the wall, only the family-layer tools (wallMode.ts); desktop unchanged.
   // In a guided planning step (guideMode.ts): reads and the change card only, no web.
   const dayTools = toolsForLiveDay(toolsForDirect(toolsForGuide(toolsForTurn(toolsForSurface(TOOLS, surface), webTouched), guide), direct), liveDay)
-  const symphonyTools = (liveKids ? withKidsTool(dayTools) : dayTools).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
+  const symphonyTools = (liveKids ? withKidsTool(dayTools, liveKids === 'rewards') : dayTools).filter((t) => (canShow || t.name !== SHOW_TOOL.name) && (!repairingProposal || proposalRepairToolAllowed(t.name)))
   const tools: unknown[] = [...symphonyTools, ...(repairingProposal || guide ? [] : web)]
   const res = await paidFetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
@@ -1420,7 +1420,7 @@ async function callAnthropic(
     body: JSON.stringify({
       model: MODEL,
       ...AGENT_MODELS[MODEL],
-      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + directSection(direct) + (liveDay ? `\n\n${LIVE_DAY_PROMPT}` : '') + (liveKids ? `\n\n${LIVE_KIDS_PROMPT}` : '') + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
+      system: [{ type: 'text', text: systemForSurface(SYSTEM_PROMPT, surface) + directSection(direct) + (liveDay ? `\n\n${LIVE_DAY_PROMPT}` : '') + (liveKids ? `\n\n${LIVE_KIDS_PROMPT}` : '') + (liveKids === 'rewards' ? `\n\n${LIVE_KIDS_REWARDS_PROMPT}` : '') + (web.length ? WEB_PROMPT_SECTION : '\nWeb search is not available here. If a request needs current web information (stock, hours, prices), say that plainly and offer what Symphony can do instead (a task to check it, a link the person can open); never claim you searched or verified it.'), cache_control: { type: 'ephemeral' } }],
       tools: tools.map((t, i) =>
         i === tools.length - 1
           ? { ...(t as Record<string, unknown>), cache_control: { type: 'ephemeral' } }
@@ -1801,7 +1801,7 @@ Deno.serve(async (req) => {
         let turn = 0
         for (; turn < MAX_TURNS; turn++) {
           const callStarted = Date.now()
-          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct, !!live, !!kidsNow)
+          const res = await callAnthropic(apiKey, paidFetch, convo, webTouched, containerId, canShow, surface, trace.proposalRepairs > 0, web, guide, direct, !!live, kidsNow ? (live?.rewards ? 'rewards' : 'plain') : false)
           trace.providerCalls++
           trace.providerMs += Date.now() - callStarted
           const { content, stop_reason } = res

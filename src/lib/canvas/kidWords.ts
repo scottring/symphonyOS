@@ -2,7 +2,7 @@
 // wrote it (symphony-agent/kidChanges.ts); the parent reads exactly this
 // before it reaches the kid's tablet. PURE.
 
-import { blockClock, type KidDayBlock, type KidMark } from '@/lib/kids/kidDay'
+import { blockClock, samePart, worthOf, type KidDayBlock, type KidMark } from '@/lib/kids/kidDay'
 import type { DealOutcome } from '@/lib/kids/kidDeals'
 
 export interface KidPlan { blocks: KidDayBlock[]; tomorrow: string; earnsFor: string; marks: Record<string, KidMark> }
@@ -25,7 +25,7 @@ export interface KidChange {
 }
 
 export const OUTCOME_WORDS: Record<DealOutcome, string> = { did: 'Did it', help: 'With help', not: 'Not this time' }
-export const samePart = (a: KidDayBlock | undefined, b: KidDayBlock) => !!a && a.start === b.start && a.what === b.what && a.goal === b.goal && a.earns === b.earns
+export { samePart }
 export const sameWords = (a: KidPlan | undefined, b: KidPlan | undefined) => (!a || !b ? a === b
   : a.tomorrow === b.tomorrow && a.earnsFor === b.earnsFor && a.blocks.length === b.blocks.length && b.blocks.every((x) => samePart(a.blocks.find((y) => y.id === x.id), x)))
 export const sameDeal = (a: KidDealWords | undefined, b: KidDealWords | undefined) => (!a || !b ? a === b
@@ -40,7 +40,7 @@ export function partChanges(c: KidChange): KidPartChange[] {
     const was = c.planWas?.blocks.find((b) => b.id === block.id), mark = plan.marks[block.id]
     const marked = mark !== undefined && mark !== c.planWas?.marks[block.id] ? (mark === 0 ? 'A hard hour' : `${mark} minutes earned`) : null
     if (samePart(was, block) && !marked) return []
-    const words = !was ? 'New' : was.start !== block.start ? `Was ${blockClock(was.start)}` : samePart(was, block) ? null : was.what !== block.what ? `Was ${was.what}` : was.goal !== block.goal ? 'New words' : block.earns ? 'Can earn minutes now' : 'Earns no minutes now'
+    const words = !was ? 'New' : was.start !== block.start ? `Was ${blockClock(was.start)}` : samePart(was, block) ? null : was.what !== block.what ? `Was ${was.what}` : was.goal !== block.goal ? 'New words' : was.earns !== block.earns ? (block.earns ? 'Can earn minutes now' : 'Earns no minutes now') : worthOf(was) !== worthOf(block) ? `Worth ${worthOf(block)} now` : block.prize ? 'New prize' : 'No prize now'
     return [{ block, tag: [words, marked].filter(Boolean).join(' · '), until: plan.blocks[i + 1]?.start ?? null }]
   })
 }
@@ -53,7 +53,7 @@ export function dayLines(c: KidChange): string[] {
   const spend = c.plan && c.plan.earnsFor !== (c.planWas?.earnsFor ?? c.day) ? [c.plan.earnsFor === c.day ? 'Minutes are for the same day' : 'Minutes are for the next day'] : []
   return [...gone, ...next, ...spend]
 }
-const sentence = (b: KidDayBlock) => `${blockClock(b.start)} ${b.what}${b.goal ? `: ${b.goal}` : ''}`
+const sentence = (b: KidDayBlock) => `${blockClock(b.start)} ${b.what}${b.goal ? `: ${b.goal}` : ''}${b.earns && b.worth ? ` Worth ${b.worth} minutes.` : ''}${b.earns && b.prize ? ` Also: ${b.prize}` : ''}`
 
 /** Every word of a change, a line each. */
 export function kidLines(c: KidChange): string[] {

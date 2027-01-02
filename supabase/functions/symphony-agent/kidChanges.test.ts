@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { draftFromTalk } from '@/lib/kids/kidDay'
 import { changeSetFromInput } from './changeSet.ts'
-import { LIVE_KIDS_PROMPT, type KidsNow, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
+import { LIVE_KIDS_PROMPT, LIVE_KIDS_REWARDS_PROMPT, type KidsNow, kidChanges, kidsPrefix, pendingItem, pendingKids, readKids, withKidOps, withKidsTool } from './kidChanges.ts'
 import { COMPANY_RULES, HAPPENED_RULES, kidCoachRequest } from './kidCoach.ts'
 import { LIVE_DAY_TOOLS, liveDayFrom } from './liveDay.ts'
 
@@ -38,7 +38,7 @@ describe('kid changes on the live day', () => {
 
   it('keeps a marked hour and its minutes, and lets its time be put right', () => {
     const [c] = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'a', start: '15:00', what: 'Chores', minutes: 0 }, { id: 'b', minutes: 20 }], remove: ['a'], minutes_for: 'day_after' } }])
-    expect(c.plan).toMatchObject({ marks: { a: 10, b: 20 }, earnsFor: T })
+    expect(c.plan).toMatchObject({ marks: { a: 10, b: 20 }, earnsFor: TM })
     expect(c.plan!.blocks[0]).toMatchObject({ id: 'a', start: '15:00', what: 'Reading', goal: 'I do Reading.' })
   })
 
@@ -75,6 +75,35 @@ describe('kid changes on the live day', () => {
     expect(err([{ kid: LIAM, day: { when: 'friday', blocks: [] } }])).toMatch(/today or tomorrow/)
     expect(err([{ kid: 'someone', note: 'x' }])).toMatch(/Liam/)
     expect(err([{ kid: MAYA, day: { when: 'today', blocks: [] } }])).toMatch(/empty/)
+  })
+
+  it('makes a part count for more, adds a prize, and scores it against its worth', () => {
+    const [c] = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'b', worth: 40, prize: 'I pick tonight\'s game.' }] } }])
+    expect(c.plan!.blocks[1]).toMatchObject({ id: 'b', what: 'Dinner', worth: 40, prize: 'I pick tonight\'s game.' })
+    // It survives the next turn, and can be taken back to the usual.
+    const again = run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'b', minutes: 20 }] } }], [pendingItem(c, T)])[0]
+    expect(again.plan).toMatchObject({ marks: { a: 10, b: 20 } })
+    expect(again.plan!.blocks[1]).toMatchObject({ worth: 40, prize: 'I pick tonight\'s game.' })
+    expect(run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'b', worth: 20, prize: '' }] } }], [pendingItem(c, T)])).toEqual([])
+    expect(err([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'b', worth: 40, minutes: 10 }] } }])).toMatch(/0, 20 or 40/)
+    expect(err([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'b', minutes: 40 }] } }])).toMatch(/0, 10 or 20/)
+    // One already marked keeps what it was worth.
+    expect(run([{ kid: LIAM, day: { when: 'today', blocks: [{ id: 'a', worth: 60 }, { id: 'b', start: '17:30' }] } }])[0].plan!.blocks[0]).not.toHaveProperty('worth')
+  })
+
+  it('no screens today: minutes already earned move to tomorrow, and never back', () => {
+    const [c] = run([{ kid: LIAM, day: { when: 'today', minutes_for: 'day_after' } }])
+    expect(c.plan).toMatchObject({ earnsFor: '2027-01-02', marks: { a: 10 } })
+    expect(run([{ kid: LIAM, day: { when: 'today', minutes_for: 'same_day', blocks: [{ id: 'b', start: '17:30' }] } }], [pendingItem(c, T)])[0].plan!.earnsFor).toBe('2027-01-02')
+  })
+
+  it('offers worth and prizes only to an app that shows them', () => {
+    const tools = [{ name: 'symphony_propose_changes', description: '', input_schema: { properties: {} } }]
+    expect(JSON.stringify(withKidsTool(tools, true))).toContain('"prize"')
+    expect(JSON.stringify(withKidsTool(tools))).not.toContain('"prize"')
+    expect(liveDayFrom({ date: T, kids: true, rewards: true }, true)).toEqual({ date: T, kids: true, rewards: true })
+    expect(liveDayFrom({ date: T, rewards: true }, true)).toEqual({ date: T })
+    for (const rule of ['Never raise what something takes after it has begun', 'exactly like this: Idea:', 'Never food, comfort, sleep', 'Never anything for a dry night', 'because of a wet night or an accident', 'never the reason']) expect(LIVE_KIDS_REWARDS_PROMPT).toContain(rule)
   })
 
   it('keeps what is waiting when something else is added, and its new ids', () => {

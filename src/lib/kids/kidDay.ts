@@ -2,18 +2,29 @@
 // kid's tablet shows what is now, what is next and what comes tomorrow. Each
 // hour a grown-up marks 0, 10 or 20 minutes of screen time:
 //   20 on their own · 10 with a reminder, or tried again · 0 a hard hour.
+// A part can count for more (40 or 60; with help is half), or earn a prize too.
 // Minutes earned are kept: nothing here takes any away. They count for the
 // same day, or after an outing for the next one, up to two hours a day.
 // PURE: the clock comes in.
 
 export const DAY_CAP = 120
-export const MARKS = [0, 10, 20] as const
-export type KidMark = (typeof MARKS)[number]
-export const MARK_MEANING: Record<KidMark, string> = {
-  20: 'On their own.',
-  10: 'Needed a reminder, or tried again.',
-  0: 'A hard hour. The next one starts fresh.',
+/** What a part can be worth, done on their own. 20 is the usual; a parent can
+ *  make one count for more (Scott, 2027-01-02). */
+export const WORTHS = [20, 40, 60] as const
+export type KidWorth = (typeof WORTHS)[number]
+/** The minutes one part really earned: none, half its worth, or all of it. */
+export type KidMark = 0 | 10 | 20 | 30 | 40 | 60
+/** How a part went, whatever it is worth. */
+export type KidHow = 'own' | 'help' | 'hard'
+export const HOW_MEANING: Record<KidHow, string> = {
+  own: 'On their own.',
+  help: 'Needed a reminder, or tried again.',
+  hard: 'A hard hour. The next one starts fresh.',
 }
+export const worthOf = (b: Pick<KidDayBlock, 'worth'>): KidWorth => b.worth ?? 20
+/** What can be marked on a part, hard first. */
+export const marksFor = (b: Pick<KidDayBlock, 'worth'>): KidMark[] => [0, (worthOf(b) / 2) as KidMark, worthOf(b)]
+export const howOf = (b: Pick<KidDayBlock, 'worth'>, m: KidMark): KidHow => (m === 0 ? 'hard' : m >= worthOf(b) ? 'own' : 'help')
 
 export interface KidDayBlock {
   id: string
@@ -24,7 +35,17 @@ export interface KidDayBlock {
   goal: string
   /** Can this one earn minutes? Bed and coming home can't. */
   earns: boolean
+  /** Only when it isn't the usual 20. */
+  worth?: KidWorth
+  /** Something that isn't screen time, earned with it, in the kid's words. */
+  prize?: string
 }
+/** The two above as kept on a part: left out when they are the usual. */
+export const extrasOf = (worth: unknown, prize: unknown): Pick<KidDayBlock, 'worth' | 'prize'> => ({
+  ...(worth === 40 || worth === 60 ? { worth } : {}), ...(typeof prize === 'string' && prize.trim() ? { prize: prize.trim().slice(0, 80) } : {}),
+})
+/** The same words, time and reward. */
+export const samePart = (a: KidDayBlock | undefined, b: KidDayBlock) => !!a && a.start === b.start && a.what === b.what && a.goal === b.goal && a.earns === b.earns && worthOf(a) === worthOf(b) && (a.prize ?? '') === (b.prize ?? '')
 
 export interface KidDay {
   /** 'YYYY-MM-DD' */
@@ -155,9 +176,9 @@ export function readBlocks(raw: unknown): KidDayBlock[] {
   if (!Array.isArray(raw)) return []
   return sortBlocks(raw.flatMap((b) => {
     if (!b || typeof b !== 'object') return []
-    const { id, start, what, goal, earns } = b as Record<string, unknown>
+    const { id, start, what, goal, earns, worth, prize } = b as Record<string, unknown>
     if (typeof id !== 'string' || typeof start !== 'string' || !/^\d{2}:\d{2}$/.test(start) || typeof what !== 'string') return []
-    return [{ id, start, what, goal: typeof goal === 'string' ? goal : '', earns: earns !== false }]
+    return [{ id, start, what, goal: typeof goal === 'string' ? goal : '', earns: earns !== false, ...extrasOf(worth, prize) }]
   }))
 }
 
@@ -169,7 +190,6 @@ export interface KidDayDraft {
   marks: Record<string, KidMark>
 }
 
-const isMark = (v: unknown): v is KidMark => v === 0 || v === 10 || v === 20
 const MAX_BLOCKS = 24
 
 /** The day Symphony drew, checked against the one on screen. An hour already
@@ -191,9 +211,10 @@ export function draftFromTalk(raw: unknown, before: KidDayDraft, day: string): {
     const was = typeof b.id === 'string' && !out.has(b.id) ? known.get(b.id) : undefined
     const next: KidDayBlock = was && was.id in before.marks ? was : {
       id: was?.id ?? newBlockId(), start, what,
-      goal: typeof b.goal === 'string' ? b.goal.trim().slice(0, 140) : '', earns: b.earns !== false,
+      goal: typeof b.goal === 'string' ? b.goal.trim().slice(0, 140) : '', earns: b.earns !== false, ...extrasOf(was?.worth, was?.prize),
     }
-    if (next.earns && isMark(b.minutes)) marks[next.id] = Math.max(b.minutes, marks[next.id] ?? 0) as KidMark
+    const m = marksFor(next).find((x) => x === b.minutes)
+    if (next.earns && m !== undefined) marks[next.id] = Math.max(m, marks[next.id] ?? 0) as KidMark
     out.set(next.id, next)
     blocks.push(next)
   }
@@ -220,7 +241,6 @@ export function draftFromTalk(raw: unknown, before: KidDayDraft, day: string): {
 export function changedBlocks(saved: KidDayDraft, draft: KidDayDraft): Set<string> {
   const was = new Map(saved.blocks.map((b) => [b.id, b]))
   return new Set(draft.blocks.filter((b) => {
-    const w = was.get(b.id)
-    return !w || w.start !== b.start || w.what !== b.what || w.goal !== b.goal || w.earns !== b.earns || saved.marks[b.id] !== draft.marks[b.id]
+    return !samePart(was.get(b.id), b) || saved.marks[b.id] !== draft.marks[b.id]
   }).map((b) => b.id))
 }

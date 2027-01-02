@@ -385,6 +385,8 @@ button.kk-clock { background: none; border: 0; padding: 0; cursor: default; -web
 .kk-day-now { flex: none; padding: calc(26 * var(--p)) calc(30 * var(--p)); border-radius: calc(32 * var(--p)); background: var(--kid); color: #fff; box-shadow: 0 calc(8 * var(--p)) 0 var(--kid-shadow); }
 .kk-day-now p { font-size: calc(26 * var(--p)); }
 .kid-kiosk .kk-day-now h2 { margin: calc(4 * var(--p)) 0 calc(6 * var(--p)); font: 700 calc(58 * var(--p)) / 1.05 var(--kk-round); overflow-wrap: break-word; text-wrap: balance; }
+.kk-day-now .kk-day-worth { display: flex; flex-wrap: wrap; gap: calc(4 * var(--p)) calc(16 * var(--p)); margin-top: calc(8 * var(--p)); font-weight: 600; } .kk-day-worth b { padding: 0 calc(14 * var(--p)); border-radius: calc(20 * var(--p)); background: #ffffff2e; }
+.kk-day-next small { flex: none; font-size: calc(21 * var(--p)); color: var(--kk-muted); white-space: nowrap; }
 .kk-day-next { flex: 1; min-height: 0; overflow-y: auto; list-style: none; margin: 0; padding: calc(6 * var(--p)) calc(28 * var(--p)); border-radius: calc(32 * var(--p)); background: #fff; box-shadow: var(--kk-lift); }
 .kk-day-next li { display: flex; align-items: baseline; gap: calc(18 * var(--p)); padding: calc(13 * var(--p)) 0; border-bottom: calc(2 * var(--p)) solid var(--kk-line); }
 .kk-day-next li:last-child { border-bottom: 0; }

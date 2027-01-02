@@ -5,7 +5,7 @@
 // time (nothing, and nothing taken away). Kept in kid_deals.
 // PURE: today comes in.
 
-import { addDays, earnedOn, type KidDay, type KidMark } from './kidDay'
+import { addDays, earnedOn, howOf, worthOf, type KidDay, type KidHow } from './kidDay'
 
 export const WORTHS = [20, 40, 60] as const
 export type DealOutcome = 'did' | 'help' | 'not'
@@ -123,10 +123,10 @@ export function historyOf(days: KidDay[], deals: KidDeal[], notes: Record<string
   const out = new Map<string, HistoryDay>()
   const on = (day: string) => out.get(day) ?? out.set(day, { day, hours: null, deals: [], note: '' }).get(day)!
   for (const d of days) {
-    const marks = d.blocks.flatMap((b): KidMark[] => (b.earns && b.id in d.marks ? [d.marks[b.id]] : []))
+    const marks = d.blocks.flatMap((b): KidHow[] => (b.earns && b.id in d.marks ? [howOf(b, d.marks[b.id])] : []))
     if (marks.length === 0) continue
-    const n = (m: KidMark) => marks.filter((x) => x === m).length
-    on(d.day).hours = { own: n(20), reminded: n(10), hard: n(0), minutes: earnedOn(d) }
+    const n = (m: KidHow) => marks.filter((x) => x === m).length
+    on(d.day).hours = { own: n('own'), reminded: n('help'), hard: n('hard'), minutes: earnedOn(d) }
   }
   for (const d of deals) if (d.outcome) on(d.day).deals.push(d)
   for (const [day, note] of Object.entries(notes)) if (note) on(day).note = note
@@ -144,7 +144,7 @@ export function patternsOf(days: KidDay[], deals: KidDeal[]): { well: string[]; 
     const s = seen.get(k) ?? { name: name.trim(), n: 0, score: 0 }
     seen.set(k, { ...s, n: s.n + 1, score: s.score + score })
   }
-  for (const d of days) for (const b of d.blocks) if (b.earns && b.id in d.marks) add(b.what, d.marks[b.id] / 20)
+  for (const d of days) for (const b of d.blocks) if (b.earns && b.id in d.marks) add(b.what, Math.min(1, d.marks[b.id] / worthOf(b)))
   for (const d of deals) if (d.outcome) add(d.title, dealMinutes(d, d.outcome) / d.worth)
   const known = [...seen.values()].filter((s) => s.n >= ENOUGH).map((s) => ({ name: s.name, avg: s.score / s.n })).sort((a, b) => b.avg - a.avg)
   return { well: known.filter((s) => s.avg >= 0.75).map((s) => s.name).slice(0, 4), hard: known.filter((s) => s.avg < 0.5).map((s) => s.name).reverse().slice(0, 4) }

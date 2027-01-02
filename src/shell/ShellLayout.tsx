@@ -284,7 +284,7 @@ function ShellLayoutInner({ children }: Props) {
   // Several days, or one. A kid's hour-by-hour day is only on the one-day page.
   const stretch = liveStretchAt(location.pathname, location.search);
   const [liveFrom, liveTo] = [stretch?.from ?? liveDate, stretch?.to];
-  const liveDay = useMemo(() => (!liveFrom ? undefined : liveTo ? { date: liveFrom, to: liveTo, cancels: true } : { date: liveFrom, cancels: true, kids: true, spans: true }), [liveFrom, liveTo]);
+  const liveDay = useMemo(() => (!liveFrom ? undefined : liveTo ? { date: liveFrom, to: liveTo, cancels: true } : { date: liveFrom, cancels: true, kids: true, rewards: true, spans: true }), [liveFrom, liveTo]);
   const live = !!liveDay;
   const approveConversationCard = () => approveWaitingCard(canvasRef.current);
   const assistant = useSymphonyAssistant({ resolveAction: text => resolveConversationAction(text, approveConversationCard, async () => (await canvasRef.current?.undo()) ?? 'none'), persistKey: 'symphony_rail', onPlanSaved: () => {

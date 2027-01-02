@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 import {
-  DAY_CAP, MARKS, MARK_MEANING, addDays, blockClock, changedBlocks, copyBlocks, dayAt, earnedOn, hhmm, newBlockId, planProblem, sortBlocks,
+  DAY_CAP, HOW_MEANING, WORTHS, addDays, blockClock, changedBlocks, copyBlocks, dayAt, earnedOn, hhmm, howOf, marksFor, newBlockId, planProblem, sortBlocks, worthOf,
   starterBlocks, type KidDay, type KidDayBlock, type KidDayDraft, type KidDayKind, type KidMark,
 } from '@/lib/kids/kidDay'
 import { partRoom } from '@/lib/kids/kidPicture'
@@ -134,6 +134,7 @@ export function KidDayPlanner({ name, room, today, now, day, onDay, saved, last,
           <button type="button" aria-label={`Remove ${b.what || 'this part'}`} onClick={() => removeBlock(b.id)}><Trash2 size={18} aria-hidden="true" /></button>
           <input type="text" className="is-wide" aria-label="What it looks like" placeholder="What it looks like, in their words" maxLength={140} value={b.goal} onChange={(e) => setBlock(b.id, { goal: e.target.value })} />
           <label className="is-wide"><input type="checkbox" checked={b.earns} onChange={(e) => setBlock(b.id, { earns: e.target.checked })} />Can earn minutes</label>
+          {b.earns && <label className="is-wide">Worth <select value={worthOf(b)} onChange={(e) => setBlock(b.id, { worth: WORTHS.find((w) => w === Number(e.target.value) && w !== 20) })}>{WORTHS.map((w) => <option key={w} value={w}>{w} minutes</option>)}</select></label>}
         </div>
       </li>
     )
@@ -142,15 +143,15 @@ export function KidDayPlanner({ name, room, today, now, day, onDay, saved, last,
         <KidPicture room={partRoom(b.what, room)} />
         <div className="kd-words">
           <span className="kd-time">{isNow && <em>Now </em>}{blockClock(b.start)}</span>
-          <span className="kd-what"><b>{b.what}</b>{b.goal && <span>{b.goal}</span>}{b.earns && !canMark && <em>Can earn minutes</em>}</span>
+          <span className="kd-what"><b>{b.what}</b>{b.goal && <span>{b.goal}</span>}{b.earns && !canMark && <em>{b.worth ? `Can earn up to ${b.worth} minutes` : 'Can earn minutes'}</em>}{b.earns && b.prize && <em>Plus: {b.prize}</em>}</span>
           {canMark && (
             <span className="kd-marks" role="group" aria-label={`Minutes for ${b.what}`}>
-              {MARKS.map((m) => (
-                <button key={m} type="button" aria-pressed={marked === m} aria-label={`${m} minutes. ${MARK_MEANING[m]}`} disabled={!!busy} onClick={() => void mark(b, m)}>{m}</button>
+              {marksFor(b).map((m) => (
+                <button key={m} type="button" aria-pressed={marked === m} aria-label={`${m} minutes. ${HOW_MEANING[howOf(b, m)]}`} disabled={!!busy} onClick={() => void mark(b, m)}>{m}</button>
               ))}
             </span>
           )}
-          {canMark && marked !== undefined && <span className="kd-meaning">{MARK_MEANING[marked]}</span>}
+          {canMark && marked !== undefined && <span className="kd-meaning">{HOW_MEANING[howOf(b, marked)]}</span>}
         </div>
       </li>
     )

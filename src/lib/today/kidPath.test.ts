@@ -22,6 +22,14 @@ describe('a child’s path to screen time', () => {
     expect(p.says).toBe('Next: Tidy at 2:00, up to 20 minutes. Use them at 5:00.')
     expect([p.minutes, p.could]).toEqual([30, 70])
   })
+  it('shows what a bigger part is worth, and its prize until a hard hour', () => {
+    const big = plan({ blocks: [{ ...b('lunch', '12:30', 'Lunch', 'I clear my place.'), worth: 40, prize: 'I pick the music.' }, { ...b('tidy', '14:00', 'Tidy', 'I do my part.'), worth: 60, prize: 'I pick dessert music.' }], marks: { lunch: 20, tidy: 0 } })
+    const p = kidPath(lane(big), at(15), YMD)
+    expect(p.stops[0]).toMatchObject({ worth: 40, got: 20, why: 'You did it with a little help', prize: 'I pick the music.' })
+    expect(p.stops[1]).toMatchObject({ worth: 60, state: 'fresh' })
+    expect(p.stops[1]).not.toHaveProperty('prize')
+    expect(kidPath(lane({ ...big, marks: {} }), at(8), YMD).could).toBe(100)
+  })
   it('counts what was saved before, and never promises more than a day’s most', () => {
     const before = plan({ day: '2027-01-08', earnsFor: YMD, marks: { build: 20, read: 20, lunch: 20, tidy: 20 } })
     const p = kidPath(lane(plan(), [deal()], [before]), at(8), YMD)

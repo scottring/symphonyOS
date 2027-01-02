@@ -5,14 +5,14 @@
 // pictures move as the draft changes. Nothing is saved until Save.
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowUp, Check, ChevronLeft, ChevronRight, Mic, Sparkles, Square, Undo2, X } from 'lucide-react'
+import { ArrowUp, Check, ChevronLeft, ChevronRight, Lightbulb, Mic, Sparkles, Square, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
 import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
 import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
-import { sayTo, type LiveKidDay } from '@/lib/today/liveKids'
+import { ideasIn, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
 import { saidRain } from '@/lib/today/magicTimeline'
 import { localYmd } from '@/lib/cadence/config'
 import { useHandsFree } from '@/hooks/useHandsFree'
@@ -191,10 +191,10 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
         </section>
 
   if (!view) {
-    const last = said.at(-1)?.role === 'assistant' ? said.at(-1)!.content.trim() : ''
+    const { ideas, rest: last } = ideasIn(said.at(-1)?.role === 'assistant' ? said.at(-1)!.content.trim() : '')
     const heard = said.filter((m) => m.role === 'user').at(-1)?.content.trim()
     const wait = talk.arriving ? 'Like this…' : 'One moment…'
-    const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : last ? plainWords(last) : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
+    const quote = talk.busy ? (heard ? `“${heard}” ${wait}` : wait) : last ? plainWords(last) : ideas.length ? 'Tap the one you like, or say what to change.' : saved ? 'Saved.' : 'Tell me what’s on your mind. The day changes as we talk.'
     const long = quote.length > QUOTE
     return <div className="ld is-magic" data-testid="live-day">
       <main aria-label="The day">
@@ -218,6 +218,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
               {drafts.length > 1 && <button type="button" onClick={dismissChangeSet} disabled={saving || talk.busy}>Start over</button>}
             </div>}
           </div>
+          {ideas.length > 0 && !talk.busy && <ul className="mgd-ideas" aria-label="Ideas">{ideas.map((i) => <li key={i}><button type="button" disabled={saving} onClick={() => say(`Let’s do this one: ${i}`)}><Lightbulb aria-hidden="true" />{i}</button></li>)}</ul>}
           {talk.error && !talk.busy && <p className="mgd-error" role="alert">{trouble}</p>}
           {micNote && <p className="mgd-hint" role="status">{micNote}</p>}
           <form className="mgd-write" onSubmit={submit}>

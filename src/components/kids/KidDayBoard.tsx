@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 import type { KidDay } from '@/lib/kids/kidDay'
-import { blockClock, dayAt } from '@/lib/kids/kidDay'
+import { blockClock, dayAt, worthOf } from '@/lib/kids/kidDay'
 import { dealMinutes, type KidDeal } from '@/lib/kids/kidDeals'
 
 /** One brick is ten minutes. */
@@ -62,6 +62,7 @@ export function KidDayBoard({ day, ymd, today, tomorrow, now, deals = [], onAgre
           <p>{at!.current ? (at!.until ? `Now, until ${blockClock(at!.until)}` : 'Now') : `First, at ${blockClock(lead.start)}`}</p>
           <h2>{lead.what}</h2>
           {lead.goal && <p className="kk-day-goal">{lead.goal}</p>}
+          {lead.earns && <p className="kk-day-worth">{day && lead.id in day.marks ? `I earned ${day.marks[lead.id]} minutes` : `I can earn up to ${worthOf(lead)} minutes`}{lead.prize && <b>{lead.prize}</b>}</p>}
         </div>
       )}
       {(rest.length > 0 || day?.tomorrow) && (
@@ -70,6 +71,7 @@ export function KidDayBoard({ day, ymd, today, tomorrow, now, deals = [], onAgre
             <li key={b.id} className={i === 0 ? 'is-first' : ''}>
               <span>{i === 0 && at!.current ? `Next, ${blockClock(b.start)}` : blockClock(b.start)}</span>
               <b>{b.what}</b>
+              {b.earns && <small>up to {worthOf(b)} min</small>}
             </li>
           ))}
           {day?.tomorrow && <li className="is-tomorrow"><span>Tomorrow</span><b>{day.tomorrow}</b></li>}

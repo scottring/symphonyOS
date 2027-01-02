@@ -137,23 +137,24 @@ describe('LiveDay with a kid', () => {
       expect(walk).not.toHaveTextContent('Up to')
       await say('Give Liam two goals for the walk', /I added a goal/)
       expect(row('Family walk')).toBe(walk)
-      expect(walk).toHaveTextContent('Up to 40 min')
+      expect(walk).toHaveTextContent('Up to 60 min')
       // Still the family's: everyone is on it.
       expect(within(walk).getByRole('button')).toHaveAccessibleName(/Dana and You and Mia and Liam/)
       await userEvent.click(within(walk).getByRole('button'))
       const sheet = within(screen.getByRole('dialog', { name: 'Family walk' }))
       expect(sheet.getByRole('region', { name: 'Liam, 9:00 AM' })).toHaveTextContent('Walk home')
-      expect(sheet.getAllByText('Up to 20 min')).toHaveLength(2)
+      expect(sheet.getByText('Up to 20 min')).toBeTruthy()
+      expect(sheet.getByRole('region', { name: 'Liam, 9:00 AM' })).toHaveTextContent('Plus: I pick the music at lunch.Up to 40 min')
       // Nothing that exists only on the draft is offered for immediate marking.
       expect(sheet.queryByRole('group', { name: /How did Liam/ })).toBeNull()
       await userEvent.click(sheet.getByRole('button', { name: 'Close' }))
       await say('He did the first hour on his own', /Liam earned 20/)
       expect(minutes('Liam')).toHaveTextContent('20 min')
       expect(minutes('Mia')).toHaveTextContent('0 min')
-      expect(walk).toHaveTextContent('20 of 40 min')
+      expect(walk).toHaveTextContent('20 of 60 min')
       expect(row('Screen time')).toHaveTextContent('20 min')
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
-      expect(walk).toHaveTextContent('Up to 40 min')
+      expect(walk).toHaveTextContent('Up to 60 min')
       expect(row('Screen time')).toHaveTextContent('Earn it first')
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }))
       expect(walk).not.toHaveTextContent('Up to')
@@ -235,6 +236,18 @@ describe('LiveDay with a kid', () => {
     expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
     rerender(<LiveDay {...props} talk={talk({ busy: false, error: 'The assistant connection dropped.' })} />)
     expect(screen.queryByText('Sledding')).toBeNull()
+  })
+
+  it('ideas are choices: a tap says which one, and nothing changes before that', async () => {
+    const send = vi.fn()
+    const messages = [{ id: 'u', role: 'user', content: 'Ideas for dinner?' }, { id: 'a', role: 'assistant', content: 'Building went well on Tuesday.\nIdea: Set the table together, worth 20.\n- **Idea:** Pick the music if the plate is cleared.' }]
+    render(<LiveDay {...{ viewedDate: new Date(2027, 0, 5), isToday: false, items: [], todo: [], onSelect: vi.fn(), onToggleDone: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn() } as unknown as LiveDayProps} talk={{ messages, send, fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']} />)
+    const ideas = within(screen.getByRole('list', { name: 'Ideas' })).getAllByRole('button')
+    expect(ideas.map((b) => b.textContent)).toEqual(['Set the table together, worth 20.', 'Pick the music if the plate is cleared.'])
+    expect(screen.getByText('Building went well on Tuesday.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Keep it' })).toBeNull()
+    await userEvent.click(ideas[1])
+    expect(send).toHaveBeenCalledWith('Let’s do this one: Pick the music if the plate is cleared.')
   })
 
   it('measures itself when the day arrives after it opens', () => {

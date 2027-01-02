@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowUpRight, Check, Clock, MessageCircle, Sparkles, Star, TvMinimal, Undo2, X } from 'lucide-react'
 import type { TimelineItem } from '@/types/timeline'
-import { MARKS, type KidMark } from '@/lib/kids/kidDay'
+import { howOf, marksFor, worthOf, type KidHow } from '@/lib/kids/kidDay'
 import { isOpenToMark } from '@/lib/today/kidMark'
 import type { KidLane } from '@/lib/today/magicTimeline'
 import type { AwayRow, Lantern, Moment, Person } from '@/lib/today/magicDay'
@@ -19,7 +19,7 @@ export type SheetOf =
   | { kind: 'away' }
   | { kind: 'prep'; card: ReactNode }
 
-const HOW: Record<KidMark, string> = { 0: 'Fresh start', 10: 'With help', 20: 'On their own' }
+const HOW: Record<KidHow, string> = { hard: 'Fresh start', help: 'With help', own: 'On their own' }
 const GROUPS = [['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
 export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onSelect, onToggleDone, onHabit, onSay, kidOf, onClose }: {
@@ -88,8 +88,9 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       <p><b>{p.name}</b> <span>{formatTimeLong(p.card.start)}{p.card.hasEnd && ` to ${formatTimeLong(p.card.end)}`}</span></p>
       {p.card.title.toLowerCase() !== m.card.title.toLowerCase() && <p>{p.card.title}</p>}
       {p.card.detail && <p>{p.card.detail}</p>}
-      {can ? <div role="group" aria-label={`How did ${p.name} do?`}>{MARKS.map((n) => <button key={n} type="button" aria-pressed={mark === n} disabled={saving} onClick={() => void run(lane!.kid.mark!(p.block.id, mark === n ? null : n))}><span>{HOW[n]}</span><b>{n ? `+${n}` : '0'} min</b></button>)}</div>
-        : p.block.earns && <p className="mgd-credit"><TvMinimal aria-hidden="true" />{mark === undefined ? 'Up to 20 min' : `${mark} min earned`}</p>}
+      {p.block.earns && p.block.prize && <p className="mgd-prize">{mark ? 'And' : 'Plus'}: {p.block.prize}</p>}
+      {can ? <div role="group" aria-label={`How did ${p.name} do?`}>{marksFor(p.block).map((n) => <button key={n} type="button" aria-pressed={mark === n} disabled={saving} onClick={() => void run(lane!.kid.mark!(p.block.id, mark === n ? null : n))}><span>{HOW[howOf(p.block, n)]}</span><b>{n ? `+${n}` : '0'} min</b></button>)}</div>
+        : p.block.earns && <p className="mgd-credit"><TvMinimal aria-hidden="true" />{mark === undefined ? `Up to ${worthOf(p.block)} min` : `${mark} min earned`}</p>}
     </section>
   })
 

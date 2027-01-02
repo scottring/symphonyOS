@@ -33,7 +33,7 @@ struct MagicDay: Equatable {
         let saved: Bool
         var id: String { card.id }
         var bricks: Int { (mark ?? 0) / 10 }
-        var label: String { (mark.map { $0 == 0 ? "Fresh start" : "\($0) min earned" } ?? "Up to 20 min") + (tomorrow && mark != 0 ? " for tomorrow" : "") }
+        var label: String { (mark.map { $0 == 0 ? "Fresh start" : "\($0) min earned" } ?? "Up to \(block.full) min") + (tomorrow && mark != 0 ? " for tomorrow" : "") }
         func canMark(now: Date) -> Bool { block.earns && saved && card.start <= now }
     }
     struct Screen: Equatable { let minutes: Int; let until: String }

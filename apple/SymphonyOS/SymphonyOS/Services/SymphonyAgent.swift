@@ -144,7 +144,7 @@ enum SymphonyAgent {
     /// A day being talked through: no `cards: false`, so the agent only reads and drafts; it cannot save.
     static func liveBody(messages: [Message], memberId: UUID?, date: Date, note: DraftNote?, turnId: UUID) throws -> Data {
         struct Page: Encodable { let page = "today"; let date: String }
-        struct Day: Encodable { let date: String; let kids = true }
+        struct Day: Encodable { let date: String; let kids = true; let rewards = true }
         struct Body: Encodable {
             let messages: [Message]
             let currentMemberId: String?

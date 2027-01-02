@@ -84,7 +84,7 @@ final class LiveDayTests: XCTestCase {
     func testTheRequestIsALiveDayAndNeverTheOneThatSaves() throws {
         let note = SymphonyAgent.DraftNote(draft(op("add", "Guitar") { $0.time = "11:00" }), state: "pending")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: SymphonyAgent.liveBody(messages: [.init(role: "user", content: "hi")], memberId: nil, date: day, note: note, turnId: UUID())) as? [String: Any])
-        XCTAssertNil(body["cards"]); XCTAssertEqual((body["liveDay"] as? [String: Any])?["date"] as? String, "2027-01-05"); XCTAssertEqual((body["liveDay"] as? [String: Any])?["kids"] as? Bool, true)
+        XCTAssertNil(body["cards"]); XCTAssertEqual((body["liveDay"] as? [String: Any])?["date"] as? String, "2027-01-05"); XCTAssertEqual((body["liveDay"] as? [String: Any])?["kids"] as? Bool, true); XCTAssertEqual((body["liveDay"] as? [String: Any])?["rewards"] as? Bool, true)
         XCTAssertEqual((body["changeCard"] as? [String: Any])?["state"] as? String, "pending")
     }
 

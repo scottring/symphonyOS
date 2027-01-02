@@ -3,7 +3,17 @@ import Foundation
 /// A change to a kid's day, deal or note on the parent's draft (web `kidWords.ts`, `liveKids.ts`). The
 /// server wrote every word of it; the phone shows them, then saves exactly those.
 struct LiveKid: Codable, Equatable, Sendable {
-    struct Part: Codable, Equatable, Sendable { var id, start, what, goal: String; var earns: Bool }
+    struct Part: Codable, Equatable, Sendable {
+        var id, start, what, goal: String
+        var earns: Bool
+        /// Minutes for doing it on their own, when not the usual 20; with help is half.
+        var worth: Int? = nil
+        /// Something that isn't screen time, earned with it.
+        var prize: String? = nil
+        var full: Int { worth ?? 20 }
+        /// What it earns beyond the usual, said after its words.
+        var reward: String { !earns ? "" : (worth.map { " Worth \($0) minutes." } ?? "") + (prize.map { " Also: \($0)" } ?? "") }
+    }
     struct Plan: Codable, Equatable, Sendable {
         var blocks: [Part]
         var tomorrow: String
@@ -47,7 +57,8 @@ struct LiveKid: Codable, Equatable, Sendable {
             guard was != b || marked != nil else { return nil }
             let words: String? = if let was {
                 was == b ? nil : was.start != b.start ? "Was \(Self.clock(was.start))" : was.what != b.what ? "Was \(was.what)" : was.goal != b.goal ? "New words"
-                    : b.earns ? "Can earn minutes now" : "Earns no minutes now"
+                    : was.earns != b.earns ? (b.earns ? "Can earn minutes now" : "Earns no minutes now")
+                    : was.full != b.full ? "Worth \(b.full) now" : b.prize != nil ? "New prize" : "No prize now"
             } else { "New" }
             return Change(part: b, until: i + 1 < plan.blocks.count ? plan.blocks[i + 1].start : nil, tag: [words, marked].compactMap { $0 }.joined(separator: " · "))
         }
@@ -66,7 +77,7 @@ struct LiveKid: Codable, Equatable, Sendable {
     /// Every word of it, a line each.
     var lines: [String] {
         switch kind {
-        case "day": return changes.map { "\(Self.clock($0.part.start)) \($0.part.what)\($0.part.goal.isEmpty ? "" : ": \($0.part.goal)") (\($0.tag))" } + dayLines
+        case "day": return changes.map { "\(Self.clock($0.part.start)) \($0.part.what)\($0.part.goal.isEmpty ? "" : ": \($0.part.goal)") \($0.part.reward) (\($0.tag))" } + dayLines
         case "deal": return deal.map { ($0.promises + [$0.alwaysOk, "Worth \($0.worth) minutes\($0.earnsFor == $0.day ? "" : ", for the next day")"]).filter { !$0.isEmpty } } ?? []
         case "outcome": return [["did": "Did it", "help": "With help", "not": "Not this time"][outcome ?? ""] ?? ""]
         default: return note.map { [$0] } ?? []

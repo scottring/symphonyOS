@@ -4,14 +4,14 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Check, Star, TvMinimalPlay } from 'lucide-react'
-import { blockClock, DAY_CAP, MARKS, type KidMark } from '@/lib/kids/kidDay'
+import { blockClock, DAY_CAP, howOf, marksFor, type KidHow } from '@/lib/kids/kidDay'
 import { dealMinutes, OUTCOMES, OUTCOME_NAMES, type DealOutcome } from '@/lib/kids/kidDeals'
 import { kidPath, type PathStop } from '@/lib/today/kidPath'
 import { dealsToClose, partToMark, type KidLane } from '@/lib/today/magicTimeline'
 import { Bricks } from './Bricks'
 import '@/styles/kid-tray.css'
 
-const NAMES: Record<KidMark, string> = { 0: 'Hard hour', 10: 'With help', 20: 'On their own' }
+const NAMES: Record<KidHow, string> = { hard: 'Hard hour', help: 'With help', own: 'On their own' }
 
 export function KidTray({ lane, now, today, picked, onPick, onSay, busy }: {
   lane: KidLane
@@ -46,13 +46,16 @@ export function KidTray({ lane, now, today, picked, onPick, onSay, busy }: {
         <p role="status" aria-label={`${kid.name}’s screen time`}><b>{kid.name}</b> · {words}</p>
         <Bricks of={DAY_CAP / 10} filled={minutes / 10} className="is-tray" />
       </div>
-      {onSay && plan.day === today && <button type="button" disabled={busy} onClick={() => onSay(`${kid.name} is having a hard moment right now. What do I do and say?`)}>Hard moment?</button>}
+      {onSay && plan.day === today && <span className="mt-help">
+        <button type="button" disabled={busy} onClick={() => onSay(`Give me a few ideas to help ${kid.name} with the next part of the day: what to encourage, what it could earn, and how to score it.`)}>Ideas?</button>
+        <button type="button" disabled={busy} onClick={() => onSay(`${kid.name} is having a hard moment right now. What do I do and say?`)}>Hard moment?</button>
+      </span>}
     </div>
     {path.stops.length > 0 && <Path stops={path.stops} name={kid.name} picked={part?.id ?? null} onPick={onPick} />}
     {(path.says || could > minutes) && <p className="mt-says">{path.says} {could > minutes && <>{kid.name} can still reach <b>{could} minutes</b>.</>}</p>}
     {part && <div className="mt-ask" role="group" aria-label={`How did ${part.what} go?`}>
       <h3>{blockClock(part.start)} · How did “{part.what}” go?</h3>
-      <div>{MARKS.map((m) => <button key={m} type="button" aria-pressed={mark === m} disabled={saving} onClick={() => void run(kid.mark?.(part.id, mark === m ? null : m))}>{NAMES[m]}<small>{m ? `+${m}` : 'Fresh start'}</small></button>)}</div>
+      <div>{marksFor(part).map((m) => <button key={m} type="button" aria-pressed={mark === m} disabled={saving} onClick={() => void run(kid.mark?.(part.id, mark === m ? null : m))}>{NAMES[howOf(part, m)]}<small>{m ? `+${m}` : 'Fresh start'}</small></button>)}</div>
     </div>}
     {deal && <div className="mt-ask" role="group" aria-label={`How did ${deal.title} go?`}>
       <h3>The deal: {deal.title}</h3>
@@ -81,6 +84,7 @@ function Path({ stops, name, picked, onPick }: { stops: readonly PathStop[]; nam
       <small>{s.at ? blockClock(s.at) : s.id === 'before' ? 'Saved' : 'The deal'}{s.state === 'next' && ' · Next'}</small>
       <b>{s.what}</b>
       <strong>{WORTH[s.state](s)}</strong>
+      {s.prize && <em className="mt-prize">{s.got ? 'And' : 'Plus'}: {s.prize}</em>}
       {s.why && <span className="mt-why">{s.why}</span>}
     </Stop>
   </li>)}</ol>

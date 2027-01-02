@@ -18,6 +18,7 @@ import { paintSky, skyAt, type Sky } from '@/lib/today/skyPaint'
 import { activityIcon } from '@/lib/today/activityIcon'
 import { shortTitle } from '@/lib/today/shortTitle'
 import { formatTimeLong } from '@/lib/timeUtils'
+import { worthOf } from '@/lib/kids/kidDay'
 import { dayArt } from './dayArt'
 import { KidTray } from './KidTray'
 import { MagicSheet, type SheetOf } from './MagicSheet'
@@ -282,7 +283,7 @@ function Credit({ moment: m }: { moment: Moment }) {
   if (!earns.length) return null
   const kids = [...new Map(earns.map((p) => [p.kidId, p.name]))].map(([id, name]) => {
     const own = earns.filter((p) => p.kidId === id)
-    return { name, got: own.reduce((n, p) => n + (p.mark ?? 0), 0), of: own.length * 20, marked: own.some((p) => p.mark !== undefined) }
+    return { name, got: own.reduce((n, p) => n + (p.mark ?? 0), 0), of: own.reduce((n, p) => n + worthOf(p.block), 0), marked: own.some((p) => p.mark !== undefined) }
   })
   const words = kids.every((k) => !k.marked) ? `Up to ${kids[0].of} min` : kids.length === 1 ? `${kids[0].got} of ${kids[0].of} min` : kids.map((k) => `${k.name[0]} ${k.got}`).join(' · ')
   return <span className="mgd-credit"><TvMinimal aria-hidden="true" />{words}</span>

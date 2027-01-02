@@ -4,7 +4,7 @@
 // The clock stretches: an hour is as tall as what has to be read in it, so a
 // five-minute errand is still a card you can tap, and an empty morning is short.
 
-import { blockClock, DAY_CAP, earnedOn, hhmm, minutesFor, sortBlocks, type KidDay, type KidDayBlock, type KidMark } from '@/lib/kids/kidDay'
+import { blockClock, DAY_CAP, earnedOn, hhmm, minutesFor, sortBlocks, worthOf, type KidDay, type KidDayBlock, type KidMark } from '@/lib/kids/kidDay'
 import { canClose, dealCredits } from '@/lib/kids/kidDeals'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import { getTimeOfDay } from '@/lib/timeUtils'
@@ -312,7 +312,7 @@ export function kidMinutes({ kid, plan }: Pick<KidLane, 'kid' | 'plan'>): { minu
   const others = (kid.near ?? []).filter((d) => d.day !== plan.day)
   return {
     minutes: minutesFor(plan.earnsFor, [...others, plan], dealCredits(kid.deals ?? [])), tomorrow: plan.earnsFor !== plan.day,
-    left: Math.min(DAY_CAP, earnedOn({ ...plan, marks: Object.fromEntries(plan.blocks.map((b) => [b.id, plan.marks[b.id] ?? 20])) as Record<string, KidMark> })),
+    left: Math.min(DAY_CAP, earnedOn({ ...plan, marks: Object.fromEntries(plan.blocks.map((b) => [b.id, plan.marks[b.id] ?? worthOf(b)])) as Record<string, KidMark> })),
   }
 }
 

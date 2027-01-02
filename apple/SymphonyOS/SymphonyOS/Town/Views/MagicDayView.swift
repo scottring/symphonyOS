@@ -208,6 +208,7 @@ struct MagicDayView: View {
             }
             Text(p.card.title.lowercased() == r.card.title.lowercased() ? p.name : "\(p.name) · \(p.card.title)").font(.dm(16)).fixedSize(horizontal: false, vertical: true)
             if !p.card.detail.isEmpty { Text(p.card.detail).font(.bodyMedium).foregroundStyle(Color.liveSoft).fixedSize(horizontal: false, vertical: true) }
+            if let prize = p.block.prize, p.block.earns { Text("Plus: \(prize)").font(.bodyMedium).foregroundStyle(Color.liveJade).fixedSize(horizontal: false, vertical: true) }
             if let tag = p.card.tag { LiveTag(text: tag, clash: false, kid: true) }
             if p.block.earns { reward(p, name: nil, now: now); if asking == p.id { ask(p) } }
         }
@@ -221,7 +222,7 @@ struct MagicDayView: View {
         let can = onMark != nil && p.canMark(now: now)
         let label = HStack(spacing: 8) {
             if let name { HStack(spacing: 6) { Circle().fill(Color(hex: 0x7A70BE)).frame(width: 7, height: 7); Text(name).font(.dm(14)).foregroundStyle(Color.liveKid) } }
-            Bricks(of: 2, filled: p.bricks, from: PlanCalendar.calendar.component(.hour, from: p.card.start), brick: 17)
+            Bricks(of: p.block.full / 10, filled: p.bricks, from: PlanCalendar.calendar.component(.hour, from: p.card.start), brick: 17)
             Text(can && p.mark == nil ? "How did it go?" : p.label).font(.dm(14)).lineLimit(1).minimumScaleFactor(0.75).foregroundStyle(p.mark ?? 0 > 0 || can ? Color.liveJade : .liveSoft)
             if can { Image(systemName: asking == p.id ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.liveJade) }
         }
@@ -233,7 +234,7 @@ struct MagicDayView: View {
 
     private func ask(_ p: MagicDay.Part) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            ForEach([(20, "On their own", "+20 min"), (10, "With help", "+10 min"), (0, "Hard hour", "Fresh start")], id: \.0) { n, name, worth in
+            ForEach([(p.block.full, "On their own", "+\(p.block.full) min"), (p.block.full / 2, "With help", "+\(p.block.full / 2) min"), (0, "Hard hour", "Fresh start")], id: \.0) { n, name, worth in
                 let on = p.mark == n
                 Button {
                     guard !saving, let onMark else { return }
