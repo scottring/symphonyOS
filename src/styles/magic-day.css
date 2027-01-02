@@ -111,6 +111,18 @@
   & .mgd-change { font-size: 12px; font-weight: 600; line-height: 1.25; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   & .mgd-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--night); transform: translate(-50%, -50%); pointer-events: none; }
 
+  /* Pulling a person's line onto something they are joining. */
+  & .mgd-grip { stroke: transparent; stroke-width: 30; pointer-events: stroke; }
+  &.can-pull :is(.mgd-grip, .mgd-name) { cursor: grab; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+  &.is-pulling, &.is-pulling * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+  & .mgd-moment.is-shut > button { filter: saturate(.35) brightness(.72); }
+  & .mgd-moment.is-joining { z-index: 3; } & .mgd-moment.is-joining > button { transform: scale(1.07); box-shadow: inset 0 0 0 3px var(--spark), 0 0 34px #ffc46299; }
+  & .mgd-moment.is-leaving > button { filter: saturate(.5) brightness(.85); box-shadow: inset 0 0 0 2px #ff9a78; }
+  & .mgd-pulled { position: absolute; z-index: 6; transform: translate(-50%, -50%); width: max-content; max-width: 260px; padding: 7px 14px; border-radius: 18px; font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; color: var(--ink); background: var(--paper); box-shadow: 0 0 0 2px var(--thread), 0 8px 24px #02102266; pointer-events: none; }
+  & .mgd-notice:not(.sr-only) { padding: 9px 16px; border-radius: 18px; font-size: 15px; font-weight: 600; color: var(--ink); background: var(--spark); }
+  &.is-lit .mgd-moment.is-shut > button { filter: saturate(.4) contrast(.62) brightness(1.1); }
+  &.is-lit .mgd-notice:not(.sr-only) { background: #ffe09d; }
+
   & .mgd-foot { flex: none; position: relative; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 9px; padding: 12px clamp(14px, 3.8%, 60px) max(14px, env(safe-area-inset-bottom)); max-height: 62%; overflow-y: auto; background: linear-gradient(#08152400, #0815248a); }
   & .mgd-reply { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font-size: 15px; color: #e4ecee; }
   & .mgd-quote { display: flex; align-items: flex-start; gap: 8px; max-width: 760px; } & .mgd-quote svg { color: var(--spark); margin-top: 2px; }
@@ -154,6 +166,10 @@
   & .mgd-do { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   & .mgd-do button { display: inline-flex; align-items: center; gap: 7px; min-height: 46px; padding: 0 16px; border-radius: 24px; font-weight: 600; background: #ffffff14; } & .mgd-do button:hover { background: #ffffff26; }
   & .mgd-do .is-main { background: var(--spark); color: #1b3448; } & .mgd-do .is-main:hover { background: #fff0c7; }
+  & .mgd-who { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  & .mgd-who button { display: inline-flex; align-items: center; gap: 6px; min-height: 46px; padding: 0 16px; border-radius: 24px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--hair); } & .mgd-who button svg { width: 17px; height: 17px; }
+  & .mgd-who button:hover { background: #ffffff1a; } & .mgd-who [aria-pressed=true] { background: #ffffff24; box-shadow: inset 0 0 0 2px var(--spark); }
+  & .mgd-who small { flex-basis: 100%; font-size: 14px; color: var(--spark); }
   & .mgd-controls { margin-top: 14px; padding: 8px; border-radius: 16px; color: var(--ink); background: var(--paper); }
   & .mgd-notes li { padding: 9px 12px; margin-top: 6px; border-radius: 12px; background: #ffffff12; line-height: 1.45; overflow-wrap: break-word; }
   & .mgd-goal { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--hair); } & .mgd-goal p { margin-bottom: 4px; } & .mgd-goal b { color: var(--star); }
@@ -226,6 +242,8 @@
 }
 .ld.is-magic .ld-reading { position: absolute; inset: 0; z-index: 20; display: flex; justify-content: flex-end; background: #02102280; }
 .ld.is-magic .ld-reading > .ld-talk { width: min(100%, 440px); height: 100%; }
+/* "Assigned… Undo" stands above the box you talk into, not on it. */
+body:has(.ld.is-magic) .phone-lift { bottom: 236px !important; }
 @keyframes mgd-fly { 0% { opacity: 0; transform: none; } 35% { opacity: .88; } 72% { opacity: .16; } 100% { opacity: .66; transform: translate(8px, -7px); } }
 @keyframes mgd-breeze { from { transform: rotate(-3.5deg); } to { transform: rotate(3.5deg); } }
 @keyframes mgd-rain { to { transform: translate(-30px, 370px); } }

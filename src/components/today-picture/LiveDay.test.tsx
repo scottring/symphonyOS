@@ -289,6 +289,62 @@ describe('LiveDay with a kid', () => {
   })
 })
 
+describe('pulling a person’s line', () => {
+  const box = (l: number, t: number, w: number, h: number) => ({ left: l, top: t, right: l + w, bottom: t + h, width: w, height: h, x: l, y: t, toJSON: () => ({}) }) as DOMRect
+  const pull = (from: Element, x: number, y: number, type = 'mouse') => {
+    fireEvent.pointerDown(from, { pointerId: 1, pointerType: type, button: 0, clientX: 10, clientY: 10 })
+    fireEvent.pointerMove(window, { pointerId: 1, pointerType: type, clientX: x, clientY: y })
+  }
+  const letGo = (x: number, y: number) => fireEvent.pointerUp(window, { pointerId: 1, clientX: x, clientY: y })
+  const open = () => {
+    render(<LiveDaySample family />)
+    for (const el of document.querySelectorAll<HTMLElement>('.mgd-moment')) el.getBoundingClientRect = () => box(5000, 5000, 1, 1)
+  }
+  const joinable = () => [...document.querySelectorAll<HTMLElement>('.mgd-moment')].find((c) => !c.classList.contains('is-shut') && !c.querySelector('button')!.getAttribute('aria-label')!.includes('Mia'))!
+
+  it('joins what it is let go on, and a plain press still shows one person', async () => {
+    open()
+    const name = screen.getByRole('button', { name: /^Mia/ })
+    pull(name, 3000, 3000)
+    const card = joinable()
+    card.getBoundingClientRect = () => box(400, 400, 100, 60)
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 450, clientY: 430 })
+    expect(card).toHaveClass('is-joining')
+    letGo(450, 430)
+    expect(document.querySelector(`[data-key="${card.dataset.key}"] button`)!.getAttribute('aria-label')).toContain('Mia')
+    fireEvent.click(name)
+    expect(name).toHaveAttribute('aria-pressed', 'false')
+    await new Promise((r) => setTimeout(r, 80))
+    fireEvent.click(name)
+    expect(name).toHaveAttribute('aria-pressed', 'true')
+  })
+  it('a finger that moves at once is scrolling, and Escape lets go of a line', () => {
+    open()
+    const name = screen.getByRole('button', { name: /^Mia/ })
+    pull(name, 200, 200, 'touch')
+    expect(document.querySelector('.is-pulling')).toBeNull()
+    letGo(200, 200)
+    pull(name, 200, 200)
+    expect(document.querySelector('.is-pulling')).not.toBeNull()
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(document.querySelector('.is-pulling')).toBeNull()
+  })
+  it('does the same from the card with a tap or the keyboard', async () => {
+    open()
+    pull(screen.getByRole('button', { name: /^Mia/ }), 3000, 3000)
+    const key = joinable().dataset.key
+    letGo(3000, 3000)
+    const button = () => document.querySelector<HTMLElement>(`[data-key="${key}"] button`)!
+    await userEvent.click(button())
+    const mia = within(screen.getByRole('group', { name: /^Who is on/ })).getByRole('button', { name: 'Mia' })
+    await userEvent.click(mia)
+    expect(mia).toHaveAttribute('aria-pressed', 'true')
+    expect(button().getAttribute('aria-label')).toContain('Mia')
+    await userEvent.click(mia)
+    expect(button().getAttribute('aria-label')).not.toContain('Mia')
+  })
+})
+
 describe('liveDayAt', () => {
   it('is on only at Today with live=1', () => {
     expect(liveDayAt('/today', '?live=1', '2027-01-04')).toBe('2027-01-04')

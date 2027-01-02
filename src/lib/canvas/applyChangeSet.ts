@@ -637,7 +637,8 @@ export async function applyChangeSet(card: ChangeSet, given: ApplyDeps): Promise
       switch (op.op) {
         case 'add': {
           const when = opWhen(op)
-          const who = op.assignee ? { assignedTo: op.assignee, assignedToAll: [op.assignee] } : {}
+          const all = op.assignees?.length ? op.assignees : op.assignee ? [op.assignee] : []
+          const who = all.length ? { assignedTo: all[0], assignedToAll: all } : {}
           // The space and life area it was filed under on the card.
           const filed = { ...(op.context ? { context: op.context } : {}), ...(op.areaId ? { areaId: op.areaId } : {}) }
           // A school item: the wall's homework, bag and papers read these.

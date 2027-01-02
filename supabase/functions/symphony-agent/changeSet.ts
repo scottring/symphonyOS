@@ -354,6 +354,13 @@ export function changeSetFromInput(input: Record<string, unknown>, key: string, 
       if (!isId(o.assignee)) return { error: `Op ${i + 1}: assignee must be a household member id` }
       base.assignee = o.assignee
     }
+    if (op === 'add' && o.assignees !== undefined) {
+      const who = memberList(o.assignees)
+      if (!who) return { error: `Op ${i + 1}: assignees must be a list of household member ids` }
+      // The first is its ordinary assignee too: the phone app reads only that.
+      if (who.length) base.assignee = who[0]
+      if (who.length > 1) base.assignees = who
+    }
     ops.push(base)
   }
   const title = typeof input.title === 'string' && input.title.trim()
@@ -767,7 +774,7 @@ export function changeCardNote(raw: unknown): string {
     if (!o || typeof o !== 'object') return []
     const r=o as Record<string, unknown>
     if (r.op !== 'add' && r.op !== 'plan_add') return []
-    return [Object.fromEntries(['op','title','capturePlacement','captureWeekStart','date','time','context','assignee','goalId','level','periodStart','parentId','note'].filter(k=>typeof r[k]==='string').map(k=>[k,str(r[k],k==='note'?1000:k==='title'?300:80)]))]
+    return [{...Object.fromEntries(['op','title','capturePlacement','captureWeekStart','date','time','context','assignee','goalId','level','periodStart','parentId','note'].filter(k=>typeof r[k]==='string').map(k=>[k,str(r[k],k==='note'?1000:k==='title'?300:80)])), ...(Array.isArray(r.assignees) ? {assignees:r.assignees.slice(0,12).map(x=>str(x,40))} : {})}]
   }) : undefined
   const card = JSON.stringify({ title: str(c.title, 120), ops, at: str(c.at, 40), ...(draftOps ? {draftOps} : {}) })
   const askedNote = asked && c.state === 'approved' ? ' Rows with a question were not saved; they wait for the person\'s answer.' : ''
@@ -804,7 +811,7 @@ export const PROPOSE_CHANGES_TOOL = {
           time: { type: ['string', 'null'], description: 'HH:MM 24-hour (optional: place, add, routine_move, routine_add; routine_change: null means any time of day)' },
             days: { type: 'array', items: { type: 'string', enum: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] }, description: 'routine_change/routine_add: the weekly days' },
             assignee: { type: 'string', description: 'Household member id (assign, routine_who; optional for add)' },
-            assignees: { type: 'array', items: { type: 'string' }, description: 'routine_change/routine_add: household member ids who do it every week (empty = no one)' },
+            assignees: { type: 'array', items: { type: 'string' }, description: 'routine_change/routine_add: household member ids who do it every week (empty = no one). add: everyone it is for, when more than one person is going or doing it' },
             show_on_timeline: { type: 'boolean', description: 'routine_add/routine_change: shared Today AND Week visibility. false = keep in Routines but hide from both views; true = show when due, subject to the person’s view filters. Omit to keep the default (new routines show) or existing choice. This does not stop the routine or change who can see it. To hide it from only one place, use the switches below instead.' },
             show_on_week: { type: 'boolean', description: 'routine_add/routine_change: also show it on the Week page\'s grid of days (default off; an occurrence someone placed on a day shows regardless).' },
             show_on_kiosk: { type: 'boolean', description: 'routine_add/routine_change: show it on the kitchen kiosk and the kids\' tablets (default on).' },

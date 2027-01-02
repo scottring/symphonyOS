@@ -117,6 +117,10 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
   const timed: { item: TimelineItem; key: string; tag?: string }[] = []
   const loose: LiveLoose[] = []
 
+  // A new thing in the draft says itself who it is for.
+  const draftWho = new Map<string, readonly string[]>()
+  const peopleOf = whoOf && ((item: TimelineItem) => draftWho.get(item.id) ?? whoOf(item))
+
   const put = (item: TimelineItem, key: string, start: Date | null, end: Date | null, tag?: string, itemId?: string) => {
     if (start) timed.push({ item: { ...item, startTime: start, endTime: end, allDay: false, isSubtask: false }, key, ...(tag ? { tag } : {}) })
     else loose.push({ key, ...(itemId ? { itemId } : {}), title: displayTitle(item.title), done: item.completed, ...(tag ? { tag } : {}) })
@@ -169,6 +173,8 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     const isNew = op.op === 'add'
     const key = op.taskId ? `task-${op.taskId}` : op.routineId ? `routine-${op.routineId}` : op.eventId ? `event-${op.eventId}` : addKey(op.title)
     const was = isNew ? before?.get(`${key}|${ymd}`) : undefined
+    const who = isNew ? op.assignees ?? (op.assignee ? [op.assignee] : undefined) : undefined
+    if (who?.length) draftWho.set(key, who)
     const from = isNew ? undefined : elsewhere?.(op)
     const tag = isNew
       ? was && op.time && was !== op.time ? `Moved from ${formatTimeLong(at(ymd, was))}` : 'New'
@@ -185,7 +191,7 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
   // Clashes are judged on the day as drafted, not as saved.
   const entries = agendaEntries(timed.map((t) => t.item))
   const overlaps = overlapsOf(entries)
-  const clashes = whoOf ? routineClashes(entries, whoOf) : new Map<string, { with: string }>()
+  const clashes = peopleOf ? routineClashes(entries, peopleOf) : new Map<string, { with: string }>()
   const clashOf = (id: string) => overlaps.get(id)?.with ?? clashes.get(id)?.with
   // Both sides of an overlap say so, not only the later one.
   const titles = new Map(timed.map((t) => [t.item.id, displayTitle(t.item.title)]))
@@ -200,7 +206,7 @@ export function buildLiveDay({ day, items, todo, set, whoOf, before, kids = [], 
     const fromDraft = key.startsWith('add-')
     return {
       kind: 'card', key, ...(fromDraft ? {} : { itemId: item.id }), title, start, end, hasEnd,
-      people: whoOf?.(item),
+      people: peopleOf?.(item),
       detail: [hasEnd ? `Until ${formatTimeLong(end)}` : null, item.location?.split(/[\n,]/)[0].trim() || null].filter(Boolean).join(' · '),
       room: roomFor(item),
       small: isRoutine(item) && !tag && !clash,

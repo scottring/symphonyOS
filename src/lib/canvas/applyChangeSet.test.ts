@@ -127,6 +127,11 @@ describe('applyChangeSet', () => {
     expect(vi.mocked(d.updateTask).mock.calls.map((c) => c[0])).toEqual(['a', 'b', 'b', 'a'])
   })
 
+  it('puts a new thing on everyone it is for', async () => {
+    const d = deps()
+    await applyChangeSet({ key: 'x', title: '1 change', ops: [{ key: 'x:0', op: 'add', title: 'Skating', assignees: ['m1', 'm2'] }] }, d)
+    expect(d.addTask).toHaveBeenCalledWith('Skating', undefined, expect.objectContaining({ assignedTo: 'm1', assignedToAll: ['m1', 'm2'] }))
+  })
   it('an add with no day lands on this week', async () => {
     const d = deps()
     await applyChangeSet({ key: 'x', title: '1 change', ops: [{ key: 'x:0', op: 'add', title: 'Call the bank', assignee: 'm1' }] }, d)

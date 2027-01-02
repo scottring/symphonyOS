@@ -5,7 +5,7 @@
 // together. A few things without a time hang as lanterns. There is no list.
 // What shows is decided in lib/today/magicDay.ts, where in ribbons.ts.
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Archive, Check, Lock, MoonStar, Pause, Play, Sparkles, Star, Sun, Sunrise, TvMinimal } from 'lucide-react'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveDay } from '@/lib/today/liveDay'
@@ -17,11 +17,13 @@ import { ribbons, type Ribbons } from '@/lib/today/ribbons'
 import { paintSky, skyAt, type Sky } from '@/lib/today/skyPaint'
 import { activityIcon } from '@/lib/today/activityIcon'
 import { shortTitle } from '@/lib/today/shortTitle'
+import { peopleAfter, whyNot } from '@/lib/today/joinIn'
 import { formatTimeLong } from '@/lib/timeUtils'
 import { worthOf } from '@/lib/kids/kidDay'
 import { dayArt } from './dayArt'
 import { KidTray } from './KidTray'
 import { MagicSheet, type SheetOf } from './MagicSheet'
+import { usePullLine, type Pull } from './usePullLine'
 import '@/styles/magic-day.css'
 
 const PAPER = { lit: '#f9f8ef', dark: '#081729' }
@@ -60,12 +62,14 @@ export interface MagicDayProps {
   nav: ReactNode
   onSay: (words: string) => void
   busy: boolean
+  /** Put exactly these people on it. Absent = the lines can't be pulled. */
+  onPeople?: (moment: Moment, ids: string[], said: string) => void
   onHot?: (el: HTMLElement | null) => void
-  sheet: Omit<Parameters<typeof MagicSheet>[0], 'of' | 'onClose' | 'people' | 'now' | 'today' | 'ymd' | 'minutes' | 'onSay' | 'kidOf'>
+  sheet: Omit<Parameters<typeof MagicSheet>[0], 'of' | 'onClose' | 'people' | 'now' | 'today' | 'ymd' | 'minutes' | 'onSay' | 'kidOf' | 'joinOf'>
   children: ReactNode
 }
 
-export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lanterns, away, habits, kicker, note, rain = false, prepared, nav, onSay, busy, onHot, sheet, children }: MagicDayProps) {
+export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lanterns, away, habits, kicker, note, rain = false, prepared, nav, onSay, busy, onPeople, onHot, sheet, children }: MagicDayProps) {
   const root = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null), scene = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(960)
   const [shore, setShore] = useState(0)
@@ -186,6 +190,41 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
     if (!phone && typeof strip.current?.scrollTo === 'function') strip.current.scrollTo({ left: parseFloat(hot.style.left) - strip.current.clientWidth / 2, behavior: calm() ? 'auto' : 'smooth' })
   }, [moments, phone])
 
+  // Pulling someone's line onto a card, or off it.
+  const board = useRef<HTMLDivElement>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNotice(null), 9000); return () => clearTimeout(t) }, [notice])
+  const shut = (m: Moment) => (busy ? 'One moment.' : whyNot(m, sheet.itemOf(m.card.itemId), ops))
+  const always = (m: Moment) => sheet.itemOf(m.card.itemId)?.type === 'routine'
+  /** What can't be done, in words; null once it is. */
+  const join = (m: Moment, who: number, on: boolean): string | null => {
+    const no = shut(m)
+    if (no || !onPeople) return no
+    if (m.who.includes(who) === on) return null
+    const next = peopleAfter(m, who, on, people, meId)
+    if ('say' in next) return next.say
+    onPeople(m, next.ids, `${people[who].name} ${on ? 'joined' : 'is off'} “${shortTitle(m.card.title)}”${always(m) ? ', every time' : ''}`)
+    return null
+  }
+  const dropped = (p: Pull) => {
+    const on = moments.find((m) => m.key === p.over), off = p.away ? moments.find((m) => m.key === p.from) : undefined
+    setNotice(on && p.over !== p.from ? join(on, p.who, true) : off ? join(off, p.who, false) : null)
+  }
+  const { pull, hold, wasPull } = usePullLine({ root, board, upright: phone, off: !onPeople || busy || running, onDrop: dropped,
+    scroller: () => (phone ? root.current?.querySelector<HTMLElement>('.mgd-scroll') : strip.current) })
+  const holdLine = (e: ReactPointerEvent<Element>, who: number) => {
+    const box = board.current?.getBoundingClientRect()
+    const p = box ? (phone ? e.clientY - box.top : e.clientX - box.left) : 0
+    // Beside a card they are on: it is that card's end of the line.
+    const far = (i: number) => Math.max(line.tiles[i].a - p, 0, p - line.tiles[i].b)
+    const near = moments.map((m, i) => ({ m, i })).filter(({ m, i }) => m.who.includes(who) && far(i) < 34).sort((a, b) => far(a.i) - far(b.i))[0]
+    hold(e, who, near?.m.key)
+  }
+  const held = pull && moments.find((m) => m.key === (pull.over ?? (pull.away ? pull.from : undefined)))
+  const pullWords = !pull ? '' : !held || (pull.over && pull.over === pull.from) ? people[pull.who].name
+    : pull.away ? `Take ${people[pull.who].name} off${always(held) ? ', every time' : ''}`
+      : held.who.includes(pull.who) ? `${people[pull.who].name} is already there` : shut(held) ? 'Not this one' : `Add ${people[pull.who].name}${always(held) ? ', every time' : ''}`
+
   const says = daySays(moments, me, running ? shown : isToday ? clock : null)
   // The next thing that is yours: lit like the sun on it.
   const upNext = isToday && !running ? moments.find((m) => m.who.includes(me) && !m.card.done && m.start > clock)?.key : undefined
@@ -193,7 +232,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
   const place = (along: number, across: number): CSSProperties => (phone ? { top: along, left: across } : { left: along, top: across })
   const at = (w: number, n: number): CSSProperties => (phone ? { top: 0, left: w } : { top: w, left: n })
 
-  return <div className={`mgd${lit ? ' is-lit' : ''}${phone ? ' is-phone' : ''}${running ? ' is-playing' : ''}${ready ? ' is-ready' : ''}`} ref={root} data-sky={sky}>
+  return <div className={`mgd${lit ? ' is-lit' : ''}${phone ? ' is-phone' : ''}${running ? ' is-playing' : ''}${ready ? ' is-ready' : ''}${onPeople ? ' can-pull' : ''}${pull ? ' is-pulling' : ''}`} ref={root} data-sky={sky}>
     <div className="mgd-scroll">
       <div className="mgd-page">
         <canvas ref={back} className="mgd-sky" aria-hidden="true" />
@@ -225,20 +264,21 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
 
         <section className="mgd-score" aria-label="Timeline" style={{ height: line.height }}>
           <div className="mgd-names" role="group" aria-label="Show one person">{people.map((p, i) => <button key={p.id} type="button" className="mgd-name" aria-pressed={focus === i} style={{ ...at(line.lanes[i], phone ? 0 : 18), ['--thread' as string]: ink(i), opacity: focus === null || focus === i ? 1 : 0.5 }}
-            onClick={() => { setFocus(focus === i ? null : i); setPicked(null) }}>
+            title={onPeople ? `Pull ${p.name}’s line onto something to add them` : undefined} onPointerDown={(e) => hold(e, i)}
+            onClick={() => { if (wasPull()) return; setFocus(focus === i ? null : i); setPicked(null) }}>
             <span className="mgd-initial" aria-hidden="true">{p.initial}</span>
             <span>{p.name}{laneOf(i) && <small><TvMinimal aria-hidden="true" />{minutesOf.get(p.id) ?? 0} min</small>}</span>
           </button>)}</div>
           <div className="mgd-strip" ref={strip}>
-            <div className="mgd-line" style={{ width: line.width, height: line.height }}>
-              <Threads line={line} people={people} ink={ink} focus={focus} phone={phone} now={shownPos} />
+            <div className="mgd-line" ref={board} style={{ width: line.width, height: line.height }}>
+              <Threads line={line} people={people} ink={ink} focus={focus} phone={phone} now={shownPos} pull={pull} onHold={onPeople && holdLine} />
               {shown && shownPos !== null && <p className="mgd-clock" style={phone ? { top: shownPos, left: 42 } : { left: Math.min(line.width - 46, shownPos), top: 20 }}><i aria-hidden="true" />{formatTimeLong(shown)}</p>}
               {line.open.map((o) => <p key={o.from.getTime()} className="mgd-open" style={phone ? { top: (o.a + o.b) / 2, left: width / 2 } : { left: (o.a + o.b) / 2, top: 20, visibility: shownPos !== null && Math.abs(shownPos - (o.a + o.b) / 2) < 110 ? 'hidden' : undefined }}><Sunrise aria-hidden="true" />{openWords(o.from, o.to)}</p>)}
               {moments.length === 0 && <p className="mgd-open is-all" style={{ left: phone ? width / 2 : (line.width + 150) / 2, top: line.height / 2 }}>The whole day is open</p>}
               {!phone && line.ticks.map((t) => <time key={t.at.getTime()} className="mgd-tick" aria-hidden="true" style={{ left: t.pos }}>{formatTimeLong(t.at).replace(':00', '')}</time>)}
               <ol className="mgd-moments">{moments.map((m, i) => {
                 const t = line.tiles[i], on = !!shown && m.start <= shown && shown < m.end, over = !!shown && m.end <= shown
-                return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', m.key === upNext ? 'is-next' : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
+                return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', m.key === upNext ? 'is-next' : '', pull ? (held === m && !shut(m) ? (pull.away ? 'is-leaving' : m.who.includes(pull.who) ? '' : 'is-joining') : shut(m) ? 'is-shut' : '') : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
                   style={{ ...place((t.a + t.b) / 2, t.mid), width: phone ? t.size : t.b - t.a, height: phone ? t.b - t.a : t.size, opacity: focus === null || m.who.includes(focus) ? undefined : 0.35 }}>
                   <button type="button" onClick={() => setOpen({ kind: 'moment', key: m.key })} aria-label={`${clockWords(m.start, m.card.hasEnd ? m.end : null)}, ${m.title}, ${m.who.map((w) => people[w]?.name).join(' and ')}${m.card.tag && m.card.tone ? `, ${m.card.tag}` : ''}${m.card.done ? ', done' : ''}${m.learned ? ', Symphony’s idea' : ''}`}>
                     <Art title={m.title} />
@@ -250,19 +290,22 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
                   {m.who.flatMap((w) => [0, 1].map((side) => <i key={`${w}${side}`} className="mgd-dot" aria-hidden="true" style={{ background: ink(w), ...(phone ? { left: `calc(50% + ${t.off[w]}px)`, top: `${side * 100}%` } : { top: `calc(50% + ${t.off[w]}px)`, left: `${side * 100}%` }) }} />))}
                 </li>
               })}</ol>
+              {pull && <p className="mgd-pulled" aria-hidden="true" style={{ left: Math.min(line.width - 70, Math.max(70, pull.px)), top: pull.py < 74 ? pull.py + 42 : pull.py - (phone ? 58 : 42), ['--thread' as string]: ink(pull.who) }}>{pullWords}</p>}
             </div>
           </div>
         </section>
       </div>
     </div>
     <footer className="mgd-foot">
+      <p className={`mgd-notice${notice ? '' : ' sr-only'}`} aria-live="polite">{notice}</p>
       {tray && <div className="mgd-tray"><KidTray key={tray.kid.id} lane={tray} now={clock} today={today} picked={picked} onPick={setPicked} onSay={onSay} busy={busy} /></div>}
       {!tray && focus !== null && people[focus]?.kid && <div className="mgd-tray mgd-noplan"><p>{people[focus].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[focus].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}>Make one</button></div>}
       {children}
       {away.length > 0 && <button type="button" className="mgd-away" onClick={() => setOpen({ kind: 'away' })}><Archive aria-hidden="true" />{away.length} put away</button>}
     </footer>
     {open && <MagicSheet {...sheet} of={open.kind === 'moment' ? { kind: 'moment', moment: moments.find((m) => m.key === open.key), key: open.key } : open.kind === 'lantern' ? { kind: 'lantern', lantern: lanterns.find((l) => l.key === open.lantern.key) ?? open.lantern } : open}
-      people={people} now={clock} today={today} ymd={ymd} minutes={minutesOf} onSay={onSay} kidOf={(id) => lanes.find((l) => l.kid.id === id)} onClose={() => setOpen(null)} />}
+      people={people} now={clock} today={today} ymd={ymd} minutes={minutesOf}
+      joinOf={(m) => (onPeople && !shut(m) ? { always: always(m), set: (who, on) => join(m, who, on) } : undefined)} onSay={onSay} kidOf={(id) => lanes.find((l) => l.kid.id === id)} onClose={() => setOpen(null)} />}
   </div>
 }
 
@@ -301,9 +344,16 @@ function Glass({ n }: { n: number }) {
 const numbers = (d: string) => d.match(/-?\d+(?:\.\d+)?/g)!.map(Number)
 const shape = (d: string) => d.replace(/-?\d+(?:\.\d+)?/g, '#')
 
+/** A line held at one point: from its own lane, out to the hand, and back. */
+function bent(lane: number, { px, py }: Pull, phone: boolean): string {
+  const along = phone ? py : px, across = phone ? px : py, r = Math.min(230, Math.max(110, Math.abs(across - lane) * 0.9))
+  const at = (a: number, c: number) => (phone ? `${c} ${a}` : `${a} ${c}`), k = r * 0.5
+  return `M${at(along - r, lane)}C${at(along - r + k, lane)} ${at(along - k, across)} ${at(along, across)}C${at(along + k, across)} ${at(along + r - k, lane)} ${at(along + r, lane)}`
+}
+
 /** The ribbons. They flow to where a change puts them, with a light running
  *  along each; standing still for anyone who asked for less motion. */
-function Threads({ line, people, ink, focus, phone, now }: { line: Ribbons; people: readonly Person[]; ink: (i: number) => string; focus: number | null; phone: boolean; now: number | null }) {
+function Threads({ line, people, ink, focus, phone, now, pull, onHold }: { line: Ribbons; people: readonly Person[]; ink: (i: number) => string; focus: number | null; phone: boolean; now: number | null; pull: Pull | null; onHold?: (e: ReactPointerEvent<Element>, who: number) => void }) {
   const svg = useRef<SVGSVGElement>(null), was = useRef<string[]>([])
   useLayoutEffect(() => {
     const before = was.current, after = line.paths
@@ -352,10 +402,15 @@ function Threads({ line, people, ink, focus, phone, now }: { line: Ribbons; peop
     {!phone && <line className="mgd-axis" x1={line.start} x2={line.width - 10} y1={line.height - 28} y2={line.height - 28} />}
     {!phone && line.ticks.map((t) => <line key={t.at.getTime()} className="mgd-axis" x1={t.pos} x2={t.pos} y1={line.height - 28} y2={line.height - 23} />)}
     {!phone && line.open.filter((o) => o.b - o.a > 168).map((o) => { const mid = (o.a + o.b) / 2; return <path key={o.from.getTime()} className="mgd-span" d={`M${o.a + 8} 26V20H${mid - 72}M${o.b - 8} 26V20H${mid + 72}`} /> })}
-    {people.map((p, i) => <g key={p.id} data-thread={i} fill="none" stroke={ink(i)} strokeLinecap="round" style={{ opacity: focus === null || focus === i ? 1 : 0.16 }}>
+    {people.map((p, i) => <g key={p.id} data-thread={i} fill="none" stroke={ink(i)} strokeLinecap="round" style={{ opacity: pull ? (pull.who === i ? 0.35 : 0.6) : focus === null || focus === i ? 1 : 0.16 }}>
+      {onHold && <path className="mgd-grip" onPointerDown={(e) => onHold(e, i)} />}
       <path strokeWidth="12" opacity=".06" /><path strokeWidth="6" opacity=".14" /><path strokeWidth="2.6" />
       <g className="mgd-light" opacity="0" fill={ink(i)} stroke="none"><circle r="8" opacity=".15" /><circle r="4" opacity=".4" /><circle r="1.8" fill="#fff8e6" /></g>
     </g>)}
+    {pull && <g className="mgd-pull" fill="none" stroke={ink(pull.who)} strokeLinecap="round">
+      {[['14', '.14'], ['3.2', '1']].map(([w, o]) => <path key={w} strokeWidth={w} opacity={o} d={bent(line.lanes[pull.who], pull, phone)} />)}
+      <circle cx={pull.px} cy={pull.py} r="13" fill={ink(pull.who)} stroke="none" />
+    </g>}
     {now !== null && <line className="mgd-now" {...(phone ? { x1: 12, x2: line.width - 12, y1: now, y2: now } : { x1: now, x2: now, y1: 34, y2: line.height - 28 })} />}
   </svg>
 }

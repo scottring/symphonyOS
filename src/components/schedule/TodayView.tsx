@@ -33,6 +33,7 @@ import { useTodayOpensOn } from '@/hooks/useTodayOpensOn'
 import { SetupAskCard } from '@/components/setup/SetupAskCard'
 import { canActOn } from '@/lib/today/cardActions'
 import { CardActions } from '@/components/today-picture/CardActions'
+import { putPeople } from '@/components/today-picture/putPeople'
 import { LiveDay } from '@/components/today-picture/LiveDay'
 import { LiveStretch } from '@/components/today-picture/LiveStretch'
 import { stretchFrom, type Stretch } from '@/lib/today/stretch'
@@ -396,7 +397,8 @@ export function TodayView({
           }),
         }}
         calendarNote={calendarNote} onRange={setRange}
-        kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onToggleDone={toggleDayItem} onDateChange={onDateChange} onClose={() => setLive(false)} />
+        kids={liveKids} whoOf={whoOf} actionsFor={actionsFor} onSelect={handleSelectItem} onToggleDone={toggleDayItem} onDateChange={onDateChange} onClose={() => setLive(false)}
+        onPeople={(item, ids, said) => putPeople(ctx, item, ids, peopleIdsOf(item), said)} />
     )
   }
 

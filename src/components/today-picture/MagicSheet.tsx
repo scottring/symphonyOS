@@ -22,7 +22,7 @@ export type SheetOf =
 const HOW: Record<KidHow, string> = { hard: 'Fresh start', help: 'With help', own: 'On their own' }
 const GROUPS = [['due', 'Still due'], ['soon', 'Due later'], ['task', 'To-dos'], ['routine', 'Routines nobody has checked off lately']] as const
 
-export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onSelect, onToggleDone, onHabit, onSay, kidOf, onClose }: {
+export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notesFor, actionsFor, away, onBringBack, onSelect, onToggleDone, onHabit, onSay, kidOf, joinOf, onClose }: {
   of: SheetOf
   people: readonly Person[]
   now: Date
@@ -41,6 +41,8 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
   onHabit: (habit: Habit, what: 'keep' | 'stop') => Promise<boolean>
   onSay: (words: string) => void
   kidOf: (id: string) => KidLane | undefined
+  /** Who can be put on it or taken off; absent when that isn't done here. */
+  joinOf: (m: Moment) => { always: boolean; set: (who: number, on: boolean) => string | null } | undefined
   onClose: () => void
 }) {
   const box = useRef<HTMLElement>(null)
@@ -58,6 +60,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
     setSaving(false); setFailed(!ok)
     if (ok) then?.()
   }
+  const [refused, setRefused] = useState<string | null>(null)
   const say = (words: string) => { onClose(); onSay(words) }
 
   const learned = (h: Habit) => <>
@@ -124,6 +127,7 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
       // A list of steps: each one is checked off on its own.
       const list = item?.collectionSteps?.flatMap((s) => s.doses.map((d, n) => ({ id: d.id, title: s.doses.length > 1 ? `${s.name} (${n + 1})` : s.name, done: d.completed }))) ?? []
       const kids = [...new Map(m.parts.map((p) => [p.kidId, p.name]))].filter(([id]) => minutes.has(id) && m.parts.some((p) => p.kidId === id && p.block.earns))
+      const join = joinOf(m)
       body = <>
         <Art title={m.title} />
         <p className="mgd-eyebrow"><Clock aria-hidden="true" />{formatTimeLong(m.start)}{m.card.hasEnd && ` to ${formatTimeLong(m.end)}`} · {who}</p>
@@ -133,6 +137,11 @@ export function MagicSheet({ of, people, now, today, ymd, minutes, itemOf, notes
         {m.screen && <p>{m.card.detail}</p>}
         {m.steps && <ul className="mgd-steps">{m.steps.map((s) => { const i = itemOf(s.itemId); return <li key={`${s.itemId}${s.start.getTime()}`}><button type="button" aria-pressed={s.done} disabled={!i || !onToggleDone} onClick={() => i && onToggleDone?.(i)}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}{!m.twins && <small>{formatTimeLong(s.start)}</small>}</button></li> })}</ul>}
         {list.length > 0 && <ul className="mgd-steps">{list.map((s) => <li key={s.id}><button type="button" aria-pressed={s.done} disabled={!onToggleDone} onClick={() => onToggleDone?.({ ...item!, id: s.id, type: 'routine', title: s.title, completed: s.done })}><span className="mgd-tick2">{s.done && <Check aria-hidden="true" />}</span>{s.title}</button></li>)}</ul>}
+        {join && people.length > 1 && <div className="mgd-who" role="group" aria-label={`Who is on ${m.card.title}`}>
+          {people.map((p, i) => <button key={p.id} type="button" aria-pressed={m.who.includes(i)} onClick={() => setRefused(join.set(i, !m.who.includes(i)))}>{m.who.includes(i) && <Check aria-hidden="true" />}{p.name}</button>)}
+          {join.always && <small>This repeats. It changes every time.</small>}
+          {refused && <small role="alert">{refused}</small>}
+        </div>}
         {notes(m.key)}
         {goals(m)}
         {kids.length > 0 && <p className="mgd-tally" role="status"><TvMinimal aria-hidden="true" />{kids.map(([id, name]) => <span key={id}>{name}’s screen time <b>{minutes.get(id)} min</b></span>)}</p>}

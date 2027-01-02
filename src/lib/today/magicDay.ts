@@ -86,6 +86,14 @@ export function whoIsIn(card: Pick<LiveCard, 'title' | 'itemId'>, people: readon
   return theirs.length ? [...theirs, ...(at < 0 ? [] : said(card.title.slice(at)))] : [...me, ...said(card.title)]
 }
 
+/** Who is on a thing: the people put on it. With nobody there, or only the
+ *  one whose list it is on, its name says who else. */
+export function whoFor(card: Pick<LiveCard, 'title' | 'itemId'>, named: readonly string[], people: readonly Person[], meId: string | null | undefined): string[] {
+  // The page puts what has nobody on it under your name (TodayView's whoOf).
+  if (!named.length || (named.length === 1 && named[0] === meId)) return whoIsIn(card, people, meId)
+  return named.length === 1 && !card.itemId?.startsWith('event-') ? [...new Set([...named, ...kidsAlong(card.title, people)])] : [...named]
+}
+
 /** The same everyday thing at the same time for two people is one moment they
  *  share, with a check for each. */
 function pairUp(all: readonly Moment[], people: readonly Person[]): Moment[] {
@@ -104,10 +112,7 @@ function pairUp(all: readonly Moment[], people: readonly Person[]): Moment[] {
 export function toMoments(placed: readonly Placed[], people: readonly Person[], meId: string | null | undefined): Moment[] {
   const at = new Map(people.map((p, i) => [p.id, i]))
   const all = placed.map((p): Moment => {
-    const named = p.card.people ?? []
-    // The page puts what has nobody on it under your name (TodayView's whoOf).
-    const nobody = !named.length || (named.length === 1 && named[0] === meId)
-    const own = p.card.kid && p.lane > 0 ? [] : nobody ? whoIsIn(p.card, people, meId) : p.card.itemId?.startsWith('event-') ? named : [...named, ...kidsAlong(p.card.title, people)]
+    const own = p.card.kid && p.lane > 0 ? [] : whoFor(p.card, p.card.people ?? [], people, meId)
     const ids = [...own, ...p.parts.map((x) => x.kidId)]
     const who = [...new Set(ids.flatMap((id) => at.get(id) ?? []))].sort((a, b) => a - b)
     return {

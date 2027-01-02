@@ -178,6 +178,13 @@ describe('routine ops: this week only', () => {
 })
 
 describe('routine ops: from now on', () => {
+  it('a new thing can be for several people; one is an ordinary assignee', () => {
+    const N = '4b1f0f0e-2222-4c3d-8e4f-5a6b7c8d9e0f'
+    const [two, one] = ok([{ op: 'add', title: 'Skating', assignees: [M, N, M] }, { op: 'add', title: 'Swim', assignees: [M] }])
+    expect(two).toMatchObject({ assignee: M, assignees: [M, N] })
+    expect(one).toMatchObject({ assignee: M })
+    expect(one.assignees).toBeUndefined()
+  })
   it('keeps a change with any of name, time, days and assignees', () => {
     const [c] = ok([{ op: 'routine_change', routine_id: R, name: ' Tuesday run ', time: '08:30', days: ['tue', 'sun', 'tue'], assignees: [M, M] }])
     expect(c).toMatchObject({ op: 'routine_change', routineId: R, name: 'Tuesday run', time: '08:30', days: ['sun', 'tue'], assignees: [M] })

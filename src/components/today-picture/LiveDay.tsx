@@ -11,6 +11,8 @@ import { useCanvasActivity } from '@/contexts/CanvasActivityContext'
 import type { LiveTalk } from '@/contexts/LiveTalkContext'
 import { toApply, type ChangeSet } from '@/lib/canvas/changeCard'
 import { addTimes, buildLiveDay } from '@/lib/today/liveDay'
+import { draftAdd, forPeople } from '@/lib/today/joinIn'
+import type { Moment } from '@/lib/today/magicDay'
 import { buildStretch, isWeekend, lengthOf, shiftYmd, stretchFrom, stretchWords, weekendOf, type SavedDay, type Stretch } from '@/lib/today/stretch'
 import { ideasIn, sayTo, type LiveKidDay } from '@/lib/today/liveKids'
 import { saidRain } from '@/lib/today/magicTimeline'
@@ -44,6 +46,8 @@ export interface LiveDayProps {
   /** Plan these days together, or one day again. Absent = one day only. */
   onRange?: (to: Stretch | { day: string }) => void
   onSelect: (id: string, ymd?: string) => void
+  /** Put these people, and only these, on a saved thing. It saves at once. */
+  onPeople?: (item: TimelineItem, ids: string[], said: string) => void
   /** Tick something off, or untick it. It saves at once; it isn't part of the draft. */
   onToggleDone?: (item: TimelineItem) => void
   onDateChange: (date: Date) => void
@@ -70,7 +74,7 @@ function dayStarters(kids: readonly LiveKidDay[], isToday: boolean): string[] {
   return isToday ? ['We’re running half an hour late', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`] : ['What does the day look like?', 'A friend is coming over', `Make ${on.name} a deal about stopping screens`]
 }
 
-export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, magic, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onToggleDone, onDateChange, onClose, talk }: LiveDayProps) {
+export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote, magic, whoOf, actionsFor, kids = NO_KIDS, several, onRange, onSelect, onPeople, onToggleDone, onDateChange, onClose, talk }: LiveDayProps) {
   const { changeSet, setChangeSet, approveChangeSet, dismissChangeSet, undo, receipt } = useCanvasActivity()
 
   // Each version of the draft, so Undo steps back one change at a time.
@@ -118,6 +122,15 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     setDrafts(drafts.slice(0, -1))
     if (earlier) setChangeSet(earlier)
     else dismissChangeSet()
+  }
+
+  const shown = drawn.page(day), sheet = drawn.sheet(day, { actionsFor, onSelect, onToggleDone })
+  // A line pulled onto a card, or off it: the draft's new thing waits with the
+  // draft, and a saved one saves.
+  const setPeople = (m: Moment, ids: string[], words: string) => {
+    const add = changeSet && draftAdd(m, changeSet.ops), item = sheet.itemOf(m.card.itemId)
+    if (add) setChangeSet({ ...changeSet, key: `${changeSet.key}~${drafts.length}`, ops: changeSet.ops.map((o) => (o === add ? forPeople(o, ids, shown.people) : o)) })
+    else if (item) onPeople?.(item, ids, words)
   }
 
   const scroller = useRef<HTMLElement>(null)
@@ -205,10 +218,10 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
     return <div className="ld is-magic" data-testid="live-day">
       <main aria-label="The day">
         {toSay}
-        <MagicDay key={firstDay} {...drawn.page(day)} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={seen?.ops ?? NO_OPS}
+        <MagicDay key={firstDay} {...shown} date={viewedDate} ymd={firstDay} today={today} day={day} kids={kids} ops={seen?.ops ?? NO_OPS}
           note={calendarNote} kicker={[...(magic?.allDay ?? []), ...(dinner ? [`${dinner} for dinner`] : [])]} rain={saidRain(said.filter((m) => m.role === 'user').map((m) => m.content))}
           onSay={say} busy={talk.busy || saving}
-          sheet={drawn.sheet(day, { actionsFor, onSelect, onToggleDone })}
+          sheet={sheet} onPeople={onPeople && setPeople}
           nav={<><button type="button" onClick={onClose}><ChevronLeft aria-hidden="true" />Today page</button><span>
             <button type="button" onClick={() => page(-1)} disabled={!!changeSet} aria-label="Previous day"><ChevronLeft aria-hidden="true" /></button>
             <button type="button" onClick={() => page(1)} disabled={!!changeSet} aria-label="Next day"><ChevronRight aria-hidden="true" /></button></span></>}>
