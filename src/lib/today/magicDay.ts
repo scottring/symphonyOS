@@ -94,6 +94,13 @@ export function whoFor(card: Pick<LiveCard, 'title' | 'itemId'>, named: readonly
   return named.length === 1 && !card.itemId?.startsWith('event-') ? [...new Set([...named, ...kidsAlong(card.title, people)])] : [...named]
 }
 
+/** Everyone a thing is for or about: put on it, or named in it. "Settle the
+ *  pickup with Dana" is Dana's too, "Book the kids' checkups" the children's. */
+export function aboutWho(card: Pick<LiveCard, 'title' | 'itemId'>, named: readonly string[], people: readonly Person[], meId: string | null | undefined): string[] {
+  const kids = /\b(?:kids|twins|children)\b/i.test(card.title) ? people.filter((p) => p.kid).map((p) => p.id) : []
+  return [...new Set([...whoFor(card, named, people, meId), ...namedIn(card.title, people), ...kids, ...(FAMILY.test(card.title) ? people.map((p) => p.id) : [])])]
+}
+
 /** The same everyday thing at the same time for two people is one moment they
  *  share, with a check for each. */
 function pairUp(all: readonly Moment[], people: readonly Person[]): Moment[] {
@@ -149,7 +156,7 @@ const endOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 
 
 export const LANTERNS = 3
 export interface Lantern { key: string; itemId?: string; title: string; done: boolean; tag?: string; /** "Was due Wed, Dec 16". */ note?: string; /** Not for everyone's eyes. */ secret: boolean; learned?: Habit }
-export interface AwayRow { id: string; title: string; kind: 'hidden' | 'due' | 'soon' | 'task' | 'routine'; note?: string }
+export interface AwayRow { id: string; title: string; kind: 'hidden' | 'due' | 'soon' | 'task' | 'routine'; note?: string; /** Nothing to do with the people picked. */ other?: true }
 export interface Sorted { items: TimelineItem[]; todo: TimelineItem[]; lanterns: TimelineItem[]; away: AwayRow[] }
 
 /** What was brought back: a routine for good, a to-do for that day. */
@@ -157,11 +164,13 @@ export interface Kept { routine: (routineId: string) => boolean; task: (itemId: 
 
 /** Which of the day's saved things are in front of them. A thing the draft
  *  touches always is: they just talked about it. */
-export function sortDay({ items: everything, todo: loose, use, kept, touched, hid, day, isToday, now }: {
+export function sortDay({ items: everything, todo: loose, use, kept, touched, hid, theirs = () => true, day, isToday, now }: {
   items: readonly TimelineItem[]; todo: readonly TimelineItem[]; use: RoutineUse; kept: Kept
   touched: (item: TimelineItem) => boolean; day: Date; isToday: boolean; now: Date
   /** They hid it from their own timeline. */
   hid?: (item: TimelineItem) => boolean
+  /** People are picked, and it is for or about one of them. */
+  theirs?: (item: TimelineItem) => boolean
 }): Sorted {
   const away: AwayRow[] = []
   const gone = (i: TimelineItem) => !!hid?.(i) && !touched(i) && !!away.push({ id: i.id, title: i.title, kind: 'hidden', note: isRoutineItem(i) ? 'Every time' : 'This day' })
@@ -183,7 +192,7 @@ export function sortDay({ items: everything, todo: loose, use, kept, touched, hi
   for (const i of todo) {
     if (i.type === 'event') continue
     if (isRoutineItem(i)) {
-      if (touched(i) || i.originalRoutine?.show_on_day_grid || (i.originalRoutine && kept.routine(i.originalRoutine.id))) tasks.push({ i, r: 0, since: 0 })
+      if (touched(i) || (theirs(i) && (i.originalRoutine?.show_on_day_grid || (i.originalRoutine && kept.routine(i.originalRoutine.id))))) tasks.push({ i, r: 0, since: 0 })
       else if (!i.completed) away.push({ id: i.id, title: i.title, kind: 'routine' })
       continue
     }
@@ -191,6 +200,7 @@ export function sortDay({ items: everything, todo: loose, use, kept, touched, hi
     if (r === null) { away.push({ id: i.id, title: i.title, kind: 'task', note: i.originalTask ? noteOf(i, day) : undefined }); continue }
     // Done things leave the sky, unless this very draft says so.
     if (i.completed && !touched(i)) continue
+    if (!touched(i) && !theirs(i)) { away.push({ id: i.id, title: i.title, kind: 'task', note: noteOf(i, day) }); continue }
     tasks.push({ i, r, since: i.originalTask?.dueOn?.getTime() ?? 0 })
   }
   // Someone else is part of work and family things: those before your own.
@@ -199,7 +209,9 @@ export function sortDay({ items: everything, todo: loose, use, kept, touched, hi
   const must = tasks.filter((t) => t.r === 0).length, front = Math.max(LANTERNS, must)
   const lanterns = tasks.slice(0, front).map((t) => t.i)
   const rest: AwayRow[] = tasks.slice(front).map(({ i }) => ({ id: i.id, title: i.title, kind: !i.originalTask?.dueOn ? 'task' : i.originalTask.dueOn <= endOf(day) ? 'due' : 'soon', note: noteOf(i, day) }))
-  return { items: timed, todo: [...todo.filter((i) => lanterns.includes(i))], lanterns, away: [...rest, ...away] }
+  const by = new Map([...everything, ...loose].map((i) => [i.id, i]))
+  const rows = [...rest, ...away].map((a): AwayRow => (theirs(by.get(a.id)!) ? a : { ...a, other: true }))
+  return { items: timed, todo: [...todo.filter((i) => lanterns.includes(i))], lanterns, away: rows }
 }
 
 /** "Was due Wed, Dec 16", or "Due today". */

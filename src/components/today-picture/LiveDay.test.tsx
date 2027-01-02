@@ -70,6 +70,28 @@ describe('LiveDay', () => {
     rerender(<LiveDay {...props} items={[{ ...items[0], originalRoutine: { ...routine, show_on_day_grid: true } } as unknown as TimelineItem]} />)
     expect(screen.queryByRole('button', { name: /^Show “/ })).toBeNull()
   })
+  it('picks more than one person, and what hangs at the top follows them', async () => {
+    localStorage.clear()
+    const today = new Date(2027, 0, 2), member = (id: string, name: string, n: number) => ({ id, name, color: 'blue', display_order: n, member_type: 'adult' })
+    const todo = [['a', 'Return the cake stand', 'dana'], ['b', 'Order the desk', 'sam'], ['c', 'Call the roofer', 'lee'], ['d', 'Settle the pickup with Sam', 'dana']]
+      .map(([id, title, who]) => ({ id: `task-${id}`, type: 'task', title, startTime: null, endTime: null, completed: false, who, originalTask: { id, title, completed: false } }) as unknown as TimelineItem)
+    const talk = { messages: [], send: vi.fn(), fresh: vi.fn(), busy: false, error: null } as unknown as LiveDayProps['talk']
+    const props = { talk, viewedDate: today, isToday: true, items: [], todo, whoOf: (i: TimelineItem) => [(i as unknown as { who: string }).who], actionsFor: () => null, onSelect: vi.fn(), onDateChange: vi.fn(), onClose: vi.fn(),
+      magic: { userId: 'u', meId: 'dana', members: [member('dana', 'Dana', 0), member('sam', 'Sam', 1), member('lee', 'Lee', 2)], use: new Map(), tasks: [] } } as unknown as LiveDayProps
+    render(<LiveDay {...props} />)
+    const hung = () => within(screen.getByRole('list', { name: 'Any time' })).getAllByRole('listitem').map((l) => l.textContent)
+    const pick = (name: string) => userEvent.click(within(screen.getByRole('group', { name: 'Show only these people' })).getByRole('button', { name: new RegExp(name) }))
+    expect(hung()).toHaveLength(3)
+    await pick('Sam')
+    expect(hung()).toEqual(['Order the desk', 'Settle the pickup with Sam'])
+    await pick('Lee')
+    expect(hung()).toEqual(['Order the desk', 'Call the roofer', 'Settle the pickup with Sam'])
+    await pick('Sam')
+    expect(hung()).toEqual(['Call the roofer'])
+    await userEvent.click(screen.getByRole('button', { name: 'Show everyone' }))
+    expect(hung()).toHaveLength(3)
+    localStorage.clear()
+  })
   it('hides any one thing from its card, and brings it back from what is put away', async () => {
     localStorage.clear()
     const today = new Date(2027, 0, 2), at = new Date(2027, 0, 2, 10)

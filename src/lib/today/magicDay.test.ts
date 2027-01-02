@@ -3,7 +3,7 @@ import type { TimelineItem } from '@/types/timeline'
 import type { Task } from '@/types/task'
 import type { Routine } from '@/types/actionable'
 import { countUse, doneAnyway, inUse, weekdayHabits } from './learned'
-import { daySays, noteFor, sortDay, toMoments, whoIsIn, type Moment, type Person } from './magicDay'
+import { aboutWho, daySays, noteFor, sortDay, toMoments, whoIsIn, type Moment, type Person } from './magicDay'
 import { OPEN, ribbons } from './ribbons'
 import type { LiveCard } from './liveDay'
 import type { Placed } from './magicTimeline'
@@ -186,5 +186,27 @@ describe('what it says', () => {
     const things = [{ title: 'Register both kids for Pine Hollow camp' }, { title: 'Lunch' }]
     expect(noteFor('Pine Hollow opens at 6:00. Have both kids’ grades ready.', things)).toBe(things[0])
     expect(noteFor('The plumber wrote back.', things)).toBeUndefined()
+  })
+})
+
+describe('the people picked by name', () => {
+  const about = (title: string, named: string[] = ['dana']) => aboutWho({ title, itemId: 'task-x' }, named, people, 'dana')
+  it('counts who is put on a thing and who it names', () => {
+    expect(about('Return the library books')).toEqual(['dana'])
+    expect(about('Settle the pickup with Sam')).toEqual(['dana', 'sam'])
+    expect(about('Order a desk for Mia', ['sam'])).toEqual(['sam', 'mia'])
+    expect(about('Book the kids’ checkups')).toEqual(['dana', 'mia', 'liam'])
+    expect(about('Plan the family trip')).toEqual(['dana', 'sam', 'mia', 'liam'])
+  })
+  it('hangs only what is theirs, and counts only theirs as due', () => {
+    const due = { dueOn: day }
+    const all = [todo('a', due), todo('b', due), todo('c', due), todo('d', due), todo('e', due), todo('f', due)]
+    const his = new Set(['task-d', 'task-e', 'task-f', 'task-a'])
+    const out = sort({ todo: all, theirs: (i) => his.has(i.id) })
+    expect(out.lanterns.map((i) => i.id)).toEqual(['task-a', 'task-d', 'task-e'])
+    expect(out.away.filter((a) => !a.other)).toMatchObject([{ id: 'task-f', kind: 'due' }])
+    expect(out.away.filter((a) => a.other).map((a) => a.id).sort()).toEqual(['task-b', 'task-c'])
+    // What was just talked about stays in sight.
+    expect(sort({ todo: all, theirs: () => false, touched: (i) => i.id === 'task-b' }).lanterns.map((i) => i.id)).toEqual(['task-b'])
   })
 })

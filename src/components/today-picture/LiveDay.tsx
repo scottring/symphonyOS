@@ -89,7 +89,7 @@ export function LiveDay({ viewedDate, isToday, items, todo, dinner, calendarNote
   const earlier = drafts.at(-1)?.key === seen?.key ? drafts.at(-2) : top
 
   const before = useMemo(() => addTimes(earlier ?? null), [earlier])
-  const drawn = useMagicDay({ viewedDate, isToday, items, todo, ops: seen?.ops ?? NO_OPS, magic, kids })
+  const drawn = useMagicDay({ viewedDate, isToday, items, todo, ops: seen?.ops ?? NO_OPS, magic, kids, whoOf })
   const day = useMemo(() => buildLiveDay({ day: viewedDate, items: drawn.items, todo: drawn.todo, set: seen, whoOf, before, today: localYmd(new Date()) }), [viewedDate, drawn.items, drawn.todo, seen, whoOf, before])
   const stretch = several?.stretch
   const savedDays = several?.saved ?? NONE

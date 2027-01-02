@@ -6,7 +6,7 @@
 // What shows is decided in lib/today/magicDay.ts, where in ribbons.ts.
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
-import { Archive, Check, Lock, MoonStar, Pause, Pencil, Play, Sparkles, Star, Sun, Sunrise, TvMinimal } from 'lucide-react'
+import { Archive, Check, Lock, MoonStar, Pause, Pencil, Play, Sparkles, Star, Sun, Sunrise, TvMinimal, Users } from 'lucide-react'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { LiveDay } from '@/lib/today/liveDay'
 import type { LiveKidDay } from '@/lib/today/liveKids'
@@ -50,6 +50,9 @@ export interface MagicDayProps {
   ops: readonly ChangeOp[]
   people: readonly Person[]
   meId?: string | null
+  /** The people picked by name; nobody means everyone. */
+  only: readonly string[]
+  onOnly: (ids: readonly string[]) => void
   lanterns: readonly Lantern[]
   away: readonly AwayRow[]
   habits: readonly Habit[]
@@ -69,7 +72,7 @@ export interface MagicDayProps {
   children: ReactNode
 }
 
-export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lanterns, away, habits, kicker, note, rain = false, prepared, nav, onSay, busy, onPeople, onHot, sheet, children }: MagicDayProps) {
+export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, only, onOnly, lanterns, away: put, habits, kicker, note, rain = false, prepared, nav, onSay, busy, onPeople, onHot, sheet, children }: MagicDayProps) {
   const root = useRef<HTMLDivElement>(null), strip = useRef<HTMLDivElement>(null), scene = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(960)
   const [shore, setShore] = useState(0)
@@ -165,7 +168,11 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
   const minutes = shown ? shown.getHours() * 60 + shown.getMinutes() : 0, part = (n: number) => Math.min(1, Math.max(0, n))
   const noonShows = running ? part((minutes - 372) / 207) * part((1050 - minutes) / 120) : 0, nightShows = running ? part((minutes - 1000) / 145) : 0
 
-  const [focus, setFocus] = useState<number | null>(null)
+  const focus = useMemo(() => only.flatMap((id) => { const i = people.findIndex((p) => p.id === id); return i < 0 ? [] : [i] }), [only, people])
+  const inView = (i: number) => !focus.length || focus.includes(i)
+  const away = useMemo(() => put.filter((a) => !a.other), [put])
+  // The child picked last: what opens under the day is about one of them.
+  const child = focus.filter((i) => people[i].kid).at(-1) ?? null
   const [open, setOpen] = useState<SheetOf | null>(null)
   const [picked, setPicked] = useState<string | null>(null)
   const plan = (kidId: string, part?: string) => {
@@ -173,12 +180,14 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
     if (kid) setOpen({ kind: 'plan', kid, part, drafting: ops.some((o) => o.kid?.kind === 'day' && o.kid.kidId === kidId && o.kid.day === ymd) })
   }
   const laneOf = (i: number | null) => (i === null ? undefined : lanes.find((l) => l.kid.id === people[i]?.id))
-  const tray = laneOf(focus)
-  // One person chosen: their ribbon stays in view beside what opens under it.
+  const tray = laneOf(child)
+  // A child chosen: their ribbon stays in view beside what opens under it, and
+  // what hangs above moves no more than it must.
   useEffect(() => {
-    if (focus === null || phone) return
-    root.current?.querySelector<HTMLElement>('.mgd-scroll')?.scrollTo?.({ top: scene.current?.offsetHeight ?? 0, behavior: calm() ? 'auto' : 'smooth' })
-  }, [focus, phone])
+    const box = root.current?.querySelector<HTMLElement>('.mgd-scroll'), score = box?.querySelector<HTMLElement>('.mgd-score')
+    if (child === null || phone || !box || !score) return
+    box.scrollTo?.({ top: Math.max(0, Math.min(scene.current?.offsetHeight ?? 0, score.offsetTop + score.offsetHeight - box.clientHeight)), behavior: calm() ? 'auto' : 'smooth' })
+  }, [child, phone])
   const ink = (i: number) => (lit ? people[i]?.day : people[i]?.night) ?? '#79baff'
   const minutesOf = useMemo(() => new Map(lanes.map((l) => [l.kid.id, kidMinutes(l).minutes])), [lanes])
 
@@ -254,6 +263,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
               <button type="button" className="mgd-play" aria-pressed={playing} onClick={() => { if (playing) setPlaying(false); else { setPlayed((p) => p ?? 0); setPlaying(true) } }}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}{playing ? 'Pause' : running ? 'Keep going' : 'Play the day'}</button>
               {running && !playing && <button type="button" className="mgd-play" onClick={() => setPlayed(null)}>{isToday ? 'Back to now' : 'Stop'}</button>}
               <div className="mgd-skies" role="group" aria-label="The light">{SKIES.map(([s, Icon]) => <button key={s} type="button" aria-label={s} title={s} aria-pressed={sky === s} onClick={() => chooseSky(s)}><Icon aria-hidden="true" />{sky === s && <span>{s}</span>}</button>)}</div>
+              {focus.length > 0 && <button type="button" className="mgd-play" onClick={() => { onOnly([]); setPicked(null) }}><Users aria-hidden="true" />Show everyone</button>}
               {prepared && prepared.count > 0 && <button type="button" className="mgd-play" onClick={() => setOpen({ kind: 'prep', card: prepared.card })}><Sparkles aria-hidden="true" />{prepared.count} {prepared.count === 1 ? 'note' : 'notes'} ready</button>}
             </div>
           </div>
@@ -267,9 +277,9 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
         </div>
 
         <section className="mgd-score" aria-label="Timeline" style={{ height: line.height }}>
-          <div className="mgd-names" role="group" aria-label="Show one person">{people.map((p, i) => <button key={p.id} type="button" className="mgd-name" aria-pressed={focus === i} style={{ ...at(line.lanes[i], phone ? 0 : 18), ['--thread' as string]: ink(i), opacity: focus === null || focus === i ? 1 : 0.5 }}
+          <div className="mgd-names" role="group" aria-label="Show only these people">{people.map((p, i) => <button key={p.id} type="button" className="mgd-name" aria-pressed={focus.includes(i)} style={{ ...at(line.lanes[i], phone ? 0 : 18), ['--thread' as string]: ink(i), opacity: inView(i) ? 1 : 0.5 }}
             title={onPeople ? `Pull ${p.name}’s line onto something to add them` : undefined} onPointerDown={(e) => hold(e, i)}
-            onClick={() => { if (wasPull()) return; setFocus(focus === i ? null : i); setPicked(null) }}>
+            onClick={() => { if (wasPull()) return; onOnly(only.includes(p.id) ? only.filter((id) => id !== p.id) : [...only, p.id]); setPicked(null) }}>
             <span className="mgd-initial" aria-hidden="true">{p.initial}</span>
             <span>{p.name}{laneOf(i) && <small><TvMinimal aria-hidden="true" />{minutesOf.get(p.id) ?? 0} min</small>}</span>
           </button>)}</div>
@@ -283,7 +293,7 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
               <ol className="mgd-moments">{moments.map((m, i) => {
                 const t = line.tiles[i], on = !!shown && m.start <= shown && shown < m.end, over = !!shown && m.end <= shown
                 return <li key={m.key} className={['mgd-moment', m.small ? 'is-small' : '', m.card.tone ? `is-${m.card.tone}` : '', m.card.done ? 'is-done' : '', m.learned ? 'is-learned' : '', on ? 'is-now' : '', over ? 'is-past' : '', m.key === upNext ? 'is-next' : '', pull ? (held === m && !shut(m) ? (pull.away ? 'is-leaving' : m.who.includes(pull.who) ? '' : 'is-joining') : shut(m) ? 'is-shut' : '') : '', hue(m.title)].filter(Boolean).join(' ')} data-key={m.key}
-                  style={{ ...place((t.a + t.b) / 2, t.mid), width: phone ? t.size : t.b - t.a, height: phone ? t.b - t.a : t.size, opacity: focus === null || m.who.includes(focus) ? undefined : 0.35 }}>
+                  style={{ ...place((t.a + t.b) / 2, t.mid), width: phone ? t.size : t.b - t.a, height: phone ? t.b - t.a : t.size, opacity: !focus.length || m.who.some(inView) ? undefined : 0.35 }}>
                   <button type="button" onClick={() => setOpen({ kind: 'moment', key: m.key })} aria-label={`${clockWords(m.start, m.card.hasEnd ? m.end : null)}, ${m.title}, ${m.who.map((w) => people[w]?.name).join(' and ')}${m.card.tag && m.card.tone ? `, ${m.card.tag}` : ''}${m.card.done ? ', done' : ''}${m.learned ? ', Symphony’s idea' : ''}`}>
                     <Art title={m.title} />
                     <span className="mgd-when">{m.card.done && <Check aria-hidden="true" />}{m.learned && <Star aria-hidden="true" />}{clockWords(m.start, m.card.hasEnd && !m.small ? m.end : null)}</span>
@@ -303,11 +313,11 @@ export function MagicDay({ date, ymd, today, day, kids, ops, people, meId, lante
     <footer className="mgd-foot">
       <p className={`mgd-notice${notice ? '' : ' sr-only'}`} aria-live="polite">{notice}</p>
       {tray && <div className="mgd-tray"><KidTray key={tray.kid.id} lane={tray} now={clock} today={today} picked={picked} onPick={setPicked} onSay={onSay} busy={busy} onEdit={tray.kid.save && ymd >= today ? () => plan(tray.kid.id) : undefined} /></div>}
-      {!tray && focus !== null && people[focus]?.kid && <div className="mgd-tray mgd-noplan"><p>{people[focus].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[focus].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}><Sparkles aria-hidden="true" />Ask Symphony for one</button>{ymd >= today && kids.find((k) => k.id === people[focus].id)?.save && <button type="button" className="is-quiet" onClick={() => plan(people[focus].id)}><Pencil aria-hidden="true" />Set it up myself</button>}</div>}
+      {!tray && child !== null && <div className="mgd-tray mgd-noplan"><p>{people[child].name} has no path to screen time {isToday ? 'today' : 'on this day'} yet.</p><button type="button" disabled={busy} onClick={() => onSay(`Plan ${people[child].name}’s ${isToday ? 'day, from now on' : 'day'}: the times screen time can be earned, what earns it each time, and when to use it.`)}><Sparkles aria-hidden="true" />Ask Symphony for one</button>{ymd >= today && kids.find((k) => k.id === people[child].id)?.save && <button type="button" className="is-quiet" onClick={() => plan(people[child].id)}><Pencil aria-hidden="true" />Set it up myself</button>}</div>}
       {children}
       {away.length > 0 && <button type="button" className="mgd-away" onClick={() => setOpen({ kind: 'away' })}><Archive aria-hidden="true" />{away.length} put away</button>}
     </footer>
-    {open && <MagicSheet key={open.kind} {...sheet} onPlan={plan} onSaid={setNotice} of={open.kind === 'moment' ? { kind: 'moment', moment: moments.find((m) => m.key === open.key), key: open.key } : open.kind === 'lantern' ? { kind: 'lantern', lantern: lanterns.find((l) => l.key === open.lantern.key) ?? open.lantern } : open}
+    {open && <MagicSheet key={open.kind} {...sheet} away={away} onPlan={plan} onSaid={setNotice} of={open.kind === 'moment' ? { kind: 'moment', moment: moments.find((m) => m.key === open.key), key: open.key } : open.kind === 'lantern' ? { kind: 'lantern', lantern: lanterns.find((l) => l.key === open.lantern.key) ?? open.lantern } : open}
       people={people} now={clock} today={today} ymd={ymd} minutes={minutesOf}
       joinOf={(m) => (onPeople && !shut(m) ? { always: always(m), set: (who, on) => join(m, who, on) } : undefined)} onSay={onSay} kidOf={(id) => lanes.find((l) => l.kid.id === id)} onClose={() => setOpen(null)} />}
   </div>
@@ -357,7 +367,7 @@ function bent(lane: number, { px, py }: Pull, phone: boolean): string {
 
 /** The ribbons. They flow to where a change puts them, with a light running
  *  along each; standing still for anyone who asked for less motion. */
-function Threads({ line, people, ink, focus, phone, now, pull, onHold }: { line: Ribbons; people: readonly Person[]; ink: (i: number) => string; focus: number | null; phone: boolean; now: number | null; pull: Pull | null; onHold?: (e: ReactPointerEvent<Element>, who: number) => void }) {
+function Threads({ line, people, ink, focus, phone, now, pull, onHold }: { line: Ribbons; people: readonly Person[]; ink: (i: number) => string; focus: readonly number[]; phone: boolean; now: number | null; pull: Pull | null; onHold?: (e: ReactPointerEvent<Element>, who: number) => void }) {
   const svg = useRef<SVGSVGElement>(null), was = useRef<string[]>([])
   useLayoutEffect(() => {
     const before = was.current, after = line.paths
@@ -406,7 +416,7 @@ function Threads({ line, people, ink, focus, phone, now, pull, onHold }: { line:
     {!phone && <line className="mgd-axis" x1={line.start} x2={line.width - 10} y1={line.height - 28} y2={line.height - 28} />}
     {!phone && line.ticks.map((t) => <line key={t.at.getTime()} className="mgd-axis" x1={t.pos} x2={t.pos} y1={line.height - 28} y2={line.height - 23} />)}
     {!phone && line.open.filter((o) => o.b - o.a > 168).map((o) => { const mid = (o.a + o.b) / 2; return <path key={o.from.getTime()} className="mgd-span" d={`M${o.a + 8} 26V20H${mid - 72}M${o.b - 8} 26V20H${mid + 72}`} /> })}
-    {people.map((p, i) => <g key={p.id} data-thread={i} fill="none" stroke={ink(i)} strokeLinecap="round" style={{ opacity: pull ? (pull.who === i ? 0.35 : 0.6) : focus === null || focus === i ? 1 : 0.16 }}>
+    {people.map((p, i) => <g key={p.id} data-thread={i} fill="none" stroke={ink(i)} strokeLinecap="round" style={{ opacity: pull ? (pull.who === i ? 0.35 : 0.6) : !focus.length || focus.includes(i) ? 1 : 0.16 }}>
       {onHold && <path className="mgd-grip" onPointerDown={(e) => onHold(e, i)} />}
       <path strokeWidth="12" opacity=".06" /><path strokeWidth="6" opacity=".14" /><path strokeWidth="2.6" />
       <g className="mgd-light" opacity="0" fill={ink(i)} stroke="none"><circle r="8" opacity=".15" /><circle r="4" opacity=".4" /><circle r="1.8" fill="#fff8e6" /></g>

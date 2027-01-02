@@ -9,7 +9,7 @@ import type { TimelineItem } from '@/types/timeline'
 import type { ChangeOp } from '@/lib/canvas/changeCard'
 import type { DayPrep } from '@/lib/today/dayPrep'
 import { prepLines } from '@/lib/today/prepLines'
-import { LANTERNS, noteFor, noteOf, ribbonPeople, sortDay, type AwayRow, type Lantern } from '@/lib/today/magicDay'
+import { LANTERNS, aboutWho, noteFor, noteOf, ribbonPeople, sortDay, type AwayRow, type Lantern } from '@/lib/today/magicDay'
 import { inUse, weekdayHabits, type Habit, type RoutineUse } from '@/lib/today/learned'
 import { isHidden, type Hidden } from '@/lib/today/timelineHidden'
 import { readKept, saveKept, type MagicKept } from '@/lib/today/magicKept'
@@ -44,22 +44,15 @@ const touches = (i: TimelineItem, ops: readonly ChangeOp[]) => {
   return ops.some((o) => (i.type === 'task' ? o.taskId === id || o.fromTaskId === id : i.type === 'event' ? `event-${o.eventId}` === i.id : !!routine && o.routineId === routine))
 }
 
-export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids }: {
+export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids, whoOf }: {
   viewedDate: Date; isToday: boolean; items: readonly TimelineItem[]; todo: readonly TimelineItem[]
-  ops: readonly ChangeOp[]; magic?: MagicInput; kids: readonly LiveKidDay[]
+  ops: readonly ChangeOp[]; magic?: MagicInput; kids: readonly LiveKidDay[]; whoOf?: (item: TimelineItem) => readonly string[]
 }) {
   const user = magic?.userId ?? 'me', ymd = localYmd(viewedDate), tasks = magic?.tasks ?? NO_TASKS
   const [kept, setKept] = useState<MagicKept>(() => readKept(user))
   const keep = useCallback((next: MagicKept) => { setKept(next); saveKept(user, next) }, [user])
   // Nobody told the page what the family does: everything shows.
   const use = magic ? magic.use : 'unknown'
-
-  const hidden = magic?.hidden ?? NO_HIDDEN
-  const sorted = useMemo(() => sortDay({
-    hid: (i) => isHidden(i, ymd, hidden),
-    items, todo, use, day: viewedDate, isToday, now: new Date(), touched: (i) => touches(i, ops),
-    kept: { routine: (id) => kept.routines.includes(id), task: (id) => !!kept.tasks[ymd]?.includes(id) },
-  }), [items, todo, use, viewedDate, isToday, ops, kept, ymd, hidden])
 
   const members = magic?.members ?? NO_MEMBERS, meId = magic?.meId
   const people = useMemo(() => {
@@ -69,6 +62,18 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
     const ink = [['#79baff', '#357dc9'], ['#ffa473', '#d96a30'], ['#62dccc', '#0b8979'], ['#c6a0ff', '#9062bd']]
     return [{ id: meId ?? 'me', name: 'You' }, ...kids].map((p, i) => ({ id: p.id, name: p.name, initial: p.name[0], kid: i > 0, night: ink[i % 4][0], day: ink[i % 4][1] }))
   }, [members, meId, kids])
+
+  // The people picked by name: what hangs at the top is for or about them.
+  const [only, setOnly] = useState<readonly string[]>([])
+  const mine = meId ?? people.find((x) => !x.kid)?.id
+  const theirs = useCallback((title: string, item?: TimelineItem) => !only.length || aboutWho({ title, itemId: item?.id }, (item && whoOf?.(item)) ?? [], people, mine).some((id) => only.includes(id)), [only, whoOf, people, mine])
+
+  const hidden = magic?.hidden ?? NO_HIDDEN
+  const sorted = useMemo(() => sortDay({
+    hid: (i) => isHidden(i, ymd, hidden), theirs: (i) => theirs(i.title, i),
+    items, todo, use, day: viewedDate, isToday, now: new Date(), touched: (i) => touches(i, ops),
+    kept: { routine: (id) => kept.routines.includes(id), task: (id) => !!kept.tasks[ymd]?.includes(id) },
+  }), [items, todo, use, viewedDate, isToday, ops, kept, ymd, hidden, theirs])
 
   const habits = useMemo(() => weekdayHabits({
     // Only what this person did: a habit of someone else's is theirs.
@@ -86,7 +91,7 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
       return { ...l, secret: item?.context === 'work' || item?.context === 'personal', ...(item && isToday ? { note: noteOf(item, viewedDate) } : {}) }
     })
     // One idea at a time, and only a fourth lantern at most.
-    const idea = own.length <= LANTERNS ? habits.find((h) => !h.time) : undefined
+    const idea = own.length <= LANTERNS ? habits.find((h) => !h.time && theirs(h.title)) : undefined
     return idea ? [...own, { key: `habit-${idea.key}`, title: idea.title, done: false, secret: false, learned: idea }] : own
   }
 
@@ -99,10 +104,10 @@ export function useMagicDay({ viewedDate, isToday, items, todo, ops, magic, kids
     return { by, rest }
   }
 
-  const page = (day: LiveDay): Pick<MagicDayProps, 'people' | 'meId' | 'lanterns' | 'away' | 'habits' | 'prepared'> => {
+  const page = (day: LiveDay): Pick<MagicDayProps, 'people' | 'meId' | 'only' | 'onOnly' | 'lanterns' | 'away' | 'habits' | 'prepared'> => {
     const p = magic?.prep
     return {
-      people, meId: meId ?? people.find((x) => !x.kid)?.id, lanterns: lanternsOf(day), away: sorted.away, habits,
+      people, meId: mine, only, onOnly: setOnly, lanterns: lanternsOf(day), away: sorted.away, habits,
       ...(p ? { prepared: { count: notes(day).rest.length, card: createElement(DayPrepCard, { prep: p.day, open: true, actions: p.actions, again: p.again, working: p.working }) } } : {}),
     }
   }
